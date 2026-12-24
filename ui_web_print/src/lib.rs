@@ -22,6 +22,28 @@ use grind_print::{Fonts, Options, Typesetter, place};
 use grind_text::{App, Caret};
 use wasm_bindgen::prelude::*;
 
+/// Either kind of document, from its bytes (`grind_core::kind`).
+enum Document {
+    Text(Box<App>),
+    Sheet(grind_sheet::App),
+}
+
+impl Document {
+    fn open(document: &[u8]) -> Result<Self, String> {
+        if grind_core::kind(document) == Some(grind_core::DocumentKind::Spreadsheet) {
+            return open_sheet(document).map(Document::Sheet);
+        }
+        open(document).map(|app| Document::Text(Box::new(app)))
+    }
+}
+
+fn open_sheet(document: &[u8]) -> Result<grind_sheet::App, String> {
+    let app = grind_sheet::App::new();
+    app.open_bytes("document.fods", document)
+        .map_err(|error| error.to_string())?;
+    Ok(app)
+}
+
 /// The document's bytes, opened — refused by name when they are not a text document, since the
 /// reader is tolerant and would otherwise hand back an empty one (`grind_core::kind`).
 fn open(document: &[u8]) -> Result<App, String> {
@@ -50,13 +72,16 @@ pub fn export_bytes(
     properties: grind_print::Properties,
     files: Vec<Vec<u8>>,
 ) -> Result<(Vec<u8>, String), String> {
-    let app = open(document)?;
+    let document = Document::open(document)?;
     let options = Options {
         paper: None,
         title: Some(title.to_owned()).filter(|t| !t.is_empty()),
         properties,
     };
-    let (pdf, report) = grind_print::export(&app, fonts(files), &options)?;
+    let (pdf, report) = match &document {
+        Document::Text(app) => grind_print::export(app, fonts(files), &options)?,
+        Document::Sheet(app) => grind_print::export_sheets(app, fonts(files), &options, None)?,
+    };
     Ok((pdf, report.summary()))
 }
 
@@ -66,8 +91,16 @@ pub fn preview_pages(
     files: Vec<Vec<u8>>,
     scale: f32,
 ) -> Result<Vec<(u32, u32, Vec<u8>)>, String> {
-    let app = open(document)?;
-    let (doc, setter) = grind_print::typeset(&app, fonts(files), &Options::default());
+    let options = Options::default();
+    let (doc, setter) = match Document::open(document)? {
+        Document::Text(app) => grind_print::typeset(&app, fonts(files), &options),
+        Document::Sheet(app) => {
+            let setter = Typesetter::new(fonts(files));
+            let doc = grind_print::typeset_sheets(&app, &setter, &options, None)
+                .map_err(|error| error.to_string())?;
+            (doc, setter)
+        }
+    };
     Ok(doc
         .pages
         .iter()
@@ -86,9 +119,7 @@ pub fn chart_picture(
     ending: &str,
     files: Vec<Vec<u8>>,
 ) -> Result<(String, Vec<u8>), String> {
-    let app = grind_sheet::App::new();
-    app.open_bytes("document.fods", document)
-        .map_err(|error| error.to_string())?;
+    let app = open_sheet(document)?;
     let name = grind_print::chart_name(&app, sheet, index);
     let name = format!("{}.{ending}", name.trim_end_matches(".png"));
     let bytes = grind_print::export_chart(&app, sheet, index, &name, fonts(files))?;
@@ -603,6 +634,19 @@ mod tests {
         .unwrap();
         assert!(pdf.starts_with(b"%PDF-"));
         assert_eq!(summary, "1 page, A4.");
+    }
+
+    #[test]
+    fn a_spreadsheet_is_exported_and_previewed_too() {
+        let app = grind_sheet::App::new();
+        app.set_cell(0, grind_sheet::Pos::new(0, 0), 3.0).unwrap();
+        app.set_cell(0, grind_sheet::Pos::new(200, 0), 4.0).unwrap();
+        let bytes = app.save_bytes(grind_sheet::Form::Flat).unwrap();
+        let all = grind_print::Properties::All;
+        let (pdf, _) = export_bytes(&bytes, "book", all, bundled()).unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+        let pages = preview_pages(&bytes, bundled(), 0.5).unwrap();
+        assert!(pages.len() >= 2, "{} pages", pages.len());
     }
 
     #[test]

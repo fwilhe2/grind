@@ -613,7 +613,7 @@ impl Shell {
         // no tool row applies and nothing can be open over it.
         let code = self.source.borrow().is_some();
         let problems = self.problems.borrow().is_some();
-        let preview = self.previewing.get() && mode == Mode::Text;
+        let preview = self.previewing.get() && !welcome;
         let document_pane = !code && !problems && !preview && !welcome;
         self.dom.preview_pane.set_hidden(!preview);
         self.dom.sheet_pane.set_hidden(!sheet || !document_pane);
@@ -856,7 +856,7 @@ impl Shell {
             "block.replace-picture" => self.raise_picker(Pick::Replacement, IMAGE_TYPES),
             "doc.import-markdown" => self.raise_picker(Pick::Markdown, MARKDOWN_TYPES),
             "doc.export-markdown" => self.export_markdown(),
-            "doc.export-pdf" if self.mode.get() == Mode::Text => {
+            "doc.export-pdf" if self.mode.get() != Mode::Welcome => {
                 spawn_local(self.clone().ask_pdf_options());
             }
             "doc.print-pdf" => spawn_local(self.clone().paper(Paper::Print)),
@@ -1726,7 +1726,7 @@ impl Shell {
 
     /// The document on paper, three ways — one typesetting for all of them, in the print module.
     async fn paper(self: Rc<Self>, what: Paper) {
-        if self.mode.get() != Mode::Text {
+        if self.mode.get() == Mode::Welcome {
             return;
         }
         let Some(fonts) = self.fonts().await else {
@@ -1735,7 +1735,12 @@ impl Shell {
         let Some(module) = self.print_module().await else {
             return;
         };
-        let Ok(document) = self.text.app.save_bytes(grind_text::Form::Flat) else {
+        let bytes = if self.mode.get() == Mode::Sheet {
+            self.sheet.app.save_bytes(grind_sheet::Form::Flat).ok()
+        } else {
+            self.text.app.save_bytes(grind_text::Form::Flat).ok()
+        };
+        let Some(document) = bytes else {
             return self.set_message("Could not put the document on paper".to_owned());
         };
         let document = js_sys::Uint8Array::from(document.as_slice());
@@ -1840,11 +1845,17 @@ impl Shell {
 
     /// Every page the print module rasterised, onto a canvas each.
     fn preview(&self, pages: &js_sys::Array, ratio: f64) {
-        let paper = self.text.app.page().unwrap_or_default();
         let count = pages.length();
-        let name = paper.iso_name().unwrap_or_else(|| "custom".to_owned());
+        // Each of a spreadsheet's sheets has a paper of its own.
+        let name = if self.mode.get() == Mode::Text {
+            let paper = self.text.app.page().unwrap_or_default();
+            let name = paper.iso_name().unwrap_or_else(|| "custom".to_owned());
+            format!(" · {name}")
+        } else {
+            String::new()
+        };
         self.dom.preview_title.set_text_content(Some(&format!(
-            "Print preview · {count} page{} · {name}",
+            "Print preview · {count} page{}{name}",
             if count == 1 { "" } else { "s" }
         )));
         self.dom.preview_pages.set_inner_html("");

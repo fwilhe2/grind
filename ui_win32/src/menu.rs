@@ -218,7 +218,7 @@ pub enum Command {
     /// Write the selected blocks, or the whole document when nothing is selected, as CommonMark
     /// (`App::export_markdown`). Nothing is stored, so the document is untouched by it.
     ExportMarkdown,
-    /// The document typeset and written as a PDF (`grind_print::export`, `doc/pdf-export.md`),
+    /// The document typeset and written as a PDF (`doc/pdf-export.md`),
     /// the export's report on the notice bar. Nothing is stored.
     ExportPdf,
     /// Every page as it prints, one at a time, from the display list the PDF is written from —
@@ -874,7 +874,7 @@ pub const MENUS: &[Menu] = &[
             },
             Item::Verb {
                 command: Command::ExportPdf,
-                label: "Export P&DF…\tCtrl+Shift+E",
+                label: "Export P&DF…",
             },
             Item::Verb {
                 command: Command::PrintPreview,
@@ -1741,6 +1741,8 @@ pub fn accelerator(key: Key, mods: Mods) -> Option<Command> {
         (Key::Char('O'), true, false) => Some(Command::Open),
         (Key::Char('S'), true, false) => Some(Command::Save),
         (Key::Char('S'), true, true) => Some(Command::SaveAs),
+        (Key::Char('P'), true, false) => Some(Command::Print),
+        (Key::Char('P'), true, true) => Some(Command::PrintPreview),
         (Key::Char('Z'), true, false) => Some(Command::Undo),
         (Key::Char('Y'), true, false) => Some(Command::Redo),
         (Key::Char('X'), true, false) => Some(Command::Cut),
@@ -1990,9 +1992,6 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         // Markdown is blocks: they land between a document's paragraphs and come out of them.
         | Command::ImportMarkdown
         | Command::ExportMarkdown
-        | Command::ExportPdf
-        | Command::PrintPreview
-        | Command::Print
         | Command::PageSetup
         // Grammar is for documents, never a spreadsheet's labels (`doc/grammar.md` §1).
         | Command::NextGrammarFinding
@@ -2000,8 +1999,12 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::GrammarStyle => matches!(kind, Text),
         // A document's tables merge their cells, and gain and lose rows and columns, as a sheet does.
         // Spelling checks a paragraph's words and a text cell's alike (`doc/spelling.md`).
+        // Both go on paper.
         Command::MergeCells
         | Command::UnmergeCells
+        | Command::ExportPdf
+        | Command::PrintPreview
+        | Command::Print
         | Command::InsertRows
         | Command::InsertRowsBelow
         | Command::DeleteRows
@@ -2300,6 +2303,8 @@ mod tests {
             (Key::Char('O'), ctrl, Command::Open),
             (Key::Char('S'), ctrl, Command::Save),
             (Key::Char('S'), ctrl_shift, Command::SaveAs),
+            (Key::Char('P'), ctrl, Command::Print),
+            (Key::Char('P'), ctrl_shift, Command::PrintPreview),
             (Key::Char('Z'), ctrl, Command::Undo),
             (Key::Char('Y'), ctrl, Command::Redo),
             (Key::Char('X'), ctrl, Command::Cut),
@@ -2422,9 +2427,7 @@ mod tests {
             Command::ParagraphDelete,
             Command::ImportMarkdown,
             Command::ExportMarkdown,
-            Command::ExportPdf,
-            Command::PrintPreview,
-            Command::Print,
+            Command::PageSetup,
         ] {
             assert!(applies_to(command, Text), "{command:?}");
             assert!(!applies_to(command, Spreadsheet), "{command:?}");

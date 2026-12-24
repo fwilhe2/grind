@@ -159,6 +159,23 @@ pub const SHEET: &[Command] = &[
     ),
     cmd("doc.export-csv", "Export as CSV", "Document", "", false),
     cmd("doc.export-tsv", "Export as TSV", "Document", "", false),
+    // The page on paper (`doc/pdf-export.md`): the same typesetting downloaded, previewed, or
+    // opened in the browser's own viewer to print from.
+    cmd(
+        "doc.export-pdf",
+        "Export as PDF",
+        "Document",
+        "Ctrl+Shift+E",
+        false,
+    ),
+    cmd("doc.print-preview", "Print preview", "Document", "", false),
+    cmd(
+        "doc.print-pdf",
+        "Print (opens the PDF)",
+        "Document",
+        "Ctrl+P",
+        false,
+    ),
     // --- the selection ---
     cmd("edit.copy", "Copy", "Edit", "Ctrl+C", true),
     cmd("edit.cut", "Cut", "Edit", "Ctrl+X", false),
@@ -1232,24 +1249,18 @@ mod tests {
         );
     }
 
-    /// A page is the word processor's, so the PDF verbs are its alone, and each is findable by
-    /// the word somebody would type (`doc/pdf-export.md`).
+    /// Either document goes on paper, and each verb is findable by the word somebody would type
+    /// (`doc/pdf-export.md`).
     #[test]
-    fn the_pdf_verbs_are_the_pages_alone_and_findable_by_name() {
-        for id in ["doc.export-pdf", "doc.print-preview"] {
-            assert!(TEXT.iter().any(|command| command.id == id), "{id}");
-            assert!(!SHEET.iter().any(|command| command.id == id), "{id}");
+    fn the_pdf_verbs_are_both_panes_and_findable_by_name() {
+        for table in [SHEET, TEXT] {
+            for (word, id) in [("pdf", "doc.export-pdf"), ("print", "doc.print-preview")] {
+                assert!(
+                    filter(table, word).iter().any(|entry| entry.id == id),
+                    "{id}"
+                );
+            }
         }
-        assert!(
-            filter(TEXT, "pdf")
-                .iter()
-                .any(|entry| entry.id == "doc.export-pdf")
-        );
-        assert!(
-            filter(TEXT, "print")
-                .iter()
-                .any(|entry| entry.id == "doc.print-preview")
-        );
     }
 
     /// CSV is cells in both directions, so all three rows are the grid's — and each is findable

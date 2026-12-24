@@ -1920,6 +1920,15 @@ impl App {
             _ if let Some(rest) = cmd.strip_prefix("format-table ") => self.cmd_table(rest.trim()),
             _ if let Some(rest) = cmd.strip_prefix("csv-in ") => self.cmd_csv_in(rest.trim()),
             _ if let Some(rest) = cmd.strip_prefix("csv-out ") => self.cmd_csv_out(rest.trim()),
+            "pdf" => "usage: :pdf [--anonymous | --without-properties] <file>"
+                .clone_into(&mut self.status),
+            _ if let Some(rest) = cmd.strip_prefix("pdf ") => {
+                self.status = crate::paper::export(rest.trim(), |options| self.pdf(options));
+            }
+            "print" => {
+                let name = self.document_name();
+                self.status = crate::paper::print(&name, |options| self.pdf(options));
+            }
             _ if let Some(rest) = cmd.strip_prefix("sheet-move ") => {
                 self.cmd_sheet_move(rest.trim());
             }
@@ -3116,6 +3125,15 @@ impl App {
             Ok(outcome) => self.status = format!("read {} cell(s) from {path}", outcome.cells),
             Err(e) => self.status = e.to_string(),
         }
+    }
+
+    /// What the file says it prints, as a PDF.
+    fn pdf(
+        &self,
+        options: &grind_print::Options,
+    ) -> Result<(Vec<u8>, grind_print::Report), String> {
+        let fonts = grind_print::fonts_for_sheets(&self.core);
+        grind_print::export_sheets(&self.core, fonts, options, None)
     }
 
     /// `:csv-out <file>` — the selection, or the whole used sheet. The name picks the dialect:
@@ -6668,6 +6686,21 @@ mod tests {
             !app.status.contains("2400"),
             "a bad formula says so instead"
         );
+    }
+
+    /// `:pdf <file>` writes what the spreadsheet prints and says what the export did.
+    #[test]
+    fn pdf_writes_the_spreadsheet_on_paper() {
+        let dir = std::env::temp_dir().join(format!("grind-tui-sheet-pdf-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("out.pdf");
+        let mut app = filled();
+        app.run_command(&format!("pdf {}", file.display()));
+        assert!(app.status.starts_with("1 page"), "{}", app.status);
+        assert!(std::fs::read(&file).unwrap().starts_with(b"%PDF-"));
+        app.run_command("pdf");
+        assert!(app.status.starts_with("usage:"), "{}", app.status);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// CSV out and back in again, through the command line.

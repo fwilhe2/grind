@@ -30,6 +30,9 @@ mod licences;
 mod lint;
 mod palette;
 mod preferences;
+// The word processor's file: the same three commands over another `Ui`.
+#[path = "../../ui_text_gtk/src/print.rs"]
+mod print;
 mod report;
 mod rules;
 mod settings;
@@ -84,6 +87,8 @@ fn main() -> ExitCode {
     let mut overlays = grind_sheet::view::Overlays::NONE;
     // `--trace <cell>` traces that cell's dependencies on the frame.
     let mut trace: Option<String> = None;
+    // `--preview` opens Print Preview over the document, and is then the window drawn.
+    let mut preview = false;
     let mut tape = false;
     // `--tape-from <file>`: the tape opened with the file's lines typed into it.
     let mut tape_lines: Option<String> = None;
@@ -99,6 +104,7 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             Some("--tape") => tape = true,
+            Some("--preview") => preview = true,
             Some("--gapplication-service") => service = true,
             Some("--tape-from") => {
                 let file = args.next().unwrap_or_default();
@@ -223,14 +229,15 @@ fn main() -> ExitCode {
                 if let Some(cell) = &trace {
                     ui.trace_cell(cell);
                 }
+                let previewed = preview.then(|| print::preview(ui)).flatten();
                 if let Some(target) = render_to {
-                    render_once(&ui.window, target);
+                    render_once(ui.window.upcast_ref(), previewed.as_ref(), target);
                 }
             });
         } else {
             open_tape(&ui);
             if let Some(target) = render_to.clone() {
-                render_once(&ui.window, target);
+                render_once(ui.window.upcast_ref(), None, target);
             }
         }
     });
@@ -1030,6 +1037,33 @@ impl Ui {
             }
         }
         self.show_details();
+    }
+
+    /// What the document is called, for a PDF of it: its file's name without the ending, or the
+    /// workbook's it was imported from.
+    fn stem(&self) -> Option<String> {
+        let imported = self.imported.borrow().as_deref().map(PathBuf::from);
+        let path = self.path.borrow().clone().or(imported)?;
+        Some(path.file_stem()?.to_string_lossy().into_owned())
+    }
+
+    /// The document as a PDF, for `print.rs`.
+    fn pdf(
+        &self,
+        options: &grind_print::Options,
+    ) -> Result<(Vec<u8>, grind_print::Report), String> {
+        let fonts = grind_print::fonts_for_sheets(&self.app);
+        grind_print::export_sheets(&self.app, fonts, options, None)
+    }
+
+    /// The pages that PDF has, for `print.rs`.
+    fn pages(
+        &self,
+        options: &grind_print::Options,
+    ) -> Result<(grind_print::ops::Document, grind_print::Typesetter), String> {
+        let setter = grind_print::Typesetter::new(grind_print::fonts_for_sheets(&self.app));
+        let doc = grind_print::typeset_sheets(&self.app, &setter, options, None);
+        Ok((doc.map_err(|e| e.to_string())?, setter))
     }
 
     fn toast(&self, text: &str) {
@@ -3270,6 +3304,24 @@ fn actions() -> Vec<Verb> {
         verb("csv-export", &[], "Export CSV…", "Document", |ui| {
             ui.export_csv();
         }),
+        // No accelerator: the word processor's Ctrl+Shift+E is taken here.
+        verb(
+            "export-pdf",
+            &[],
+            "Export PDF…",
+            "Document",
+            print::export_pdf,
+        ),
+        verb(
+            "print-preview",
+            &["<Control><Shift>o"],
+            "Print Preview",
+            "Document",
+            |ui| {
+                print::preview(ui);
+            },
+        ),
+        verb("print", &["<Control>p"], "Print…", "Document", print::print),
         verb("undo", &["<Control>z"], "Undo", "Document", |ui| {
             match ui.open_tape_dialog() {
                 Some(tape) => tape.step(true),
@@ -3714,8 +3766,14 @@ fn primary_menu() -> gio::Menu {
     let interchange = gio::Menu::new();
     interchange.append(Some("Import CSV…"), Some("win.csv-import"));
     interchange.append(Some("Export CSV…"), Some("win.csv-export"));
+    interchange.append(Some("Export PDF…"), Some("win.export-pdf"));
     interchange.append(Some("Import Report"), Some("win.import-report"));
     menu.append_section(None, &interchange);
+
+    let paper = gio::Menu::new();
+    paper.append(Some("Print Preview"), Some("win.print-preview"));
+    paper.append(Some("Print…"), Some("win.print"));
+    menu.append_section(None, &paper);
 
     let document = gio::Menu::new();
     document.append(Some("Find and Replace…"), Some("win.find-replace"));
@@ -3933,12 +3991,18 @@ fn move_bar(bar: &gtk::ScrolledWindow, from: &gtk::Box, to: &gtk::Box) {
 
 /// Draw one frame to a PNG and quit — `--render-to`. It waits a beat for the window to be mapped
 /// and allocated, or the grid would not know how many cells fit and the image would be blank, and
-/// then for a first frame: a large document's first layout can take longer than the beat.
-fn render_once(window: &adw::ApplicationWindow, target: PathBuf) {
-    render_after(window.clone(), target, 20);
+/// then for a first frame: a large document's first layout can take longer than the beat. A
+/// preview is drawn in the window's place, which goes with it.
+fn render_once(window: &gtk::Window, preview: Option<&adw::Window>, target: PathBuf) {
+    let drawn = preview.map_or_else(|| window.clone(), |preview| preview.clone().upcast());
+    if preview.is_some() {
+        let window = window.clone();
+        drawn.connect_destroy(move |_| window.destroy());
+    }
+    render_after(drawn, target, 20);
 }
 
-fn render_after(window: adw::ApplicationWindow, target: PathBuf, tries: u32) {
+fn render_after(window: gtk::Window, target: PathBuf, tries: u32) {
     glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || {
         let width = window.width();
         let height = window.height();

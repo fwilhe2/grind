@@ -647,6 +647,8 @@ impl Command {
             | Command::InsertCols
             | Command::InsertColsRight
             | Command::DeleteCols
+            | Command::ExportPdf
+            | Command::Print
             | Command::Spell(_) => sheet || text,
             Command::Mark(_)
             | Command::Block(_)
@@ -663,8 +665,6 @@ impl Command {
             | Command::ReplaceImage
             | Command::ImportMarkdown
             | Command::ExportMarkdown
-            | Command::ExportPdf
-            | Command::Print
             | Command::PageSetup
             | Command::MoveParagraph(_)
             | Command::DeleteParagraph
@@ -2080,8 +2080,9 @@ mod tests {
         assert!(!Command::Mark(Emphasis::Code).applies(sheet));
         assert!(!Command::Number(Preset::Currency).applies(text));
         assert!(Command::Block(Block::Heading(2)).applies(text));
-        for paper in [Command::ExportPdf, Command::Print, Command::PageSetup] {
-            assert!(paper.applies(text) && !paper.applies(sheet), "{paper:?}");
+        assert!(Command::PageSetup.applies(text) && !Command::PageSetup.applies(sheet));
+        for paper in [Command::ExportPdf, Command::Print] {
+            assert!(paper.applies(text) && paper.applies(sheet), "{paper:?}");
         }
     }
 

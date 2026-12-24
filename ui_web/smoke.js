@@ -1854,6 +1854,11 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("its preview is the pages", sheets.length, 1);
   check("at the scale asked for", [sheets[0].width, sheets[0].height], [148, 210]);
 
+  const book = new Uint8Array(fs.readFileSync(path.join(root, "examples/loc/loc.fods")));
+  const bookPdf = print.export_pdf(book, "loc", 0, fonts);
+  check("a spreadsheet is a PDF too", String.fromCharCode(...bookPdf.pdf.slice(0, 5)), "%PDF-");
+  check("and is previewed", print.preview(book, fonts, 0.25).length > 0, true);
+
   // A chart as a picture, from the same module (doc/chart-format.md, Export).
   const charted = fs.readFileSync(path.join(root, "examples/loc/loc.fods"));
   const picture = print.export_chart(new Uint8Array(charted), 0, 0, "svg", fonts);

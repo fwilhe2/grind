@@ -96,6 +96,10 @@ Spreadsheet:
                              min, max, stdev or var
   :csv-in <file> [with delimiter=semicolon locale=de-DE text formulas trim no-dates]
   :csv-out <file>
+  :pdf <file>             — every sheet as a PDF, ready to print, on the pages the file asks
+                            for; --anonymous before the name leaves out the author, and
+                            --without-properties everything the document says about itself
+  :print                  — that PDF, sent to the printer through lp
   :formulas               — show each formula instead of its result (a reading; the same word undoes it)
   :roles  :names          — what each cell is, and what it is called (a reading;
                             nothing is written, and the same word turns it off)

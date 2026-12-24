@@ -396,6 +396,8 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | **Draws** its title and legend | — | ● | ◐ ᵗᶜ | ● | ● ᶜʰ | ● |
 | Import CSV / TSV | ● | ● ʰ | ● | ● ʰ | ● ʰ | ● ² |
 | Export CSV / TSV | ● | ● ʰ | ● | ● ⁱ | ● ʰ | ● ⁴ |
+| Export a **PDF** of what the file says it prints (`doc/pdf-export.md` §9) ˢᵖᵈ | ● | ● | ● | ● | ● | ● |
+| **Print**, and what prints seen first ˢᵖᵈ | ○ | ● | ◐ | ● | ● | ● |
 | An import's seven options (`--text`, `--locale`, …) | ● | ● ʲʷ | ● ʲʷ | ● ʲʷ | ● ʲʷ | ● ʲʷ |
 | Open an Excel workbook (phase 11) | ● ᵏ | ● ᵏ | ● ᵏ | ● ᵏ | ● ᵏ | ● |
 | A document's **properties** — title, author, dates — shown and edited ᵈᵖ | ● | ● | ● | ● | ● | ● |
@@ -420,6 +422,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 ᵐᶠ Format ▸ Column ▸ Fit Width to Content, Format ▸ Row ▸ Fit Height to Content and Format ▸ Fit Content to Cells, beside the double-click on a header edge that already did the first two.
 ᶜᶦ `grind sheet fit [tracks]` — columns measured in the bundled Liberation faces (`grind_print::Typesetter`), rows given back to their content; with no tracks every sheet whole. Every client's fit is `grind_sheet::fit` + `App::fit`: the shell supplies only the measuring.
 ᵍᶠ The double-click on an edge, Ctrl+K ▸ *Fit Column Width* / *Fit Row Height* over the selection, and View ▸ *Fit Content to Cells* — one undo step, one per column before.
+ˢᵖᵈ `grind sheet export-pdf`, every sheet or `--sheet NAME`; each window's export, preview and print are the word processor's own over `grind_print::export_sheets` and `typeset_sheets`: Export PDF…, Print Preview… and Print… in the main menu in GNOME, `:pdf` and `:print` in the terminal, which shows no page, Ctrl+K and the menu beside Save in the browser, the File menu in Windows and on the Mac (both type-checked, not seen).
 ᵖᶜ `:chart export <path>`; *Save the chart as a PNG picture* and *as an SVG drawing* in the palette and on a chart's menu; Format ▸ Chart ▸ Export Chart… and a chart's menu; a chart's menu on the Mac. The last two are type-checked, not seen.
 ᵏˢ In words, `y-min=90 y-max=auto y-log`, where a chart is changed in words (`verbs::restyle_chart`); every client draws the scale a file states.
 ᵍʳ `grind_sheet::chart_frame` is the one behaviour — hit-testing, drag arithmetic, minimum size, the keys and the deletion sentence — and each client is its own thin half (`doc/chart-handling.md`'s table). The CLI's column is `chart-list`/`chart-reshape`/`chart-remove` by index. The terminal's ◐ is a list rather than a pointer: `:charts` selects one, and its keys delete, nudge, scale, move and change it. The browser's is smoke-checked in jsdom, Windows' selected frame seen in a Wine render, the Mac's type-checked only; none of the three has been dragged by a hand yet.
@@ -732,7 +735,7 @@ Read off the ○ and ◐ cells above, largest first.
 Not a parity problem — a feature line. Each has its row in `doc/not-doing.md` or a gate in a
 shell document, and none is reachable from the CLI either.
 
-**Spreadsheet.** Printing · pivot tables · macros (`doc/not-doing.md` §1:
+**Spreadsheet.** Pivot tables · macros (`doc/not-doing.md` §1:
 the generator is the answer, and `grind build` is the CLI's by R11). Autosave is the macOS
 shell's alone, by platform convention (`doc/not-doing.md` §3).
 

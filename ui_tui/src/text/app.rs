@@ -1349,51 +1349,21 @@ impl App {
     }
 
     /// `:pdf [--anonymous | --without-properties] <file>` — the document typeset on its own page
-    /// (A4 when it states none) and written as a PDF; the status bar is the export's own report.
+    /// (A4 when it states none) and written as a PDF.
     fn cmd_pdf(&mut self, rest: &str) {
-        let (properties, path) = if let Some(path) = rest.strip_prefix("--anonymous ") {
-            (grind_print::Properties::Anonymous, path.trim())
-        } else if let Some(path) = rest.strip_prefix("--without-properties ") {
-            (grind_print::Properties::Without, path.trim())
-        } else {
-            (grind_print::Properties::remembered(), rest)
-        };
-        let title = std::path::Path::new(path)
-            .file_stem()
-            .map(|stem| stem.to_string_lossy().into_owned());
-        let options = grind_print::Options {
-            paper: None,
-            title,
-            properties,
-        };
-        let result = grind_print::export(&self.core, grind_print::fonts_for(&self.core), &options)
-            .and_then(|(bytes, report)| {
-                grind_core::atomic::write(path, bytes)
-                    .map(|()| report)
-                    .map_err(|e| format!("{path}: {e}"))
-            });
-        self.status = match result {
-            Ok(report) => format!("{} \u{2014} wrote {path}", report.summary()),
-            Err(e) => e,
-        };
+        self.status = crate::paper::export(rest, |options| self.pdf(options));
     }
 
-    /// `:print` — the PDF `:pdf` would write, handed to the system's spooler (`lp`) on its
-    /// standard input.
+    /// `:print` — the PDF `:pdf` would write, sent to the printer.
     fn cmd_print(&mut self) {
-        let options = grind_print::Options {
-            paper: None,
-            title: Some(self.document_name()),
-            properties: grind_print::Properties::remembered(),
-        };
-        let result = grind_print::export(&self.core, grind_print::fonts_for(&self.core), &options)
-            .and_then(|(bytes, report)| {
-                spool(&bytes, &self.document_name()).map(|said| (report, said))
-            });
-        self.status = match result {
-            Ok((report, said)) => format!("{} \u{2014} {said}", report.summary()),
-            Err(e) => e,
-        };
+        self.status = crate::paper::print(&self.document_name(), |options| self.pdf(options));
+    }
+
+    fn pdf(
+        &self,
+        options: &grind_print::Options,
+    ) -> Result<(Vec<u8>, grind_print::Report), String> {
+        grind_print::export(&self.core, grind_print::fonts_for(&self.core), options)
     }
 
     /// `:pages` — where each page of the PDF begins, in the outline's pane: a terminal cannot show
@@ -3544,32 +3514,6 @@ fn describe_block(kind: &BlockKind, style: Option<&str>) -> String {
 fn non_empty(text: &str) -> Option<String> {
     let text = text.trim();
     (!text.is_empty()).then(|| text.to_owned())
-}
-
-/// Hand a PDF to `lp`, and say what it answered — its request id, usually.
-fn spool(pdf: &[u8], title: &str) -> Result<String, String> {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
-    let mut lp = Command::new("lp")
-        .args(["-t", title])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("lp: {e} \u{2014} :pdf <file> writes one to print"))?;
-    if let Some(mut stdin) = lp.stdin.take() {
-        stdin.write_all(pdf).map_err(|e| format!("lp: {e}"))?;
-    }
-    let out = lp.wait_with_output().map_err(|e| format!("lp: {e}"))?;
-    let said = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_owned();
-    if out.status.success() {
-        Ok(match said(&out.stdout) {
-            text if text.is_empty() => "sent to the printer".to_owned(),
-            text => text,
-        })
-    } else {
-        Err(format!("lp: {}", said(&out.stderr)))
-    }
 }
 
 #[cfg(test)]

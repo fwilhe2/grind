@@ -7,6 +7,9 @@
 //! to `gtk::PrintDialog`, and the preview shows `grind_print::raster`'s pixels of the display list
 //! the PDF is written from — one typesetting, not three. The portable arithmetic (the offered
 //! name, a page's label, the zoom steps) is tested without a display.
+//!
+//! The spreadsheet's window has the same file, by `#[path]`: each window's `Ui` says what its
+//! document is called (`stem`), and makes its PDF (`pdf`) and its pages (`pages`).
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -15,28 +18,25 @@ use libadwaita as adw;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
+use grind_core::page::PageGeometry;
 use gtk::{gdk, gio, glib};
 
 use crate::Ui;
 
 /// The zoom levels the preview steps through, as fractions of the page's real size on a screen
 /// at 96 dpi. 100% is the page at its printed size.
-pub const ZOOMS: [f64; 7] = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+const ZOOMS: [f64; 7] = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 
 /// Where the preview opens: the whole width of a page in a laptop-sized window.
-pub const START_ZOOM: usize = 2;
+const START_ZOOM: usize = 2;
 
-/// The name a PDF of the document at `path` is offered under.
-pub fn pdf_name(path: Option<&std::path::Path>) -> String {
-    let stem = path.and_then(std::path::Path::file_stem).map_or_else(
-        || "Untitled".to_owned(),
-        |s| s.to_string_lossy().into_owned(),
-    );
-    format!("{stem}.pdf")
+/// The name a PDF of a document called `stem` is offered under.
+fn pdf_name(stem: Option<&str>) -> String {
+    format!("{}.pdf", stem.unwrap_or("Untitled"))
 }
 
 /// The preview's subtitle: how many pages, and on what paper.
-pub fn subtitle(pages: usize, paper: &grind_core::page::PageGeometry) -> String {
+fn subtitle(pages: usize, paper: &PageGeometry) -> String {
     let count = format!("{pages} page{}", if pages == 1 { "" } else { "s" });
     let name = match paper.iso_name() {
         Some(name) if paper.width > paper.height => format!("{name} landscape"),
@@ -50,7 +50,7 @@ pub fn subtitle(pages: usize, paper: &grind_core::page::PageGeometry) -> String 
 }
 
 /// One step in or out from zoom `at`, staying inside [`ZOOMS`].
-pub fn zoom_step(at: usize, inward: bool) -> usize {
+fn zoom_step(at: usize, inward: bool) -> usize {
     if inward {
         (at + 1).min(ZOOMS.len() - 1)
     } else {
@@ -65,15 +65,9 @@ pub fn pixels_per_point(zoom: f64, screen_scale: f64) -> f32 {
 
 /// What every export from this window asks for: the document's own page, titled after its file.
 fn options(ui: &Ui, properties: grind_print::Properties) -> grind_print::Options {
-    let title = ui
-        .path
-        .borrow()
-        .as_deref()
-        .and_then(std::path::Path::file_stem)
-        .map(|stem| stem.to_string_lossy().into_owned());
     grind_print::Options {
         paper: None,
-        title,
+        title: ui.stem(),
         properties,
     }
 }
@@ -127,7 +121,7 @@ fn save_pdf(ui: &Rc<Ui>, properties: grind_print::Properties) {
     let dialog = gtk::FileDialog::builder()
         .title("Export PDF")
         .filters(&pdf_filters())
-        .initial_name(pdf_name(ui.path.borrow().as_deref()))
+        .initial_name(pdf_name(ui.stem().as_deref()))
         .build();
     dialog.save(
         Some(&ui.window),
@@ -139,16 +133,13 @@ fn save_pdf(ui: &Rc<Ui>, properties: grind_print::Properties) {
                 let Some(path) = result.ok().and_then(|file| file.path()) else {
                     return;
                 };
-                let written = grind_print::export(
-                    &ui.app,
-                    grind_print::fonts_for(&ui.app),
-                    &options(&ui, properties),
-                )
-                .and_then(|(bytes, report)| {
-                    grind_core::atomic::write(&path, bytes)
-                        .map(|()| report)
-                        .map_err(|e| e.to_string())
-                });
+                let written = ui
+                    .pdf(&options(&ui, properties))
+                    .and_then(|(bytes, report)| {
+                        grind_core::atomic::write(&path, bytes)
+                            .map(|()| report)
+                            .map_err(|e| e.to_string())
+                    });
                 match written {
                     Ok(report) => ui.toast(&format!(
                         "Exported {} — {}",
@@ -165,11 +156,7 @@ fn save_pdf(ui: &Rc<Ui>, properties: grind_print::Properties) {
 /// File ▸ Print… — the same PDF, handed to the system's print dialog as a file, so the printer
 /// gets what Export would have written rather than a second drawing of it.
 pub fn print(ui: &Rc<Ui>) {
-    let bytes = match grind_print::export(
-        &ui.app,
-        grind_print::fonts_for(&ui.app),
-        &options(ui, grind_print::Properties::remembered()),
-    ) {
+    let bytes = match ui.pdf(&options(ui, grind_print::Properties::remembered())) {
         Ok((bytes, _)) => bytes,
         Err(error) => return ui.toast(&format!("Could not print: {error}")),
     };
@@ -221,13 +208,15 @@ fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
 ///
 /// ponytail: every page is rasterised at each zoom, eagerly. Fine for the documents in hand (a
 /// page is a few milliseconds); a hundred-page document wants the visible pages first.
-pub fn preview(ui: &Rc<Ui>) -> adw::Window {
-    let (doc, setter) = grind_print::typeset(
-        &ui.app,
-        grind_print::fonts_for(&ui.app),
-        &options(ui, grind_print::Properties::remembered()),
-    );
-    let paper = ui.app.page().unwrap_or_default();
+pub fn preview(ui: &Rc<Ui>) -> Option<adw::Window> {
+    let pages = ui.pages(&options(ui, grind_print::Properties::remembered()));
+    let (doc, setter) = pages
+        .inspect_err(|error| ui.toast(&format!("Could not print: {error}")))
+        .ok()?;
+    let paper = doc
+        .pages
+        .first()
+        .map_or_else(PageGeometry::a4, |page| page.paper());
     let window = adw::Window::builder()
         .title("Print Preview")
         .transient_for(&ui.window)
@@ -323,19 +312,16 @@ pub fn preview(ui: &Rc<Ui>) -> adw::Window {
         move |_| print(&ui)
     ));
     window.present();
-    window
+    Some(window)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use grind_core::page::PageGeometry;
-    use std::path::Path;
 
     #[test]
     fn a_pdf_is_offered_under_the_documents_own_name() {
-        assert_eq!(pdf_name(Some(Path::new("/tmp/report.fodt"))), "report.pdf");
-        assert_eq!(pdf_name(Some(Path::new("notes.md"))), "notes.pdf");
+        assert_eq!(pdf_name(Some("report")), "report.pdf");
         assert_eq!(pdf_name(None), "Untitled.pdf");
     }
 

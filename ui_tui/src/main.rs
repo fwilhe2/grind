@@ -17,6 +17,7 @@ mod code;
 mod dict;
 mod help;
 mod ink;
+mod paper;
 mod pick;
 mod problems;
 mod recent;

@@ -551,10 +551,9 @@ impl Alt {
 
 /// The print preview's own state (`doc/pdf-export.md` §4).
 struct Pages {
-    count: usize,
     page: usize,
-    /// The page's size in points, for fitting it.
-    size: (f32, f32),
+    /// Each page's size in points, for fitting it: at least one.
+    sizes: Vec<(f32, f32)>,
     render: Box<dyn Fn(usize, f32) -> Option<Rendered>>,
     label: Box<dyn Fn(usize) -> String>,
     dpi: u32,
@@ -858,13 +857,15 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
             Body::Tape(_) => (s(820.0), s(560.0)),
             Body::Alt(_) => modal::alt_wanted(dpi),
             Body::Pages(pages) => {
-                // As tall as the screen allows, and as wide as the page is at that height.
+                // As tall as the screen allows, and as wide as the widest page is at that height.
                 let chrome = f64::from(modal::wanted((0.0, 0.0), dpi, titled).1);
                 let tall = (f64::from(work.height()) - s(modal::size::MARGIN) * 2.0 - chrome)
                     .max(s(240.0));
                 let inset = s(12.0) * 2.0;
-                let (pw, ph) = (f64::from(pages.size.0), f64::from(pages.size.1.max(1.0)));
-                (((tall - inset) * pw / ph + inset).max(s(420.0)), tall)
+                let shapes = pages.sizes.iter().map(|(w, h)| f64::from(w / h.max(1.0)));
+                let widest = (tall - inset) * shapes.fold(0.0, f64::max) + inset;
+                let room = f64::from(work.width()) - s(modal::size::MARGIN) * 2.0;
+                (widest.min(room).max(s(420.0)), tall)
             }
         }
     };
@@ -879,7 +880,7 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
         // has to be wide enough to hold it — the last page's label is the longest.
         let between = match &spec.body {
             Body::Pages(pages) => {
-                f64::from(measure.width(&(pages.label)(pages.count.max(1) - 1)))
+                f64::from(measure.width(&(pages.label)(pages.sizes.len() - 1)))
                     + scale(modal::size::PAD, dpi)
             }
             _ => 0.0,
@@ -1394,9 +1395,9 @@ fn turn_page(popup: HWND, key: u16) -> bool {
         Body::Pages(pages) => {
             pages.page = match id {
                 ID_PREVIOUS => pages.page.saturating_sub(1),
-                ID_NEXT => (pages.page + 1).min(pages.count - 1),
+                ID_NEXT => (pages.page + 1).min(pages.sizes.len() - 1),
                 i if i == ID_PREVIOUS - 100 => 0,
-                _ => pages.count - 1,
+                _ => pages.sizes.len() - 1,
             };
             true
         }
@@ -1427,7 +1428,12 @@ fn enable_page_buttons(popup: HWND) {
                     .find(|button| button.id == id)
                     .map_or(HWND::default(), |button| button.hwnd)
             };
-            Some((pages.page, pages.count, find(ID_PREVIOUS), find(ID_NEXT)))
+            Some((
+                pages.page,
+                pages.sizes.len(),
+                find(ID_PREVIOUS),
+                find(ID_NEXT),
+            ))
         }) else {
             return;
         };
@@ -1662,7 +1668,7 @@ fn command(hwnd: HWND, id: i32, code: u32) {
             Body::Pages(pages) if id == ID_PREVIOUS || id == ID_NEXT => {
                 pages.page = match id {
                     ID_PREVIOUS => pages.page.saturating_sub(1),
-                    _ => (pages.page + 1).min(pages.count - 1),
+                    _ => (pages.page + 1).min(pages.sizes.len() - 1),
                 };
                 true
             }
@@ -1934,7 +1940,8 @@ fn paint_body(modal: &mut Modal, out: HDC, body: Rect) {
                 (body.w - inset * 2.0).max(1.0).round() as i32,
                 (body.h - inset * 2.0).max(1.0).round() as i32,
             );
-            let (fit, (x, y, pw, ph)) = crate::text::paper::fit(pages.size, area, pages.dpi);
+            let (fit, (x, y, pw, ph)) =
+                crate::text::paper::fit(pages.sizes[pages.page], area, pages.dpi);
             let key = fit.to_bits();
             let fresh =
                 !matches!(&pages.cache, Some((page, at, ..)) if *page == pages.page && *at == key);
@@ -2802,11 +2809,13 @@ pub fn chart_preview(
 /// height, so the page is as large as it can be and the window never runs off the screen.
 pub fn page_preview(
     owner: HWND,
-    count: usize,
-    size: (f32, f32),
+    mut sizes: Vec<(f32, f32)>,
     render: Box<dyn Fn(usize, f32) -> Option<Rendered>>,
     label: Box<dyn Fn(usize) -> String>,
 ) -> bool {
+    if sizes.is_empty() {
+        sizes.push((595.0, 842.0));
+    }
     // SAFETY: a live window.
     let dpi = unsafe { GetDpiForWindow(owner) }.max(96);
     run(
@@ -2814,9 +2823,8 @@ pub fn page_preview(
             owner,
             title: "Print Preview",
             body: Body::Pages(Pages {
-                count: count.max(1),
                 page: 0,
-                size,
+                sizes,
                 render,
                 label,
                 dpi,

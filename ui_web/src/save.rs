@@ -658,7 +658,7 @@ impl Shell {
         for (id, shown) in [
             ("doc.save-as", self.can_save()),
             ("doc.download", self.can_save()),
-            ("doc.export-pdf", self.mode.get() == Mode::Text),
+            ("doc.export-pdf", self.mode.get() != Mode::Welcome),
             ("server.history", history && self.remote().is_some()),
         ] {
             let row = menu.query_selector(&format!("[data-command=\"{id}\"]"))?;

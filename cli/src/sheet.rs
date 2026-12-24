@@ -1725,8 +1725,7 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
                 grind_print::fonts_for_sheets(&app)
             };
             let (bytes, report) = grind_print::export_sheets(&app, fonts, &options, only)?;
-            grind_core::atomic::write(out, &bytes)
-                .map_err(|e| format!("{}: {e}", out.display()))?;
+            crate::write::bytes(out, &bytes)?;
             Ok(Report::Pdf(report::PdfReport::new(show_path(out), &report)))
         }
 

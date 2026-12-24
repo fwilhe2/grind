@@ -98,6 +98,8 @@ pub fn action_for(chord: &Chord, editing: bool) -> Option<Action> {
             "y" | "Y" => Some(Action::Run("doc.redo")),
             "o" | "O" => Some(Action::Run("doc.open")),
             "s" | "S" => Some(Action::Run("doc.save")),
+            "p" | "P" => Some(Action::Run("doc.print-pdf")),
+            "e" | "E" if chord.shift => Some(Action::Run("doc.export-pdf")),
             "b" | "B" => Some(Action::Run("style.bold")),
             "i" | "I" => Some(Action::Run("style.italic")),
             "u" | "U" => Some(Action::Run("style.underline")),

@@ -261,7 +261,7 @@ fn main() -> ExitCode {
             settings.set_gtk_enable_animations(false);
         }
         ui.window.present();
-        let previewed = preview.then(|| print::preview(&ui));
+        let previewed = preview.then(|| print::preview(&ui)).flatten();
         if let Some(target) = render_to.clone() {
             match &previewed {
                 Some(window) => render_once(window.upcast_ref(), target, &ui.window),
@@ -1154,6 +1154,30 @@ impl Ui {
         {
             self.check_spelling();
         }
+    }
+
+    /// What the document is called, for a PDF of it: its file's name without the ending.
+    fn stem(&self) -> Option<String> {
+        let path = self.path.borrow();
+        let stem = path.as_deref()?.file_stem()?;
+        Some(stem.to_string_lossy().into_owned())
+    }
+
+    /// The document as a PDF, for `print.rs`.
+    fn pdf(
+        &self,
+        options: &grind_print::Options,
+    ) -> Result<(Vec<u8>, grind_print::Report), String> {
+        grind_print::export(&self.app, grind_print::fonts_for(&self.app), options)
+    }
+
+    /// The pages that PDF has, for `print.rs`.
+    fn pages(
+        &self,
+        options: &grind_print::Options,
+    ) -> Result<(grind_print::ops::Document, grind_print::Typesetter), String> {
+        let fonts = grind_print::fonts_for(&self.app);
+        Ok(grind_print::typeset(&self.app, fonts, options))
     }
 
     fn toast(&self, text: &str) {

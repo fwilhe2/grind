@@ -391,8 +391,6 @@ impl Delegate {
             | Command::ReplaceImage
             | Command::ImportMarkdown
             | Command::ExportMarkdown
-            | Command::ExportPdf
-            | Command::Print
             | Command::PageSetup
             | Command::MoveParagraph(_)
             | Command::DeleteParagraph
@@ -408,7 +406,9 @@ impl Delegate {
             | Command::DeleteRows
             | Command::InsertCols
             | Command::InsertColsRight
-            | Command::DeleteCols => {
+            | Command::DeleteCols
+            | Command::ExportPdf
+            | Command::Print => {
                 if let Some(page) = self.front_document().and_then(|document| document.page()) {
                     page.structure(command, self.mtm());
                 } else if let Some(pane) = self.front_pane() {

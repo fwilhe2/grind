@@ -4808,6 +4808,9 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::ImportCsv => import_csv(hwnd, false),
         Command::ImportCsvWith => import_csv(hwnd, true),
         Command::ExportCsv => export_csv(hwnd),
+        Command::ExportPdf => export_pdf(hwnd),
+        Command::PrintPreview => print_preview(hwnd),
+        Command::Print => print(hwnd),
         Command::Recalculate => recalculate(hwnd),
         Command::ToggleFilter => toggle_filter(hwnd),
         Command::CopyTotal => copy_total(hwnd),
@@ -4906,9 +4909,6 @@ fn do_command(hwnd: HWND, command: Command) {
         | Command::ParagraphDelete
         | Command::ImportMarkdown
         | Command::ExportMarkdown
-        | Command::ExportPdf
-        | Command::PrintPreview
-        | Command::Print
         | Command::PageSetup
         // Grammar is for documents, never a spreadsheet's labels.
         | Command::NextGrammarFinding
@@ -9648,8 +9648,8 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::ParagraphDelete => text_delete_paragraphs(hwnd),
         Command::ImportMarkdown => text_import_markdown(hwnd),
         Command::ExportMarkdown => text_export_markdown(hwnd),
-        Command::ExportPdf => text_export_pdf(hwnd),
-        Command::PrintPreview => text_print_preview(hwnd),
+        Command::ExportPdf => export_pdf(hwnd),
+        Command::PrintPreview => print_preview(hwnd),
         Command::PageSetup => text_page_setup(hwnd),
         Command::NextMisspelling => text_next_misspelling(hwnd),
         Command::SpellingLanguage => text_spelling_language(hwnd),
@@ -9658,7 +9658,7 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::NextGrammarFinding => text_next_grammar(hwnd),
         Command::ToggleGrammar => text_set_grammar(hwnd, |g| g.check = !g.check),
         Command::GrammarStyle => text_set_grammar(hwnd, |g| g.style = !g.style),
-        Command::Print => text_print(hwnd),
+        Command::Print => print(hwnd),
         Command::ShowSource => show_source(hwnd),
         Command::DetailsPane => toggle_details(hwnd),
         Command::CheckDocument => check_document(hwnd),
@@ -10639,7 +10639,7 @@ fn text_export_markdown(hwnd: HWND) {
 /// File ▸ Export PDF… — the document typeset and written as a PDF (`doc/pdf-export.md`); the
 /// notice bar is the export's own report, which names any family it had to substitute. First it
 /// asks how much of the document's properties go with it.
-fn text_export_pdf(hwnd: HWND) {
+fn export_pdf(hwnd: HWND) {
     let remembered = grind_print::Properties::remembered();
     let choices = grind_print::Properties::CHOICES;
     let labels: Vec<String> = choices.iter().map(|c| c.label().to_owned()).collect();
@@ -10650,26 +10650,29 @@ fn text_export_pdf(hwnd: HWND) {
     else {
         return;
     };
-    let stem = with_text(hwnd, |text| {
-        text.path
-            .as_deref()
-            .or(text.imported.as_deref())
-            .and_then(Path::file_stem)
-            .map(|stem| stem.to_string_lossy().into_owned())
-    })
-    .flatten()
-    .unwrap_or_else(|| "Untitled".to_owned());
+    let stem = document_stem(hwnd);
     let Some(path) = dialog::save_pdf_path(hwnd, &format!("{stem}.pdf")) else {
         return;
     };
-    let exported = with_text(hwnd, |text| {
-        let options = grind_print::Options {
-            paper: None,
-            title: Some(stem.clone()),
-            properties,
-        };
-        grind_print::export(&text.app, grind_print::fonts_for(&text.app), &options)
-    });
+    let options = grind_print::Options {
+        paper: None,
+        title: Some(stem),
+        properties,
+    };
+    let exported = with_pane(hwnd, |pane| match pane {
+        Pane::Text(text) => {
+            let fonts = grind_print::fonts_for(&text.app);
+            Some(grind_print::export(&text.app, fonts, &options))
+        }
+        Pane::Sheet(sheet) => {
+            let fonts = grind_print::fonts_for_sheets(&sheet.app);
+            Some(grind_print::export_sheets(
+                &sheet.app, fonts, &options, None,
+            ))
+        }
+        Pane::Welcome(_) => None,
+    })
+    .flatten();
     let (bytes, report) = match exported {
         Some(Ok(done)) => done,
         Some(Err(why)) => return dialog::error(hwnd, &why),
@@ -10681,75 +10684,89 @@ fn text_export_pdf(hwnd: HWND) {
             &format!("Could not write {}:\n\n{error}", path.display()),
         );
     }
-    with_text(hwnd, |text| {
-        text.say(Some(format!(
-            "Wrote {} — {}",
-            path.display(),
-            report.summary()
-        )));
+    say(
+        hwnd,
+        format!("Wrote {} — {}", path.display(), report.summary()),
+    );
+}
+
+/// The document's name without its ending, or *Untitled*.
+fn document_stem(hwnd: HWND) -> String {
+    with_pane(hwnd, |pane| pane.suggested())
+        .flatten()
+        .as_deref()
+        .and_then(Path::file_stem)
+        .map_or_else(
+            || "Untitled".to_owned(),
+            |stem| stem.to_string_lossy().into_owned(),
+        )
+}
+
+/// Say `said` on the notice bar of whichever document is open.
+fn say(hwnd: HWND, said: String) {
+    with_pane(hwnd, |pane| match pane {
+        Pane::Text(text) => text.say(Some(said)),
+        Pane::Sheet(sheet) => sheet.say(Some(said)),
+        Pane::Welcome(_) => {}
     });
     refresh(hwnd);
 }
 
-/// The document typeset once, for the preview and the printer: the pages as display lists, the
-/// typesetter whose faces they name, the paper, and the document's name.
-fn text_typeset(
-    hwnd: HWND,
-) -> Option<(
-    grind_print::ops::Document,
-    grind_print::Typesetter,
-    grind_core::page::PageGeometry,
-    String,
-)> {
-    with_text(hwnd, |text| {
-        let name = text
-            .path
-            .as_deref()
-            .or(text.imported.as_deref())
-            .and_then(Path::file_stem)
-            .map_or_else(
-                || "Untitled".to_owned(),
-                |s| s.to_string_lossy().into_owned(),
-            );
-        let options = grind_print::Options::default();
-        let (doc, setter) =
-            grind_print::typeset(&text.app, grind_print::fonts_for(&text.app), &options);
-        (doc, setter, text.app.page().unwrap_or_default(), name)
+/// The document typeset once, for the preview and the printer: the pages as display lists, and
+/// the typesetter whose faces they name.
+fn typeset(hwnd: HWND) -> Option<(grind_print::ops::Document, grind_print::Typesetter)> {
+    let options = grind_print::Options::default();
+    with_pane(hwnd, |pane| match pane {
+        Pane::Text(text) => {
+            let fonts = grind_print::fonts_for(&text.app);
+            Some(grind_print::typeset(&text.app, fonts, &options))
+        }
+        Pane::Sheet(sheet) => {
+            let fonts = grind_print::fonts_for_sheets(&sheet.app);
+            let setter = grind_print::Typesetter::new(fonts);
+            let doc = grind_print::typeset_sheets(&sheet.app, &setter, &options, None).ok()?;
+            Some((doc, setter))
+        }
+        Pane::Welcome(_) => None,
     })
+    .flatten()
 }
 
 /// File ▸ Print Preview — every page as it prints (`doc/pdf-export.md` §4); Print… in it prints.
-fn text_print_preview(hwnd: HWND) {
-    let Some((doc, setter, paper, _)) = text_typeset(hwnd) else {
+fn print_preview(hwnd: HWND) {
+    let Some((doc, setter)) = typeset(hwnd) else {
         return;
     };
-    let count = doc.pages.len();
-    let size = doc
-        .pages
-        .first()
-        .map_or((595.0, 842.0), |page| (page.width, page.height));
+    let doc = Rc::new(doc);
+    let sizes = doc.pages.iter().map(|page| (page.width, page.height));
+    let sizes = sizes.collect();
+    let titled = Rc::clone(&doc);
     let render = Box::new(move |page: usize, scale: f32| {
         let page = doc.pages.get(page)?;
         let raster = grind_print::raster::render(page, setter.fonts(), scale);
         Some((raster.width, raster.height, raster.rgba))
     });
-    let title = Box::new(move |page: usize| text::paper::title(page, count, &paper));
-    if dialog::page_preview(hwnd, count, size, render, title) {
-        text_print(hwnd);
+    let title = Box::new(move |page: usize| {
+        let paper = titled.pages.get(page).map(|page| page.paper());
+        text::paper::title(page, titled.pages.len(), &paper.unwrap_or_default())
+    });
+    if dialog::page_preview(hwnd, sizes, render, title) {
+        print(hwnd);
     }
 }
 
 /// File ▸ Print… — the system's print dialog, then every page as a raster at the printer's
 /// resolution (at most [`text::paper::PRINT_DPI`]), scaled onto the printable area.
-fn text_print(hwnd: HWND) {
+fn print(hwnd: HWND) {
     use windows::Win32::Graphics::Gdi::{DeleteDC, GetDeviceCaps, HORZRES, LOGPIXELSX, VERTRES};
     use windows::Win32::Storage::Xps::{DOCINFOW, EndDoc, EndPage, StartDocW, StartPage};
     use windows::Win32::UI::Controls::Dialogs::{
         PD_RETURNDC, PD_USEDEVMODECOPIESANDCOLLATE, PRINTDLGW, PrintDlgW,
     };
-    let Some((doc, setter, _, name)) = text_typeset(hwnd) else {
+    let Some((doc, setter)) = typeset(hwnd) else {
         return;
     };
+    let name = document_stem(hwnd);
     let mut request = PRINTDLGW {
         lStructSize: u32::try_from(std::mem::size_of::<PRINTDLGW>()).expect("small"),
         hwndOwner: hwnd,
@@ -10802,14 +10819,14 @@ fn text_print(hwnd: HWND) {
         let _ = DeleteDC(dc);
         ok
     };
-    with_text(hwnd, |text| {
-        text.say(Some(if printed {
+    say(
+        hwnd,
+        if printed {
             format!("Sent {} page(s) to the printer.", doc.pages.len())
         } else {
             "The printer did not take the document.".to_owned()
-        }));
-    });
-    refresh(hwnd);
+        },
+    );
 }
 
 fn text_history(hwnd: HWND, undo: bool) {

@@ -72,6 +72,8 @@ mod notice;
 mod ops;
 #[cfg(target_os = "macos")]
 mod page_view;
+#[cfg(target_os = "macos")]
+mod paper;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod places;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
