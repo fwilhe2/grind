@@ -326,6 +326,7 @@ impl Shell {
     /// wrong.
     pub(crate) async fn apply_spelling(self: Rc<Self>, kind: DocumentKind, announce: bool) {
         let setting = load(kind);
+        let mut fetching = false;
         for _ in 0..2 {
             let outcome = match kind {
                 DocumentKind::Spreadsheet => setting.apply(&*self.sheet.app),
@@ -333,6 +334,7 @@ impl Shell {
             };
             match outcome {
                 Err(Unchecked::NotLoaded(language)) => {
+                    fetching = true;
                     self.set_message(format!("Fetching the {} dictionary…", language.name()));
                     if let Err(why) = fetch(language).await {
                         return self.set_message(format!("Spelling is not checked: {why}"));
@@ -351,7 +353,7 @@ impl Shell {
                     }
                     if announce {
                         self.set_message(format!("Checking spelling in {}", choice.describe()));
-                    } else {
+                    } else if fetching {
                         self.set_message(String::new());
                     }
                 }

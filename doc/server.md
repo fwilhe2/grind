@@ -6,8 +6,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # A server behind the browser shell
 
-**Status: the store, its history and the deployment are built (§11); live editing and the rest
-are a plan (§7).** §10's questions are answered there.
+**Status: the store, its history, merging what two people saved, and the deployment are built
+(§11); live editing and the rest are a plan (§7).** §10's questions are answered there.
 `doc/web-shell.md` stays normative for `ui_web/`. `doc/plan.md`'s R1–R7 and the architecture
 rules in `CLAUDE.md` outrank every word here.
 
@@ -48,7 +48,7 @@ second thing to package.
   (`CLAUDE.md`). Chosen over the `axum`/`tokio` this section first named once the server became
   loopback-only (§5): a person's own documents need no async runtime, and `hyper` and `h2` are
   on R12's list of client crates. Measured, stripped release `grind`: 41,185,880 bytes with the
-  feature, 40,680,264 without — 1.2 %, so it is on by default. SV5's WebSocket is a decision
+  feature, 40,680,264 without — 1.2 %, so it is on by default. SV7's WebSocket is a decision
   of its own: `tungstenite` is on the same list.
 - **It serves the page.** `grind serve` serves a `dist/` (`--dist`, defaulting to one embedded in
   or installed beside the binary) as well as `/api/v1/`. That is what makes same-origin free, and
@@ -75,15 +75,14 @@ In the order it should be built, each tier useful without the next.
 - Stable ids in a sidecar (`DIR/.grind/index.json`: id → path), because a name is not a key.
 - **List, open, save, create, rename, delete** over plain HTTP: `GET /api/v1/docs`,
   `GET /api/v1/docs/{id}` (bytes + `ETag`), `PUT` with `If-Match` (412 when somebody else saved
-  first — whole-document conflict detection, never a merge, at this tier), `POST`, `DELETE`.
+  first — whole-document conflict detection; the merge is the page's, tier 3), `POST`, `DELETE`.
 - **Save is the core's save.** The server never writes bytes the page computed blindly: a `PUT`
   is read with `App::open_bytes` and written by the server's own `save_bytes` into the file it
   came from, so R6 splicing and rule 7 (*never worse*, `Error::WouldLose`) hold on the server
   exactly as on a desktop. (The page sends bytes it saved itself; the server checks them by
   reading them, and refuses what does not read.)
-- **Other writers.** A file changed on disk while nobody has it open is simply the new document. A
-  file changed on disk while a session has it open is a conflict notice (`notify` crate for
-  inotify/FSEvents, or a cheap mtime check on every request at first).
+- **Other writers.** A file changed on disk is simply the new document. A page that has it open
+  finds out at its next save, or when it next listens (tier 3); there is no watcher.
 - In the page: a **library** pane on the welcome screen (Open from server / New on server), Save
   writing back instead of downloading, Download still there. A second device sees the
   documents.
@@ -100,7 +99,22 @@ In the order it should be built, each tier useful without the next.
 - Optionally the projection beside it (`grind project` is already git's `textconv`), so a diff in
   the history pane reads as cells and blocks rather than XML.
 
-### Tier 3 — things a static page cannot do
+### Tier 3 — two people, minutes apart
+
+Built. Edits meet at the save, not as they are typed, and the server does no more than say what
+happened.
+
+- **A refused save is merged**, three ways, by the core in the page (`doc/merge.md`): the page has
+  the version it opened, its own, and fetches the one that won. What only one side changed goes
+  together; what both changed is asked about, and nobody's edit goes without that answer. The result
+  is saved over the other's version like any save.
+- **The server tells the pages** when a document is saved, renamed, moved or deleted: `GET
+  api/v1/events`, server-sent events over plain HTTP. A page with nothing unsaved shows the new
+  version in place; one with unsaved edits offers the merge before the save is refused.
+- Decided against: merging on the server (the page has all three versions, and this works without
+  `--history`), and a file watcher: the events are the server's own writes.
+
+### Tier 4 — things a static page cannot do
 
 Most of what a server usually adds the page already does itself — `.xlsx`/`.docx` import,
 spelling, PDF export and preview all run in wasm. What is genuinely new:
@@ -112,7 +126,7 @@ spelling, PDF export and preview all run in wasm. What is genuinely new:
 - **Sharing a link**: `…/d/{id}` opens that document from the server — read-only or editable, per
   §5.
 
-### Tier 4 — live editing
+### Tier 5 — live editing
 
 Several browsers on one document, each seeing the others' edits and carets as they happen. §4 is
 how, and it is most of the work.
@@ -123,15 +137,18 @@ how, and it is most of the work.
 
 Measured in the code, not assumed:
 
-- **The sheet** (`sheet/src/action.rs`): every cell edit is addressed by `(sheet index, Pos)`, and
-  **there is no row or column insert or delete at all**. Two people editing different cells
-  commute already; the same cell is a last-writer-wins register; the only *structural* actions
-  are `InsertSheet`/`RemoveSheet`/`RenameSheet` and charts — and a sheet *index* is unstable
-  under insert and remove.
-- **The text** (`text/src/action.rs`): three actions, `SetBlock`/`InsertBlock`/`RemoveBlock`,
-  addressed by block **index**, and `SetBlock` **replaces the whole block**. Two people typing in
-  one paragraph would each overwrite the other's keystrokes. `BlockId`s are stable within an
-  `App` but reassigned by a fresh read (`doc/not-doing.md`, *Undo across invocations*).
+- **The sheet** (`sheet/src/action.rs`): every cell edit is addressed by `(sheet index, Pos)`.
+  Two people editing different cells commute, and the same cell is a last-writer-wins register,
+  **as long as nobody moves the cells**: `InsertRows`, `RemoveRows`, `InsertCols` and `RemoveCols`
+  shift every address behind them and rewrite the formulas that read there, so a cell address does
+  not survive one made at the same time. A sheet *index* does not survive `InsertSheet`,
+  `RemoveSheet` or `MoveSheet` either. That is why the merge of tier 3 takes such a change as one
+  clash about the whole document.
+- **The text** (`text/src/action.rs`): `SetBlock`, `InsertBlock` and `RemoveBlock`, beside a few for
+  tables and the page, addressed by block **index**, and `SetBlock` **replaces the whole block**.
+  Two people typing in one paragraph would each overwrite the other's keystrokes. `BlockId`s are
+  stable within an `App` but reassigned by a fresh read (`doc/not-doing.md`, *Undo across
+  invocations*).
 - **Undo is the inverse of an `Action`** — so rolling local edits back and forth is already a
   core mechanism, not something a collaboration layer has to build.
 - **The core is deterministic and the same code runs in wasm and natively.** That is the property
@@ -185,8 +202,9 @@ rebase loop — is generic and lives in `grind_core::collab`; the operations are
 
 | Operation | Addressed by | Mapped through a concurrent… |
 |---|---|---|
-| sheet: enter / clear / format / style a cell or range | `SheetId` + `Pos` | nothing (cells commute; same cell = order wins) |
-| sheet: insert / remove / rename sheet | `SheetId` | a rename re-runs `formula::rename` over the other side's formulas — **intent, not text** |
+| sheet: enter / clear / format / style a cell or range | `SheetId` + `Pos` | a row or column insert or remove shifts the position, and an edit of a removed cell is a no-op, reported; otherwise nothing (cells commute; same cell = order wins) |
+| sheet: insert / remove rows or columns | `SheetId` + line + count | another insert or remove shifts the line; what two removes share is removed once; the formulas are rewritten again on each side, as `doc/insert-rows.md` says |
+| sheet: insert / remove / move / rename sheet | `SheetId` | a move is to a place among the sheets there then; a rename re-runs `formula::rename` over the other side's formulas — **intent, not text** |
 | sheet: tracks, merges, filters, rules, names, charts | `SheetId` + their own key | mostly nothing; merge-over-merge is refused like it is today |
 | text: insert text, erase | `BlockId` + offset | an insert or erase earlier in the same block shifts the offset |
 | text: split, join | `BlockId` + offset | the offset moves to the block it now lives in |
@@ -203,9 +221,11 @@ Three changes follow, each worth having anyway:
    client receives them with the snapshot (§4.4) instead of re-reading the bytes and inventing its
    own.
 
-The position mapping is the one genuinely subtle piece, and it is small: an offset in one block
-through an insert or erase in the same block. That is the case a sequence CRDT exists for, and
-with a sequencer it is a dozen lines and a property test.
+The position mapping is the one genuinely subtle piece, and it is one idea twice: an offset in a
+block through an insert or erase in the same block, and a row or column through an insert or remove
+in the same sheet. That is the case a sequence CRDT exists for, and with a sequencer it is a dozen
+lines each and a property test. What is more than that is a formula entered while the rows it reads
+move: it has to be rewritten like the ones that were there.
 
 ### 4.4 State on the server
 
@@ -270,18 +290,23 @@ verb is plain HTTP that `curl` reaches. Two more are cheap and worth it:
 `doc/feature-matrix.md` gains a *server* column; the desktop shells could join a live session later
 (they are Rust and link the same core), but nothing here promises it.
 
-## 7. Not built: the plan
+## 7. The plan
+
+SV1–SV3 were the store, its history and the deployment. SV4 and SV5 came of asking what helps before
+any of the live editing does, and may show how much of it is needed.
 
 | | What | Exit criterion |
 |---|---|---|
-| **SV4** | Core prep: `SheetId`; text operations finer than `SetBlock`; `grind_core::collab` (versions, pending, rebase); position mapping | **Convergence test**: N simulated clients, random operations, random delivery delays, all end with byte-identical `save_bytes` — a loop-F-shaped property over the vendored documents |
-| **SV5** | Live sessions over WebSocket: the actor, broadcast, rebase in the page, op log, flush | Two pages typing in one paragraph lose no keystroke; killing the server mid-session loses nothing after restart |
-| **SV6** | Presence and per-user undo | Carets of others drawn in both panes; Ctrl+Z never undoes someone else's edit |
-| **SV7** | Tier 3: `?doc=` proxy | — |
-| **SV8** | Read-only links | — |
+| **SV4**, built | Merge on conflict: a refused save is merged in the page, clashes are asked about | Two pages edit different cells and paragraphs, both save, nothing is lost (`ui_web/smoke-merge.js`) |
+| **SV5**, built | The event stream: a page hears of another's save | The same, before the save is refused |
+| **SV6** | Core prep: `SheetId`; text operations finer than `SetBlock`; `grind_core::collab` (versions, pending, rebase); position mapping | **Convergence test**: N simulated clients, random operations, random delivery delays, all end with byte-identical `save_bytes` — a loop-F-shaped property over the vendored documents |
+| **SV7** | Live sessions over WebSocket: the actor, broadcast, rebase in the page, op log, flush | Two pages typing in one paragraph lose no keystroke; killing the server mid-session loses nothing after restart |
+| **SV8** | Presence and per-user undo | Carets of others drawn in both panes; Ctrl+Z never undoes someone else's edit |
+| **SV9** | Tier 4: `?doc=` proxy | — |
+| **SV10** | Read-only links | — |
 
-SV4 is the real decision: it is where the core gains a layer, and it should not start until the
-store has been lived with.
+SV6 on is not built. SV6 is the real decision: it is where the core gains a layer, and it should not
+start until the store has been lived with.
 
 ## 8. Testing
 
@@ -290,7 +315,7 @@ store has been lived with.
 - The page against a real `grind serve` in `ui_web/smoke.sh` (jsdom has `fetch` and a WebSocket
   polyfill); the no-server half of the smoke test stays exactly as it is, and is the check §1's
   rule is kept.
-- SV4's convergence property is the important one and is pure Rust: no network, operations
+- SV6's convergence property is the important one and is pure Rust: no network, operations
   delivered by a seeded scheduler, the same seed reproducing the same interleaving.
 - Recalculation parity wasm/native (§4.5) over the function samples, in CI's wasm job.
 
@@ -314,7 +339,7 @@ store has been lived with.
 2. **Same origin only.** A page hosted elsewhere talking to a home server is not planned.
 3. **`server` is on by default** in `grind` — §2's measurement.
 4. **Git as the history**, run as the `git` executable; without a work tree there is none.
-5. **Still open**, and only a question once a document can be live (SV5).
+5. **Still open**, and only a question once a document can be live (SV7).
 6. **The person's own computer.** The server is loopback-only by R12; anything wider is their
    reverse proxy.
 
@@ -337,6 +362,7 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
 | `GET api/v1/lint` | `grind lint` over every document: `{"checked": N, "docs": [{id, name, diagnostics, truncated, error?}]}`, with only the documents something was found in and those that do not read |
 | `GET api/v1/search?q=TEXT` | `{"hits": [{id, name, at, text}], "truncated", "unread": [{name, error}]}`, at most 500 hits, `at` an address as `sheet find` and `text find` print it; 400 without a text |
 | `PUT`, `DELETE api/v1/docs/{id}/open?page=NAME` | the page `NAME`, letters and digits it chose, has the document open, or closed it; 204 |
+| `GET api/v1/events` | `text/event-stream`, an event a write: `{"what", "id", "name", "etag", "by"?}`, `what` one of `created`, `saved`, `renamed`, `restored`, `deleted` (which has no `name` and `etag`), `by` the user of `--user-header`. `?doc=ID`: that document alone, and first how it is, as `now` or `deleted` |
 | `GET /d/{id}` | 302 to the page with that document open |
 | `GET …/{id}/history`, `GET …/{id}/at/{rev}`, `POST …/{id}/restore` `{"rev"}` | `git log --follow`, `git show`, and a save of the old bytes; 404 without a work tree |
 
@@ -418,3 +444,25 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
   a save is what it was: refused with a 412 when the file changed.
 - **The notes cover the `grind` command.** The windows and the terminal do not look for them, nor does any
   other program.
+
+- **A save that comes second is merged in the page** (`ui_web/src/merge.rs`; what it asks and says
+  is in `doc/web-shell.md`). The server's part is the 412 it always was. The page keeps the bytes of
+  the version it opened or last saved, which is the merge's base.
+- **An event stream misses nothing.** `?doc=` starts with the document as it is, taken while no
+  write can happen, so a page that was away, or whose connection broke, compares one `ETag` and
+  needs no list of what it missed. The page's own save comes back as an event with the `ETag` it
+  already has.
+- **It costs a thread and a connection a page**, for as long as the page listens. Every 15 seconds
+  without an event a comment is written, which keeps a proxy from giving up and finds a page that
+  went away: its thread then ends. A page that takes nothing for 32 events is let go, and asks
+  again. The stream holds neither the store nor the server: other requests are answered beside it,
+  and it ends when the server does.
+- **A page listens only while it is in view.** A browser gives one site six connections over
+  HTTP/1.1 for all its tabs together, so six tabs that listened would leave none for a save.
+- **The stream and the "open" note are two things.** The note says that a page has the document, for
+  commands on this computer, and is renewed by the page's own request whether or not it is in view;
+  the stream says nothing about who has what open. A document deleted under a page loses its note at
+  once, and the page, told so, stops renewing it and holds what it has as a document not saved yet.
+  One that was renamed keeps its id, its note and its listeners.
+- **What another program writes is no event.** The page finds out at its next save, which is merged
+  the same way, or when it comes back into view.

@@ -29,6 +29,7 @@ pub mod grammar;
 pub mod ink;
 mod keys;
 mod menu;
+mod merge;
 pub mod palette;
 pub mod problems;
 mod recent;
@@ -150,6 +151,7 @@ pub fn start() -> Result<(), JsValue> {
         text: text::Ui::new(&document, text_app, pending.clone(), changes)?,
         dom: Chrome::find(&document)?,
         saving: save::Saving::find(&document)?,
+        meeting: merge::Meeting::find(&document)?,
         drafts: draft::Drafts::new(),
         palette: palette::Palette::find(&document)?,
         menu: menu::ContextMenu::find(&document)?,
@@ -185,6 +187,7 @@ pub fn start() -> Result<(), JsValue> {
 
     wire_toolbar(&shell)?;
     save::wire(&shell)?;
+    merge::wire(&shell)?;
     menu::wire(&shell)?;
     draft::wire(&shell)?;
     wire_file_input(&shell)?;
@@ -428,6 +431,7 @@ struct Shell {
     text: Rc<text::Ui>,
     dom: Chrome,
     saving: save::Saving,
+    meeting: merge::Meeting,
     drafts: draft::Drafts,
     palette: palette::Palette,
     menu: menu::ContextMenu,
@@ -2597,7 +2601,7 @@ impl Shell {
     /// The open document's place on the server, if it has one.
     fn remote(&self) -> Option<(String, String)> {
         match &*self.backend.borrow() {
-            save::Backend::Remote { id, etag } => Some((id.clone(), etag.clone())),
+            save::Backend::Remote { id, etag, .. } => Some((id.clone(), etag.clone())),
             save::Backend::Local | save::Backend::Disk(_) => None,
         }
     }
@@ -2641,11 +2645,13 @@ impl Shell {
     /// Whether the document is open now.
     async fn open_by_id(&self, id: String, name: String) -> bool {
         match server::get(&id).await {
-            Ok((bytes, etag)) => self
-                .open_from(name, &bytes, save::Backend::Remote { id, etag })
-                .is_ok(),
-            Err(error) => {
-                self.set_message(format!("{name}: {error}"));
+            Ok((bytes, etag)) => {
+                let base = Some(bytes.as_slice().into());
+                self.open_from(name, &bytes, save::Backend::Remote { id, etag, base })
+                    .is_ok()
+            }
+            Err(refused) => {
+                self.set_message(format!("{name}: {}", refused.why()));
                 false
             }
         }
@@ -2669,18 +2675,27 @@ impl Shell {
         )) {
             return;
         }
-        match server::delete(&id, &etag).await {
-            Ok(()) => {
+        let deleted = self.undisturbed(async {
+            let deleted = server::delete(&id, &etag).await;
+            if deleted.is_ok() {
                 self.lives_in(save::Backend::Local);
                 self.nowhere_saved();
                 self.versions.borrow_mut().clear();
                 self.set_message(format!("Deleted {name} from the server"));
                 self.refresh_library().await;
             }
-            Err(server::Refused::Stale) => self.set_message(format!(
+            deleted
+        });
+        match deleted.await {
+            Some(Ok(())) => {}
+            Some(Err(server::Refused::Stale)) => self.set_message(format!(
                 "Somebody saved {name} since you opened it, so it was not deleted"
             )),
-            Err(server::Refused::Said(why)) => self.set_message(format!("Not deleted: {why}")),
+            Some(Err(server::Refused::Gone)) => self.gone("somebody"),
+            Some(Err(server::Refused::Said(why))) => {
+                self.set_message(format!("Not deleted: {why}"));
+            }
+            None => self.set_message("Still busy with the server; try again".to_owned()),
         }
     }
 
@@ -2727,33 +2742,43 @@ impl Shell {
         )) {
             return;
         }
-        let restored = match server::restore(&id, &etag, &version.rev).await {
+        let work = self.undisturbed(self.restore_and_show(&id, &etag, &version.rev, &name));
+        if work.await.is_none() {
+            self.set_message("Still busy with the server; try again".to_owned());
+        }
+    }
+
+    async fn restore_and_show(&self, id: &str, etag: &str, rev: &str, name: &str) {
+        let document = self.drafts.document();
+        let edits = self.edits(self.mode.get());
+        let restored = match server::restore(id, etag, rev).await {
             Ok(doc) => doc,
             Err(server::Refused::Stale) => {
                 return self.set_message(format!(
                     "Somebody saved {name} since you opened it; open it again to restore a version"
                 ));
             }
-            Err(server::Refused::Said(why)) => {
-                return self.set_message(format!("Not restored: {why}"));
+            Err(refused) => {
+                return self.set_message(format!("Not restored: {}", refused.why()));
             }
         };
         self.refresh_library().await;
-        // Agreed to above.
-        self.saved.set(self.edits(self.mode.get()));
+        if self.drafts.document() != document {
+            return;
+        }
+        // Agreed to before; what was typed since was not.
+        self.saved.set(edits);
         match server::get(&restored.id).await {
             Ok((bytes, etag)) => {
-                let _ = self.open_from(
-                    restored.name.clone(),
-                    &bytes,
-                    save::Backend::Remote {
-                        id: restored.id,
-                        etag,
-                    },
-                );
+                let backend = save::Backend::Remote {
+                    id: restored.id,
+                    etag,
+                    base: Some(bytes.as_slice().into()),
+                };
+                let _ = self.open_from(restored.name.clone(), &bytes, backend);
                 self.set_message(format!("Restored {}", restored.name));
             }
-            Err(why) => self.set_message(format!("{}: {why}", restored.name)),
+            Err(refused) => self.set_message(format!("{}: {}", restored.name, refused.why())),
         }
     }
 }
@@ -3595,6 +3620,8 @@ fn keep_saying_it_is_open(shell: &Rc<Shell>) -> Result<(), JsValue> {
     tick.forget();
     let leaving = shell.clone();
     listen(&window, "pagehide", move |_: Event| {
+        // The browser keeps no page it can come back to with a stream open.
+        leaving.stop_listening();
         if let Some((id, _)) = leaving.remote() {
             spawn_local(server::closed(id));
         }

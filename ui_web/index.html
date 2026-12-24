@@ -102,6 +102,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       </button>
     </div>
 
+    <!-- Somebody else saved the open document (src/merge.rs). -->
+    <div id="server-notice" class="import-notice" role="status" hidden>
+      <span id="server-notice-text"></span>
+      <button id="server-notice-go" type="button" class="text">Merge now</button>
+      <button id="server-notice-close" type="button" class="icon" title="Close">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        <span class="sr">Close</span>
+      </button>
+    </div>
+
     <!-- One tool row, two contents: whichever document is open shows its own. -->
     <div id="tools" class="bar tools" hidden>
       <div id="sheet-tools" class="tool-group" hidden>
@@ -367,6 +377,24 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         <div class="alt-actions">
           <button id="name-as-cancel" type="button">Cancel</button>
           <button id="name-as-agree" class="alt-save" type="submit">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <!-- What two people both changed, each question with both answers (src/merge.rs). -->
+    <dialog id="merge" class="alt merge" aria-labelledby="merge-heading">
+      <form id="merge-form" method="dialog">
+        <h2 id="merge-heading">You both changed the same thing</h2>
+        <p id="merge-intro" class="merge-intro"></p>
+        <div id="merge-all" class="merge-all">
+          <button id="merge-all-mine" type="button">All of mine</button>
+          <button id="merge-all-theirs" type="button">All of theirs</button>
+        </div>
+        <div id="merge-clashes" class="merge-clashes"></div>
+        <p id="merge-problem" class="alt-problem" role="alert"></p>
+        <div class="alt-actions">
+          <button id="merge-cancel" type="button">Not now</button>
+          <button id="merge-copy" type="button">Save mine as a copy…</button>
+          <button id="merge-agree" class="alt-save" type="submit">Merge</button>
         </div>
       </form>
     </dialog>

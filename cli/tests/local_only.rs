@@ -83,6 +83,7 @@ fn no_manifest_turns_on_a_network_api_and_no_code_opens_a_socket() {
         "Command::new(\"wget\")",
         "fetch_with_request",
         "fetch_with_str_and_init",
+        "EventSource::new",
     ];
     let mut offences = Vec::new();
     for path in &all {
@@ -95,10 +96,12 @@ fn no_manifest_turns_on_a_network_api_and_no_code_opens_a_socket() {
             false => &code_words,
         };
         for word in words {
-            // The page's writes to the server that served it: one module, relative paths only.
+            // The page's writes to the server that served it, and what it hears from it: one module, relative paths only.
             let page_writes = match *word {
-                "\"RequestInit\"" => relative.ends_with("ui_web/Cargo.toml"),
-                "fetch_with_str_and_init" => relative.ends_with("ui_web/src/server.rs"),
+                "\"RequestInit\"" | "\"EventSource\"" => relative.ends_with("ui_web/Cargo.toml"),
+                "fetch_with_str_and_init" | "EventSource::new" => {
+                    relative.ends_with("ui_web/src/server.rs")
+                }
                 _ => false,
             };
             if text.contains(word) && !page_writes {
@@ -170,5 +173,15 @@ fn the_page_writes_only_beside_itself() {
         calls[0].contains("format!(\"{API}{path}\")"),
         "{}",
         calls[0]
+    );
+    let streams: Vec<&str> = server
+        .lines()
+        .filter(|line| line.contains("EventSource::new("))
+        .collect();
+    assert_eq!(streams.len(), 1, "{streams:#?}");
+    assert!(
+        streams[0].contains("format!(\"{API}{path}\")"),
+        "{}",
+        streams[0]
     );
 }

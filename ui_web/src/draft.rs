@@ -55,6 +55,11 @@ impl Drafts {
         }
     }
 
+    /// Which of the documents this tab has had is open: a number that changes with each one.
+    pub(crate) fn document(&self) -> u32 {
+        self.document.get()
+    }
+
     fn key(&self) -> String {
         format!("{DRAFT}{}.{}", self.tab, self.document.get())
     }
@@ -219,6 +224,12 @@ impl Shell {
         drafts.pause.set((took * SHARE).clamp(PAUSE, LONGEST));
     }
 
+    /// Write the draft again although nothing was edited: where it belongs has changed.
+    pub(crate) fn keep_draft_anew(&self) {
+        self.drafts.kept.set(None);
+        self.keep_draft();
+    }
+
     /// Another document is on screen, and the last one was saved or let go of.
     pub(crate) fn drop_draft(&self) {
         if self.drafts.kept.take().is_some()
@@ -279,7 +290,11 @@ impl Shell {
             return self.set_message("That draft is no longer kept".to_owned());
         };
         let backend = match draft.remote {
-            Some((id, etag)) if self.offers.borrow().is_some() => Backend::Remote { id, etag },
+            Some((id, etag)) if self.offers.borrow().is_some() => Backend::Remote {
+                id,
+                etag,
+                base: None,
+            },
             _ => Backend::Local,
         };
         if self.open_from(draft.name, &bytes, backend).is_err() {

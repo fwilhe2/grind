@@ -4,7 +4,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Run the browser-boundary smoke test (ui_web/smoke.js), then the built page with nothing but its
-# files behind it (ui_web/smoke-static.js) and with a real `grind serve` (ui_web/smoke-server.js).
+# files behind it (ui_web/smoke-static.js) and with a real `grind serve` (ui_web/smoke-server.js),
+# and two pages in one document of it (ui_web/smoke-merge.js).
 #
 # Builds the module for node rather than the web — the same `.wasm`, different glue
 # — and drives it against index.html in jsdom. No browser involved, so this runs
@@ -87,3 +88,4 @@ export GRIND_SMOKE_PORT="$port" GRIND_SMOKE_DIR="$store"
 node "$root/ui_web/smoke-link.js" opens
 node "$root/ui_web/smoke-link.js" gone
 node "$root/ui_web/smoke-server.js"
+node "$root/ui_web/smoke-merge.js"

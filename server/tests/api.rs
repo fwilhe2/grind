@@ -1190,3 +1190,99 @@ fn a_document_a_page_has_open_is_noted_until_the_page_closes_it() {
         .with_header("Host", "127.0.0.1:8080");
     assert_eq!(server.handle(&forged).status, 403);
 }
+
+/// What is waiting in a stream, each event with the fields it says, and nothing else.
+fn heard(listening: &grind_server::Listening) -> Vec<Value> {
+    let mut events = Vec::new();
+    loop {
+        let text = listening
+            .next(std::time::Duration::ZERO)
+            .expect("it goes on");
+        if text.starts_with(':') {
+            return events;
+        }
+        let data = text.strip_prefix("data: ").unwrap().trim_end();
+        events.push(serde_json::from_str(data).unwrap());
+    }
+}
+
+#[test]
+fn a_page_that_listens_hears_every_write() {
+    let Some((_dir, server)) = behind_a_login("events") else {
+        return;
+    };
+    let bytes = data("sheet/tests/data/kb/minimal-with-styles.fods");
+    let (head, all) = server.listen(&get("/api/v1/events")).ok().unwrap();
+    assert_eq!(head.header("Content-Type"), Some("text/event-stream"));
+    assert_eq!(head.header("Cache-Control"), Some("no-store"));
+    let anna = |method: &str, path: &str| send(method, path).with_header("Remote-User", "anna");
+
+    let made = json(&server.handle(&anna("POST", "/api/v1/docs?name=a.fods").with_body(&*bytes)));
+    let (id, first) = (made["id"].as_str().unwrap(), made["etag"].as_str().unwrap());
+    let doc = format!("/api/v1/docs/{id}");
+    let (_, one) = (server.listen(&get(&format!("/api/v1/events?doc={id}"))))
+        .ok()
+        .unwrap();
+    assert_eq!(
+        heard(&one),
+        [serde_json::json!({ "what": "now", "id": id, "name": "a.fods", "etag": first })]
+    );
+
+    let put = anna("PUT", &doc).with_header("If-Match", first);
+    let saved = json(&server.handle(&put.clone().with_body(edit_a1(&bytes, "7"))));
+    // Refused, so nothing happened.
+    assert_eq!(
+        server.handle(&put.with_body(edit_a1(&bytes, "8"))).status,
+        412
+    );
+    let rename = anna("PATCH", &doc).with_body(r#"{"name": "b.fods"}"#);
+    assert_eq!(server.handle(&rename).status, 200);
+    let versions = json(&server.handle(&get(&format!("{doc}/history"))));
+    let oldest = versions["versions"].as_array().unwrap().last().unwrap()["rev"].clone();
+    let restore = anna("POST", &format!("{doc}/restore")).with_header("If-Match", "*");
+    let restore = restore.with_body(serde_json::json!({ "rev": oldest }).to_string());
+    assert_eq!(server.handle(&restore).status, 200);
+    let other = server.handle(&anna("POST", "/api/v1/docs?name=c.fods").with_body(&*bytes));
+    assert_eq!(other.status, 201);
+    assert_eq!(server.handle(&anna("DELETE", &doc)).status, 204);
+
+    let event = |what: &str, name: &str, etag: &Value| serde_json::json!({ "what": what, "id": id, "name": name, "etag": etag, "by": "anna" });
+    let mine = [
+        event("saved", "a.fods", &saved["etag"]),
+        event("renamed", "b.fods", &saved["etag"]),
+        event("restored", "b.fods", &made["etag"]),
+        serde_json::json!({ "what": "deleted", "id": id, "by": "anna" }),
+    ];
+    assert_eq!(heard(&one), mine, "one document's, and not the other's");
+    let whats: Vec<Value> = heard(&all).iter().map(|e| e["what"].clone()).collect();
+    assert_eq!(
+        whats,
+        [
+            "created", "saved", "renamed", "restored", "created", "deleted"
+        ]
+    );
+
+    // The page that asks about one that is gone is told so.
+    let (_, late) = (server.listen(&get(&format!("/api/v1/events?doc={id}"))))
+        .ok()
+        .unwrap();
+    assert_eq!(
+        heard(&late),
+        [serde_json::json!({ "what": "deleted", "id": id })]
+    );
+    drop(server);
+    assert_eq!(late.next(std::time::Duration::from_secs(60)), None);
+}
+
+#[test]
+fn only_a_get_of_this_servers_listens() {
+    let dir = Dir::new("events-refused");
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    let foreign = Request::new("GET", "/api/v1/events").with_header("Host", "evil.example");
+    assert_eq!(server.listen(&foreign).err().unwrap().status, 421);
+    let path = get("/api/v1/events?doc=../index");
+    assert_eq!(server.listen(&path).err().unwrap().status, 400);
+    let write = send("POST", "/api/v1/events");
+    assert!(!Server::is_listening(&write));
+    assert_eq!(server.handle(&write).status, 405);
+}

@@ -805,7 +805,9 @@ The documents stay ordinary files. The windows, the terminal and the command lin
 
 **Checking.** The button **Check every document** looks for the problems that `grind lint` reports, in all the documents at once: formulas that read empty cells, links that lead nowhere, misspelt words. The list works like that of a search.
 
-**When somebody saved first.** If the file changed since you opened it, from another tab, another program or another person, Save does not overwrite it silently. It asks whether to replace that version with yours. Answer no, and nothing is saved: use **Save as…** to keep yours under another name.
+**When two people save.** Several people can work in one document, each in their own browser. When somebody else saves it and you changed nothing, the page shows the new version by itself. When you did, it says who saved and offers **Merge now**. If you just save, the two versions are put together: what only one of you changed is kept, from both.
+
+Where both of you changed the same cell or paragraph, the page shows the two and asks which one stays. **Save mine as a copy…** keeps yours under a name of its own instead, and **Not now** leaves everything as it is, with yours still unsaved. When somebody inserted, removed or moved rows, columns or sheets meanwhile, the question is about the whole document. The page learns of a change made by another program when you save, and merges it the same way.
 
 **A new document.** Save asks what to call it, suggesting the title the document has, and puts it in the folder. A document you opened from your computer goes into the folder the same way, under the name it has. From then on Save just saves.
 

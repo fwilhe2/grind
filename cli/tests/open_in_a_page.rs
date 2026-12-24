@@ -182,3 +182,31 @@ fn every_write_of_the_cli_asks_first() {
     }
     assert!(found.is_empty(), "write through `crate::write`: {found:#?}");
 }
+
+/// A page that listens (`GET api/v1/events`) does not keep the server from ending.
+#[cfg(unix)]
+#[test]
+fn a_server_with_a_page_listening_ends_when_told_to() {
+    let dir = std::env::temp_dir().join(format!("grind-listening-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut served = Served::start(dir);
+    let mut stream = TcpStream::connect(("127.0.0.1", served.port)).unwrap();
+    let port = served.port;
+    write!(
+        stream,
+        "GET /api/v1/events HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"
+    )
+    .unwrap();
+    let mut first = [0; 8];
+    stream.read_exact(&mut first).unwrap();
+    assert_eq!(&first, b"HTTP/1.1");
+    let pid = served.server.id().to_string();
+    assert!(Command::new("kill").arg(&pid).status().unwrap().success());
+    let began = std::time::Instant::now();
+    while served.server.try_wait().unwrap().is_none() {
+        assert!(began.elapsed().as_secs() < 5, "still running");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    // And the page is told, which is how its browser knows to ask again.
+    let _ = stream.read_to_end(&mut Vec::new());
+}

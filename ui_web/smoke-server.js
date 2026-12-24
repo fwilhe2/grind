@@ -226,20 +226,27 @@ const check = (label, actual, expected) => {
   press("z", { ctrlKey: true });
   await frame();
 
-  // Somebody else saves first: another program writing the file is that somebody.
+  // Another program saves the same cell first. There is no `EventSource` in this page: the save
+  // finds out by itself (smoke-merge.js is two pages that hear of each other).
+  const settle = async (side) => {
+    await until(() => byId("merge").open, "the clash is asked");
+    document.querySelector(`#merge-clashes input[value="${side}"]`).checked = true;
+    byId("merge-form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+  };
   fs.writeFileSync(path.join(store, "budget.fods"), onDisk("budget.fods").replace('office:value="7"', 'office:value="8"'));
   press("ArrowUp");
   await enter("9");
-  agree = false;
   byId("save").click();
-  await until(() => message().includes("not saved"), "a stale save is refused");
+  await until(() => byId("merge").open, "a stale save asks");
   check("a stale save is refused, and the file left alone", onDisk("budget.fods").includes('office:value="8"'), true);
-  agree = true;
+  byId("merge-cancel").click();
+  await until(() => message().includes("not saved"), "not now");
+  check("nor is anything lost here", state(), "Edited");
   byId("save").click();
-  // The file is written before the page hears back, so wait for the page too.
-  await until(() => onDisk("budget.fods").includes('office:value="9"') && message().startsWith("Saved"),
-    "replacing theirs is a choice");
-  check("replacing theirs is a choice", message(), "Saved budget.fods on the server as anna");
+  await settle("mine");
+  await until(() => message().startsWith("Saved"), "keeping mine is a choice");
+  check("keeping mine is a choice", [message(), onDisk("budget.fods").includes('office:value="9"')],
+    ["Saved budget.fods on the server as anna, together with what somebody saved", true]);
 
   await command("Copy link");
   check("Copy link says the document's address", /^http:\/\/localhost\/d\/[0-9a-f]{12}$/.test(message()), true);
@@ -320,11 +327,13 @@ const check = (label, actual, expected) => {
   document.querySelector("[data-draft]").click();
   await frame();
   check("a draft is still the server's document", [byId("name").textContent, state()], ["budget.fods", "Edited"]);
-  asked = 0;
   byId("save").click();
-  await until(() => onDisk("budget.fods").includes('office:value="10"'), "the draft is saved");
-  await until(() => state() === "Saved on the server", "and said to be");
-  check("over a newer version only when asked", asked, 1);
+  await until(() => byId("merge").open, "over a newer version only when asked");
+  check("which has nothing to compare it with", document.querySelector("#merge-clashes legend").textContent,
+    "The whole document — the version both were made from is gone");
+  await settle("mine");
+  await until(() => state() === "Saved on the server", "the draft is saved");
+  check("a draft is saved", onDisk("budget.fods").includes('office:value="10"'), true);
 
   // A new document has no place on the server until Save asks for one.
   byId("close").click();

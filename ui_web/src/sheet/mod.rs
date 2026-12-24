@@ -323,6 +323,22 @@ impl Ui {
         Ok(())
     }
 
+    /// [`Ui::open`] for another version of the open document, shown where this one was.
+    pub fn open_again(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        let was = self.app.sheet_name(self.sheet.get()).ok();
+        let (selection, scroll) = (self.selection.get(), self.scroll.get());
+        self.open(name, bytes)?;
+        let same = (0..self.app.sheet_count()).find(|&sheet| {
+            self.app.sheet_name(sheet).ok() == was && !self.app.sheet_hidden(sheet).unwrap_or(true)
+        });
+        if let Some(sheet) = same {
+            self.sheet.set(sheet);
+            self.selection.set(selection);
+            self.scroll.set(scroll);
+        }
+        Ok(())
+    }
+
     /// Every sheet fitted, shown and not written: Fit on Open.
     fn show_fit(&self) {
         grind_sheet::fit::show_all(&self.app, |sheet, tracks| {

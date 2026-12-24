@@ -4,7 +4,7 @@
 
 //! The server on a real socket: loopback, and an answer over it.
 
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::Command;
@@ -170,4 +170,43 @@ fn a_header_that_carries_no_name_starts_no_server() {
         let refused = grind_server::serve(options, |_| panic!("{header:?} was taken"));
         assert!(refused.unwrap_err().contains(header));
     }
+}
+
+/// The stream says what happens as it happens, and other requests are answered beside it.
+#[test]
+fn what_happens_is_told_while_it_happens() {
+    let server = Running::start("events", false, false);
+    let listen = |version: &str| {
+        let mut stream = TcpStream::connect(("127.0.0.1", server.port)).unwrap();
+        stream
+            .set_read_timeout(Some(std::time::Duration::from_secs(10)))
+            .unwrap();
+        write!(
+            stream,
+            "GET /api/v1/events {version}\r\nHost: 127.0.0.1:{}\r\n\r\n",
+            server.port
+        )
+        .unwrap();
+        let mut lines = BufReader::new(stream).lines().map(Result::unwrap);
+        let head: Vec<String> = lines.by_ref().take_while(|line| !line.is_empty()).collect();
+        assert_eq!(head[0], "HTTP/1.1 200 OK");
+        (head, lines)
+    };
+    let (head, mut lines) = listen("HTTP/1.1");
+    let (old_head, mut old_lines) = listen("HTTP/1.0");
+    assert!(
+        head.contains(&"Transfer-Encoding: chunked".to_owned()),
+        "{head:?}"
+    );
+    assert!(
+        old_head.contains(&"Connection: close".to_owned()),
+        "{old_head:?}"
+    );
+    let document = std::fs::read("../sheet/tests/data/kb/minimal-with-styles.fods").unwrap();
+    let line = "POST /api/v1/docs?name=a.fods";
+    let made = server.ask(line, document.len() as u64, &document);
+    assert!(made.starts_with("HTTP/1.1 201"), "{made}");
+    let data = lines.find(|line| line.starts_with("data: ")).unwrap();
+    assert!(data.contains(r#""what":"created""#), "{data}");
+    assert_eq!(old_lines.next().unwrap(), data, "with no chunk around it");
 }

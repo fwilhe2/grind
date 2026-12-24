@@ -59,6 +59,8 @@ features = [
   "DragEvent",
   "Element",
   "Event",
+  # What the server that served the page says of its document, and of nothing else (`server.rs`).
+  "EventSource",
   "EventTarget",
   "File",
   "FileList",
@@ -83,6 +85,7 @@ features = [
   "Location",
   # `prefers-color-scheme`, which a document's own colours are made to read against (`ink.rs`).
   "MediaQueryList",
+  "MessageEvent",
   "MouseEvent",
   "Navigator",
   "Node",

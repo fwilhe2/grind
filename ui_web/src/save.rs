@@ -7,6 +7,7 @@
 //! become of it, and the name itself is where it is changed.
 
 use std::cell::Cell;
+use std::fmt::Write as _;
 use std::rc::Rc;
 
 use wasm_bindgen::{JsCast, JsValue};
@@ -19,8 +20,8 @@ use web_sys::{
 use crate::command::Entry;
 use crate::menu;
 use crate::{
-    DOCUMENT_TYPES, Mode, Shell, confirm, disk, element, form_of, keep_focus, listen, recent,
-    server,
+    DOCUMENT_TYPES, Mode, Shell, confirm, disk, element, form_of, keep_focus, listen, merge,
+    recent, server,
 };
 
 /// Where the open document lives, and so where Save puts it.
@@ -30,7 +31,13 @@ pub(crate) enum Backend {
     #[default]
     Local,
     /// A document in the server's library, at the version it was opened or last saved at.
-    Remote { id: String, etag: String },
+    Remote {
+        id: String,
+        etag: String,
+        /// That version, which a merge starts from; `None` for a draft whose version was not
+        /// found again.
+        base: Option<Rc<[u8]>>,
+    },
     /// A file of this computer.
     Disk(disk::OnDisk),
 }
@@ -98,6 +105,8 @@ fn ends_with(name: &str, extension: &str) -> bool {
 enum Naming {
     /// Where on the server the document goes.
     Store,
+    /// The same, for a version that is to stand beside the one there.
+    Copy,
     Rename,
 }
 
@@ -201,7 +210,7 @@ impl Shell {
         }
         let backend = self.backend.borrow().clone();
         match backend {
-            Backend::Remote { .. } => spawn_local(self.clone().save_remote(false)),
+            Backend::Remote { .. } => spawn_local(self.clone().save_remote()),
             Backend::Disk(file) => spawn_local(self.clone().save_on_disk(file)),
             Backend::Local => self.save_as(),
         }
@@ -350,42 +359,86 @@ impl Shell {
         }
     }
 
-    /// Write the open document back over the version it was opened at — or, when `overwrite`,
-    /// over whatever is there now.
-    async fn save_remote(self: Rc<Self>, overwrite: bool) {
-        let Some((id, etag)) = self.remote() else {
-            return;
-        };
-        let name = self.document_name();
-        let bytes = match self.document_bytes(&name) {
-            Ok(bytes) => bytes,
-            Err(error) => return self.set_message(error),
-        };
-        let edits = self.edits(self.mode.get());
-        let over = if overwrite { "*" } else { etag.as_str() };
-        match server::put(&id, over, &bytes).await {
-            Ok(etag) => {
-                self.lives_in(Backend::Remote { id, etag });
-                self.saved.set(edits);
-                self.set_message(self.saved_on_server(&name));
-                self.refresh_saving();
-                self.refresh_library().await;
+    async fn save_remote(self: Rc<Self>) {
+        if self.undisturbed(self.save_until_saved()).await.is_none() {
+            self.save_after();
+        }
+    }
+
+    /// Write the open document over the version it was opened at. When somebody saved another
+    /// first, theirs is brought in here and the two are saved over it together.
+    async fn save_until_saved(&self) {
+        let mut brought: Option<merge::Brought> = None;
+        loop {
+            let Some((id, etag)) = self.remote() else {
+                return self.save_no_more();
+            };
+            let document = self.drafts.document();
+            let name = self.document_name();
+            let bytes = match self.document_bytes(&name) {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    self.save_no_more();
+                    return self.set_message(error);
+                }
+            };
+            let edits = self.edits(self.mode.get());
+            let written = server::put(&id, &etag, &bytes).await;
+            if self.drafts.document() != document {
+                // Another document is open by now, and this one was let go of.
+                self.save_no_more();
+                return self.set_message(match written {
+                    Ok(_) => self.saved_on_server(&name),
+                    Err(refused) => format!("{name} was not saved: {}", refused.why()),
+                });
             }
-            Err(server::Refused::Stale) => {
-                let replace = confirm(&format!(
-                    "Somebody saved {name} on the server since you opened it. Replace their \
-                     version with yours?"
-                ));
-                if replace {
-                    Box::pin(self.save_remote(true)).await;
-                } else {
-                    self.set_message(format!(
-                        "{name} is not saved. Save it under another name with Save as…, or \
-                         download a copy."
-                    ));
+            match written {
+                Ok(etag) => {
+                    self.lives_in(Backend::Remote {
+                        id,
+                        etag,
+                        base: Some(bytes.into()),
+                    });
+                    self.saved.set(edits);
+                    let mut says = self.saved_on_server(&name);
+                    if let Some(brought) = brought.take() {
+                        let _ = write!(says, ", together with what {} saved", brought.who);
+                        for line in brought.stale {
+                            let _ = write!(says, ". {line}");
+                        }
+                    }
+                    self.set_message(says);
+                    self.refresh_saving();
+                    self.refresh_library().await;
+                    if !self.asked_again()
+                        || self.drafts.document() != document
+                        || !self.unsaved(self.mode.get())
+                    {
+                        return;
+                    }
+                }
+                Err(server::Refused::Stale) => {
+                    let Some(theirs) = self.bring_in(merge::For::Save).await else {
+                        return self.save_no_more();
+                    };
+                    if !self.unsaved(self.mode.get()) {
+                        self.save_no_more();
+                        return self.set_message(format!(
+                            "{name} is now as {} saved it, with nothing of yours to add",
+                            theirs.who
+                        ));
+                    }
+                    brought = Some(theirs);
+                }
+                Err(server::Refused::Gone) => {
+                    self.save_no_more();
+                    return self.gone("somebody");
+                }
+                Err(server::Refused::Said(why)) => {
+                    self.save_no_more();
+                    return self.set_message(format!("Not saved: {why}"));
                 }
             }
-            Err(server::Refused::Said(why)) => self.set_message(format!("Not saved: {why}")),
         }
     }
 
@@ -399,13 +452,17 @@ impl Shell {
 
     /// Put the open document on the server as a new one, which is then where Save goes.
     async fn store_as(&self, name: &str) -> Result<(), String> {
+        let document = self.drafts.document();
         let bytes = self.document_bytes(name)?;
         let edits = self.edits(self.mode.get());
         let doc = server::create(name, &bytes).await?;
+        if self.drafts.document() != document {
+            return Ok(());
+        }
         self.saved.set(edits);
         self.versions.borrow_mut().clear();
         self.set_message(self.saved_on_server(&doc.name));
-        self.lives_at(doc);
+        self.lives_at(doc, Some(bytes.into()));
         self.refresh_library().await;
         Ok(())
     }
@@ -415,7 +472,7 @@ impl Shell {
         if name == current {
             return Ok(());
         }
-        let Some((id, etag)) = self.remote() else {
+        let Backend::Remote { id, etag, base } = self.backend.borrow().clone() else {
             name.clone_into(&mut self.name.borrow_mut());
             self.refresh_saving();
             return Ok(());
@@ -423,22 +480,24 @@ impl Shell {
         match server::rename(&id, &etag, name).await {
             Ok(doc) => {
                 self.set_message(format!("Renamed to {}", doc.name));
-                self.lives_at(doc);
+                self.lives_at(doc, base);
                 self.refresh_library().await;
                 Ok(())
             }
             Err(server::Refused::Stale) => Err(format!(
-                "Somebody saved {current} since you opened it. Open it again to rename it."
+                "Somebody saved {current} since you opened it. Save first, which brings the two \
+                 together, and then rename it."
             )),
-            Err(server::Refused::Said(why)) => Err(why),
+            Err(refused) => Err(refused.why()),
         }
     }
 
-    fn lives_at(&self, doc: server::Doc) {
+    fn lives_at(&self, doc: server::Doc, base: Option<Rc<[u8]>>) {
         *self.name.borrow_mut() = doc.name;
         self.lives_in(Backend::Remote {
             id: doc.id,
             etag: doc.etag,
+            base,
         });
         self.refresh_saving();
     }
@@ -448,6 +507,8 @@ impl Shell {
         let id = |remote: Option<(String, String)>| remote.map(|(id, _)| id);
         let before = id(self.remote());
         *self.backend.borrow_mut() = backend;
+        self.hide_notice();
+        self.listen_in();
         match (before, id(self.remote())) {
             (before, now) if before == now => {}
             // One page has one document open, so opening another closes the last.
@@ -461,6 +522,7 @@ impl Shell {
         if let Some((id, _)) = self.remote() {
             spawn_local(server::opened(id));
         }
+        self.listen_in();
     }
 
     // --- the name dialog ---
@@ -472,9 +534,15 @@ impl Shell {
         }
     }
 
+    /// Ask what this page's version is to be called beside the one on the server.
+    pub(crate) fn ask_for_copy(&self) {
+        self.ask_name(Naming::Copy);
+    }
+
     fn ask_name(&self, naming: Naming) {
         let (heading, agree) = match naming {
             Naming::Store => ("Save on the server", "Save"),
+            Naming::Copy => ("Save yours as a copy", "Save"),
             Naming::Rename => ("Rename the document", "Rename"),
         };
         let dom = &self.saving;
@@ -484,7 +552,7 @@ impl Shell {
         dom.agree.set_disabled(false);
         dom.problem.set_text_content(None);
         // On the server a name is a path, whose folders are made as they are named.
-        let folders = naming == Naming::Store || self.remote().is_some();
+        let folders = naming != Naming::Rename || self.remote().is_some();
         dom.hint.set_hidden(!folders);
         let mut name = if self.remote().is_some() {
             self.document_name()
@@ -496,6 +564,8 @@ impl Shell {
                 .rsplit_once('.')
                 .map_or(name.as_str(), |(stem, _)| stem);
             name = with_extension(stem, &name, stored_as(self.mode.get()));
+        } else if naming == Naming::Copy {
+            name = merge::copy_name(&name);
         }
         dom.input.set_value(&name);
         if let Err(error) = dom.dialog.show_modal() {
@@ -523,18 +593,23 @@ impl Shell {
         dom.agree.set_disabled(true);
         let mode = self.mode.get();
         let current = self.document_name();
-        let done = match dom.naming.get() {
-            Naming::Store => {
-                self.store_as(&with_extension(&typed, &current, stored_as(mode)))
-                    .await
+        let naming = dom.naming.get();
+        let done = self.undisturbed(async {
+            match naming {
+                Naming::Store | Naming::Copy => {
+                    self.store_as(&with_extension(&typed, &current, stored_as(mode)))
+                        .await
+                }
+                Naming::Rename => {
+                    // Its own extension, whatever that is: renaming does not convert.
+                    let own = current.rsplit_once('.').map(|(_, ext)| ext);
+                    self.rename_to(&with_extension(&typed, &current, own.as_slice()))
+                        .await
+                }
             }
-            Naming::Rename => {
-                // Its own extension, whatever that is: renaming does not convert.
-                let own = current.rsplit_once('.').map(|(_, ext)| ext);
-                self.rename_to(&with_extension(&typed, &current, own.as_slice()))
-                    .await
-            }
-        };
+        });
+        let done = (done.await)
+            .unwrap_or_else(|| Err("Still busy with the server; try again.".to_owned()));
         dom.agree.set_disabled(false);
         match done {
             Ok(()) => {

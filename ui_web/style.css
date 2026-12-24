@@ -797,6 +797,74 @@ input[type="text"] {
   font-weight: 600;
 }
 
+/* What two people both changed: a question a box, both versions beside each other. */
+.alt.merge {
+  width: min(46rem, calc(100vw - 2rem));
+}
+
+.merge-intro {
+  margin: 0;
+}
+
+.merge-all {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.merge-all[hidden] {
+  display: none;
+}
+
+.merge-clashes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.merge-clashes fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.merge-clashes legend {
+  font-weight: 600;
+}
+
+.merge-side {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.5rem;
+  align-content: start;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.merge-side:has(input:checked) {
+  border-color: AccentColor;
+  background: color-mix(in srgb, AccentColor 10%, Canvas);
+}
+
+.alt .merge-side input {
+  width: auto;
+}
+
+.merge-title {
+  font-weight: 600;
+}
+
+.merge-text {
+  grid-column: 1 / -1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* The tape dialog: the alt dialog's frame, a numbered list of lines with their values. */
 .tape {
   width: min(56rem, calc(100vw - 2rem));

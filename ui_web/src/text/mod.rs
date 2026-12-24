@@ -164,6 +164,17 @@ impl Ui {
         Ok(())
     }
 
+    /// [`Ui::open`] for another version of the open document, shown where this one was.
+    pub fn open_again(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        let mut editor = self.editor.borrow().clone();
+        let scroll = self.dom.pane.scroll_top();
+        self.open(name, bytes)?;
+        editor.clamp(&self.app);
+        self.editor.replace(editor);
+        self.dom.pane.set_scroll_top(scroll);
+        Ok(())
+    }
+
     /// [`Ui::open`], every edit refused by the core: the user guide.
     pub fn open_read_only(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
         self.app

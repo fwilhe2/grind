@@ -10,8 +10,10 @@
 use std::fmt::Write as _;
 
 use js_sys::{JSON, Reflect, Uint8Array};
+use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
+use web_sys::{EventSource, MessageEvent};
 
 /// Where every request goes, relative to the page.
 const API: &str = "api/v1/";
@@ -95,11 +97,23 @@ pub struct Version {
     pub subject: String,
 }
 
-/// Why a write did not happen.
+/// Why a request was not done.
 pub enum Refused {
     /// Somebody saved first.
     Stale,
+    /// The document is no longer there.
+    Gone,
     Said(String),
+}
+
+impl Refused {
+    pub fn why(self) -> String {
+        match self {
+            Refused::Stale => "somebody saved it first".to_owned(),
+            Refused::Gone => "it is no longer on the server".to_owned(),
+            Refused::Said(why) => why,
+        }
+    }
 }
 
 impl From<String> for Refused {
@@ -307,11 +321,11 @@ fn checked(answer: &JsValue) -> Found {
 }
 
 /// The bytes and the version they are.
-pub async fn get(id: &str) -> Result<(Vec<u8>, String), String> {
+pub async fn get(id: &str) -> Result<(Vec<u8>, String), Refused> {
     let reply = request("GET", &format!("docs/{}", path_segment(id)), None, None).await?;
     match (reply.status, reply.etag.clone()) {
         (200, Some(tag)) => Ok((reply.body, tag)),
-        _ => Err(reply.error()),
+        _ => Err(refused(&reply)),
     }
 }
 
@@ -343,7 +357,61 @@ fn open_path(id: &str) -> String {
     format!("docs/{}/open?page={page}", path_segment(id))
 }
 
-/// Save over the version `etag`; `"*"` over whatever is there. The new version on success.
+/// Something that became of a document.
+#[derive(Clone, Debug)]
+pub struct Happened {
+    pub id: String,
+    /// The document since; `None` when it is gone.
+    pub now: Option<Doc>,
+    /// Who did it, when the login in front of the server says.
+    pub by: Option<String>,
+}
+
+/// What the server says about one document as it happens, the first how it is now. The browser
+/// asks again by itself when the connection breaks. Dropping it closes the stream.
+pub struct Events {
+    pub id: String,
+    source: EventSource,
+    _heard: Closure<dyn FnMut(MessageEvent)>,
+}
+
+impl Events {
+    /// Whether the browser still has it, which it lets go of when a proxy answers in the
+    /// server's place.
+    pub fn is_open(&self) -> bool {
+        self.source.ready_state() != EventSource::CLOSED
+    }
+}
+
+impl Drop for Events {
+    fn drop(&mut self) {
+        self.source.set_onmessage(None);
+        self.source.close();
+    }
+}
+
+/// Listen to what becomes of the document `id`. `None` where the browser cannot, which leaves
+/// the other's save to be found by the next one.
+pub fn events(id: String, heard: impl Fn(Happened) + 'static) -> Option<Events> {
+    let path = format!("events?doc={}", path_segment(&id));
+    let source = EventSource::new(&format!("{API}{path}")).ok()?;
+    let heard = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
+        let said = event.data().as_string().and_then(|t| JSON::parse(&t).ok());
+        if let Some((said, id)) = said.and_then(|said| Some((said.clone(), string(&said, "id")?))) {
+            let now = doc(&said);
+            let by = string(&said, "by");
+            heard(Happened { id, now, by });
+        }
+    });
+    source.set_onmessage(Some(heard.as_ref().unchecked_ref()));
+    Some(Events {
+        id,
+        source,
+        _heard: heard,
+    })
+}
+
+/// Save over the version `etag`. The new version on success.
 pub async fn put(id: &str, etag: &str, bytes: &[u8]) -> Result<String, Refused> {
     let path = format!("docs/{}", path_segment(id));
     let reply = request("PUT", &path, Some(etag), Some(bytes)).await?;
@@ -357,18 +425,22 @@ fn written(reply: Reply) -> Result<Doc, Refused> {
             .as_ref()
             .and_then(doc)
             .ok_or_else(|| Refused::Said(reply.error())),
-        412 => Err(Refused::Stale),
-        _ => Err(Refused::Said(reply.error())),
+        _ => Err(refused(&reply)),
+    }
+}
+
+fn refused(reply: &Reply) -> Refused {
+    match reply.status {
+        412 => Refused::Stale,
+        404 => Refused::Gone,
+        _ => Refused::Said(reply.error()),
     }
 }
 
 pub async fn create(name: &str, bytes: &[u8]) -> Result<Doc, String> {
     let path = format!("docs?name={}", path_segment(name));
     let reply = request("POST", &path, None, Some(bytes)).await?;
-    written(reply).map_err(|refused| match refused {
-        Refused::Stale => "somebody saved first".to_owned(),
-        Refused::Said(why) => why,
-    })
+    written(reply).map_err(Refused::why)
 }
 
 pub async fn rename(id: &str, etag: &str, name: &str) -> Result<Doc, Refused> {
@@ -382,8 +454,7 @@ pub async fn delete(id: &str, etag: &str) -> Result<(), Refused> {
     let reply = request("DELETE", &path, Some(etag), None).await?;
     match reply.status {
         204 => Ok(()),
-        412 => Err(Refused::Stale),
-        _ => Err(Refused::Said(reply.error())),
+        _ => Err(refused(&reply)),
     }
 }
 

@@ -285,22 +285,51 @@ the dialog, which stays open. The arrow beside the button opens what else applie
 *Download a copy*, *Export PDF…*, *Earlier versions…*.
 
 **There is no autosave**: with a history, every save is a version somebody meant. What is not saved
-is kept as a **draft** instead (`ui_web/src/draft.rs`): in `localStorage`, 1.5 seconds after an edit and
-when the page is hidden or left, waiting longer the longer the document takes to write. A save, or agreeing to lose the
-changes, removes it. The welcome pane offers the drafts of tabs that are gone under *Not saved*; a
-tab holds a Web Lock while it lives, so what another tab is editing is not offered. A draft of a
-server's document keeps the version it was opened at, so saving it still notices that somebody
-saved first. One of a file on disk is a new document, since the page no longer has the file. When
-the browser's storage is full the recent documents make room, oldest first; a document over
-about 3.5 MB has no draft, which is one reason `beforeunload` still asks. An embedded page keeps none.
+is kept as a **draft** instead (`ui_web/src/draft.rs`): in `localStorage`, 1.5 seconds after an edit
+and when the page is hidden or left, waiting longer the longer the document takes to write. A save,
+or agreeing to lose the changes, removes it. The welcome pane offers the drafts of tabs that are
+gone under *Not saved*; a tab holds a Web Lock while it lives, so what another tab is editing is not
+offered. A draft of a server's document keeps the version it was opened at, so saving it still
+notices that somebody saved first; it can be merged as long as the server still has the version it
+was made from. One of a file on disk is a new document, since the page no longer has the file. When
+the browser's storage is full the recent documents make room, oldest first; a document over about
+3.5 MB has no draft, which is one reason `beforeunload` still asks. An embedded page keeps none.
+
+## Two people in one document
+
+Only with `grind serve`; `ui_web/src/merge.rs`, over the merge of `doc/merge.md`. While it is in
+view the page listens to what the server says of its document (`doc/server.md` §11).
+
+| Somebody else… | Nothing unsaved here | Unsaved edits here |
+|---|---|---|
+| saved it | the new version in its place, at the same cell or caret, and the status bar says whose it is | a strip under the toolbar says so and offers *Merge now* |
+| renamed or moved it | the new name | the same |
+| deleted it | it stays open as a document not saved yet; Save asks for a name | the same |
+
+- **Save merges by itself.** A save the server refuses because somebody was first fetches that
+  version, merges and saves the two together, and says so. Should somebody save again meanwhile, it
+  does so again.
+- **What both changed is asked**, in one dialog: a box for each cell or paragraph with *Yours* and
+  *Theirs* beside each other, none chosen beforehand, *All of mine* and *All of theirs* for many.
+  *Save mine as a copy…* asks for a name and leaves the other's version alone; *Not now* leaves the
+  page as it was, unsaved. Until it is answered nothing is changed, here or there.
+- **All or nothing** is the question when rows, columns or sheets moved, when the other version
+  cannot be read (then only *Yours* can be chosen), and when the page has no version to start from:
+  a draft of an older version, after its tab was gone.
+- **Nothing is pulled away.** While a cell is being typed in, or a dialog, the palette or the
+  preview is open, a new version is offered (*Show it*) rather than shown.
+- **Undo starts afresh** after another version came in: what it would undo is no longer what is
+  there.
+- One thing at a time goes to the server. Save pressed during a save is done after it.
 
 ## A server behind it
 
-The page is static and stays so. When `grind serve DIR` served it, a probe of `api/v1/hello`
-finds the server, and the page gains a library, Save that writes back, and history — through
-`src/server.rs`, the one module that sends anything but a plain GET. With no server, nothing
-about one is shown (`smoke.js` checks that; `smoke-server.js` drives the page against a real
-`grind serve`). `doc/server.md` is the design and the protocol.
+The page is static and stays so. When `grind serve DIR` served it, a probe of `api/v1/hello` finds
+the server, and the page gains a library, Save that writes back, and history — through
+`src/server.rs`, the one module that sends anything but a plain GET, or listens. With no server,
+nothing about one is shown (`smoke.js` checks that; `smoke-server.js` drives the page against a real
+`grind serve`, and `smoke-merge.js` two pages in one document of it). `doc/server.md` is the design
+and the protocol.
 
 ## Embedded
 

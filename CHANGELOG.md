@@ -35,6 +35,9 @@ lands, and the release workflow publishes the section as it stands.
   `grind serve`: it says where it is open and writes nothing. Close it there and run the command again.
 - A small script on every release, `grind-wasi`, downloads the sandboxed `grind` and runs it as
   easily as a container: `grind-wasi info book.ods`.
+- Two people can work in one document on `grind serve`: whoever saves second no longer has to choose
+  between the two versions. Both are saved together, and where both changed the same cell or paragraph
+  the page shows the two and asks. A page also shows what somebody else saved without being reloaded.
 
 ### Fixes
 

@@ -6,6 +6,7 @@
 //! address and nowhere else (`doc/server.md`, `doc/local-only.md`). The page probes
 //! `api/v1/hello` and is the static page it always was when nothing answers.
 
+mod events;
 mod git;
 pub mod http;
 mod library;
@@ -17,11 +18,13 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use events::Events;
 use http::{Request, Response, percent_decode};
 use lock::Open;
 use store::{Refusal, Store, is_id};
 use user::User;
 
+pub use events::Listening;
 pub use library::search;
 pub use lock::open_in_a_page;
 pub use store::etag;
@@ -58,6 +61,7 @@ pub struct Options {
 pub struct Server {
     store: Mutex<Store>,
     open: Mutex<Open>,
+    events: Events,
     /// Where the page is, for whoever is told that it has a document open.
     address: String,
     page: Option<PathBuf>,
@@ -74,6 +78,7 @@ impl Server {
         Ok(Server {
             open: Mutex::new(Open::new(store.root())),
             store: Mutex::new(store),
+            events: Events::default(),
             address: "http://127.0.0.1/".to_owned(),
             page,
             hosts: allowed,
@@ -125,9 +130,47 @@ impl Server {
             Some(rest) => self.api(request, rest).with("Cache-Control", "no-store"),
             None => self.page(request).with("Cache-Control", "no-cache"),
         };
-        response
-            .with("X-Content-Type-Options", "nosniff")
-            .with("X-Frame-Options", "DENY")
+        guarded(response)
+    }
+
+    /// Whether `request` is answered by [`Server::listen`], with an answer that does not end.
+    #[must_use]
+    pub fn is_listening(request: &Request) -> bool {
+        request.method == "GET" && request.path == "/api/v1/events"
+    }
+
+    /// The head of the answer to `GET api/v1/events`, and what follows it as it happens. With
+    /// `?doc=ID` that is about this document alone, and first how it is now, so that a page that
+    /// was not listening for a while has missed nothing.
+    pub fn listen(&self, request: &Request) -> Result<(Response, Listening), Response> {
+        if let Some(refused) = self.refuse_foreign(request) {
+            return Err(refused);
+        }
+        let head = guarded(Response::bytes(200, "text/event-stream", Vec::new()))
+            .with("Cache-Control", "no-store")
+            // What nginx takes for "do not collect this".
+            .with("X-Accel-Buffering", "no");
+        let Some(id) = request.param("doc") else {
+            return Ok((head, self.events.listen(None, None)));
+        };
+        if !is_id(&id) {
+            return Err(Response::error(400, "that is not the id of a document"));
+        }
+        // Held until it listens, so that no save falls between the two.
+        let store = self.store();
+        let first = match store.get(&id) {
+            Ok((entry, _)) => happened("now", &entry, None),
+            Err(Refusal::NotFound) => serde_json::json!({ "what": "deleted", "id": id }),
+            Err(refusal) => return Err(refused(refusal)),
+        };
+        Ok((head, self.events.listen(Some(id), Some(&first))))
+    }
+
+    /// Tell the pages that listen. Called with the store held, so they hear it in the order it
+    /// happened in.
+    fn wrote(&self, what: &str, entry: store::Entry, by: Option<&User>) -> store::Entry {
+        self.events.tell(&entry.id, &happened(what, &entry, by));
+        entry
     }
 
     /// The loopback address is still reachable from every page the person's browser opens. A name
@@ -201,6 +244,7 @@ impl Server {
                 Some(name) => self.kept(&request.body).and_then(|body| {
                     store
                         .create(&name, &body, by)
+                        .map(|entry| self.wrote("created", entry, by))
                         .map(|entry| Response::json(201, &entry).with("ETag", &entry.etag))
                 }),
                 None => Err(Refusal::BadName("a new document needs ?name=".to_owned())),
@@ -216,16 +260,27 @@ impl Server {
                 Some(tag) => self
                     .kept(&request.body)
                     .and_then(|body| store.put(id, tag, &body, by))
+                    .map(|entry| self.wrote("saved", entry, by))
                     .map(saved),
                 None => return Response::error(428, "a save says which version it replaces"),
             },
             ("PATCH", ["docs", id]) => match json_field(&request.body, "name") {
-                Some(name) => store.rename(id, if_match, &name, by).map(saved),
+                Some(name) => store
+                    .rename(id, if_match, &name, by)
+                    .map(|entry| self.wrote("renamed", entry, by))
+                    .map(saved),
                 None => Err(Refusal::BadName("a rename needs {\"name\": …}".to_owned())),
             },
             ("DELETE", ["docs", id]) => store
                 .delete(id, if_match, by)
-                .map(|()| self.open().forget(id))
+                .map(|()| {
+                    self.open().forget(id);
+                    let mut gone = serde_json::json!({ "what": "deleted", "id": id });
+                    if let Some(user) = by {
+                        gone["by"] = user.name().into();
+                    }
+                    self.events.tell(id, &gone);
+                })
                 .map(|()| Response::empty(204)),
             // A page says that it has the document open, again and again, and that it closed it.
             ("PUT" | "DELETE", ["docs", id, "open"]) if is_id(id) => {
@@ -250,7 +305,10 @@ impl Server {
                 .map(|bytes| Response::bytes(200, "application/octet-stream", bytes)),
             ("POST", ["docs", id, "restore"]) => {
                 match (if_match, json_field(&request.body, "rev")) {
-                    (Some(tag), Some(rev)) => store.restore(id, tag, &rev, by).map(saved),
+                    (Some(tag), Some(rev)) => store
+                        .restore(id, tag, &rev, by)
+                        .map(|entry| self.wrote("restored", entry, by))
+                        .map(saved),
                     (None, _) => {
                         return Response::error(428, "a restore says which version it replaces");
                     }
@@ -259,7 +317,7 @@ impl Server {
             }
             (
                 _,
-                ["hello" | "docs" | "lint" | "search"]
+                ["hello" | "docs" | "lint" | "search" | "events"]
                 | ["docs", _]
                 | ["docs", _, "history" | "restore" | "open"],
             ) => {
@@ -304,6 +362,26 @@ impl Server {
         };
         response.with("Vary", "Accept-Encoding")
     }
+}
+
+fn guarded(response: Response) -> Response {
+    response
+        .with("X-Content-Type-Options", "nosniff")
+        .with("X-Frame-Options", "DENY")
+}
+
+/// An event: `by` is there when the login in front of the server says who it was.
+fn happened(what: &str, entry: &store::Entry, by: Option<&User>) -> serde_json::Value {
+    let mut event = serde_json::json!({
+        "what": what,
+        "id": entry.id,
+        "name": entry.name,
+        "etag": entry.etag,
+    });
+    if let Some(user) = by {
+        event["by"] = user.name().into();
+    }
+    event
 }
 
 /// Whether `text` is a name a page gives itself.
@@ -430,12 +508,12 @@ pub fn serve(options: Options, ready: impl FnOnce(u16)) -> Result<(), String> {
     ready(port);
     for incoming in listener.incoming_requests() {
         let server = server.clone();
-        std::thread::spawn(move || answer(&server, incoming));
+        std::thread::spawn(move || answer(server, incoming));
     }
     Ok(())
 }
 
-fn answer(server: &Server, mut incoming: tiny_http::Request) {
+fn answer(server: Arc<Server>, mut incoming: tiny_http::Request) {
     let mut request = Request::new(incoming.method().as_str(), incoming.url());
     request.headers = incoming
         .headers()
@@ -453,6 +531,16 @@ fn answer(server: &Server, mut incoming: tiny_http::Request) {
             Response::error(413, "a document that large is not taken")
         }
         Err(error) => Response::error(400, error.to_string()),
+        Ok(_) if Server::is_listening(&request) => match server.listen(&request) {
+            Ok((head, listening)) => {
+                // The stream is over when the server is, and so does not hold it.
+                drop(server);
+                // An error is the page that closed it.
+                let _ = listening.answer(incoming, &head);
+                return;
+            }
+            Err(refused) => refused,
+        },
         Ok(_) => server.handle(&request.with_body(body)),
     };
     let mut reply = tiny_http::Response::from_data(response.body).with_status_code(response.status);
