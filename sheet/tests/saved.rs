@@ -1483,7 +1483,7 @@ fn a_style_under_other_prefixes_is_written_new() {
 fn blank_rows_under_a_rule_part_where_their_heights_do() {
     let mut sheet = Sheet::new("S");
     sheet.set(at(0, 0), 1.0.into());
-    sheet.set_rules(vec![Rule::over(at(0, 0), at(9, 0), "[.A1]>2", bold())]);
+    sheet.set_rules(vec![Rule::over(at(0, 0), at(9, 2), "[.A1]>2", bold())]);
     for row in 4..7 {
         sheet.set_row_height(row, Some("2cm".to_owned()));
     }
@@ -1498,6 +1498,8 @@ fn blank_rows_under_a_rule_part_where_their_heights_do() {
     let repeated = |n: u32| format!(r#" table:number-rows-repeated="{n}""#);
     let tall = format!(r#" table:style-name="ro0"{}"#, repeated(3));
     assert_eq!(rows, ["", &repeated(3), &tall, &repeated(3)], "{saved}");
+    let columns = r#"<table:table-column table:number-columns-repeated="3"/>"#;
+    assert!(saved.contains(columns), "{saved}");
 }
 
 /// A chart taken out of a cell is none of the sheet's shapes: one of those stays, though it is as
