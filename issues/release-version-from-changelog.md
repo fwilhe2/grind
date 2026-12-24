@@ -56,7 +56,7 @@ Decisions:
 
 ## To do
 
-- [ ] `scripts/release-notes.py next`: the version from the section, the latest tag and main's
+- [x] `scripts/release-notes.py next`: the version from the section, the latest tag and main's
       version; the reasons printed for the summary; tests for each heading, an empty section,
       the 0.x rule, the floor and no tag at all, run in CI.
 - [ ] `release.yml`: remove `bump` and `fwilhe2/bump-version`; *The release version* calls

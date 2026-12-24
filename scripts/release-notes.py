@@ -5,6 +5,9 @@
 #
 # release-notes.py — CHANGELOG.md's `## Unreleased` section, at a release (.github/workflows/release.yml):
 #
+#   scripts/release-notes.py next
+#       # the version the section makes of the latest release tag on `origin`, on stdout; what
+#       # decided it, as Markdown, on stderr. The rule is CLAUDE.md's, Releases
 #   scripts/release-notes.py cut 1.2.0 notes.md owner/repo
 #       # the release page's notes to notes.md: where to download, then the section with empty
 #       # headings dropped; in CHANGELOG.md the section's heading becomes `## 1.2.0 — <date>`
@@ -12,11 +15,18 @@
 
 import datetime
 import pathlib
+import re
+import subprocess
 import sys
+import tomllib
 
-CHANGELOG = pathlib.Path(__file__).resolve().parent.parent / "CHANGELOG.md"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CHANGELOG = ROOT / "CHANGELOG.md"
 UNRELEASED = "## Unreleased"
-TEMPLATE = [UNRELEASED, "", "### Breaking changes", "", "### Changes", "", "### Fixes", ""]
+BREAKING, CHANGES, FIXES = "### Breaking changes", "### Changes", "### Fixes"
+TEMPLATE = [UNRELEASED, "", BREAKING, "", CHANGES, "", FIXES, ""]
+
+Version = tuple[int, int, int]
 
 
 def section(lines: list[str]) -> tuple[int, int]:
@@ -41,6 +51,66 @@ def notes(body: list[str]) -> str:
             out.append(line)
     text = "\n".join(out).strip()
     return (text or "No changes a user would notice.") + "\n"
+
+
+def dotted(version: Version) -> str:
+    return ".".join(map(str, version))
+
+
+def entries(body: list[str]) -> dict[str, list[str]]:
+    """The lines under each heading. One outside the three would decide nothing: refused."""
+    under: dict[str, list[str]] = {BREAKING: [], CHANGES: [], FIXES: []}
+    heading = "no heading"
+    for line in filter(str.strip, body):
+        if line.startswith("### "):
+            heading = line
+        elif heading in under:
+            under[heading].append(line)
+        else:
+            sys.exit(f"CHANGELOG.md: under {heading}, not one of {', '.join(under)}: {line}")
+    return under
+
+
+def decide(body: list[str], latest: Version | None, main: Version) -> tuple[Version, str]:
+    """The next release's version, and what decided it."""
+    under = entries(body)
+    if latest is None:
+        return main, "The first release: the version main carries."
+    major, minor, patch = latest
+    heading = next((h for h, lines in under.items() if lines), None)
+    if heading == BREAKING:
+        kind, version = ("major", (major + 1, 0, 0)) if major else ("minor", (0, minor + 1, 0))
+    elif heading == CHANGES and major:
+        kind, version = "minor", (major, minor + 1, 0)
+    else:
+        kind, version = "patch", (major, minor, patch + 1)
+    before = "" if major else ", before 1.0"
+    why = f"A {kind} release after {dotted(latest)}{before}: {dotted(version)}, "
+    if heading:
+        why += f"decided by *{heading.removeprefix('### ')}*:\n\n" + "\n".join(under[heading])
+    else:
+        why += "with nothing under Unreleased."
+    if main > version:
+        version = main
+        why += f"\n\nMain's own version is higher, so the release is {dotted(main)}."
+    return version, why
+
+
+def next_() -> None:
+    # Asked of the remote: a CI checkout has no tags, and a clone's may be old.
+    refs = subprocess.run(
+        ["git", "ls-remote", "--tags", "--refs", "origin"],
+        cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True,
+    ).stdout
+    tags = re.findall(r"\trefs/tags/v(\d+)\.(\d+)\.(\d+)$", refs, re.MULTILINE)
+    latest = max((tuple(map(int, tag)) for tag in tags), default=None)
+    carried = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+    main = tuple(map(int, carried.split("-")[0].split(".")))
+    lines = CHANGELOG.read_text().splitlines()
+    start, end = section(lines)
+    version, why = decide(lines[start + 1 : end], latest, main)
+    print(f"## The next release: {dotted(version)}\n\n{why}\n", file=sys.stderr)
+    print(dotted(version))
 
 
 def downloads(version: str, repo: str) -> str:
@@ -163,9 +233,11 @@ def open_() -> None:
 
 if __name__ == "__main__":
     match sys.argv[1:]:
+        case ["next"]:
+            next_()
         case ["cut", version, out, repo]:
             cut(version, pathlib.Path(out), repo)
         case ["open"]:
             open_()
         case _:
-            sys.exit("usage: release-notes.py cut <version> <out> <owner/repo> | release-notes.py open")
+            sys.exit("usage: release-notes.py next | cut <version> <out> <owner/repo> | open")

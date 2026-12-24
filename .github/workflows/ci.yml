@@ -61,6 +61,8 @@ jobs:
       - run: actionlint
         env:
           SHELLCHECK_OPTS: -S warning
+      # What picks a release's version, which otherwise runs only at a release.
+      - run: python3 scripts/release-notes-test.py
 
   fmt:
     # `rustfmt.toml` is only worth having if something checks it: the whole workspace,
