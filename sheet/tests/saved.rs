@@ -1500,6 +1500,28 @@ fn blank_rows_under_a_rule_part_where_their_heights_do() {
     assert_eq!(rows, ["", &repeated(3), &tall, &repeated(3)], "{saved}");
     let columns = r#"<table:table-column table:number-columns-repeated="3"/>"#;
     assert!(saved.contains(columns), "{saved}");
+    let back = grind_sheet::read_bytes("t.fods", saved.as_bytes()).unwrap();
+    assert_eq!(
+        back.sheet(0).unwrap().rules()[0].ranges,
+        [(at(0, 0), at(9, 2))]
+    );
+}
+
+/// A rule beside a run of alike rows and below it: each row of the content is written on its own,
+/// the blank ones stay one element.
+#[test]
+fn a_rule_down_a_column_keeps_the_blank_rows_together() {
+    let file = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4"><office:body><office:spreadsheet><table:table table:name="S"><table:table-row table:number-rows-repeated="3"><table:table-cell office:value-type="float" office:value="1"/></table:table-row><table:table-row table:number-rows-repeated="5"><table:table-cell/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("t.fods", file.as_bytes()).unwrap();
+    app.add_rule(0, Rule::over(at(0, 2), at(7, 2), "[.C1]>2", bold()))
+        .unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let rows: Vec<_> = (saved.split("<table:table-row").skip(1))
+        .map(|row| &row[..row.find('>').unwrap()])
+        .collect();
+    let blank = r#" table:number-rows-repeated="5""#;
+    assert_eq!(rows, ["", "", "", blank], "{saved}");
 }
 
 /// A chart taken out of a cell is none of the sheet's shapes: one of those stays, though it is as
