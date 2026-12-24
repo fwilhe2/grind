@@ -1477,6 +1477,29 @@ fn a_style_under_other_prefixes_is_written_new() {
     }
 }
 
+/// Blank rows under a rule are one element where they are alike, those with a height of their own
+/// one of their own.
+#[test]
+fn blank_rows_under_a_rule_part_where_their_heights_do() {
+    let mut sheet = Sheet::new("S");
+    sheet.set(at(0, 0), 1.0.into());
+    sheet.set_rules(vec![Rule::over(at(0, 0), at(9, 0), "[.A1]>2", bold())]);
+    for row in 4..7 {
+        sheet.set_row_height(row, Some("2cm".to_owned()));
+    }
+    let doc = Document {
+        sheets: vec![sheet],
+        ..Document::default()
+    };
+    let saved = String::from_utf8(write_bytes(&doc, Form::Flat).unwrap()).unwrap();
+    let rows: Vec<_> = (saved.split("<table:table-row").skip(1))
+        .map(|row| &row[..row.find('>').unwrap()])
+        .collect();
+    let repeated = |n: u32| format!(r#" table:number-rows-repeated="{n}""#);
+    let tall = format!(r#" table:style-name="ro0"{}"#, repeated(3));
+    assert_eq!(rows, ["", &repeated(3), &tall, &repeated(3)], "{saved}");
+}
+
 /// A chart taken out of a cell is none of the sheet's shapes: one of those stays, though it is as
 /// many as went.
 #[test]
