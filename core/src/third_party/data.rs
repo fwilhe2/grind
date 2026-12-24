@@ -1699,7 +1699,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "quick-xml",
-        version: "0.42.0",
+        version: "0.43.0",
         licence: "MIT",
         copyright: "Copyright (c) 2016 Johann Tuffe",
         source: "https://github.com/tafia/quick-xml",
