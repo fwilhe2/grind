@@ -41,6 +41,7 @@ pub mod csv;
 pub mod diff;
 pub mod lint;
 pub(crate) mod locale_fix;
+mod merge;
 pub mod odf;
 pub mod projection;
 
@@ -67,7 +68,9 @@ pub mod view;
 
 /// What this crate takes from `grind-core` and hands on, so a spreadsheet-only shell says
 /// `grind_sheet::` for everything.
-pub use grind_core::{DocumentKind, Form, Observer, build_info, kind, locale};
+pub use grind_core::{
+    Clash, DocumentKind, Form, Observer, Outcome, Side, build_info, kind, locale,
+};
 
 pub use action::{Action, Footprint};
 pub use app::{ErrorCause, Sorted};
@@ -1573,16 +1576,7 @@ impl App {
     /// What the document says about itself (`office:meta`): the file it was read from, with the
     /// properties [`App::set_meta`] set since.
     pub fn meta(&self) -> grind_core::odf::Meta {
-        let state = self.state.read().unwrap();
-        let read = state
-            .doc
-            .source
-            .as_deref()
-            .and_then(|source| {
-                grind_core::odf::Meta::read(source.package.as_deref().unwrap_or(&source.bytes)).ok()
-            })
-            .unwrap_or_default();
-        state.doc.meta.onto(read)
+        meta_of(&self.state.read().unwrap().doc)
     }
 
     /// Set some of the document's properties, as one undo step; every save writes them. Fields
@@ -2040,6 +2034,63 @@ impl App {
         diff::diff(&earlier.doc, &after.doc)
     }
 
+    /// Bring in what `mine` changed since `base`, the version both this document and `mine` were
+    /// made from (`doc/merge.md`), as one undo step. `settle` is asked about everything both
+    /// changed differently; where it leaves one open nothing is changed, and
+    /// [`Outcome::clashes`] says what there is to settle.
+    ///
+    /// The document stays the one its file has, so it saves over that file. Only a clash about
+    /// all of it, settled for `mine`, puts `mine`'s in its place and drops the history.
+    pub fn merge_changes(
+        &self,
+        base: &App,
+        mine: &App,
+        settle: &dyn Fn(&Clash) -> Option<Side>,
+    ) -> Result<Outcome> {
+        let of = |app: &App| app.state.read().unwrap().doc.clone();
+        let (base, mine) = (of(base), of(mine));
+        let mut outcome = Outcome::default();
+        let merged = self.mutate(|state| {
+            let merged = merge::merge(&base, &mine, &state.doc, settle).map_err(Some)?;
+            outcome = merged.outcome;
+            if !outcome.changed {
+                return Err(None);
+            }
+            if let Some(instead) = merged.instead {
+                state.doc = instead;
+                state.undo.clear();
+                state.redo.clear();
+                state.shown_fits.clear();
+            }
+            let Some(action) = merged.action else {
+                return Ok(());
+            };
+            let inverse = (state.doc.apply(action)).ok_or_else(|| {
+                Some(Error::BadSheet(
+                    "the merge does not fit the document".to_owned(),
+                ))
+            })?;
+            let (updates, errors) = recalculated(&state.doc);
+            let spoiled = beyond_this_build(&state.doc, [&inverse], &errors);
+            let mut inverses = vec![inverse];
+            if spoiled > 0 {
+                outcome.stale.push(format!(
+                    "{spoiled} cells hold results this program cannot compute, so no formula was \
+                     recalculated"
+                ));
+            } else if let Some(inverse) = state.doc.apply(Action::Batch(updates)) {
+                inverses.insert(0, inverse);
+            }
+            state.undo.push(Action::Batch(inverses));
+            state.redo.clear();
+            Ok(())
+        });
+        match merged {
+            Err(Some(error)) => Err(error),
+            _ => Ok(outcome),
+        }
+    }
+
     /// Every calculated cell in the document, sheet by sheet and address by address — plain
     /// arithmetic included (`=[.A1]/2`), with an empty [`Calculation::functions`]. Filtering is
     /// the caller's.
@@ -2125,6 +2176,18 @@ impl App {
             Ok::<_, Unchanged>(())
         });
     }
+}
+
+/// [`App::meta`] of a document.
+pub(crate) fn meta_of(doc: &Document) -> grind_core::odf::Meta {
+    let read = doc
+        .source
+        .as_deref()
+        .and_then(|source| {
+            grind_core::odf::Meta::read(source.package.as_deref().unwrap_or(&source.bytes)).ok()
+        })
+        .unwrap_or_default();
+    doc.meta.onto(read)
 }
 
 /// Whether an edit recalculates the document behind it (`doc/sheet-shell.md` C3). An enum so that

@@ -495,4 +495,108 @@ proptest! {
             holds(&read.save_bytes(form).unwrap(), &read, "edited and written again")?;
         }
     }
+    /// Merging what two people did to different cells is both having done it, whichever of the
+    /// two is saved over.
+    #[test]
+    fn merging_edits_apart_is_making_them_all(
+        mine in proptest::collection::vec(apart(), 0..6),
+        theirs in proptest::collection::vec(apart(), 0..6),
+    ) {
+        let base = workbook().save_bytes(Form::Flat).unwrap();
+        let open = |bytes: &[u8]| {
+            let app = App::new();
+            app.open_bytes("book", bytes).unwrap();
+            app
+        };
+        let made = |edits: &[(&[Apart], u32)]| {
+            let app = open(&base);
+            for (edits, col) in edits {
+                for edit in *edits {
+                    edit.make(&app, *col);
+                }
+            }
+            app.recalc().unwrap();
+            app
+        };
+        let (a, b) = (made(&[(&mine, 6)]), made(&[(&theirs, 9)]));
+        let both = made(&[(&mine, 6), (&theirs, 9)]);
+        let files = [&a, &b].map(|app| app.save_bytes(Form::Flat).unwrap());
+        for (from, onto) in [(0, 1), (1, 0)] {
+            let app = open(&files[onto]);
+            let outcome = app
+                .merge_changes(&open(&base), &open(&files[from]), &|_| None)
+                .unwrap();
+            prop_assert!(outcome.settled, "{:?}", outcome.clashes);
+            holds(&app.save_bytes(Form::Flat).unwrap(), &both, "merged")?;
+            if outcome.changed {
+                prop_assert!(app.undo());
+                holds(&files[onto], &app, "the merge undone")?;
+            }
+        }
+    }
+}
+
+/// An edit of one of three columns, so two people's never meet.
+#[derive(Clone, Debug)]
+enum Apart {
+    Value(u32, u32, u32),
+    Formula(u32, u32),
+    Look(u32, u32, Option<Box<CellStyle>>),
+    Percent(u32, u32),
+    Width(u32),
+    Name(u32),
+}
+
+fn apart() -> impl Strategy<Value = Apart> {
+    let (row, col) = (0u32..8, 0u32..3);
+    prop_oneof![
+        (row.clone(), col.clone(), 0u32..1000).prop_map(|(r, c, n)| Apart::Value(r, c, n)),
+        (row.clone(), col.clone()).prop_map(|(r, c)| Apart::Formula(r, c)),
+        (row.clone(), col.clone(), style()).prop_map(|(r, c, s)| Apart::Look(
+            r,
+            c,
+            s.map(Box::new)
+        )),
+        (row, col.clone()).prop_map(|(r, c)| Apart::Percent(r, c)),
+        col.clone().prop_map(Apart::Width),
+        col.prop_map(Apart::Name),
+    ]
+}
+
+impl Apart {
+    /// Made in the three columns from `first`; a value is that person's own.
+    fn make(&self, app: &App, first: u32) {
+        let at = |row: u32, col: u32| Pos::new(row, first + col);
+        match self {
+            Apart::Value(row, col, n) => {
+                app.set_cell(0, at(*row, *col), f64::from(first * 1000 + n))
+                    .unwrap();
+            }
+            Apart::Formula(row, col) => app.set_formula(0, at(*row, *col), "of:=[.A1]*2").unwrap(),
+            Apart::Look(row, col, style) => {
+                let pos = at(*row, *col);
+                app.set_style(0, pos, pos, style.as_deref().cloned())
+                    .unwrap();
+            }
+            Apart::Percent(row, col) => {
+                let pos = at(*row, *col);
+                app.set_format(
+                    0,
+                    pos,
+                    pos,
+                    Some(numfmt::preset(numfmt::Kind::Percentage, 1, false, "")),
+                )
+                .unwrap();
+            }
+            Apart::Width(col) => {
+                let col = first + col;
+                app.set_col_width(0, col..col + 1, Some("4cm".into()))
+                    .unwrap();
+            }
+            Apart::Name(n) => {
+                app.set_name(&format!("own_{first}_{n}"), "[$One.$A$1]")
+                    .unwrap();
+            }
+        }
+    }
 }

@@ -74,6 +74,29 @@ pub const XML: &str = "http://www.w3.org/XML/1998/namespace";
 pub const CONFIG: &str = "urn:oasis:names:tc:opendocument:xmlns:config:1.0";
 
 impl Ns {
+    /// The prefix ODF's own schema spells the namespace with, whatever a document binds; `?` for
+    /// one this crate does not know.
+    pub(super) fn prefix(self) -> &'static str {
+        match self {
+            Ns::Office => "office",
+            Ns::Table => "table",
+            Ns::Text => "text",
+            Ns::Number => "number",
+            Ns::Style => "style",
+            Ns::Fo => "fo",
+            Ns::Svg => "svg",
+            Ns::Xlink => "xlink",
+            Ns::Calcext => "calcext",
+            Ns::Loext => "loext",
+            Ns::Draw => "draw",
+            Ns::Chart => "chart",
+            Ns::Form => "form",
+            Ns::Xml => "xml",
+            Ns::Config => "config",
+            Ns::Other => "?",
+        }
+    }
+
     #[must_use]
     pub fn from_uri(uri: &str) -> Ns {
         match uri {

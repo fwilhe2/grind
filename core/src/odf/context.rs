@@ -46,6 +46,12 @@ impl Attrs {
         self.items.iter().map(|(name, _)| name)
     }
 
+    pub(super) fn iter(&self) -> impl Iterator<Item = (&Name, &str)> {
+        self.items
+            .iter()
+            .map(|(name, value)| (name, value.as_str()))
+    }
+
     #[must_use]
     pub fn get(&self, ns: Ns, local: &str) -> Option<&str> {
         self.items

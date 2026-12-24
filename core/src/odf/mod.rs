@@ -13,9 +13,11 @@ pub mod forms;
 mod meta;
 pub mod names;
 pub mod package;
+mod unread;
 pub mod xml;
 
 pub use meta::{Meta, MetaChanges, scrub};
+pub use unread::{Read, Spelling, Unread, Vocabulary};
 
 use std::path::Path;
 

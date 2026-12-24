@@ -252,7 +252,7 @@ fn compare(was: &Sheet, now: &Sheet) -> Changed {
 }
 
 /// Whether two formulas say the same thing, spelled however each writer spells it.
-fn same(a: &str, b: &str) -> bool {
+pub(crate) fn same(a: &str, b: &str) -> bool {
     a == b
         || match (parse(a), parse(b)) {
             (Ok(a), Ok(b)) => a == b,
@@ -275,7 +275,7 @@ fn content(sheet: &Sheet, pos: Pos) -> Option<Content> {
     })
 }
 
-fn shown(value: &CellValue) -> String {
+pub(crate) fn shown(value: &CellValue) -> String {
     match value {
         CellValue::Empty => String::new(),
         CellValue::Number(n) => crate::formula::value::format_number(*n),

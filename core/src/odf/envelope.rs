@@ -131,7 +131,7 @@ fn scan_through(bytes: &[u8], local: &str) -> Option<Tree> {
 }
 
 /// The `xmlns:` declarations on the root of `bytes`, in order.
-fn declarations(bytes: &[u8]) -> Option<Vec<(String, String)>> {
+pub(super) fn declarations(bytes: &[u8]) -> Option<Vec<(String, String)>> {
     scan_until(bytes, |closed| closed.is_none()).map(|tree| tree.declarations)
 }
 
