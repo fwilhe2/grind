@@ -17,6 +17,9 @@ lands, and the release workflow publishes the section as it stands.
 
 - On a `grind serve` several people use behind a login, *Earlier versions…* says who saved each
   version: start it with `--user-header` and the name of the header the login's proxy sets.
+- `grind merge` puts two people's changes to one document together: cell by cell in a spreadsheet,
+  paragraph by paragraph in a text document. Where both changed the same thing it lists both
+  versions and writes nothing until you say whose to take. Git can use it to merge documents.
 
 ### Fixes
 

@@ -118,7 +118,8 @@ Exit status:
   3  a file named on the command line cannot be read, or is not a document the command opens
   4  a check ran and failed: lint found an error, a test failed, a --strict import would lose
      something
-  diff --exit-code exits 1 when the documents differ, as git diff does.
+  diff --exit-code exits 1 when the documents differ, as git diff does, and merge when both
+  versions changed the same thing.
 
   With --format json, a failure is one JSON object on standard error:
     {\"error\":{\"kind\":\"refused\",\"message\":\"…\"},\"exit\":1}
@@ -162,6 +163,22 @@ pub(crate) enum Side {
 pub(crate) enum Lines {
     Rows,
     Columns,
+}
+
+/// Whose version `merge` takes where both changed the same thing.
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub(crate) enum PreferArg {
+    Mine,
+    Theirs,
+}
+
+impl From<PreferArg> for grind_core::Side {
+    fn from(prefer: PreferArg) -> Self {
+        match prefer {
+            PreferArg::Mine => grind_core::Side::Mine,
+            PreferArg::Theirs => grind_core::Side::Theirs,
+        }
+    }
 }
 
 #[derive(Subcommand)]
@@ -289,6 +306,41 @@ pub(crate) enum Top {
         /// Exit with status 1 when the documents differ, as `diff` does
         #[arg(long)]
         exit_code: bool,
+    },
+
+    /// Merge two versions of a document that were made from the same one
+    ///
+    /// Brings what MINE changed since BASE into THEIRS and writes the result to OUT, which may be
+    /// one of the three. In a spreadsheet the versions are merged cell by cell, in a text document
+    /// paragraph by paragraph. Something only one of them changed is taken from it. What both changed,
+    /// each its own way, is a clash: it is listed with both versions, nothing is written and the
+    /// exit status is 1, unless --prefer settles it.
+    ///
+    /// A sheet's rows, columns or sheets inserted, removed or moved in either version make the whole
+    /// document one clash, and so does something in MINE this program does not understand and could
+    /// not carry over, such as a comment. A merged spreadsheet is recalculated.
+    ///
+    /// To have git merge documents this way, add `*.ods merge=grind` — and the same for .fods, .odt
+    /// and .fodt — to `.gitattributes`, and run:
+    ///
+    ///   git config merge.grind.driver "grind merge %O %A %B -o %A"
+    ///
+    /// After a clash git leaves your version in place and the file marked as in conflict: settle it
+    /// with --prefer, or by hand, and `git add` it.
+    Merge {
+        /// The version both were made from
+        base: PathBuf,
+        /// One version
+        mine: PathBuf,
+        /// The other, whose file the result is saved over: what this program does not understand in
+        /// it stays
+        theirs: PathBuf,
+        /// Where to write the result; its extension picks the form, as for `convert`
+        #[arg(short, long)]
+        out: PathBuf,
+        /// Settle every clash this way
+        #[arg(long, value_enum)]
+        prefer: Option<PreferArg>,
     },
 
     /// Build a document from a script

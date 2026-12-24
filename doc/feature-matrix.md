@@ -69,6 +69,7 @@ ones.
 | Code view — the projection, read-only | ● | ● | ● | ● | ● | ● | ● |
 | Check Document — `lint` findings, each a jump | ● | ● | ● | ● | ● | ● | ● ³ |
 | … and its hints: colours off the palette, formatting done by hand (`off-palette`, `direct-heading`, `direct-formatting`) | ● `--hints` | ● | ● | ● `:lint hints` | ○ | ○ | ○ |
+| Merge two versions of a document made from one, asking where both changed the same thing (`App::merge_changes`, `doc/merge.md`) | ● ᵐᵍ | ○ | ○ | ○ | ○ | ○ | ○ |
 | Go to an address | ● | ● | ● | ● | ● | ● | ● ⁴ |
 | Key list / help | ● | ● | ● | ● | ● ᵈ | ● | ● ⁵ |
 | About / build stamp | ● | ● | ● | ● ʰ | ● ʷᵃ | ● | ● ⁶ |
@@ -118,6 +119,7 @@ CLI matters most exactly where a GUI's whole output is colour.
 ˢᵛ The library is a directory of files, so every client that opens a file opens a document in it, and `git log` is its history; only the browser needs the server to reach them.
 ʷˢ Only when `grind serve` served the page: the welcome pane lists its documents, Save writes back (412 → *replace theirs?*) and asks a new document's name, a click on the name renames or moves it to another folder, and the palette adds *Copy link*, delete and, in a git work tree, *Earlier versions…* with restore (`smoke-server.js`).
 ʷᵃ *About this build* in the palette says `grind_core::build_info::describe` on the message line — no dialog to put it in.
+ᵐᵍ `grind merge <base> <mine> <theirs> -o <out>`, also as a git merge driver; `--prefer mine|theirs` settles what both changed.
 ᵘᵍ `grind user-guide <file>` writes it out; the CLI needs no read-only mode, since a command that does not edit leaves its file alone.
 ᵍᵗ F1 starts `grind-text-gtk --user-guide`, which shows it: the guide is a text document.
 ᵗᵍ `:guide` in place of the document (refused over unsaved work; `:guide!` discards).

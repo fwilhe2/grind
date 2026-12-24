@@ -56,6 +56,8 @@ pub enum Report {
     Init(crate::init::InitReport),
     /// What changed between two versions of a document.
     Diff(crate::diff::DiffReport),
+    /// Two versions of a document merged, or what keeps them from it.
+    Merge(crate::merge::MergeReport),
     /// `grind sheet functions`.
     Functions(FunctionsReport),
     /// What a document says about itself (`grind meta`).
@@ -841,6 +843,7 @@ impl Report {
         matches!(self, Report::Lint(lint) if lint.failed())
             || matches!(self, Report::Tests(tests) if tests.failed > 0)
             || matches!(self, Report::Diff(diff) if diff.failed())
+            || matches!(self, Report::Merge(merge) if merge.failed())
             || matches!(self, Report::Settings(settings) if !settings.problems.is_empty())
             || self.import_refused()
     }
@@ -966,6 +969,7 @@ impl Report {
             Report::Setting(setting) => setting.print_text(),
             Report::Dependencies(report) => report.print_text(),
             Report::Diff(diff) => diff.print_text(),
+            Report::Merge(merge) => merge.print_text(),
             Report::Functions(report) => {
                 for f in &report.functions {
                     if report.long {

@@ -20,6 +20,7 @@ mod failure;
 mod fit;
 mod guide;
 mod init;
+mod merge;
 mod report;
 mod settings;
 mod sheet;
@@ -445,9 +446,9 @@ fn status() -> u8 {
             report.print(cli.format);
             // A check that ran and found something — an *error*-severity lint finding, not a
             // warning, so CI can gate on a document contradicting itself — is its own status;
-            // `diff --exit-code` keeps git's 1.
+            // `diff --exit-code` and a merge with clashes keep git's 1.
             match report.failed() {
-                true if matches!(report, Report::Diff(_)) => failure::REFUSED,
+                true if matches!(report, Report::Diff(_) | Report::Merge(_)) => failure::REFUSED,
                 true => failure::CHECK_FAILED,
                 false => failure::DONE,
             }
@@ -656,6 +657,21 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
             git,
             exit_code,
         } => Ok(Report::Diff(diff::run(files, *git, *exit_code)?)),
+
+        Top::Merge {
+            base,
+            mine,
+            theirs,
+            out,
+            prefer,
+        } => Ok(Report::Merge(merge::run(&merge::Merge {
+            base,
+            mine,
+            theirs,
+            out,
+            prefer: prefer.map(Into::into),
+            dry_run: cli.dry_run,
+        })?)),
 
         // The same function the two application verbs call, so the three cannot print three
         // different projections of one file.

@@ -338,6 +338,13 @@ diff -u "$out/sample-before.grind" "$out/sample.grind" | tail -n +3 || true
 say "diff: the words a keystroke changed"
 "$GRIND" diff "$out/sample-before.grind" "$out/sample.grind"
 
+# Somebody else added to the version before: both changes in one file.
+say "merge: the keystroke and somebody else's last paragraph"
+cp "$out/sample-before.grind" "$out/theirs.grind"
+text insert "$out/theirs.grind" --text 'Seen by somebody else.' >/dev/null
+"$GRIND" merge "$out/sample-before.grind" "$out/sample.grind" "$out/theirs.grind" -o "$out/merged.grind"
+"$GRIND" diff "$out/sample.grind" "$out/merged.grind"
+
 # The suite-level verb reads the kind out of the file, which is what git needs to diff a package:
 # with `*.odt diff=grind` in .gitattributes and `git config diff.grind.textconv "grind project"`,
 # `git diff` shows an edited .odt as the blocks that changed (doc/init.md §3.8).

@@ -249,6 +249,10 @@ had no width and therefore no lines.
 - `diff` — `grind diff <before> <after>`, the suite-level verb, which reads the kind out of both
   files; block by block: added, removed, moved, reformatted, and a changed block word by word.
   `--format json` for scripts and `--exit-code` to fail when they differ
+- `merge_changes` — `grind merge <base> <mine> <theirs> -o <out>`, the suite-level verb, which reads
+  the kind out of the files (`doc/merge.md`); block by block. Each clash is listed with both versions,
+  with nothing written and exit status 1, or settled by `--prefer mine|theirs`. Also a git merge
+  driver, as its help says
 - `get_viewport` — `grind text view [<range>]`, one block per line; `--marks` prefixes each with
   its address and kind, and `--names` writes each bookmark in where it anchors, as `‹intro›`
   (`doc/view-modes.md` §3.6). That last one is not decoration: a bookmark contributes no

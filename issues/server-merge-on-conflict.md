@@ -79,7 +79,7 @@ out to matter.
 - [x] `grind-text`: `merge`, block-level clashes, moves; the same tests.
 - [x] Property test: for random non-clashing edits on two sides, `merge` equals applying both,
       and `merge(b, m, t)` and `merge(b, t, m)` give the same document.
-- [ ] CLI: `grind merge`, `--prefer`, exit statuses, the git merge-driver lines in its help;
+- [x] CLI: `grind merge`, `--prefer`, exit statuses, the git merge-driver lines in its help;
       `doc/cli-parity-sheet.md` / `-text.md`; a line in each `examples/sample-*.sh`.
 - [ ] Server: `GET api/v1/events` with an event on put, post, rename, delete and restore;
       `server/tests/api.rs`. A long-lived request must not keep the server from shutting down.

@@ -658,6 +658,13 @@ printf 'changed lines: %s of %s\n' \
 say "diff: the same edit, as the cell it changed"
 "$GRIND" diff "$out/before.fods" "$out/sample.fods"
 
+# Somebody else changed another cell of the version before: both changes in one file.
+say "merge: the rent increase and somebody else's note, from the version before both"
+cp "$out/before.fods" "$out/theirs.fods"
+run set "$out/theirs.fods" H40 'Checked by the landlord'
+"$GRIND" merge "$out/before.fods" "$out/sample.fods" "$out/theirs.fods" -o "$out/merged.fods"
+"$GRIND" diff "$out/sample.fods" "$out/merged.fods"
+
 # B8 is `=SUM([.B2:.B7])`, so the edit above left the document disagreeing with itself: the
 # formula is one claim and its cached value is another, and ODF has no dirty bit to write.
 # The warning on stderr is the only thing standing between that and a file everyone —

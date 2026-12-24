@@ -3207,6 +3207,141 @@ fn diff_shows_what_changed_between_two_versions() {
     assert!(!grind(&["diff", &b, &ta]).status.success());
 }
 
+/// `grind merge` (`doc/merge.md`): both versions' changes in one file, a clash written nowhere until
+/// it is settled, and their file as it is when there is nothing to bring in.
+#[test]
+fn merge_brings_two_versions_together() {
+    let dir = Sandbox::new("merge");
+    let path = |name: &str| s(&dir.path(name));
+    let (base, mine, theirs, out) = (
+        path("base.fods"),
+        path("mine.fods"),
+        path("theirs.fods"),
+        path("out.fods"),
+    );
+    ok(&["new", &base]);
+    ok(&["set", &base, "A1", "2"]);
+    ok(&["set", &base, "A2", "3"]);
+    ok(&["set", &base, "A3", "=[.A1]+[.A2]"]);
+    ok(&["recalc", &base]);
+    for copy in [&mine, &theirs] {
+        std::fs::copy(&base, copy).expect("copied");
+    }
+    ok(&["set", &mine, "A1", "20"]);
+    ok(&["set", &theirs, "A2", "30"]);
+
+    ok_top(&["--dry-run", "merge", &base, &mine, &theirs, "-o", &out]);
+    assert!(!std::path::Path::new(&out).exists());
+    ok_top(&["merge", &base, &mine, &theirs, "-o", &out]);
+    assert_eq!(ok(&["view", &out, "A1:A3"]).trim(), "20\n30\n50");
+    ok_top(&["merge", &base, &base, &theirs, "-o", &out]);
+    assert_eq!(
+        std::fs::read(&out).unwrap(),
+        std::fs::read(&theirs).unwrap()
+    );
+
+    // Over one of its own inputs, as git asks for; a clash leaves it alone.
+    ok(&["set", &theirs, "A1", "21", "--recalc"]);
+    let before = std::fs::read(&mine).unwrap();
+    let clash = grind(&["merge", &base, &mine, &theirs, "-o", &mine]);
+    assert_eq!(clash.status.code(), Some(1));
+    let said = String::from_utf8(clash.stdout).unwrap();
+    assert!(said.contains("! Sheet1.A1: value"), "{said}");
+    assert!(
+        said.contains("mine: 20") && said.contains("theirs: 21"),
+        "{said}"
+    );
+    assert_eq!(std::fs::read(&mine).unwrap(), before);
+    let json = grind(&[
+        "--format", "json", "merge", &base, &mine, &theirs, "-o", &mine,
+    ]);
+    let json = String::from_utf8(json.stdout).unwrap();
+    assert_eq!(field(&json, "settled"), "false");
+    ok_top(&[
+        "merge", &base, &mine, &theirs, "-o", &mine, "--prefer", "theirs",
+    ]);
+    assert_eq!(ok(&["view", &mine, "A1:A3"]).trim(), "21\n30\n51");
+
+    // A text document, and two kinds that are no versions of one.
+    let (tb, tm, tt) = (path("b.fodt"), path("m.fodt"), path("t.fodt"));
+    ok_top(&["text", "new", &tb]);
+    ok_top(&["text", "set", &tb, "p1", "One."]);
+    ok_top(&["text", "insert", &tb, "--text", "Two."]);
+    for copy in [&tm, &tt] {
+        std::fs::copy(&tb, copy).expect("copied");
+    }
+    ok_top(&["text", "set", &tm, "p1", "One, by me."]);
+    ok_top(&["text", "set", &tt, "p2", "Two, by them."]);
+    ok_top(&["merge", &tb, &tm, &tt, "-o", &tm]);
+    let text = ok_top(&["text", "view", &tm]);
+    assert!(
+        text.contains("One, by me.") && text.contains("Two, by them."),
+        "{text}"
+    );
+    assert!(
+        !grind(&["merge", &base, &tm, &tt, "-o", &out])
+            .status
+            .success()
+    );
+}
+
+/// The lines of its help, given to git: a branch merged through `grind merge`.
+#[test]
+fn git_merges_a_document_with_grind() {
+    let dir = Sandbox::new("merge-driver");
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.org"])
+            .args(["-c", "commit.gpgsign=false"])
+            .arg("-c")
+            .arg(format!(
+                "merge.grind.driver=\"{}\" merge %O %A %B -o %A",
+                env!("CARGO_BIN_EXE_grind")
+            ))
+            .args(args)
+            .current_dir(dir.path(""))
+            .output()
+    };
+    if git(&["--version"]).is_err() {
+        eprintln!("skipped: no git");
+        return;
+    }
+    let done = |args: &[&str]| {
+        let out = git(args).expect("git runs");
+        assert!(out.status.success(), "{args:?}: {out:?}");
+    };
+    let book = s(&dir.path("book.ods"));
+    ok(&["new", &book]);
+    ok(&["set", &book, "A1", "1"]);
+    std::fs::write(dir.path(".gitattributes"), "*.ods merge=grind\n").unwrap();
+    done(&["init", "-q", "-b", "main"]);
+    done(&["add", "."]);
+    done(&["commit", "-qm", "base"]);
+    done(&["checkout", "-qb", "other"]);
+    ok(&["set", &book, "B1", "2"]);
+    done(&["commit", "-qam", "theirs"]);
+    done(&["checkout", "-q", "main"]);
+    ok(&["set", &book, "C1", "3"]);
+    done(&["commit", "-qam", "mine"]);
+    done(&["merge", "-q", "--no-edit", "other"]);
+    assert_eq!(ok(&["view", &book, "A1:C1"]).trim(), "1\t2\t3");
+
+    // Both change one cell: git is told, and the file is still a document.
+    done(&["checkout", "-qb", "third"]);
+    ok(&["set", &book, "A1", "5"]);
+    done(&["commit", "-qam", "five"]);
+    done(&["checkout", "-q", "main"]);
+    ok(&["set", &book, "A1", "6"]);
+    done(&["commit", "-qam", "six"]);
+    assert!(
+        !git(&["merge", "-q", "--no-edit", "third"])
+            .unwrap()
+            .status
+            .success()
+    );
+    assert_eq!(ok(&["view", &book, "A1"]).trim(), "6");
+}
+
 /// `grind calc` (`doc/calc.md`): one line prints a value, several print rows, stdin is lines, a
 /// line that does not read is status 2, and `--save` writes a spreadsheet the other verbs read.
 #[test]

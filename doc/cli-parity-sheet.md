@@ -247,6 +247,10 @@ stops ratcheting.
   files; cell by cell: edits apart from the cells they recomputed, sheets added, removed and
   renamed, restyled ranges and names. `--format json` for scripts and `--exit-code` to fail when
   they differ
+- `merge_changes` — `grind merge <base> <mine> <theirs> -o <out>`, the suite-level verb, which reads
+  the kind out of the files (`doc/merge.md`); cell by cell, and recalculated. Each clash is listed with both versions,
+  with nothing written and exit status 1, or settled by `--prefer mine|theirs`. Also a git merge
+  driver, as its help says
 - `find` — `grind sheet find <needle>`, one `Sheet1.B2<TAB>input text` line per cell;
   `--match-case`, `--whole-cell`, `--sheet <name>` and `--in <range>` narrow it — the last
   is how a find bar's *Replace* reaches the one cell it is on. What it searches is each
