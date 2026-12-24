@@ -336,16 +336,31 @@ fn a_saved_tape_reads_back_with_the_currencies_its_lines_were_typed_in() {
     assert_eq!(values(&opened), values(&tape));
 }
 
-/// A digit in a name is no number, whatever letter the name starts with: the currency typed after
-/// the next number is that number's.
+/// A digit in a name is no number, whatever the name starts with or holds before it: the currency
+/// typed after the next number is that number's.
 #[test]
 fn a_names_own_digit_takes_no_currency() {
     let mut tape = Tape::new(None);
-    tape.push("été2 = 3").unwrap();
-    tape.push("é2 = 4").unwrap();
-    tape.push("été2 * é2 * 5 EUR").unwrap();
-    let last = tape.lines().pop().unwrap();
-    assert_eq!(last.text, "été2*é2*5 EUR");
+    for (name, shown) in [
+        ("été2", "été2"),
+        ("é2", "é2"),
+        ("net_2", "net_2"),
+        ("v.2a", "$$'v.2a'"),
+    ] {
+        tape.push(&format!("{name} = 3")).unwrap();
+        tape.push(&format!("{name} * 5 EUR")).unwrap();
+        assert_eq!(tape.lines().pop().unwrap().text, format!("{shown}*5 EUR"));
+    }
+}
+
+/// A line is shown as `#n` where it is meant, and a name or a function starting with the letter
+/// of its column is not one.
+#[test]
+fn a_name_starting_with_b_is_shown_whole() {
+    let mut tape = Tape::new(None);
+    tape.push("Budget = 5").unwrap();
+    tape.push("Budget + BITAND(#1; 4)").unwrap();
+    assert_eq!(tape.lines().pop().unwrap().text, "Budget+BITAND(#1;4)");
 }
 
 /// Thousands stand apart by a plain, a no-break or a narrow space where the locale spaces them,

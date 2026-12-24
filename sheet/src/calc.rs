@@ -1038,7 +1038,7 @@ impl Tape {
                 }
                 let word: String = chars[start..i].iter().collect();
                 match word.strip_prefix('B') {
-                    Some(row) if chars.get(i) != Some(&'(') && row.parse::<usize>().is_ok() => {
+                    Some(row) if row.parse::<usize>().is_ok() => {
                         out.push('#');
                         out.push_str(row);
                     }
