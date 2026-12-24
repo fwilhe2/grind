@@ -1386,6 +1386,24 @@ fn a_rule_beside_the_content_leaves_a_typed_cells_style() {
     assert!(saved.contains(typed), "{saved}");
 }
 
+/// A time with no format of its own is saved with one that shows it as it was: hours past a day
+/// counted on, those within one on a clock.
+#[test]
+fn a_time_past_a_day_is_saved_as_a_duration() {
+    let mut sheet = Sheet::new("S");
+    for (row, days) in [0.25, 1.5, -0.25].into_iter().enumerate() {
+        sheet.set(at(row as u32, 0), days.into());
+        sheet.set_kind(at(row as u32, 0), NumberKind::Time);
+    }
+    let doc = Document {
+        sheets: vec![sheet],
+        ..Document::default()
+    };
+    let back = grind_sheet::read_bytes("t.fods", &write_bytes(&doc, Form::Flat).unwrap()).unwrap();
+    let shown = |row| grind_sheet::render(back.sheet(0).unwrap(), at(row, 0), back.null_date);
+    assert_eq!([0, 1, 2].map(shown), ["06:00:00", "36:00:00", "-06:00:00"]);
+}
+
 /// A chart taken out of a cell is none of the sheet's shapes: one of those stays, though it is as
 /// many as went.
 #[test]
