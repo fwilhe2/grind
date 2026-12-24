@@ -61,7 +61,7 @@ delete, with the document's id and new ETag. It is plain HTTP over `tiny_http`, 
 and no new crate. An open page reacts to an event for its document:
 
 - **No unsaved edits:** it reloads the new version in place and says who saved it (the history's
-  author, `issues/server-who-saved.md`).
+  author, `doc/server.md` §5).
 - **Unsaved edits:** it says the document changed on the server and offers *Merge now*, which is
   the same merge as above, ahead of the 412.
 
