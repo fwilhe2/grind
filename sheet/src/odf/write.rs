@@ -4136,7 +4136,7 @@ fn patched_conditional_formats(
 /// Whether a `calcext:condition`'s value is one the model reads from the `style:map` beside it
 /// — `formula-is(…)`, `between(…)`, `not-between(…)` or a comparison (`>3`), the spellings
 /// LibreOffice gives the standard map's three kinds (`doc/ods-format.md` §3.6, measured).
-fn modelled_calcext(value: &str) -> bool {
+pub(crate) fn modelled_calcext(value: &str) -> bool {
     let v = value.trim();
     [
         "formula-is(",

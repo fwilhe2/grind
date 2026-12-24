@@ -1081,19 +1081,8 @@ impl Vocabulary for Cells {
             }
             // LibreOffice's copy of what the cells' own styles say, which is what is read.
             "calcext:condition"
-                if attribute("calcext:value").is_some_and(|value| {
-                    [
-                        "formula-is(",
-                        "between(",
-                        "not-between(",
-                        "<",
-                        ">",
-                        "=",
-                        "!",
-                    ]
-                    .iter()
-                    .any(|start| value.trim().starts_with(start))
-                }) =>
+                if attribute("calcext:value")
+                    .is_some_and(|value| crate::odf::write::modelled_calcext(&value)) =>
             {
                 Read::Whole
             }
