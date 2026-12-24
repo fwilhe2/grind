@@ -1270,3 +1270,13 @@ fn an_epoch_is_written_where_the_schema_has_it() {
     }
     held("saved/epoch.txt", &out);
 }
+
+/// A file saved as it was read is its own bytes, though no edit could be written into it.
+#[test]
+fn an_empty_spreadsheet_saved_untouched_is_the_file() {
+    let empty = r#"<?xml version="1.0"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet/></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("empty.fods", empty.as_bytes()).unwrap();
+    let saved = app.save_bytes(Form::Flat).unwrap();
+    assert_eq!(String::from_utf8(saved).unwrap(), empty);
+}
