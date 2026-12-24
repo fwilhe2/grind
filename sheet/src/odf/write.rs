@@ -4511,7 +4511,7 @@ fn with_rest(cell: String, rest: Option<String>) -> String {
 /// holding an array formula, both always: they are what makes even one cell an array formula.
 fn matrix_spanned(sheet: &Sheet, pos: Pos) -> String {
     match sheet.matrix_at(pos) {
-        Some((anchor, span)) if anchor == pos && sheet.formula(pos).is_some() => format!(
+        Some((anchor, span)) if anchor == pos => format!(
             " table:number-matrix-columns-spanned=\"{}\" table:number-matrix-rows-spanned=\"{}\"",
             span.cols, span.rows
         ),
