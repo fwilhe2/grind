@@ -2444,25 +2444,9 @@ impl Context<Builder> for TextStyleDef {
         };
         // Anything else on the element (a language, a shadow) is unread, and
         // makes the style one a restyle must build from.
-        const READ: [(Ns, &str); 14] = [
-            (Ns::Fo, "font-family"),
-            (Ns::Style, "font-name"),
-            (Ns::Fo, "font-size"),
-            (Ns::Fo, "font-weight"),
-            (Ns::Fo, "font-style"),
-            (Ns::Style, "text-underline-style"),
-            (Ns::Style, "text-line-through-style"),
-            (Ns::Fo, "color"),
-            (Ns::Fo, "background-color"),
-            (Ns::Fo, "letter-spacing"),
-            (Ns::Style, "letter-kerning"),
-            (Ns::Style, "text-position"),
-            (Ns::Fo, "font-variant"),
-            (Ns::Fo, "text-transform"),
-        ];
         if attrs
             .names()
-            .any(|n| !READ.iter().any(|(ns, local)| n.is(*ns, local)))
+            .any(|n| !OF_A_RUN.iter().any(|(ns, local)| n.is(*ns, local)))
         {
             self.extras = true;
         }
@@ -3326,6 +3310,32 @@ fn inline_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         }
         _ => None,
     }
+}
+
+/// What of `style:text-properties` a run holds ([`CharStyle`]).
+const OF_A_RUN: [(Ns, &str); 14] = [
+    (Ns::Fo, "font-family"),
+    (Ns::Style, "font-name"),
+    (Ns::Fo, "font-size"),
+    (Ns::Fo, "font-weight"),
+    (Ns::Fo, "font-style"),
+    (Ns::Style, "text-underline-style"),
+    (Ns::Style, "text-line-through-style"),
+    (Ns::Fo, "color"),
+    (Ns::Fo, "background-color"),
+    (Ns::Fo, "letter-spacing"),
+    (Ns::Style, "letter-kerning"),
+    (Ns::Style, "text-position"),
+    (Ns::Fo, "font-variant"),
+    (Ns::Fo, "text-transform"),
+];
+
+/// Whether a run holds this property of an automatic style, spelled `fo:color`.
+pub(crate) fn read_of_a_run(property: &str) -> bool {
+    OF_A_RUN.iter().any(|(ns, local)| {
+        let prefix = if *ns == Ns::Fo { "fo:" } else { "style:" };
+        property.strip_prefix(prefix) == Some(*local)
+    })
 }
 
 /// The text fields whose cached value is shown (rng:8549–9116): every field carrying one as

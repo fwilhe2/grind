@@ -73,7 +73,7 @@ pub enum Piece {
 
 /// How alike two blocks' words must be for one to be the other changed rather than one removed
 /// and another added.
-const ALIKE: f64 = 0.5;
+pub(crate) const ALIKE: f64 = 0.5;
 
 /// Past this many cells a dynamic-programming table is too big, and blocks that occur once on
 /// each side anchor the match instead.
@@ -217,7 +217,7 @@ fn change(
 }
 
 /// `paragraph`, `heading 2`, `list item 3`, `numbered item 3`, with `in Table1` for a block in a table.
-fn kind(block: &Block) -> String {
+pub(crate) fn kind(block: &Block) -> String {
     let kind = match block.kind {
         BlockKind::Paragraph => "paragraph".to_owned(),
         BlockKind::Heading { level } => format!("heading {level}"),
@@ -234,7 +234,7 @@ fn kind(block: &Block) -> String {
 }
 
 /// Words and the space between them, so the pieces put back together are the text.
-fn words(text: &str) -> Vec<&str> {
+pub(crate) fn words(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;
     let mut space = None;
@@ -253,7 +253,7 @@ fn words(text: &str) -> Vec<&str> {
 }
 
 /// The share of words two blocks have in common, in order; 1 for two empty blocks.
-fn similarity(a: &[&str], b: &[&str]) -> f64 {
+pub(crate) fn similarity(a: &[&str], b: &[&str]) -> f64 {
     let solid = |w: &&&str| !w.trim().is_empty();
     let (a, b): (Vec<&str>, Vec<&str>) = (
         a.iter().filter(solid).copied().collect(),
@@ -295,7 +295,7 @@ fn word_diff(old: &[&str], new: &[&str]) -> Vec<Piece> {
 /// A longest common subsequence of `a` and `b`, as index pairs in order. The common ends are
 /// matched first; what is left is a table when it fits and anchored on items that occur once on
 /// each side when it does not.
-fn common<T: PartialEq + std::hash::Hash + Eq>(a: &[T], b: &[T]) -> Vec<(usize, usize)> {
+pub(crate) fn common<T: PartialEq + std::hash::Hash + Eq>(a: &[T], b: &[T]) -> Vec<(usize, usize)> {
     let head = a.iter().zip(b).take_while(|(x, y)| x == y).count();
     let tail = a[head..]
         .iter()

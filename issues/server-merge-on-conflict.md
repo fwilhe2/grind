@@ -76,8 +76,8 @@ out to matter.
 - [x] `grind-sheet`: `merge` over `diff`, cell-level clashes, a whole-document clash on structure;
       tests over the vendored documents (merging a document with itself is the identity; a change
       on one side survives).
-- [ ] `grind-text`: `merge`, block-level clashes, moves; the same tests.
-- [ ] Property test: for random non-clashing edits on two sides, `merge` equals applying both,
+- [x] `grind-text`: `merge`, block-level clashes, moves; the same tests.
+- [x] Property test: for random non-clashing edits on two sides, `merge` equals applying both,
       and `merge(b, m, t)` and `merge(b, t, m)` give the same document.
 - [ ] CLI: `grind merge`, `--prefer`, exit statuses, the git merge-driver lines in its help;
       `doc/cli-parity-sheet.md` / `-text.md`; a line in each `examples/sample-*.sh`.

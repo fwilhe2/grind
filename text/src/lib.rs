@@ -23,6 +23,7 @@ mod action;
 mod changes;
 pub mod loc;
 pub mod marginal;
+mod merge;
 pub mod model;
 mod note;
 pub mod numbering;
@@ -59,7 +60,7 @@ pub mod word;
 
 pub use action::Action;
 pub use grind_core::layout::{self, Fixed, Layout, Metrics};
-pub use grind_core::{DocumentKind, Error, Form, Observer, Result, kind};
+pub use grind_core::{Clash, DocumentKind, Error, Form, Observer, Outcome, Result, Side, kind};
 pub use loc::{Caret, Loc, Target};
 pub use model::{
     Block, BlockId, BlockKind, Cell, Document, MAX_LIST_DEPTH, NAMED_STYLES, PageUsage,
@@ -117,6 +118,18 @@ pub fn read_bytes(_name: &str, bytes: &[u8]) -> Result<Document> {
 
 pub fn read_file(path: &Path) -> Result<Document> {
     read_bytes(&path.display().to_string(), &std::fs::read(path)?)
+}
+
+/// [`App::meta`] of a document.
+pub(crate) fn meta_of(doc: &Document) -> grind_core::odf::Meta {
+    let read = doc
+        .source
+        .as_deref()
+        .and_then(|source| {
+            grind_core::odf::Meta::read(source.package.as_deref().unwrap_or(&source.bytes)).ok()
+        })
+        .unwrap_or_default();
+    doc.meta.onto(read)
 }
 
 /// Serialise a document. See [`Form`].
@@ -637,6 +650,13 @@ impl Refusal for Error {
     }
 }
 
+/// `None` is nothing to do.
+impl Refusal for Option<Error> {
+    fn read_only() -> Self {
+        Some(Error::ReadOnly)
+    }
+}
+
 impl Refusal for Unchanged {
     fn read_only() -> Self {
         Unchanged
@@ -940,16 +960,7 @@ impl App {
     /// What the document says about itself (`office:meta`): the file it was read from, with the
     /// properties [`App::set_meta`] set since.
     pub fn meta(&self) -> grind_core::odf::Meta {
-        let state = self.state.read().unwrap();
-        let read = state
-            .doc
-            .source
-            .as_deref()
-            .and_then(|source| {
-                grind_core::odf::Meta::read(source.package.as_deref().unwrap_or(&source.bytes)).ok()
-            })
-            .unwrap_or_default();
-        state.doc.meta.onto(read)
+        meta_of(&self.state.read().unwrap().doc)
     }
 
     /// Set some of the document's properties, as one undo step; every save writes them. Fields
@@ -1214,6 +1225,44 @@ impl App {
         let after = self.state.read().unwrap();
         let earlier = before.state.read().unwrap();
         diff::diff(&earlier.doc, &after.doc)
+    }
+
+    /// Bring in what `mine` changed since `base`, the version both this document and `mine` were
+    /// made from (`doc/merge.md`), as one undo step. `settle` is asked about everything both
+    /// changed differently; where it leaves one open nothing is changed, and
+    /// [`Outcome::clashes`] says what there is to settle.
+    ///
+    /// The document stays the one its file has, so it saves over that file. Only a clash about
+    /// all of it, settled for `mine`, puts `mine`'s in its place and drops the history.
+    pub fn merge_changes(
+        &self,
+        base: &App,
+        mine: &App,
+        settle: &dyn Fn(&Clash) -> Option<Side>,
+    ) -> Result<Outcome> {
+        let of = |app: &App| app.state.read().unwrap().committed().into_owned();
+        let (base, mine) = (of(base), of(mine));
+        let mut outcome = Outcome::default();
+        let merged = self.mutate(|state| {
+            let merged = merge::merge(&base, &mine, &mut state.doc, settle).map_err(Some)?;
+            outcome = merged.outcome;
+            if !outcome.changed {
+                return Err(None);
+            }
+            if let Some(instead) = merged.instead {
+                state.doc = instead;
+                state.undo.clear();
+                state.redo.clear();
+            }
+            match merged.action {
+                Some(action) => Self::commit(state, action).map_err(Some),
+                None => Ok(()),
+            }
+        });
+        match merged {
+            Err(Some(error)) => Err(error),
+            _ => Ok(outcome),
+        }
     }
 
     /// Check the document against [`lint`]'s rules (`doc/dsl.md` §4.3). A read: nothing is stored.

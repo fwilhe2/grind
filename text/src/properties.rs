@@ -393,4 +393,140 @@ proptest! {
         let once = export(&read(&export(&app)));
         prop_assert_eq!(export(&read(&once)), once);
     }
+    /// Merging what two people did to different parts is both having done it, whichever of the
+    /// two is saved over.
+    #[test]
+    fn merging_edits_apart_is_making_them_all(
+        mine in proptest::collection::vec(apart(), 0..5),
+        theirs in proptest::collection::vec(apart(), 0..5),
+    ) {
+        let base = two_parts().save_bytes(Form::Flat).unwrap();
+        let made = |parts: &[(&[Apart], &str)]| {
+            let app = opened(&base);
+            for (edits, part) in parts {
+                for edit in *edits {
+                    edit.make(&app, part);
+                }
+            }
+            app
+        };
+        let (a, b) = (made(&[(&mine, "a")]), made(&[(&theirs, "b")]));
+        let both = made(&[(&mine, "a"), (&theirs, "b")]);
+        let files = [&a, &b].map(|app| app.save_bytes(Form::Flat).unwrap());
+        for (from, onto) in [(0, 1), (1, 0)] {
+            let app = opened(&files[onto]);
+            let before = now(&app);
+            let outcome = app
+                .merge_changes(&opened(&base), &opened(&files[from]), &|_| None)
+                .unwrap();
+            prop_assert!(outcome.settled, "{:?}", outcome.clashes);
+            same(&now(&app), &now(&both), "merged")?;
+            let bytes = app.save_bytes(Form::Flat).unwrap();
+            same(&now(&opened(&bytes)), &now(&both), "merged and saved")?;
+            if outcome.changed {
+                prop_assert!(app.undo());
+                same(&now(&app), &before, "the merge undone")?;
+            }
+        }
+    }
+
+    /// Whatever two people did: a merge asks or is made, and what it made can be saved.
+    #[test]
+    fn a_merge_of_any_edits_asks_or_agrees(
+        mine in steps(),
+        theirs in steps(),
+        side in proptest::sample::select(&[None, Some(crate::Side::Mine), Some(crate::Side::Theirs)][..]),
+    ) {
+        let base = letter().save_bytes(Form::Flat).unwrap();
+        let [mine, theirs] = [&mine, &theirs].map(|steps| {
+            let app = opened(&base);
+            for step in steps {
+                take(&app, step);
+            }
+            app.save_bytes(Form::Flat).unwrap()
+        });
+        let app = opened(&theirs);
+        let outcome = app
+            .merge_changes(&opened(&base), &opened(&mine), &|_| side)
+            .unwrap();
+        prop_assert_eq!(outcome.settled, side.is_some() || outcome.clashes.is_empty());
+        let saved = opened(&app.save_bytes(Form::Flat).unwrap());
+        same(&now(&saved), &now(&app), "merged and saved")?;
+    }
+}
+
+/// Two parts of four paragraphs, with a heading between them neither edits.
+fn two_parts() -> App {
+    let app = App::new();
+    for (at, text) in [
+        "a0 one", "a1 two", "a2 six", "a3 ten", "between", "b0 red", "b1 blue", "b2 tan",
+        "b3 grey", "end",
+    ]
+    .iter()
+    .enumerate()
+    {
+        app.insert(at, BlockKind::Paragraph, text).unwrap();
+    }
+    opened(&app.save_bytes(Form::Flat).unwrap())
+}
+
+/// An edit of one of the parts, by its paragraph.
+#[derive(Clone, Debug)]
+enum Apart {
+    Type(u16, u16),
+    Kind(u16, BlockKind),
+    Bold(u16),
+    Add(u16, u16),
+    Delete(u16),
+    PageBreak(u16),
+}
+
+fn apart() -> impl Strategy<Value = Apart> {
+    let n = || 0u16..4;
+    prop_oneof![
+        (n(), 0u16..900).prop_map(|(at, word)| Apart::Type(at, word)),
+        (n(), kind()).prop_map(|(at, kind)| Apart::Kind(at, kind)),
+        n().prop_map(Apart::Bold),
+        (n(), 0u16..900).prop_map(|(at, word)| Apart::Add(at, word)),
+        n().prop_map(Apart::Delete),
+        n().prop_map(Apart::PageBreak),
+    ]
+}
+
+impl Apart {
+    /// Made to the paragraph of `part` whose text starts with its name, if it is still there.
+    fn make(&self, app: &App, part: &str) {
+        let (Apart::Type(n, _)
+        | Apart::Kind(n, _)
+        | Apart::Bold(n)
+        | Apart::Add(n, _)
+        | Apart::Delete(n)
+        | Apart::PageBreak(n)) = self;
+        let name = format!("{part}{n} ");
+        let found = {
+            let doc = &app.state.read().unwrap().doc;
+            (doc.blocks.iter()).position(|block| block.text().starts_with(&name))
+        };
+        let Some(at) = found else {
+            return;
+        };
+        let caret = |offset| Caret { block: at, offset };
+        let done = match self {
+            Apart::Type(_, word) => app.insert_text(caret(name.len()), &format!("{part}{word} ")),
+            Apart::Kind(_, kind) => app.set_kind(at, kind.clone()),
+            Apart::Bold(_) => {
+                let bold = CharStyle {
+                    font_weight: Some("bold".to_owned()),
+                    ..CharStyle::default()
+                };
+                app.set_char_style(caret(0), caret(2), &bold).map(|_| ())
+            }
+            Apart::Add(_, word) => {
+                app.insert(at + 1, BlockKind::Paragraph, &format!("{part} new {word}"))
+            }
+            Apart::Delete(_) => app.delete(at..at + 1).map(|_| ()),
+            Apart::PageBreak(_) => app.set_page_break(at, true),
+        };
+        done.unwrap();
+    }
 }

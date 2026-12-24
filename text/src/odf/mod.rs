@@ -12,6 +12,8 @@ pub mod write;
 /// The generic modules, re-exported so this crate's reader reaches them by one path.
 pub use grind_core::odf::{Form, context, names, package};
 
+pub(crate) use read::read_of_a_run;
+
 use crate::model::Document;
 use grind_core::Result;
 
