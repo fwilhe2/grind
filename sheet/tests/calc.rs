@@ -347,3 +347,26 @@ fn a_names_own_digit_takes_no_currency() {
     let last = tape.lines().pop().unwrap();
     assert_eq!(last.text, "été2*é2*5 EUR");
 }
+
+/// Thousands stand apart by a plain, a no-break or a narrow space where the locale spaces them,
+/// and an exponent, signed or not, is part of its number: a currency after either is the whole
+/// number's.
+#[test]
+fn a_number_is_read_whole() {
+    let line = |locale: &str, typed: &str| {
+        let mut tape = Tape::new(Locale::parse(locale));
+        tape.push(typed).unwrap();
+        tape.lines().pop().unwrap().text
+    };
+    for space in [' ', '\u{a0}', '\u{202f}'] {
+        let typed = format!("1{space}200,5 EUR");
+        assert_eq!(line("fr-FR", &typed), "1200,5 EUR", "{typed:?}");
+    }
+    for (typed, text) in [
+        ("1e3 EUR", "1000 EUR"),
+        ("5E+2 EUR", "500 EUR"),
+        ("2.5e-1 EUR", "0.25 EUR"),
+    ] {
+        assert_eq!(line("en-US", typed), text);
+    }
+}
