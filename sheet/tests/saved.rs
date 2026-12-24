@@ -1355,19 +1355,54 @@ fn a_long_filtered_run_is_shown_again() {
     assert_eq!(sheet.used_rows(), 12_001);
 }
 
+/// Conditions on a column's default style, and a long run of rows a filter hides.
+const CONDITIONS_BY_COLUMN: &str = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4"><office:styles><style:style style:name="Loud" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style></office:styles><office:automatic-styles><style:style style:name="ce1" style:family="table-cell"><style:text-properties fo:font-style="italic"/><style:map style:condition="cell-content()&gt;5" style:apply-style-name="Loud" style:base-cell-address="S.B1"/></style:style></office:automatic-styles><office:body><office:spreadsheet><table:table table:name="S"><table:table-column/><table:table-column table:default-cell-style-name="ce1"/><table:table-row><table:table-cell office:value-type="float" office:value="1"/></table:table-row><table:table-row table:number-rows-repeated="12000" table:visibility="filter"><table:table-cell office:value-type="float" office:value="2"/></table:table-row><table:table-row><table:table-cell office:value-type="float" office:value="3"/></table:table-row></table:table><table:database-ranges><table:database-range table:name="F" table:target-range-address="S.A1:S.A12002"/></table:database-ranges></office:spreadsheet></office:body></office:document>"#;
+
 /// A cell the column's conditions style on their own names no style, in a row beside one a save
 /// writes whole as in any other.
 #[test]
 fn a_cell_under_its_columns_conditions_needs_no_style() {
-    let file = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4"><office:styles><style:style style:name="Loud" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style></office:styles><office:automatic-styles><style:style style:name="ce1" style:family="table-cell"><style:map style:condition="cell-content()&gt;5" style:apply-style-name="Loud" style:base-cell-address="S.B1"/></style:style></office:automatic-styles><office:body><office:spreadsheet><table:table table:name="S"><table:table-column/><table:table-column table:default-cell-style-name="ce1"/><table:table-row><table:table-cell office:value-type="float" office:value="1"/></table:table-row><table:table-row table:number-rows-repeated="12000" table:visibility="filter"><table:table-cell office:value-type="float" office:value="2"/></table:table-row><table:table-row><table:table-cell office:value-type="float" office:value="3"/></table:table-row></table:table><table:database-ranges><table:database-range table:name="F" table:target-range-address="S.A1:S.A12002"/></table:database-ranges></office:spreadsheet></office:body></office:document>"#;
     let app = App::new();
-    app.open_bytes("t.fods", file.as_bytes()).unwrap();
+    app.open_bytes("t.fods", CONDITIONS_BY_COLUMN.as_bytes())
+        .unwrap();
     app.set_filter(0, None).unwrap();
     app.set_cell(0, at(12_001, 1), 7.0).unwrap();
     let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
     let last = &saved[saved.rfind("<table:table-row").unwrap()..];
     let typed = r#"<table:table-cell office:value-type="float" office:value="7"/>"#;
     assert!(last.contains(typed), "{last}");
+}
+
+/// A cell with a format or a look of its own, below the file's rows, takes nothing of its
+/// column's.
+#[test]
+fn a_cell_with_its_own_look_takes_none_of_its_columns_conditions() {
+    let app = App::new();
+    app.open_bytes("t.fods", CONDITIONS_BY_COLUMN.as_bytes())
+        .unwrap();
+    let formatted = at(12_002, 1);
+    app.set_cell(0, formatted, 7.0).unwrap();
+    app.set_format(
+        0,
+        formatted,
+        formatted,
+        Some(preset(Kind::Percentage, 0, false, "")),
+    )
+    .unwrap();
+    app.set_cell(0, at(12_003, 1), 7.0).unwrap();
+    app.set_style(
+        0,
+        at(12_003, 1),
+        at(12_003, 1),
+        Some(CellStyle {
+            background: Some("#ffee00".into()),
+            ..CellStyle::default()
+        }),
+    )
+    .unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert_eq!(saved.matches("<style:map").count(), 1, "{saved}");
+    assert_eq!(saved.matches("italic").count(), 1, "{saved}");
 }
 
 /// A rule over blank cells beside the content restyles none of the content, a cell of the same row
