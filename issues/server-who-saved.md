@@ -61,4 +61,4 @@ Decisions:
 - **Loopback without a proxy** has no one to vouch for a name. There the flag makes no sense, and
   `grind serve` keeps its single identity.
 - **Out of scope:** accounts, roles, per-document permissions (`doc/server.md` §9); presence;
-  read-only share links (`issues/server-library-leftovers.md`).
+  read-only share links (`doc/server.md` §5).

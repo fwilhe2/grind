@@ -783,7 +783,11 @@ grind serve ~/Documents
 
 Open `http://127.0.0.1:8080/` in your browser. The page lists every spreadsheet and text document in the folder and below it (`.ods`, `.fods`, `.odt`, `.fodt`) on its welcome pane under **On this server**. Click one to open it. **Save** and **Ctrl+S** write it back to its file, and the words beside its name say **Edited** or **Saved on the server**. `--port` picks another port, and `--port 0` picks a free one and prints it.
 
-The documents stay ordinary files. The windows, the terminal and the command line open the same files, and a change made in any of them is what the page sees next.
+The documents stay ordinary files. The windows, the terminal and the command line open the same files, and a change made in any of them is what the page sees next. While a document is open in the page, no `grind` command writes over it: the command says where it is open and changes nothing, until you close the document there. After a tab that went away without closing it, that takes three minutes at most.
+
+**Searching.** Type into **Search every document** above the list and press Enter. The page lists every place where the text appears, under the name of the document, and a click on a place opens the document there. It does not mind upper and lower case. In a spreadsheet it looks at what was typed, so at a formula rather than at its result. **All documents** goes back to the list. On the command line, `grind search ~/Documents ferry` does the same.
+
+**Checking.** The button **Check every document** looks for the problems that `grind lint` reports, in all the documents at once: formulas that read empty cells, links that lead nowhere, misspelt words. The list works like that of a search.
 
 **When somebody saved first.** If the file changed since you opened it, from another tab, another program or another person, Save does not overwrite it silently. It asks whether to replace that version with yours. Answer no, and nothing is saved: use **Save as…** to keep yours under another name.
 
@@ -983,6 +987,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind sheet fmt` | Print a formula in its tidy form |
 | `grind sheet correct`, `grind text correct` | Replace one misspelt word |
 | `grind sheet chart-add`, `chart-edit`, `chart-list`, `chart-remove`, `chart-reshape`, `chart-style` | Add, change, list, remove, move and colour charts |
+| `grind search` | Find some text in every document of a folder |
 | `grind calc` | The scratch calculator (section 3.22) |
 | `grind text insert`, `grind text delete`, `grind text move` | Add, delete and move blocks |
 | `grind text split`, `grind text join` | Split a block in two, or join it with the next |
