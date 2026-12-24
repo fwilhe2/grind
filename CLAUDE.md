@@ -278,8 +278,7 @@ It refuses unless main's push checks passed, commits the release
 `examples/loc/` (`update.sh`), and pushes both atomically.
 Then it builds from the tag and attaches the binaries, `artifacts.yml`'s packages, the Windows
 shell, the Mac installer and the `.vsix`, pushes the images, attests every file, and publishes.
-A dry run does all of it on a scratch branch
-and publishes nothing; run one after changing any workflow a release calls.
+A dry run does all of it on a scratch branch and publishes nothing; run one after changing any workflow a release calls.
 
 - Pushes made with `GITHUB_TOKEN` start no workflow, so every build is a job of `release.yml`,
   and `artifacts.yml` and `container.yml` are reusable workflows: each checkout in them takes

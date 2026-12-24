@@ -41,8 +41,10 @@ it in place. The rules are `CLAUDE.md`'s, *Conventions*:
   `git log -S` or the tag's `CHANGELOG.md` whether the feature existed at the tag.
 - **Each entry says what is true now**, then, for a fix, what it did before, in one short
   sentence. No history of the work.
-- **Under the right heading**: anything that makes someone change what they do (a removed command,
-  a moved setting, a file read differently) is *Breaking changes*, with what to do instead.
+- **Under the right heading**, because the headings decide the version. Hold every line, not only
+  the new ones, against the questions in `CLAUDE.md` (*Conventions*, "The heading of a release
+  note decides the version"), reading the commit where the line alone does not answer them. In
+  doubt it is *Breaking changes*, with what to do instead. Each line moved is a finding.
 - **Missing entries**: a commit since the tag that a user would notice and that has no line is a
   finding; write the line.
 - **False entries**: hold every claim against the code and `doc/feature-matrix.md`. "In every
@@ -55,7 +57,13 @@ Check `scripts/release-notes.py` still reads it:
 python3 -I -c "import importlib.util,pathlib;s=importlib.util.spec_from_file_location('r','scripts/release-notes.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);l=pathlib.Path('CHANGELOG.md').read_text().splitlines();a,b=m.section(l);print(m.notes(l[a:b]))"
 ```
 
-Show the user the rewritten section, then commit it on its own (`Release notes: …`).
+Then the version the release will compute, and the lines that decide it:
+
+```sh
+scripts/release-notes.py next
+```
+
+Show the user the rewritten section and that version, then commit it on its own (`Release notes: …`).
 
 ## 2. Issues
 
@@ -168,11 +176,12 @@ git diff $(git describe --tags --abbrev=0) -- doc/feature-matrix.md   # what mov
 - **clerk** (`../clerk`): a public item removed or changed since the tag that clerk calls is named
   in the report, so the next `cargo update -p grind-open` there is expected to need work.
 - **Version and packaging**: main carries `-dev`, nobody bumped it by hand
-  (`git log -p … -- Cargo.toml | grep '^[-+]version'`), and `cli/tests/packaging.rs` passes.
+  (`git log -p … -- Cargo.toml | grep '^[-+]version'`; going to 1.0 is the exception), and `cli/tests/packaging.rs` passes.
 
 ## 6. Report
 
-End with one ranked list, most important first:
+Start with the version the release will compute and what decides it (`scripts/release-notes.py next`,
+run again if the section changed since step 1). Then one ranked list, most important first:
 
 1. **Blockers**: red CI, a save that refuses itself as a bug, an advisory in a shipped parser with a
    fix available, a changelog claim that is false.

@@ -65,7 +65,7 @@ Decisions:
       lines that decided it.
 - [x] `CLAUDE.md`: Releases (no bump, the floor, the 1.0 exception to `set-version.sh`); the
       changelog convention's questions.
-- [ ] `.claude/skills/prepare-release/SKILL.md`: re-check every line's heading, and report the
+- [x] `.claude/skills/prepare-release/SKILL.md`: re-check every line's heading, and report the
       version the release will compute.
 - [x] `issues/what-1-0-promises.md`: its release-notes box points here (a7cc56d2).
 
