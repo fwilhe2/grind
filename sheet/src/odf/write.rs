@@ -4095,7 +4095,7 @@ fn patched_conditional_formats(
         return Vec::new();
     };
     let mut patches = Vec::new();
-    let mut kept = 0;
+    let mut kept = false;
     let mut cursor = 0;
     while let Some(at) = text[cursor..].find("<calcext:conditional-format ") {
         let start = cursor + at;
@@ -4122,12 +4122,12 @@ fn patched_conditional_formats(
                 String::new(),
             ));
         } else {
-            kept += 1;
+            kept = true;
         }
         cursor = end;
     }
     // Nothing left in it: the container goes too.
-    if kept == 0 && !patches.is_empty() {
+    if !kept && !patches.is_empty() {
         return vec![(with_leading_space(bytes, block), String::new())];
     }
     patches
