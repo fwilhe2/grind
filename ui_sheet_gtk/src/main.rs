@@ -4016,28 +4016,32 @@ fn move_bar(bar: &gtk::ScrolledWindow, from: &gtk::Box, to: &gtk::Box) {
 /// then for a first frame: a large document's first layout can take longer than the beat. A
 /// preview is drawn in the window's place, which goes with it.
 fn render_once(window: &gtk::Window, preview: Option<&adw::Window>, target: PathBuf) {
-    let drawn = preview.map_or_else(|| window.clone(), |preview| preview.clone().upcast());
-    if preview.is_some() {
-        let window = window.clone();
-        drawn.connect_destroy(move |_| window.destroy());
-    }
-    render_after(drawn, target, 20);
+    let preview = preview.map(|preview| preview.clone().upcast());
+    render_after(window.clone(), preview, target, 20);
 }
 
-fn render_after(window: gtk::Window, target: PathBuf, tries: u32) {
+fn render_after(main: gtk::Window, preview: Option<gtk::Window>, target: PathBuf, tries: u32) {
     glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || {
+        let window = preview.as_ref().unwrap_or(&main);
+        // Destroyed rather than closed: an imported workbook is unsaved, and closing would ask.
+        let end = || {
+            if let Some(preview) = &preview {
+                preview.destroy();
+            }
+            main.destroy();
+        };
         let width = window.width();
         let height = window.height();
-        let paintable = gtk::WidgetPaintable::new(Some(&window));
+        let paintable = gtk::WidgetPaintable::new(Some(window));
         let snapshot = gtk::Snapshot::new();
         paintable.snapshot(&snapshot, f64::from(width), f64::from(height));
         let Some(node) = snapshot.to_node() else {
             match tries {
                 0 => {
                     eprintln!("grind-sheet-gtk: --render-to: nothing was drawn");
-                    window.destroy();
+                    end();
                 }
-                _ => render_after(window, target, tries - 1),
+                _ => render_after(main.clone(), preview.clone(), target, tries - 1),
             }
             return;
         };
@@ -4061,8 +4065,7 @@ fn render_after(window: gtk::Window, target: PathBuf, tries: u32) {
             Ok(()) => println!("{}", target.display()),
             Err(error) => eprintln!("grind-sheet-gtk: --render-to: {error}"),
         }
-        // Destroyed rather than closed: an imported workbook is unsaved, and closing would ask.
-        window.destroy();
+        end();
     });
 }
 

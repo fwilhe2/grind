@@ -15,9 +15,13 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- A spreadsheet can be exported as a PDF, on the pages its file asks for: print ranges, repeated
-  rows and columns, page breaks, scaling to a number of pages, headers and footers, as LibreOffice
-  prints them. On the command line it is `grind sheet export-pdf`, for every sheet or one.
+- A spreadsheet can be printed and exported as a PDF, in every window, in the terminal (`:print`,
+  `:pdf`) and with `grind sheet export-pdf`. It comes out on the pages its file asks for: print
+  ranges, repeated rows and columns, page breaks, scaling to a number of pages, headers and footers,
+  as LibreOffice prints them.
+- *Print Only the Selection* leaves the rest of a sheet off the paper, and *Repeat Rows on Every
+  Page* puts the heading row at the top of each. On the command line they are
+  `grind sheet print-range` and `grind sheet print-repeat`.
 - On a `grind serve` several people use behind a login, *Earlier versions…* says who saved each
   version: start it with `--user-header` and the name of the header the login's proxy sets.
 - `grind merge` puts two people's changes to one document together: cell by cell in a spreadsheet,

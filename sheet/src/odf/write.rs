@@ -484,6 +484,7 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
         let (print, back) = (mine.print(), theirs.print());
         if (&print.ranges, print.repeat_rows, print.repeat_cols)
             != (&back.ranges, back.repeat_rows, back.repeat_cols)
+            || print.withheld != back.withheld
             || !print.row_breaks.is_subset(&back.row_breaks)
             || !print.col_breaks.is_subset(&back.col_breaks)
         {
@@ -1387,9 +1388,13 @@ fn patched_table(
     let said = tag_attr(tag, &printed).map_or_default(unescape);
     let read = crate::print::addresses(&said).filter_map(crate::print::print_range);
     let reranged = !read.eq(sheet.print().ranges.iter().copied());
+    let print = format!("{tp}:print");
+    let withheld = sheet.print().withheld;
+    let released = (tag_attr(tag, &print) == Some("false")) != withheld;
     if tag_attr(tag, &format!("{tp}:name")).map(unescape) != Some(sheet.name.clone())
         || restyled.is_some()
         || reranged
+        || released
     {
         let qname = qname(tag);
         let keep = match restyled {
@@ -1403,6 +1408,9 @@ fn patched_table(
             None => t.keep.clone(),
         };
         let mut start = format!("<{qname} {tp}:name=\"{}\"{keep}>", esc(&sheet.name));
+        if released {
+            start = envelope::set_attributes(&start, &[(&print, withheld.then_some("false"))]);
+        }
         if reranged {
             let ranges = print_ranges(sheet);
             start = envelope::set_attributes(&start, &[(&printed, ranges.as_deref())]);

@@ -12,7 +12,6 @@ mod body;
 mod marginal;
 mod paging;
 
-use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -90,7 +89,7 @@ pub fn fonts_for_sheets(app: &App) -> Fonts {
     #[cfg(feature = "system-fonts")]
     {
         let mut fonts = Fonts::bundled();
-        let mut used = BTreeSet::new();
+        let mut used = std::collections::BTreeSet::new();
         for sheet in 0..app.sheet_count() {
             let _ = read(app, sheet, |cells| {
                 for (row, col) in positions(&cells.rows, &cells.cols) {

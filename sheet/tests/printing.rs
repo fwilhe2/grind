@@ -306,7 +306,7 @@ fn a_window_sets_and_clears_it_from_the_selection() {
     );
     assert_eq!(print(&app).ranges, [(at(0, 0), at(3, 2))]);
     toggle_print_range(&app, 0, some).unwrap();
-    assert!(print(&app).ranges.is_empty());
+    assert_eq!(print(&app).ranges, []);
 
     toggle_print_repeat(&app, 0, over(at(0, 1), at(1, 1))).unwrap();
     assert_eq!(print(&app).repeat_rows, Some((0, 1)));

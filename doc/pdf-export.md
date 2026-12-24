@@ -389,6 +389,8 @@ above.
 * **`sheet/src/print.rs`** is what the file states, read into the model; `App::printing` hands it
   out for one sheet. An edit carries ranges, repeated lines and breaks along, a save writes them, and
   the page style stays the file's own bytes.
+* **`App::set_print_ranges`**, **`set_repeated_rows`** and **`set_repeated_cols`** change it, one undo
+  step each; the windows' two commands are `grind_sheet::verbs`' toggles over the selection.
 * **`print/src/sheet/paging.rs`** cuts rows and columns into pages, in whole twips, which is what
   LibreOffice's sums are of: a column that fits by a hair there fits here.
 * **`print/src/sheet/body.rs`** draws one page's cells at their own size, by the rules the windows

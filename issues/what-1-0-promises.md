@@ -81,5 +81,4 @@ Decisions to take in the document, each with a recommendation to argue over:
   and a cost on every later change. Mark a surface free if nobody relies on it yet.
 - **Not semver for the crates.** grind is an application; its libraries have one outside caller.
 - **Out of scope:** what features 1.0 has. That is the list the document links, filed one issue
-  each (`issues/sheet-print.md`, `issues/sheet-comments-links-validation.md`,
-  `issues/open-off-the-ui-thread.md`).
+  each (`issues/sheet-comments-links-validation.md`, `issues/open-off-the-ui-thread.md`).

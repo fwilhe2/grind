@@ -896,7 +896,7 @@ pub const MENUS: &[Menu] = &[
             },
             Item::Verb {
                 command: Command::PrintRepeat,
-                label: "&Repeat Rows on Every Page",
+                label: "Repeat Rows on Every Pa&ge",
             },
             Item::Verb {
                 command: Command::PageSetup,

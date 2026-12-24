@@ -462,6 +462,21 @@ In his talk *You Suck at Excel* (2015), Joel Spolsky collects the habits that ma
 
 Some of the talk's advice does not apply. grind does not offer Goal Seek or pivot tables. Excel's references to table columns, such as `Orders[Total]`, have no form in ODF; a named range over the column says the same. There is no R1C1 view either: **Check the Document** does the comparing it is used for.
 
+## **3.24 Printing and PDF**
+
+**Export PDF…**, **Print Preview** and **Print…** in the main menu put a spreadsheet on paper; in the browser they are in the command palette, and on Windows and a Mac in the **File** menu, the Mac showing the pages in its print panel. In the terminal they are `:pdf` and `:print`, and on the command line `grind sheet export-pdf book.ods book.pdf`, which takes `--sheet` for one sheet and `--paper` for another paper.
+
+grind prints what the document says it prints, on the pages LibreOffice would: its print ranges, page breaks, paper and margins, scale, header and footer. A document that says nothing of it prints every sheet on A4, with the sheet’s name above the cells and the page number below. Hidden sheets are left out, and so are gridlines, unless the document asks for them.
+
+Two commands beside **Print…** change what is printed. Both go by the selected cells, and choosing one again takes it back:
+
+- **Print Only the Selection** leaves the rest of the sheet off the paper: the columns with your notes, or the working beside a table.
+- **Repeat Rows on Every Page** prints the selected rows, usually the heading row, at the top of every page, so that a long list can be read on its second page too. With whole columns selected, it repeats those at the left instead.
+
+In the terminal the two are `:print-range` and `:print-repeat`. On the command line, `grind sheet print-range book.ods A:F` prints the first six columns however long they grow, and `grind sheet print-repeat book.ods 1` repeats the first row; `--clear` with a sheet’s name takes either back. The document keeps both, and LibreOffice prints by them too.
+
+**Note:** The paper, the margins, the scale and the header of a spreadsheet cannot be changed in grind yet. Set them in LibreOffice, and grind keeps them and prints by them.
+
 # **4. Working with text documents**
 
 ## **4.1 Blocks**
@@ -713,7 +728,7 @@ Type `:` and a command, then **Enter**.
 | `:outline` | List the headings (text) |
 | `:table` | Insert a table (text) |
 | `:mark name` | Set a bookmark (text); :link address links the selection, :link! unlinks it |
-| `:pdf` | Export as PDF (text) |
+| `:pdf` | Export as PDF |
 | `:spell` | Show the spelling language; `:spell de` chooses one |
 | `:fix 1` | Replace a misspelt word with the first suggestion |
 | `:lint` | Check the document |
@@ -727,7 +742,8 @@ Type `:` and a command, then **Enter**.
 | `:grammar off` | Grammar off; `:grammar on`, `:grammar style on`, and `:grammar ignore` for the rule at the cursor (text) |
 | `:dict` | Your personal dictionary; `:dict add word`, `:dict rm word` |
 | `:move p12` | Move this block before p12 (text) |
-| `:print` | Print the document, through the system's `lp` (text) |
+| `:print` | Print the document, through the system’s `lp` |
+| `:print-range`, `:print-repeat` | Print only the selection; repeat its rows on every printed page (spreadsheet) |
 | `:merge`, `:unmerge` | Merge the selected cells, or undo the merge |
 | `:insert-rows`, `:delete-rows` | Put rows into a sheet, or a table of a document, and take them out; also `:insert-rows-below`, `:insert-cols`, `:insert-cols-right` and `:delete-cols` |
 | `:hide`, `:show` | Hide or show the selected columns; `:hide rows` and `:show rows` for rows |
@@ -983,6 +999,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind sheet filter` | Filter rows by their values |
 | `grind sheet format-table` | Format a range as a table, with an optional totals row |
 | `grind sheet rule` | Add, list or remove conditional formats |
+| `grind sheet print-range`, `print-repeat` | Print only some ranges, and repeat rows or columns on every page |
 | `grind sheet remove` | Delete a sheet |
 | `grind sheet fmt` | Print a formula in its tidy form |
 | `grind sheet correct`, `grind text correct` | Replace one misspelt word |
@@ -1198,12 +1215,12 @@ These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** 
 | Ctrl+Enter |  | Start a new page |
 | Ctrl+Shift+T |  | Insert a table |
 | Ctrl+Shift+I |  | Insert a picture |
-| Ctrl+Shift+O |  | Print preview (the outline on Windows) |
+| Ctrl+Shift+O | Print preview (Ctrl+Shift+P on Windows) | Print preview (the outline on Windows) |
 | Ctrl+Shift+U | Show the source | Show the source |
 | Ctrl+Alt+S |  | Save as Markdown |
-| Ctrl+Shift+E |  | Export as PDF |
+| Ctrl+Shift+E | Export as PDF (in the browser) | Export as PDF |
 | Ctrl+Shift+P | Command palette | Command palette (print preview on Windows) |
-| Ctrl+P |  | Print |
+| Ctrl+P | Print | Print |
 | F2 | Edit the cell |  |
 | F4 | Cycle the `$` markers of a reference, while typing a formula |  |
 | F8 | Check the document | Check the document |

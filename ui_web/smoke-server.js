@@ -254,7 +254,7 @@ const check = (label, actual, expected) => {
   byId("save-more").click();
   const offeredToSave = [...document.querySelectorAll("#save-menu button:not([hidden])")];
   check("the menu beside Save", offeredToSave.map((b) => b.textContent.trim()),
-    ["Save as…", "Download a copy", "Earlier versions…"]);
+    ["Save as…", "Download a copy", "Export PDF…", "Earlier versions…"]);
   offeredToSave[1].click();
   await frame();
   check("a copy is a download, and still called by its name", downloads.length, 1);

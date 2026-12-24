@@ -25,13 +25,13 @@ use wasm_bindgen::prelude::*;
 /// Either kind of document, from its bytes (`grind_core::kind`).
 enum Document {
     Text(Box<App>),
-    Sheet(grind_sheet::App),
+    Sheet(Box<grind_sheet::App>),
 }
 
 impl Document {
     fn open(document: &[u8]) -> Result<Self, String> {
         if grind_core::kind(document) == Some(grind_core::DocumentKind::Spreadsheet) {
-            return open_sheet(document).map(Document::Sheet);
+            return open_sheet(document).map(|app| Document::Sheet(Box::new(app)));
         }
         open(document).map(|app| Document::Text(Box::new(app)))
     }
