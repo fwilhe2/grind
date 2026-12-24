@@ -171,7 +171,7 @@ compatibility with other consumers even though ODF itself doesn't restrict this.
 `table:print-ranges` names its own sheet (`Sheet1.A1:Sheet1.B2`, several apart by spaces), and so
 does a filter's `table:target-range-address`. `MEASURED` (2026-12-22, LibreOffice 26.8): a print
 range naming a sheet the file does not have is ignored, and the whole sheet is printed. A rename
-therefore changes both.
+therefore changes both. What a sheet prints is §3.8.
 
 ### 3.3 Columns and rows
 
@@ -396,6 +396,112 @@ the sheets whose freeze differs from what the file says are touched: their four 
 replaced, every other item theirs. A file with no view settings gets the whole set; one whose
 settings are not spelled with LibreOffice's `config:` prefix refuses the save rather than drop
 the freeze (`sheet/src/odf/settings.rs`).
+
+### 3.8 What a sheet prints — `MEASURED` (2026-12-24, LibreOffice 26.2.5.2)
+
+Small hand-written flat documents, one attribute apart, converted with `soffice --convert-to pdf`,
+and the text, fills and strokes read back out of each page's content stream; the inserts and
+deletes through the UNO API. Two notes on what was *not* read: nothing below comes from
+LibreOffice's source, and what was not measured is listed at the end as `UNVERIFIED`.
+
+**Which sheets, and which cells.**
+
+- `table:print-ranges` (rng:16038) prints those rectangles and nothing else, each starting a page
+  of its own, in the order written. An empty value is no range.
+- With no range, `table:print="false"` (rng:16033) prints nothing of the sheet; beside a range it
+  says nothing. One sheet's ranges do not stop another without any from printing whole.
+- A hidden sheet (`table:display="false"`) does not print. Hidden and filtered rows and columns
+  take no room.
+- With no range, what prints runs from A1 to the last row and column holding anything drawn: a
+  value, a fill, a border, a merge, a chart. Text running on over empty cells past the last column
+  counts as far as it reaches, for the scale as well. A stated range is taken as it is: neither
+  cut to what it holds nor widened by text running out of it.
+- **A page with nothing on it but fills is not printed**, gridlines or not, and takes no number.
+  A page with only a border on it is. A document with nothing at all prints one empty page.
+
+**The page.** The table's style names it with `style:master-page-name` (rng:12803). A table whose
+style names none, or one the file does not have, prints on the master page called `Default`, not on
+the first and not on `Standard`. With no `Default` either, LibreOffice's own: A4 here, 2 cm margins,
+the sheet's name centred above and `Page N` centred below, 0.75 cm of header and of footer of which
+0.25 cm is the space to the cells.
+
+- A page layout that states no margins has 2 cm ones, and one that states no size is A4.
+- `style:print-orientation` changes nothing when the size is stated.
+
+**Lengths.** A length is rounded to 1/100 mm and that to a twip (1/1440 in); the sums are of those.
+So eight columns of 2.125 cm (1205 twips) do not fit 17 cm (9638), and eleven of 1.5455 cm do. A
+column with no width is 1280 twips, a row with no height 256.
+
+**Where a page ends.** Before the first row, or column, that does not fit whole; one bigger than the
+page has a page of its own and is cut at its edge. `fo:break-before="page"` (rng:1297) on a row's or
+column's style starts a page there; on a hidden row, at the next one shown.
+`fo:break-after="page"` and `text:soft-page-break` do nothing. A merged cell that a page break goes
+through is drawn on both pages, each showing its own part. Pages run down and then across, and with
+`style:print-page-order="ltr"` (rng:12322) across and then down.
+
+**Repeated rows and columns** — `table:table-header-rows` (rng:16214) and
+`table:table-header-columns` (rng:16207) — print again at the top or left of every page that starts
+after them, and take their room there. The page that has them in their own place does not repeat
+them. A print range that starts below them has them on its first page too; one that ends above them
+never has. Several groups in one sheet are one, from the first's first row to the last's last,
+whatever is between them. A page break inside them does nothing.
+
+**The scale** (rng:12340-12356) is a whole percentage of everything, header and footer included:
+
+| Attribute | Meaning |
+|---|---|
+| `style:scale-to="50%"` | that scale, at least 10 % |
+| `style:scale-to-pages="N"` | the largest scale up to 100 % at which a print range takes at most N pages; `0` is none |
+| `style:scale-to-X`, `style:scale-to-Y` | the same, at most so many across and so many down; `0` or missing is any number. The `loext:` spelling is read too |
+
+`scale-to-pages` outranks `scale-to`. Each print range of a sheet is scaled for itself. A range
+fits when the sum of its unscaled lengths, times the scale, is no more than the page has. Page
+breaks in the styles hold under `scale-to`, not under `scale-to-pages`, and with `X` and `Y` only
+in the direction left free.
+
+**What is drawn.** `style:print` (rng:12304) lists it. With no attribute: cells, zeros, charts; no
+gridlines, no headings. With one, only what it lists beside the cells: without `zero-values` a cell
+holding 0 is blank, without `charts` a chart is. `grid` rules a black hairline (0.1 pt) round every
+cell of what prints, over fills and text; `headers` adds the column letters above, 256 twips high,
+and the row numbers to the left, 567 wide (1 cm) however long the numbers, centred, scaled with the
+rest. `style:table-centering` (rng:12364) `horizontal`, `vertical` or `both` centres what is on the
+page between the margins, headings included.
+
+- Text sits 0.35 mm in from a cell's edges, and at the foot of the cell unless the style says
+  otherwise (§5.1). Text too long for its cell runs on over empty neighbours, cut where one holds
+  something. Its tail is not drawn on the next page.
+
+**Header and footer** — `style:header`, `style:footer` of the master page:
+
+- There is one only where the page layout's `style:header-style` holds a
+  `style:header-footer-properties` (rng:11975) with an `fo:min-height` or `svg:height`, and the
+  master's element does not say `style:display="false"`.
+- Its height comes off the page inside the margin and **includes** the space to the cells
+  (`fo:margin-bottom` of a header, `fo:margin-top` of a footer): `fo:min-height` is the least it
+  takes, more when its text and that space need more; `svg:height` is what it takes.
+- `fo:margin-left` and `-right` narrow it. Missing, LibreOffice takes 2 cm for each, which moves
+  only a left or right region; LibreOffice itself always writes them.
+- `style:region-left`, `-center`, `-right` (rng:12675) are set left, centred and right, each from
+  the top; paragraphs outside a region are the centre one.
+- `text:sheet-name`, `text:page-number`, `text:page-count` and `text:title` are filled per page,
+  numbers in the page layout's `style:num-format`. The count is of the whole document. A document
+  with no title gives its file's name without the ending.
+- Pages count on from sheet to sheet while the master page stays the same. A sheet on another
+  starts at that layout's `style:first-page-number` (rng:12330), 1 when it states none, and
+  `continue` counts on.
+- `style:header-first` is the header of the first page of such a run, `style:header-left` of a
+  page with an even number, unless it says `style:display="false"`.
+
+**Rows and columns put in or taken out.** Print ranges and repeated rows and columns follow the
+reference rule (`doc/insert-rows.md` §1), so rows put in before the first repeated one are not
+repeated. A page break goes with its row, and with it when it is deleted. LibreOffice keeps one row
+of a range whose rows are all deleted; here the range goes.
+
+`UNVERIFIED`, and so not built: `style:print`'s `annotations`, `formulas`, `objects` and `drawings`;
+`fo:border`, `fo:padding` and `fo:background-color` of the page and of a header (seen to be drawn,
+their exact boxes not worked out); a scale below 10 %, where LibreOffice's result is not a pattern;
+`text:date`, `text:time`, `text:file-name` and `text:author-name` in a header, which LibreOffice
+fills from the moment, the machine and the person printing.
 
 ## 4. Formulas **[ODS]**
 
