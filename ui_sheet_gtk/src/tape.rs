@@ -499,7 +499,7 @@ impl TapeDialog {
         dialog.set_default_response(Some("name"));
         dialog.set_close_response("cancel");
         dialog.choose(
-            &self.dialog,
+            Some(&self.dialog),
             gio::Cancellable::NONE,
             glib::clone!(
                 #[weak(rename_to = this)]

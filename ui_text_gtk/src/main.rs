@@ -1652,7 +1652,7 @@ impl Ui {
         dialog.set_close_response("cancel");
         let href = href.to_owned();
         dialog.choose(
-            &self.window,
+            Some(&self.window),
             gio::Cancellable::NONE,
             glib::clone!(
                 #[strong(rename_to = ui)]
@@ -1767,11 +1767,15 @@ impl Ui {
         dialog.add_response("discard", "Discard");
         dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
         dialog.set_close_response("cancel");
-        dialog.choose(&self.window, gio::Cancellable::NONE, move |response| {
-            if response == "discard" {
-                then();
-            }
-        });
+        dialog.choose(
+            Some(&self.window),
+            gio::Cancellable::NONE,
+            move |response| {
+                if response == "discard" {
+                    then();
+                }
+            },
+        );
     }
 
     // --- the document, as a whole ---
@@ -1918,7 +1922,7 @@ impl Ui {
         dialog.set_default_response(Some("ok"));
         dialog.set_close_response("cancel");
         dialog.choose(
-            &self.window,
+            Some(&self.window),
             gio::Cancellable::NONE,
             glib::clone!(
                 #[strong(rename_to = ui)]
@@ -2007,7 +2011,7 @@ impl Ui {
         dialog.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
         dialog.set_close_response("cancel");
         dialog.choose(
-            &self.window,
+            Some(&self.window),
             gio::Cancellable::NONE,
             glib::clone!(
                 #[strong(rename_to = ui)]
@@ -2074,7 +2078,7 @@ impl Ui {
         dialog.set_default_response(Some("insert"));
         dialog.set_close_response("cancel");
         dialog.choose(
-            &self.window,
+            Some(&self.window),
             gio::Cancellable::NONE,
             glib::clone!(
                 #[strong(rename_to = ui)]
@@ -2361,7 +2365,7 @@ impl Ui {
         dialog.set_default_response(Some("save"));
         dialog.set_close_response("cancel");
         dialog.choose(
-            &self.window,
+            Some(&self.window),
             gio::Cancellable::NONE,
             glib::clone!(
                 #[strong(rename_to = ui)]
