@@ -694,7 +694,7 @@ Your choices are remembered for every document.
 | Visual | Selecting | `v` |
 | Command | Commands | `:` |
 
-The title bar at the top shows the document and its sheets or headings. The status bar at the bottom shows the mode, your position and whether there are unsaved changes.
+The title bar at the top shows the document and its sheets or headings. The status bar at the bottom shows the mode, your position and whether there are unsaved changes. While a large file opens, the status bar says so; **Esc** stops and goes back to the document that was open.
 
 ## **6.1 Normal and Visual mode**
 

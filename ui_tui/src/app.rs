@@ -19,8 +19,8 @@ use grind_core::{DocumentKind, Observer};
 pub enum Switch {
     /// An empty document of this kind.
     New(DocumentKind),
-    /// This file, whose kind was read from its bytes by `crate::sniff`.
-    Open(PathBuf, DocumentKind),
+    /// This file, of whichever kind it turns out to be.
+    Open(PathBuf),
     /// The pane with no document in it (`crate::welcome`) — what `:welcome` goes back to.
     Welcome,
     /// The scratch calculator (`crate::tape`), what `:tape` opens.

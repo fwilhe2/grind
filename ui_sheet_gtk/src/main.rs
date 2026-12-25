@@ -53,6 +53,7 @@ use libadwaita as adw;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
+use grind_open::Unopened;
 use grind_sheet::clip::Operation;
 use grind_sheet::{App, DocumentKind, Form, Observer, Pos, RecalcMode, a1, csv};
 use gtk::{gio, glib};
@@ -1589,40 +1590,34 @@ impl Ui {
         let path = path.to_owned();
         glib::spawn_future_local(async move {
             let worker_path = path.clone();
-            let prepared = gio::spawn_blocking(move || -> Result<_, String> {
-                let bytes = std::fs::read(&worker_path).map_err(|e| e.to_string())?;
-                // Cross-app handoff: the ODS reader is tolerant by construction and would hand
-                // back a document with no sheets in it, so the kind is asked first.
-                if is_text(&worker_path, &bytes) {
-                    return Ok(None);
-                }
-                // Named after the file alone, which is what the title shows and Save As offers.
-                let name = worker_path
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy();
-                let imported = grind_open::import(&name, &bytes).transpose()?;
-                let document = match &imported {
-                    Some(imported) => grind_sheet::read_bytes(&imported.name, &imported.odf),
-                    None => grind_sheet::read_bytes(&worker_path.display().to_string(), &bytes),
-                }
-                .map_err(|e| e.to_string())?;
-                Ok(Some((document, imported)))
+            let opened = gio::spawn_blocking(move || {
+                // The ODS reader is tolerant by construction and would hand back a text document
+                // with no sheets in it, so the kind is asked for.
+                grind_open::open(&worker_path, Some(DocumentKind::Spreadsheet))
             })
             .await;
             pending.set(false);
             notice.dismiss();
             ui.set_busy(false);
             ui.opening.set(false);
-            match prepared {
-                Ok(Ok(None)) => ui.offer_handoff(&path),
-                Ok(Ok(Some((document, imported)))) => {
+            match opened {
+                Ok(
+                    Ok(grind_open::Opened {
+                        document: grind_open::Document::Text(_),
+                        ..
+                    })
+                    | Err(Unopened::Other(DocumentKind::Text)),
+                ) => ui.offer_handoff(&path),
+                Ok(Ok(grind_open::Opened {
+                    document: grind_open::Document::Sheet(document),
+                    imported,
+                })) => {
                     // The open's own notification is swallowed so an ODF document comes up
                     // unmodified. An imported workbook or CSV is *meant* to come up modified —
                     // nothing has saved it — so for one the notification is let through.
                     ui.loading.set(imported.is_none());
                     ui.remember_window();
-                    match ui.app.open_document(document) {
+                    match ui.app.open_document(*document) {
                         Ok(()) => {
                             // An import has never been saved: Save asks where the ODF goes.
                             *ui.path.borrow_mut() = imported.is_none().then(|| path.clone());
@@ -1688,7 +1683,9 @@ impl Ui {
     /// is dismissed, with the whole report a click away; a clean import says nothing. Not added
     /// to the recent files — reopening it would import it again rather than open what was saved.
     fn adopt_import(self: &Rc<Self>, imported: grind_open::Imported) {
-        *self.imported.borrow_mut() = Some(imported.name);
+        // The file alone, which is what the title shows and Save As offers.
+        let name = Path::new(&imported.name).file_name().unwrap_or_default();
+        *self.imported.borrow_mut() = Some(name.to_string_lossy().into_owned());
         *self.import_report.borrow_mut() = Some(imported.report);
         self.dirty.set(true);
         self.refresh();
@@ -4302,27 +4299,6 @@ mod chrome_tests {
 mod tests {
     use grind_sheet::{Calculation, Pos};
 
-    /// The handoff is decided from the bytes: a Writer document is the word processor's, a
-    /// spreadsheet stays, and a Word document or Markdown — which say nothing in their bytes — go
-    /// by name.
-    #[test]
-    fn a_text_document_is_known_by_its_bytes() {
-        let data = |path: &str| {
-            std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
-        };
-        let path = std::path::Path::new;
-        let text = data("../text/tests/data/numbered-list.fodt");
-        assert!(
-            super::is_text(path("renamed.fods"), &text),
-            "bytes, not the name"
-        );
-        let sheet = data("../sheet/tests/data/kb/fizzbuzz.fods");
-        assert!(!super::is_text(path("fizzbuzz.fods"), &sheet));
-        assert!(super::is_text(path("letter.DOCX"), b"PK\x03\x04"));
-        assert!(super::is_text(path("notes.md"), b"# Notes"));
-        assert!(!super::is_text(path("data.csv"), b"a,b"));
-    }
-
     fn calc(formula: &str, functions: &[&str]) -> Calculation {
         Calculation {
             sheet: 0,
@@ -4379,22 +4355,5 @@ mod tests {
             save_name(Some(Path::new("/tmp/book.ods")), None, Form::Flat),
             "book.ods"
         );
-    }
-}
-
-/// Whether a file is the word processor's, decided from its bytes where they can say —
-/// `grind_core::kind`, before any parsing — and from its name where they cannot: a Word document
-/// (a zip that is not ODF) and Markdown (plain text, with no signature), both of which
-/// `grind-text-gtk` opens as a new document. The twin of that window's `is_spreadsheet`.
-fn is_text(path: &Path, bytes: &[u8]) -> bool {
-    match grind_core::kind::kind(bytes) {
-        Some(found) => found == DocumentKind::Text,
-        None => path
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .is_some_and(|ext| {
-                ["docx", "docm", "dotx", "md", "markdown"]
-                    .contains(&ext.to_ascii_lowercase().as_str())
-            }),
     }
 }

@@ -44,6 +44,7 @@ use libadwaita::gtk;
 use libadwaita::prelude::*;
 
 use grind_core::{DocumentKind, Observer};
+use grind_open::{Imported, Unopened};
 use grind_print::session::Prepared;
 use grind_text::caret::Editor;
 use grind_text::table_look::Axis;
@@ -147,7 +148,12 @@ fn main() -> ExitCode {
     let named = path.is_some();
     let named_path = path.clone();
     if let Some(given) = path.clone() {
-        match read_into(&app, &given) {
+        let read = read(&given).and_then(|(opened, imported)| {
+            let taken = app.take_over(opened);
+            taken.map_err(|error| Unopened::Failed(error.to_string()))?;
+            Ok(imported)
+        });
+        match read {
             Ok(Some(imported)) => {
                 notice = Some(imported);
                 path = None;
@@ -155,7 +161,7 @@ fn main() -> ExitCode {
             Ok(None) => {}
             Err(error) => {
                 eprintln!("grind-text-gtk: {}: {error}", given.display());
-                if matches!(error, Unopened::Spreadsheet) {
+                if error == Unopened::Other(DocumentKind::Spreadsheet) {
                     eprintln!(
                         "grind-text-gtk: that is a spreadsheet — try: {SHEET_APP} {}",
                         given.display()
@@ -1465,7 +1471,7 @@ impl Ui {
                 Ok(opened) => ui.show_opened(&path, opened),
                 // Cross-app handoff (`doc/suite.md`): opening a spreadsheet here must not
                 // fail obscurely.
-                Err(Unopened::Spreadsheet) => ui.offer_handoff(&path),
+                Err(Unopened::Other(DocumentKind::Spreadsheet)) => ui.offer_handoff(&path),
                 Err(error) => ui.toast(&format!("Could not open: {error}")),
             }
             ui.refresh();
@@ -3030,36 +3036,12 @@ fn open_guide(application: &adw::Application) -> grind_text::Result<()> {
     Ok(())
 }
 
-/// What an import leaves a window: the warning a loss gives, and the whole report.
-#[derive(Clone)]
-struct Imported {
-    warning: Option<String>,
-    report: String,
-}
-
 /// A document read and its pages set, for a window to show.
 struct Opened {
     app: App,
     pages: Prepared,
     /// For a file imported as a new, unsaved document: no path for Save to write back over.
     imported: Option<Imported>,
-}
-
-/// Why a file did not open.
-#[derive(Debug)]
-enum Unopened {
-    /// It is the spreadsheet window's: an ODF spreadsheet, or a workbook or CSV that it imports.
-    Spreadsheet,
-    Failed(String),
-}
-
-impl std::fmt::Display for Unopened {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Unopened::Spreadsheet => f.write_str("not a text document"),
-            Unopened::Failed(why) => f.write_str(why),
-        }
-    }
 }
 
 /// [`open_path`] on a worker thread.
@@ -3077,8 +3059,7 @@ async fn open_on_worker(path: &Path) -> Result<Opened, Unopened> {
 /// Everything slow about opening `path`: reading it, importing it, and setting its pages. Needs
 /// no window and no toolkit.
 fn open_path(path: &Path) -> Result<Opened, Unopened> {
-    let app = App::new();
-    let imported = read_into(&app, path)?;
+    let (app, imported) = read(path)?;
     let pages = Prepared::new(&app, false);
     Ok(Opened {
         app,
@@ -3087,35 +3068,12 @@ fn open_path(path: &Path) -> Result<Opened, Unopened> {
     })
 }
 
-fn read_into(app: &App, path: &Path) -> Result<Option<Imported>, Unopened> {
-    let failed = |error: grind_text::Error| Unopened::Failed(error.to_string());
-    let bytes = std::fs::read(path).map_err(|error| Unopened::Failed(error.to_string()))?;
-    match grind_open::kind(&path.display().to_string(), &bytes) {
-        Some(DocumentKind::Spreadsheet) => return Err(Unopened::Spreadsheet),
-        Some(DocumentKind::Presentation) => {
-            return Err(Unopened::Failed("not a text document".to_owned()));
-        }
-        Some(DocumentKind::Text) | None => {}
-    }
-    if let Some(imported) = grind_open::import_file(path, &bytes)
-        .transpose()
-        .map_err(Unopened::Failed)?
-    {
-        app.open_bytes(&imported.name, &imported.odf)
-            .map_err(failed)?;
-        Ok(Some(Imported {
-            warning: imported.warning,
-            report: imported.report,
-        }))
-    } else {
-        // A Markdown file opens as itself, its pictures found beside it.
-        app.open_markdown(
-            &path.display().to_string(),
-            &bytes,
-            &grind_open::beside(path),
-        )
-        .map_err(failed)?;
-        Ok(None)
+/// The text document at `path`, and what its import says of one that was imported.
+fn read(path: &Path) -> Result<(App, Option<Imported>), Unopened> {
+    let opened = grind_open::open(path, Some(DocumentKind::Text))?;
+    match opened.document {
+        grind_open::Document::Text(app) => Ok((*app, opened.imported)),
+        grind_open::Document::Sheet(_) => Err(Unopened::Other(DocumentKind::Spreadsheet)),
     }
 }
 
@@ -3638,7 +3596,7 @@ mod tests {
     }
 
     fn is_spreadsheet(path: &Path) -> bool {
-        matches!(read_into(&App::new(), path), Err(Unopened::Spreadsheet))
+        matches!(read(path), Err(Unopened::Other(DocumentKind::Spreadsheet)))
     }
 
     /// What a worker thread hands a window: the document, what an import says, and its pages.

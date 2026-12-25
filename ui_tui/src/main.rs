@@ -17,6 +17,7 @@ mod code;
 mod dict;
 mod help;
 mod ink;
+mod opening;
 mod paper;
 mod pick;
 mod problems;
@@ -27,9 +28,10 @@ mod text;
 mod welcome;
 
 use std::io::{self, Stdout};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
@@ -42,6 +44,7 @@ use ratatui::crossterm::terminal::{
 
 use app::RedrawFlag;
 use grind_core::DocumentKind;
+use opening::Opening;
 
 type Tui = Terminal<CrosstermBackend<Stdout>>;
 
@@ -68,7 +71,6 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 fn main() -> ExitCode {
     let mut kind: Option<DocumentKind> = None;
     let mut path: Option<PathBuf> = None;
-    let mut asked = false;
     let mut tape = false;
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
@@ -85,12 +87,10 @@ fn main() -> ExitCode {
             }
             "--sheet" => {
                 kind = Some(DocumentKind::Spreadsheet);
-                asked = true;
             }
             "--tape" => tape = true,
             "--text" => {
                 kind = Some(DocumentKind::Text);
-                asked = true;
             }
             other if other.starts_with('-') => {
                 eprintln!("grind-tui: unknown option {other}");
@@ -100,34 +100,15 @@ fn main() -> ExitCode {
         }
     }
 
-    // A file decides for itself (`grind_core::kind::reconcile`); `--sheet`/`--text` only answer
-    // the empty case, and disagreeing with the file is an error — a spreadsheet opened as a
-    // document would show an empty one.
-    let kind = match &path {
-        Some(path) => match sniff(path) {
-            Ok(found) => {
-                match grind_core::kind::reconcile(kind, found, &path.display().to_string()) {
-                    Ok(found) => found,
-                    Err(error) => {
-                        eprintln!("grind-tui: {error}");
-                        return ExitCode::FAILURE;
-                    }
-                }
-            }
-            Err(error) => {
-                eprintln!("grind-tui: {}: {error}", path.display());
-                return ExitCode::FAILURE;
-            }
-        },
-        None => kind.unwrap_or(DocumentKind::Spreadsheet),
-    };
-
-    // Nothing named at all is the welcome screen, not a guess.
-    let welcome = path.is_none() && !asked;
     let result = if tape {
-        session_from(tape_pane())
+        session(tape_pane())
+    } else if let Some(path) = path {
+        // The file decides for itself: `--sheet` and `--text` only answer the empty case, and one
+        // that disagrees with the file is an error.
+        session_on(Opening::start(path, kind))
     } else {
-        session(kind, path, welcome)
+        // Nothing named at all is the welcome screen, not a guess.
+        session(kind.map_or_else(welcome_pane, new_pane))
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -138,61 +119,89 @@ fn main() -> ExitCode {
     }
 }
 
-/// The terminal, and the panes that come and go in it: the first is what the command line named,
-/// and `:new` and `:open` (`app::Switch`) replace it without leaving the terminal.
-fn session(kind: DocumentKind, path: Option<PathBuf>, welcome: bool) -> io::Result<()> {
-    // Read before the terminal is taken, so an unreadable file is an error on a normal screen.
-    session_from(if welcome {
-        welcome_pane()
-    } else {
-        prepare(kind, path)?
-    })
-}
-
-fn session_from(first: Pane) -> io::Result<()> {
-    let mut next = Some(first);
-    let mut terminal = setup_terminal()?;
-    let mut result = Ok(());
-    while let Some(pane) = next.take() {
-        match run_pane(&mut terminal, pane) {
-            Ok(Some(switch)) => {
-                let (kind, path) = match switch {
-                    app::Switch::New(kind) => (kind, None),
-                    app::Switch::Open(path, kind) => (kind, Some(path)),
-                    app::Switch::Welcome => {
-                        next = Some(welcome_pane());
-                        continue;
-                    }
-                    app::Switch::Tape => {
-                        next = Some(tape_pane());
-                        continue;
-                    }
-                    app::Switch::Guide => {
-                        match guide_pane() {
-                            Ok(pane) => next = Some(pane),
-                            Err(error) => result = Err(error),
-                        }
-                        continue;
-                    }
-                    app::Switch::Starter(at) => {
-                        match starter_pane(at) {
-                            Ok(pane) => next = Some(pane),
-                            Err(error) => result = Err(error),
-                        }
-                        continue;
-                    }
-                };
-                match prepare(kind, path) {
-                    Ok(pane) => next = Some(pane),
-                    Err(error) => result = Err(error),
-                }
-            }
-            Ok(None) => {}
-            Err(error) => result = Err(error),
-        }
+/// A session that starts with a file. The terminal is taken only once the file is there or is
+/// taking its time, so one that will not open is, as a rule, an error on a normal screen.
+fn session_on(opening: Opening) -> io::Result<()> {
+    let soon = opening.wait(opening::SOON);
+    let failed = |why: String| io::Error::other(why);
+    if let Some(done) = soon {
+        return session(done.map_err(failed)?);
     }
+    let mut terminal = setup_terminal()?;
+    let waited = wait(&mut terminal, None, &opening);
+    let result = match waited {
+        Ok(Some(Ok(first))) => panes(&mut terminal, first),
+        Ok(Some(Err(why))) => Err(failed(why)),
+        Ok(None) => Ok(()),
+        Err(error) => Err(error),
+    };
     restore_terminal();
     result
+}
+
+fn session(first: Pane) -> io::Result<()> {
+    let mut terminal = setup_terminal()?;
+    let result = panes(&mut terminal, first);
+    restore_terminal();
+    result
+}
+
+/// The panes that come and go in the terminal: `:new`, `:open` and the like (`app::Switch`)
+/// replace one by the next, and one that cannot be made leaves the pane as it was, saying why.
+fn panes(terminal: &mut Tui, mut pane: Pane) -> io::Result<()> {
+    while let Some(switch) = event_loop(terminal, pane.shell())? {
+        let next = match switch {
+            app::Switch::New(kind) => Ok(new_pane(kind)),
+            app::Switch::Open(path) => {
+                let opening = Opening::start(path, None);
+                match opening.wait(opening::SOON) {
+                    Some(done) => done,
+                    None => wait(terminal, Some(pane.shell()), &opening)?
+                        .unwrap_or_else(|| Err(opening.given_up())),
+                }
+            }
+            app::Switch::Welcome => Ok(welcome_pane()),
+            app::Switch::Tape => Ok(tape_pane()),
+            app::Switch::Guide => guide_pane(),
+            app::Switch::Starter(at) => starter_pane(at),
+        };
+        match next {
+            Ok(next) => pane = next,
+            Err(why) => pane.shell().say(why),
+        }
+    }
+    Ok(())
+}
+
+/// Wait for `opening` over the pane that is still open, if one is. `None` when it was given up.
+fn wait(
+    terminal: &mut Tui,
+    mut behind: Option<&mut dyn Shell>,
+    opening: &Opening,
+) -> io::Result<Option<Result<Pane, String>>> {
+    /// How long a key waits to be read, and a finished open to be shown.
+    const TICK: Duration = Duration::from_millis(50);
+    let mut stale = true;
+    loop {
+        if std::mem::take(&mut stale) {
+            terminal.draw(|frame| {
+                if let Some(pane) = &mut behind {
+                    pane.draw(frame);
+                }
+                opening.draw(frame);
+            })?;
+        }
+        if let Some(done) = opening.wait(TICK) {
+            return Ok(Some(done));
+        }
+        while event::poll(Duration::ZERO)? {
+            match event::read()? {
+                Event::Key(key) if Opening::stops(&key) => return Ok(None),
+                Event::Resize(_, _) => stale = true,
+                _ => {}
+            }
+        }
+    }
 }
 
 /// A pane, built and loaded but not yet running.
@@ -201,6 +210,17 @@ enum Pane {
     Text(Box<text::app::App>),
     Welcome(Box<welcome::Welcome>),
     Tape(Box<tape::TapePane>),
+}
+
+impl Pane {
+    fn shell(&mut self) -> &mut dyn Shell {
+        match self {
+            Pane::Sheet(pane) => &mut **pane,
+            Pane::Text(pane) => &mut **pane,
+            Pane::Welcome(pane) => &mut **pane,
+            Pane::Tape(pane) => &mut **pane,
+        }
+    }
 }
 
 fn tape_pane() -> Pane {
@@ -216,12 +236,12 @@ fn welcome_pane() -> Pane {
 }
 
 /// The user guide in a text pane, every edit refused by the core.
-fn guide_pane() -> io::Result<Pane> {
+fn guide_pane() -> Result<Pane, String> {
     let redraw = Arc::new(RedrawFlag::default());
     redraw.raise();
     let core = Arc::new(grind_text::App::new());
     core.open_read_only(grind_open::USER_GUIDE_NAME, grind_open::USER_GUIDE)
-        .map_err(io::Error::other)?;
+        .map_err(|error| error.to_string())?;
     let pane = text::app::App::new(core, redraw, None)
         .spelling()
         .grammar()
@@ -229,105 +249,58 @@ fn guide_pane() -> io::Result<Pane> {
     Ok(Pane::Text(Box::new(pane)))
 }
 
-fn prepare(kind: DocumentKind, path: Option<PathBuf>) -> io::Result<Pane> {
-    let redraw = Arc::new(RedrawFlag::default());
-    redraw.raise(); // paint the first frame before waiting for input
-    let (mut file, mut imported) = (None, None);
-    if let Some(given) = &path {
-        let bytes = std::fs::read(given)?;
-        recent::note(given);
-        file = Some(
-            match grind_open::import_file(given, &bytes)
-                .transpose()
-                .map_err(io::Error::other)?
-            {
-                Some(mut import) => {
-                    let odf = std::mem::take(&mut import.odf);
-                    let name = import.name.clone();
-                    imported = Some(import);
-                    (name, odf)
-                }
-                None => (given.display().to_string(), bytes),
-            },
-        );
+/// An empty document.
+fn new_pane(kind: DocumentKind) -> Pane {
+    if kind == DocumentKind::Text {
+        text_pane(grind_text::App::new())
+    } else {
+        Pane::Sheet(Box::new(sheet_pane(grind_sheet::App::new(), None, None)))
     }
-    // An import has no path: `:w` must be told where the ODF document goes, and cannot write
-    // over the file it came from.
-    let path = path.filter(|_| imported.is_none());
-    loaded(kind, path, file, imported, redraw)
 }
 
 /// A new document from `grind_open::STARTERS[at]`, with no path for `:w` to write over.
-fn starter_pane(at: usize) -> io::Result<Pane> {
-    let starter = grind_open::STARTERS
-        .get(at)
-        .ok_or_else(|| io::Error::other("no such starter"))?;
-    let bytes = starter.document(None).map_err(io::Error::other)?;
+fn starter_pane(at: usize) -> Result<Pane, String> {
+    let starter = grind_open::STARTERS.get(at).ok_or("no such starter")?;
+    let bytes = starter.document(None)?;
+    if starter.kind == DocumentKind::Text {
+        let core = grind_text::App::new();
+        core.open_bytes(starter.name, &bytes)
+            .map_err(|error| error.to_string())?;
+        Ok(text_pane(core))
+    } else {
+        let core = grind_sheet::App::new();
+        core.open_bytes(starter.name, &bytes)
+            .map_err(|error| error.to_string())?;
+        Ok(Pane::Sheet(Box::new(sheet_pane(core, None, None))))
+    }
+}
+
+/// A text document no file holds yet.
+fn text_pane(core: grind_text::App) -> Pane {
     let redraw = Arc::new(RedrawFlag::default());
     redraw.raise();
-    let file = Some((starter.name.to_owned(), bytes));
-    loaded(starter.kind, None, file, None, redraw)
+    let pane = text::app::App::new(Arc::new(core), redraw, None)
+        .spelling()
+        .grammar()
+        .recalling()
+        .paged()
+        .warned();
+    Pane::Text(Box::new(pane))
 }
 
-/// A pane over `file` — its name and bytes — or over an empty document.
-fn loaded(
-    kind: DocumentKind,
+fn sheet_pane(
+    core: grind_sheet::App,
     path: Option<PathBuf>,
-    file: Option<(String, Vec<u8>)>,
     imported: Option<grind_open::Imported>,
-    redraw: Arc<RedrawFlag>,
-) -> io::Result<Pane> {
-    let fail = |name: &str, e: &dyn std::fmt::Display| io::Error::other(format!("{name}: {e}"));
-    if kind == DocumentKind::Text {
-        let core = Arc::new(grind_text::App::new());
-        if let Some((name, bytes)) = &file {
-            // A Markdown file opens as itself, its pictures found beside it.
-            let beside = grind_open::beside(std::path::Path::new(name));
-            core.open_markdown(name, bytes, &beside)
-                .map_err(|e| fail(name, &e))?;
-        }
-        let pane = text::app::App::new(core, redraw, path)
-            .spelling()
-            .grammar()
-            .recalling()
-            .noticed(imported);
-        let pane = pane.paged().warned();
-        Ok(Pane::Text(Box::new(pane)))
-    } else {
-        let core = Arc::new(grind_sheet::App::new());
-        if let Some((name, bytes)) = &file {
-            core.open_bytes(name, bytes).map_err(|e| fail(name, &e))?;
-        }
-        Ok(Pane::Sheet(Box::new(
-            sheet::app::App::new(core, redraw, path)
-                .imported(imported)
-                .spelling()
-                .recalling()
-                .fitted()
-                .warned(),
-        )))
-    }
-}
-
-/// Run one pane until it quits or asks to be replaced.
-fn run_pane(terminal: &mut Tui, pane: Pane) -> io::Result<Option<app::Switch>> {
-    match pane {
-        Pane::Sheet(mut pane) => event_loop(terminal, &mut *pane),
-        Pane::Text(mut pane) => event_loop(terminal, &mut *pane),
-        Pane::Welcome(mut pane) => event_loop(terminal, &mut *pane),
-        Pane::Tape(mut pane) => event_loop(terminal, &mut *pane),
-    }
-}
-
-/// What kind of document a file holds, read from its bytes.
-fn sniff(path: &Path) -> io::Result<DocumentKind> {
-    let bytes = std::fs::read(path)?;
-    grind_open::kind(&path.display().to_string(), &bytes).ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            "not an ODF spreadsheet or text document",
-        )
-    })
+) -> sheet::app::App {
+    let redraw = Arc::new(RedrawFlag::default());
+    redraw.raise(); // paint the first frame before waiting for input
+    sheet::app::App::new(Arc::new(core), redraw, path)
+        .imported(imported)
+        .spelling()
+        .recalling()
+        .fitted()
+        .warned()
 }
 
 /// What the event loop needs of a shell — the loop's shape, not an abstraction over documents.
@@ -337,6 +310,8 @@ trait Shell {
     /// A paste, whole — bracketed paste is on, so it does not arrive as keys.
     fn on_paste(&mut self, text: &str);
     fn should_quit(&self) -> bool;
+    /// Say `message` where the pane has its status.
+    fn say(&mut self, message: String);
     /// A request to be replaced by another pane, taken once.
     fn take_switch(&mut self) -> Option<app::Switch>;
     /// The redraw flag the loop waits on.
@@ -358,6 +333,9 @@ macro_rules! shell {
             fn should_quit(&self) -> bool {
                 <$t>::should_quit(self)
             }
+            fn say(&mut self, message: String) {
+                <$t>::say(self, message);
+            }
             fn take_switch(&mut self) -> Option<app::Switch> {
                 <$t>::take_switch(self)
             }
@@ -373,7 +351,7 @@ shell!(text::app::App);
 shell!(welcome::Welcome);
 shell!(tape::TapePane);
 
-fn event_loop<S: Shell>(terminal: &mut Tui, shell: &mut S) -> io::Result<Option<app::Switch>> {
+fn event_loop(terminal: &mut Tui, shell: &mut dyn Shell) -> io::Result<Option<app::Switch>> {
     let redraw = shell.redraw();
     // The terminal is shared by successive panes, and the last one's picture is still on it.
     terminal.clear()?;
@@ -408,11 +386,14 @@ fn setup_terminal() -> io::Result<Tui> {
         EnableBracketedPaste
     )?;
 
-    // From here on a panic would leave the terminal unusable, so teardown runs first.
+    // From here on a panic would leave the terminal unusable, so teardown runs first — but for the
+    // worker's, which ends an open and not the session.
     let previous_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        restore_terminal();
-        previous_hook(info);
+        if std::thread::current().name() != Some(opening::WORKER) {
+            restore_terminal();
+            previous_hook(info);
+        }
     }));
 
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout))?;

@@ -1311,7 +1311,7 @@
       </table:table-cell>
      </table:table-row>
     </table:table>
-    <text:p>The title bar at the top shows the document and its sheets or headings. The status bar at the bottom shows the mode, your position and whether there are unsaved changes.</text:p>
+    <text:p>The title bar at the top shows the document and its sheets or headings. The status bar at the bottom shows the mode, your position and whether there are unsaved changes. While a large file opens, the status bar says so; <text:span text:style-name="T1">Esc</text:span><text:s/>stops and goes back to the document that was open.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc58"/><text:span text:style-name="T10">6.1 Normal and Visual mode</text:span></text:h>
     <table:table table:name="Table11">
      <table:table-column table:number-columns-repeated="2"/>

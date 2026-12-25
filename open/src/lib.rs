@@ -18,7 +18,7 @@ use std::path::Path;
 pub use grind_text::commonmark::{Resolve, beside, nowhere};
 
 /// A file imported to flat ODF, for `App::open_bytes`.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Imported {
     /// Which application opens it.
     pub kind: DocumentKind,
@@ -199,6 +199,81 @@ pub fn refusal(name: &str, onto: Option<DocumentKind>) -> String {
 #[must_use]
 pub fn import_file(path: &Path, bytes: &[u8]) -> Option<Result<Imported, String>> {
     import(&path.display().to_string(), bytes)
+}
+
+/// A file read, imported and parsed with no window: what a worker thread hands a shell.
+pub struct Opened {
+    pub document: Document,
+    /// Set for an import, its `odf` spent: the document is new and unsaved, with no path for Save
+    /// to write back over.
+    pub imported: Option<Imported>,
+}
+
+/// A document of either kind.
+pub enum Document {
+    /// For `grind_sheet::App::open_document`.
+    Sheet(Box<grind_sheet::Document>),
+    /// In an `App` of its own, which can be laid out before `grind_text::App::take_over`.
+    Text(Box<grind_text::App>),
+}
+
+/// Why a file did not open.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unopened {
+    /// It is a document of this kind, not of the one asked for.
+    Other(DocumentKind),
+    /// The reason, without the file's name.
+    Failed(String),
+}
+
+impl std::fmt::Display for Unopened {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Unopened::Other(kind) => write!(f, "it is a {}", kind.label()),
+            Unopened::Failed(why) => f.write_str(why),
+        }
+    }
+}
+
+/// Open the file at `path`: everything slow, touching no window. A shell that shows one kind
+/// asks for it, and is told of the other before the file is parsed; bytes that say nothing are
+/// then read as the kind asked for, and refused when none was.
+pub fn open(path: &Path, asked: Option<DocumentKind>) -> Result<Opened, Unopened> {
+    let name = path.display().to_string();
+    // An import's own message leads with the file's name, which every shell says itself.
+    let failed = |why: String| {
+        let bare = why.strip_prefix(&format!("{name}: ")).map(str::to_owned);
+        Unopened::Failed(bare.unwrap_or(why))
+    };
+    let bytes = std::fs::read(path).map_err(|error| failed(error.to_string()))?;
+    let found = match (kind(&name, &bytes), asked) {
+        (Some(found), Some(asked)) if found != asked => return Err(Unopened::Other(found)),
+        (Some(found), _) => found,
+        (None, Some(asked)) => asked,
+        (None, None) => {
+            return Err(failed(
+                "not a spreadsheet or text document grind opens".to_owned(),
+            ));
+        }
+    };
+    let mut imported = import(&name, &bytes).transpose().map_err(failed)?;
+    let odf = imported.as_mut().map(|i| std::mem::take(&mut i.odf));
+    let shown = imported.as_ref().map_or(name.as_str(), |i| i.name.as_str());
+    let bytes = odf.unwrap_or(bytes);
+    let document = match found {
+        DocumentKind::Spreadsheet => Document::Sheet(Box::new(
+            grind_sheet::read_bytes(shown, &bytes).map_err(|error| failed(error.to_string()))?,
+        )),
+        DocumentKind::Text => {
+            let app = grind_text::App::new();
+            // A Markdown file opens as itself, its pictures found beside it.
+            app.open_markdown(shown, &bytes, &beside(path))
+                .map_err(|error| failed(error.to_string()))?;
+            Document::Text(Box::new(app))
+        }
+        DocumentKind::Presentation => return Err(Unopened::Other(found)),
+    };
+    Ok(Opened { document, imported })
 }
 
 /// The user guide, as `doc/user-guide.fodt` was when this binary was built: what every shell's
@@ -501,6 +576,48 @@ mod tests {
         .unwrap();
         let text = text("letter.docx", &bytes).unwrap().unwrap();
         assert!(text.lines().any(|l| l == "Field Notes"), "{text}");
+    }
+
+    #[test]
+    fn a_file_opens_with_no_window_as_its_own_kind_or_says_why_not() {
+        use DocumentKind::{Spreadsheet, Text};
+        let sample = |name: &str| Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(name);
+        let workbook = sample("xlsx/tests/data/sample.xlsx");
+        let path = workbook.clone();
+        let opened = std::thread::spawn(move || open(&path, None)).join();
+        let opened = opened.unwrap().unwrap();
+        assert!(matches!(opened.document, Document::Sheet(doc) if doc.text().contains("Region")));
+        let imported = opened.imported.unwrap();
+        assert!(imported.name.ends_with("sample.fods"), "{}", imported.name);
+        assert!(imported.odf.is_empty(), "read, and let go");
+
+        let guide = open(&sample("doc/user-guide.fodt"), Some(Text)).unwrap();
+        assert!(matches!(guide.document, Document::Text(app) if app.block_count() > 10));
+        assert_eq!(guide.imported, None, "an ODF document keeps its path");
+
+        let other = open(&workbook, Some(Text)).err().unwrap();
+        assert_eq!(other, Unopened::Other(Spreadsheet));
+        assert_eq!(other.to_string(), "it is a spreadsheet");
+
+        let dir = std::env::temp_dir().join(format!("grind-open-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let renamed = dir.join("renamed.fods");
+        std::fs::copy(sample("text/tests/data/numbered-list.fodt"), &renamed).unwrap();
+        let other = open(&renamed, Some(Spreadsheet)).err();
+        assert_eq!(other, Some(Unopened::Other(Text)), "bytes, not the name");
+        let broken = dir.join("broken.xlsx");
+        let bytes = std::fs::read(&workbook).unwrap();
+        std::fs::write(&broken, &bytes[..bytes.len() / 2]).unwrap();
+        let plain = dir.join("notes.txt");
+        std::fs::write(&plain, b"plain").unwrap();
+        for path in [&broken, &plain, &dir.join("missing.fods")] {
+            let Err(Unopened::Failed(why)) = open(path, None) else {
+                panic!("{} opened", path.display());
+            };
+            let named = path.display().to_string();
+            assert!(!why.is_empty() && !why.contains(&named), "{why}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

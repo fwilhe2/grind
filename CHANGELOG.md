@@ -17,6 +17,11 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- The terminal stays responsive while it opens a large document, and says that it is opening it. It
+  froze until the document was there. Esc stops and goes back to the document that was open.
+- In the terminal, `:open` on a damaged file says what is wrong and keeps the document that was open.
+  It ended the program, and with `:open!` any unsaved changes were lost.
+
 ## 0.10.0 — 2026-12-25
 
 ### Breaking changes

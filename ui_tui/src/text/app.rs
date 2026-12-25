@@ -430,13 +430,23 @@ impl App {
         self
     }
 
+    /// [`App::paged`], over pages already set.
+    pub fn paged_with(mut self, pages: grind_print::session::Prepared) -> Self {
+        self = self.paged();
+        if let Some(paged) = &self.paged {
+            paged.session.adopt(pages);
+        }
+        self
+    }
+
     /// Set the pages again if the document changed since they were.
     fn repaginate(&mut self) {
         if let Some(paged) = &mut self.paged {
             let edits = self.redraw.edits();
             if paged.seen != Some(edits) {
-                paged.session.changed();
-                paged.seen = Some(edits);
+                if paged.seen.replace(edits).is_some() {
+                    paged.session.changed();
+                }
                 let set = paged.session.document(&self.core);
                 self.page_count = set.pages.len();
                 self.pages = set
@@ -529,6 +539,12 @@ impl App {
 
     pub fn should_quit(&self) -> bool {
         self.quit
+    }
+
+    /// Say `message` on the status line.
+    pub fn say(&mut self, message: String) {
+        self.status = message;
+        self.redraw.raise();
     }
 
     /// The pane this one asked to be replaced by, once.
@@ -1547,10 +1563,7 @@ impl App {
             return;
         }
         let path = std::path::PathBuf::from(path);
-        match crate::sniff(&path) {
-            Ok(kind) => self.switch = Some(crate::app::Switch::Open(path, kind)),
-            Err(error) => self.status = format!("{}: {error}", path.display()),
-        }
+        self.switch = Some(crate::app::Switch::Open(path));
     }
 
     fn cmd_quit(&mut self, force: bool) {

@@ -9,15 +9,14 @@ SPDX-License-Identifier: CC-BY-4.0
 ## Problem
 
 Opening a large workbook takes time: one of 1.6 million styled cells takes about a minute
-(`doc/feature-matrix.md`, gap 2). Only the two GNOME windows do that work off their UI thread.
-The spreadsheet's reads on a worker (`Ui::load_then`), shows a toast, defers recalculation
-(`App::defer_recalc`) and pays it on a worker under a read lock, with its actions off.
+(`doc/feature-matrix.md`, gap 2). Only the two GNOME windows and the terminal do that work off their
+UI thread. The GNOME spreadsheet reads on a worker (`Ui::load_then`), shows a toast, defers
+recalculation (`App::defer_recalc`) and pays it on a worker under a read lock, with its actions off.
 
-Every other client reads, imports and recalculates on its UI thread: Windows, the Mac, the
-terminal and the browser. While it works, the window does not redraw, does
-not answer, and on Windows and the Mac is marked as not responding. A large `.docx` import has the
-same problem in the text windows. The shared half, `App::open_document`, exists
-(`sheet/src/lib.rs`).
+Windows, the Mac and the browser read, import and recalculate on their UI thread, and the terminal
+still recalculates there. While one works, it does not redraw, does not answer, and on Windows and
+the Mac is marked as not responding. A large `.docx` import has the same problem in the text
+windows. The shared half is `grind_open::open` (`open/src/lib.rs`).
 
 ## Proposal
 
@@ -26,7 +25,7 @@ Every client opens and recalculates the way the GNOME spreadsheet window does.
 Decisions:
 
 - **The work is the core's, the waiting is the shell's.** Reading, importing and the first
-  recalculation run on a worker with no `App` and no widget (`grind_open`, then
+  recalculation run on a worker with no `App` and no widget (`grind_open::open`, then
   `App::open_document`), as `Ui::load_then` does. A shell only starts the worker, shows that it is
   opening, and refuses a second open meanwhile.
 - **What the window shows while it waits** is each platform's own (`doc/native-chrome.md` §1): a
@@ -44,16 +43,16 @@ Decisions:
 
 - [ ] (The Word document's steps are measured: `doc/feature-matrix.md`, gap 2.) Measure each client opening the 1.6-million-cell workbook and a large `.docx`; write the
       numbers in `doc/feature-matrix.md`.
-- [ ] Core: anything `Ui::load_then` does that another shell would repeat moves into
-      `grind_open` or the app crates. For text it is there: a worker opens a document in an `App`
-      of its own and sets its pages (`grind_print::session::Prepared`); the window takes both over
-      (`App::take_over`, `Session::adopt`). The spreadsheet's read and import are still the GNOME
-      window's own.
+- [x] Core: `grind_open::open` reads, imports and parses a file of either kind with no window. A
+      spreadsheet is then held by `App::open_document`; a text document's pages are set on the
+      worker too (`grind_print::session::Prepared`), and the window takes both over
+      (`App::take_over`, `Session::adopt`).
 - [x] GNOME text window (`Ui::load`), a file handed to a running window included. At start-up the
       file is read and its pages set before there is a window, so none stands there frozen.
 - [ ] Windows: a worker thread, a message back to the window, the status bar.
 - [ ] Mac: off the main thread, back on it with the document.
-- [ ] Terminal: a worker, the status line, keys refused meanwhile except quit.
+- [x] Terminal (`ui_tui/src/opening.rs`): a worker, the status line, keys refused meanwhile except
+      Esc and Ctrl+C, which go back to the document that was open.
 - [ ] Browser: a Web Worker for open and import; `ui_web/smoke.sh` opens a large file and the page
       answers while it does.
 - [ ] Recalculation after an edit that takes long: the same treatment, where a client has it.

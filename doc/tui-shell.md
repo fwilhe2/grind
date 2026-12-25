@@ -332,6 +332,15 @@ and everything about the picture goes through ratatui's `TestBackend` — which 
 run is drawn bold" and "a number sits to the right of its column" are checked rather than
 described.
 
+## Opening a file
+
+A file is read, imported and parsed on a worker thread (`ui_tui/src/opening.rs` over
+`grind_open::open`), and a text document's pages are set there too. An open that takes longer than
+0.4 s says so on the last row, over the document already open; keys are refused meanwhile, except
+Esc and Ctrl+C, which stop waiting. An open that is stopped or fails leaves that document as it was,
+unsaved work included. A file named on the command line that fails within the 0.4 s is an error on
+a normal screen, with exit status 1.
+
 ## The welcome pane (2026-10-03)
 
 `grind-tui` with no file and neither `--sheet` nor `--text` no longer guesses a spreadsheet: it

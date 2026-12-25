@@ -114,6 +114,12 @@ impl Welcome {
         self.quit
     }
 
+    /// Say `message` on the status line.
+    pub fn say(&mut self, message: String) {
+        self.message = message;
+        self.redraw.raise();
+    }
+
     pub fn take_switch(&mut self) -> Option<Switch> {
         self.switch.take()
     }
@@ -183,10 +189,7 @@ impl Welcome {
     }
 
     fn open(&mut self, path: PathBuf) {
-        match crate::sniff(&path) {
-            Ok(kind) => self.switch = Some(Switch::Open(path, kind)),
-            Err(error) => self.message = format!("{}: {error}", path.display()),
-        }
+        self.switch = Some(Switch::Open(path));
     }
 
     fn on_path_key(&mut self, key: KeyEvent) {
@@ -378,8 +381,11 @@ mod tests {
             press(&mut w, KeyCode::Char(c));
         }
         press(&mut w, KeyCode::Enter);
-        assert_eq!(w.take_switch(), None);
-        assert!(w.message.contains("/no/such/file.fods"), "{}", w.message);
+        let path = PathBuf::from("/no/such/file.fods");
+        assert_eq!(w.take_switch(), Some(Switch::Open(path)));
+        w.say("/no/such/file.fods: not there".to_owned());
+        assert!(w.message.contains("not there"), "{}", w.message);
+        assert!(w.typing.is_some(), "the path is still there to correct");
         press(&mut w, KeyCode::Esc);
         assert!(w.typing.is_none());
     }
@@ -397,7 +403,7 @@ mod tests {
         )
         .unwrap();
         let mut w = Welcome::with_recent(Arc::new(RedrawFlag::default()), vec![path.clone()]);
-        let opened = Some(Switch::Open(path, DocumentKind::Spreadsheet));
+        let opened = Some(Switch::Open(path));
         press(&mut w, KeyCode::Char('2'));
         assert_eq!(w.take_switch(), None, "there is no second one");
         press(&mut w, KeyCode::Char('1'));

@@ -343,6 +343,12 @@ impl App {
         self.quit
     }
 
+    /// Say `message` on the status line.
+    pub fn say(&mut self, message: String) {
+        self.status = message;
+        self.redraw.raise();
+    }
+
     /// The pane this one asked to be replaced by, once.
     pub fn take_switch(&mut self) -> Option<crate::app::Switch> {
         self.switch.take()
@@ -3291,10 +3297,7 @@ impl App {
             return;
         }
         let path = std::path::PathBuf::from(path);
-        match crate::sniff(&path) {
-            Ok(kind) => self.switch = Some(crate::app::Switch::Open(path, kind)),
-            Err(error) => self.status = format!("{}: {error}", path.display()),
-        }
+        self.switch = Some(crate::app::Switch::Open(path));
     }
 
     fn cmd_quit(&mut self, force: bool) {
@@ -6103,9 +6106,11 @@ mod tests {
         );
         app.run_command("welcome");
         assert_eq!(app.take_switch(), Some(crate::app::Switch::Welcome));
-        app.run_command("open /definitely/not/a/file.fods");
-        assert!(app.take_switch().is_none());
-        assert!(app.status.contains("not/a/file"), "{}", app.status);
+        app.run_command("open book.fods");
+        assert_eq!(
+            app.take_switch(),
+            Some(crate::app::Switch::Open("book.fods".into()))
+        );
         app.core
             .enter(0, Pos::new(0, 0), "1", RecalcMode::Document)
             .unwrap();

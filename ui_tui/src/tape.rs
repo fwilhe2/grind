@@ -86,6 +86,12 @@ impl TapePane {
         self.quit
     }
 
+    /// Say `message` on the status line.
+    pub fn say(&mut self, message: String) {
+        self.status = message;
+        self.redraw.raise();
+    }
+
     pub fn take_switch(&mut self) -> Option<Switch> {
         self.switch.take()
     }
