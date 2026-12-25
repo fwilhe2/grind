@@ -77,6 +77,7 @@ Spreadsheet:
   :fit open  :fit keep    — open every document fitted, on screen only (again: stop), or
                             write the fitted sizes
   :merge  :unmerge        — the selection into one cell, or every merge in it undone
+  :comment [text]         — the comment on this cell, or put one there; :comment! removes it
   :total                  — yank the selection's sum (or its count)
   :cause                  — to the cell that made the error under the cursor
   :sum-below  :count-below  :average-below

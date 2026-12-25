@@ -21,6 +21,17 @@ pub fn ask(
     action: &str,
     initial: &str,
 ) -> Option<String> {
+    edit(mtm, title, detail, action, initial).filter(|answer| !answer.is_empty())
+}
+
+/// [`ask`], where an empty answer is one too.
+pub fn edit(
+    mtm: MainThreadMarker,
+    title: &str,
+    detail: &str,
+    action: &str,
+    initial: &str,
+) -> Option<String> {
     let alert = NSAlert::new(mtm);
     alert.setMessageText(&NSString::from_str(title));
     alert.setInformativeText(&NSString::from_str(detail));
@@ -35,7 +46,6 @@ pub fn ask(
     alert.window().setInitialFirstResponder(Some(&field));
     (alert.runModal() == NSAlertFirstButtonReturn)
         .then(|| field.stringValue().to_string().trim().to_owned())
-        .filter(|answer| !answer.is_empty())
 }
 
 /// Ask for one of `items`: a pop-up under an alert, `initial` chosen, answered with `action` or

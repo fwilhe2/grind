@@ -352,6 +352,7 @@ impl Delegate {
             | Command::Freeze
             | Command::PrintRange
             | Command::PrintRepeat
+            | Command::Comment
             | Command::DefineName
             | Command::InsertChart(_)
             | Command::PreviewChart

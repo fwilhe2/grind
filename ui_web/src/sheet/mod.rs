@@ -521,6 +521,7 @@ impl Ui {
         let mut numbers: Vec<(web_sys::Element, Vec<String>)> = Vec::new();
         // And every plain text cell, which may run into its empty neighbours (`spill`).
         let mut texts: Vec<(web_sys::Element, Align, VAlign)> = Vec::new();
+        let commented: Vec<Pos> = viewport.comment_marks().map(|(pos, _)| pos).collect();
         for &row in &rows {
             let line = self.dom.document.create_element("tr")?;
             if hidden.contains(&row) {
@@ -720,14 +721,27 @@ impl Ui {
                     let css = cell.get_attribute("style").unwrap_or_default();
                     cell.set_attribute("style", &format!("{css};animation-delay:-{ago}ms"))?;
                 }
-                // The worst finding's severity colours the corner; every message is the tooltip.
-                if let Some(worst) = viewport.findings(row, col).first() {
+                // The worst finding's severity colours one corner and a comment the other; the
+                // comment and every message are the tooltip.
+                let mut said: Vec<String> = Vec::new();
+                if let Some(comment) = viewport.comment(pos.row, pos.col) {
+                    said.push(comment.said());
+                    if commented.contains(&pos) {
+                        let mark = self.dom.document.create_element("span")?;
+                        mark.set_class_name("comment-mark");
+                        cell.append_child(&mark)?;
+                    }
+                }
+                let findings = viewport.findings(row, col);
+                if let Some(worst) = findings.first() {
                     cell.set_attribute("data-finding", worst.severity.label())?;
-                    let said: Vec<String> = viewport
-                        .findings(row, col)
-                        .iter()
-                        .map(|f| format!("{} [{}]", f.message, f.rule))
-                        .collect();
+                    said.extend(
+                        findings
+                            .iter()
+                            .map(|f| format!("{} [{}]", f.message, f.rule)),
+                    );
+                }
+                if !said.is_empty() {
                     cell.set_attribute("title", &said.join("\n"))?;
                 }
                 if overlays.names {
@@ -968,6 +982,13 @@ impl Ui {
             if let Some(reading) = grind_sheet::formula::assist::friendly_line(&shown) {
                 summary = format!("{reading}  \u{b7}  {summary}");
             }
+        }
+        if let Some(comment) = grind_sheet::place::comment(&self.app, sheet, *selection) {
+            summary = if summary.is_empty() {
+                comment
+            } else {
+                format!("{comment}  \u{b7}  {summary}")
+            };
         }
         if self.overlays.get().findings
             && let Ok(here) = self.app.get_viewport_with(
@@ -1354,6 +1375,7 @@ impl Ui {
             "sheet.fit-all" => self.fit(true, true, true),
             "sheet.fit-on-open" => self.toggle_fit_on_open(),
             "sheet.keep-fit" => self.keep_fit(),
+            "sheet.comment" => self.edit_comment(),
             "name.define" => self.define_name(),
             "name.rename" => self.rename_name(),
             "name.inline" => self.inline_name(),
@@ -2541,6 +2563,21 @@ impl Ui {
             Ok(_) => {}
             Err(error) => self.set_message(error.to_string()),
         }
+    }
+
+    /// *Comment on this cell…* — the text of the comment there, or of a new one; emptied, the
+    /// comment goes.
+    fn edit_comment(&self) {
+        let (sheet, at) = (self.sheet.get(), self.selection.get().active);
+        let was = grind_sheet::verbs::comment_at(&self.app, sheet, at);
+        let address = a1::format(None, at);
+        let was = was.map_or_default(|comment| comment.text);
+        let Some(text) = Self::ask(&format!("Comment on {address}"), &was) else {
+            return;
+        };
+        let said = grind_sheet::verbs::comment_on(&self.app, sheet, at, &text);
+        self.set_message(said.map_or_else(|error| error.to_string(), str::to_owned));
+        self.request_repaint();
     }
 
     /// *Define a name for the selection…* — sheet-qualified so it means the same place from every

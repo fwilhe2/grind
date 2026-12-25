@@ -229,6 +229,20 @@ impl Pane {
                 }
                 .map(|_| ())
             }
+            Command::Comment => {
+                let at = selection.active;
+                let was = verbs::comment_at(&self.app, sheet, at);
+                let Some(text) = prompt::edit(
+                    mtm,
+                    &format!("Comment on {}", grind_sheet::a1::format(None, at)),
+                    "Leave it empty to take the comment away.",
+                    "Set",
+                    &was.map_or_default(|comment| comment.text),
+                ) else {
+                    return;
+                };
+                verbs::comment_on(&self.app, sheet, at, &text).map(|_| ())
+            }
             Command::DefineName => {
                 let target = verbs::name_target(&self.sheet_name(), selection);
                 let Some(name) = prompt::ask(

@@ -65,6 +65,7 @@ pub(crate) const CELLS: &[&[&str]] = &[
     &[
         "edit.merge",
         "edit.unmerge",
+        "sheet.comment",
         "name.define",
         "rule.add",
         "chart.preview",

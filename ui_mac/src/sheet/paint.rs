@@ -581,6 +581,12 @@ pub fn cells(
         }
     }
     ops.extend(finding_marks(grid, &view, &viewport, palette));
+    if let Some(color) = hue_color(grind_sheet::view::COMMENT_HUE, palette) {
+        for (pos, merge) in viewport.comment_marks() {
+            let cell = merge.map_or_else(|| grid.cell(pos.row, pos.col), merged);
+            ops.extend(comment_mark(cell, &view, color));
+        }
+    }
     ops.extend(name_outlines(grid, &view, viewport.names(), palette));
     ops.extend(trace_outlines(grid, &view, look.trace, palette.accent));
     // A single cell that is a merge is outlined round the whole of it.
@@ -766,6 +772,24 @@ fn finding_marks(
         }
     }
     ops
+}
+
+/// The triangle in the top-right corner of a cell with a comment.
+fn comment_mark(cell: Rect, view: &Rect, color: Rgb) -> Option<Op> {
+    let size = 6.0_f64.min(cell.h / 2.0);
+    let corner = Rect::new(cell.right() - size, cell.y, size, size);
+    if cell.is_empty() || within(corner, view).is_none() {
+        return None;
+    }
+    Some(Op::Path {
+        points: vec![
+            (corner.x, corner.y),
+            (corner.right(), corner.y),
+            (corner.right(), corner.bottom()),
+        ],
+        fill: Some(color),
+        stroke: None,
+    })
 }
 
 /// The name overlay: an outline round every defined name's range, in the ink moved most of the
@@ -2005,6 +2029,35 @@ mod tests {
         };
         let cell = grid.cell(3, 0);
         assert_eq!(corners(&findings), [(cell.x, cell.y)]);
+    }
+
+    /// A cell with a comment gets a filled triangle in its top-right corner, a merge at its own.
+    #[test]
+    fn a_comment_is_marked_at_the_far_corner_of_its_cell_or_merge() {
+        let app = App::new();
+        for pos in [Pos::new(0, 0), Pos::new(2, 0)] {
+            let comment = grind_sheet::Comment {
+                text: "check".to_owned(),
+                ..Default::default()
+            };
+            app.set_comment(0, pos, Some(comment)).unwrap();
+        }
+        app.merge(0, Pos::new(2, 0), Pos::new(3, 1)).unwrap();
+        let grid = Grid::of(&app, 0);
+        let view = Rect::new(0.0, 0.0, 500.0, 200.0);
+        let corners: Vec<(f64, f64)> = cells(&app, 0, &grid, view, Selection::default(), &LOOK)
+            .into_iter()
+            .filter_map(|op| match op {
+                Op::Path {
+                    points,
+                    fill: Some(_),
+                    ..
+                } if points.len() == 3 => Some(points[1]),
+                _ => None,
+            })
+            .collect();
+        let (one, far) = (grid.cell(0, 0), grid.cell(2, 1));
+        assert_eq!(corners, [(one.right(), one.y), (far.right(), far.y)]);
     }
 
     #[test]

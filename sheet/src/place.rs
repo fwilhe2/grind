@@ -33,7 +33,17 @@ pub fn error_cause(app: &App, sheet: usize, selection: Selection) -> Option<(Str
     crate::verbs::error_status(app, sheet, selection.active)
 }
 
-/// [`status`], or a lone error cell's [`error_cause`], then how the document spells a number
+/// What the comment on a lone selected cell says, as a line (`Comment::line`).
+pub fn comment(app: &App, sheet: usize, selection: Selection) -> Option<String> {
+    if !selection.is_single() {
+        return None;
+    }
+    let (at, _) = selection.rect();
+    let cell = app.get_viewport(sheet, at.row..at.row + 1, at.col..at.col + 1);
+    Some(cell.ok()?.comment(at.row, at.col)?.line())
+}
+
+/// [`status`], or a lone error cell's [`error_cause`], after a lone cell's [`comment`], then how the document spells a number
 /// (`locale::badge`, `1.234,5 · de-DE`), for a status bar with one string.
 pub fn status_and_numbers(app: &App, sheet: usize, selection: Selection) -> String {
     let badge = crate::locale::badge(app.locale().as_ref());
@@ -41,11 +51,12 @@ pub fn status_and_numbers(app: &App, sheet: usize, selection: Selection) -> Stri
         Some((why, ..)) => why,
         None => status(app, sheet, selection),
     };
-    if said.is_empty() {
-        badge
-    } else {
-        format!("{said}  \u{00b7}  {badge}")
-    }
+    let note = comment(app, sheet, selection).unwrap_or_default();
+    [note, said, badge]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("  \u{00b7}  ")
 }
 
 /// The defined name covering exactly this selection, if any. Exactly: a name inside which the
@@ -237,5 +248,33 @@ mod tests {
         for text in ["", "   ", "!!", "A0", "Sheet9.A1"] {
             assert_eq!(locate(&app, 0, text), None, "{text:?}");
         }
+    }
+
+    /// A lone cell's comment is ahead of what else the bar says, cut to a line; a range has none.
+    #[test]
+    fn a_comment_is_said_for_a_lone_cell() {
+        let app = book();
+        let at = Selection::at(Pos::new(1, 1));
+        assert_eq!(comment(&app, 0, at), None);
+        let note = crate::Comment {
+            text: format!("check\nthe {}", "rate ".repeat(40)),
+            author: Some("Ada".to_owned()),
+            date: Some("2026-03-04T09:30:00".to_owned()),
+            shown: false,
+        };
+        assert!(note.said().starts_with("Ada, 2026-03-04 09:30\ncheck\nthe"));
+        app.set_comment(0, at.active, Some(note)).unwrap();
+        let line = comment(&app, 0, at).unwrap();
+        assert!(line.starts_with("Ada: check the rate rate"), "{line}");
+        assert!(
+            line.ends_with('\u{2026}') && line.chars().count() <= 81,
+            "{line}"
+        );
+        assert!(status_and_numbers(&app, 0, at).starts_with(&line));
+        let wide = Selection {
+            anchor: Pos::new(1, 1),
+            active: Pos::new(2, 1),
+        };
+        assert_eq!(comment(&app, 0, wide), None);
     }
 }

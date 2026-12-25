@@ -64,7 +64,7 @@
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">3.17 Inserting and deleting rows and columns</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">20</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc32">3.18 Names</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc32">21</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">3.19 Checkboxes and comments</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">21</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">3.20 Filters and tables</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">21</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">3.20 Filters and tables</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">22</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc35">3.21 Conditional formatting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc35">22</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc36">3.22 The scratch calculator</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc36">22</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc37">3.23 Good spreadsheet habits</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc37">23</text:a></text:p>
@@ -784,7 +784,9 @@
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc33"/><text:span text:style-name="T10">3.19 Checkboxes and comments</text:span></text:h>
     <text:p>A cell can hold a <text:span text:style-name="T1">checkbox</text:span><text:s/>that shows whether another cell is TRUE or FALSE. Click it, or select its cell and press <text:span text:style-name="T1">Space</text:span>, to tick or untick it; the linked cell changes with it, so formulas can count what is ticked. Every program draws and ticks checkboxes. To add one, use the command line:</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet checkbox orders.fods E3 --link F3</text:p>
-    <text:p>A <text:span text:style-name="T1">comment</text:span><text:s/>is a note on a cell that is not part of its value. It is kept when you save, imported from Excel workbooks, and moves with its cell when rows are inserted or sorted. For now only the command line shows and changes comments; the windows and the terminal keep the ones a file has. A name or a date is written only when you give one:</text:p>
+    <text:p>A <text:span text:style-name="T1">comment</text:span><text:s/>is a note on a cell that is not part of its value. It is kept when you save, imported from Excel workbooks, and moves with its cell when rows are inserted or sorted. A small purple triangle in the top right corner of a cell says that it has one. Select the cell to read the comment in the status bar, or in the terminal on the formula line. In the Linux window and the browser it also shows when you point at the cell.</text:p>
+    <text:p>To add a comment or change it, right-click the cell and choose <text:span text:style-name="T1">Comment on This Cell…</text:span><text:s/>(in the browser it is also under <text:span text:style-name="T1">Ctrl+K</text:span>). Emptying the text takes the comment away. In the terminal, type <text:span text:style-name="T2">:comment</text:span><text:s/>and the text, and <text:span text:style-name="T2">:comment!</text:span><text:s/>to remove it.</text:p>
+    <text:p>On the command line you can also sign a comment. A name or a date is written only when you give one:</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet comment orders.fods C5 &quot;Check with Ana&quot; --author Ben --date 2026-08-20T09:30:00</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet comment orders.fods</text:p>
     <text:p>The second command lists every comment. Give a cell alone to read its comment, and add <text:span text:style-name="T2">--remove</text:span><text:s/>to take it away.</text:p>
@@ -1620,6 +1622,14 @@
       </table:table-cell>
       <table:table-cell>
        <text:p>Merge the selected cells, or undo the merge</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">:comment text</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Put a comment on the cell; <text:span text:style-name="T2">:comment</text:span><text:s/>reads it, <text:span text:style-name="T2">:comment!</text:span><text:s/>removes it (spreadsheet)</text:p>
       </table:table-cell>
      </table:table-row>
      <table:table-row>

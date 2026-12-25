@@ -11,7 +11,7 @@ use std::ops::Range;
 use crate::formula::display;
 use crate::locale::Locale;
 use crate::nav::Selection;
-use crate::{App, CellValue, Pos};
+use crate::{App, CellValue, Comment, Pos};
 
 /// What a window says when a sheet whose first row reads as headings scrolls past it.
 pub const FREEZE_HEADER_OFFER: &str = "Row 1 reads as headings — freeze it to keep it in view?";
@@ -82,6 +82,43 @@ pub fn error_status(app: &App, sheet: usize, pos: Pos) -> Option<(String, usize,
         .flatten();
     let place = crate::a1::format(name.as_deref(), cause.pos);
     Some((format!("{place} {}", cause.reason), cause.sheet, cause.pos))
+}
+
+/// The comment on one cell.
+#[must_use]
+pub fn comment_at(app: &App, sheet: usize, pos: Pos) -> Option<Comment> {
+    app.get_viewport(sheet, pos.row..pos.row + 1, pos.col..pos.col + 1)
+        .ok()?
+        .comment(pos.row, pos.col)
+        .cloned()
+}
+
+/// A cell's comment given `text` from a field one line high, or with an empty one taken away:
+/// who signed it stays, and its lines do when they come back as the spaces the field drew. What to
+/// say about it.
+pub fn comment_on(app: &App, sheet: usize, pos: Pos, text: &str) -> crate::Result<&'static str> {
+    let text = text.trim();
+    let was = comment_at(app, sheet, pos);
+    match was {
+        None if text.is_empty() => Ok("No comment here"),
+        Some(_) if text.is_empty() => {
+            app.set_comment(sheet, pos, None)?;
+            Ok("Comment removed")
+        }
+        Some(was) if one_line(&was.text) == one_line(text) => Ok("The comment stays as it was"),
+        was => {
+            let comment = Comment {
+                text: text.to_owned(),
+                ..was.unwrap_or_default()
+            };
+            app.set_comment(sheet, pos, Some(comment))?;
+            Ok("Comment set")
+        }
+    }
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The rows the selection covers.
@@ -834,5 +871,30 @@ mod tests {
         let sum = definition(&app, "=SUM(A1:A3)").unwrap();
         assert!(sum.starts_with("SUM(") && sum.contains("[."), "{sum}");
         assert!(definition(&app, "=SUM(").is_err());
+    }
+
+    /// A one-line field gives a comment's lines back as spaces: that changes nothing, other text
+    /// keeps who signed it, and none takes the comment away.
+    #[test]
+    fn a_comment_edited_in_one_line_keeps_its_lines_and_its_author() {
+        let app = App::new();
+        let at = Pos::new(1, 1);
+        assert_eq!(comment_on(&app, 0, at, " ").unwrap(), "No comment here");
+        let signed = Comment {
+            text: "two\nlines".to_owned(),
+            author: Some("Ada".to_owned()),
+            ..Default::default()
+        };
+        app.set_comment(0, at, Some(signed.clone())).unwrap();
+        comment_on(&app, 0, at, "two lines").unwrap();
+        assert_eq!(comment_at(&app, 0, at), Some(signed));
+        comment_on(&app, 0, at, "other").unwrap();
+        let now = comment_at(&app, 0, at).unwrap();
+        assert_eq!(
+            (now.text.as_str(), now.author.as_deref()),
+            ("other", Some("Ada"))
+        );
+        comment_on(&app, 0, at, "").unwrap();
+        assert_eq!(comment_at(&app, 0, at), None);
     }
 }

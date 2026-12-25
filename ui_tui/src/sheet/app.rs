@@ -1893,6 +1893,8 @@ impl App {
             "insert-cols-right" => self.cmd_insert(nav::Dir::Right),
             "delete-rows" => self.cmd_delete(false),
             "delete-cols" => self.cmd_delete(true),
+            "comment" => self.cmd_comment(),
+            "comment!" => self.cmd_set_comment(""),
             "merge" => self.cmd_merge(true),
             "unmerge" => self.cmd_merge(false),
             "hide" => self.cmd_hide(true, false),
@@ -1908,6 +1910,7 @@ impl App {
             "height" | "height auto" => self.cmd_height(None),
             "name!" => self.cmd_unname(),
             "format-table" => self.cmd_table(""),
+            _ if let Some(rest) = cmd.strip_prefix("comment ") => self.cmd_set_comment(rest),
             _ if let Some(rest) = cmd.strip_prefix("align ") => self.cmd_align(rest.trim()),
             _ if cmd == "rotate" || cmd.starts_with("rotate ") => self.cmd_rotate(&cmd[6..]),
             _ if let Some(rest) = cmd.strip_prefix("color ") => self.cmd_color(rest.trim(), false),
@@ -2931,6 +2934,21 @@ impl App {
         self.status = format!("{verb} {count} {what}(s) \u{2014} u takes it back");
     }
 
+    /// `:comment` — the comment on the active cell, whole.
+    fn cmd_comment(&mut self) {
+        self.status = match grind_sheet::verbs::comment_at(&self.core, self.sheet, self.active) {
+            Some(comment) => comment.said().replace('\n', " \u{b7} "),
+            None => "No comment here \u{2014} :comment <text> puts one".to_owned(),
+        };
+    }
+
+    /// `:comment <text>` / `:comment!` — put a comment on the active cell or give the one there
+    /// another text, or take it away.
+    fn cmd_set_comment(&mut self, text: &str) {
+        let said = grind_sheet::verbs::comment_on(&self.core, self.sheet, self.active, text);
+        self.status = said.map_or_else(|e| e.to_string(), str::to_owned);
+    }
+
     /// `:merge` / `:unmerge` — the selection into one cell, or every merge in it taken away, one
     /// undo step either way. What the covered cells held stays, out of sight.
     fn cmd_merge(&mut self, merge: bool) {
@@ -3939,9 +3957,17 @@ impl App {
                             ),
                             style,
                         ));
+                        let note = viewport
+                            .as_ref()
+                            .and_then(|v| v.comment(m.anchor.row, m.anchor.col));
+                        if note.is_some() && first_row == Some(r) && k == 0 {
+                            end_with(&mut spans, comment_span());
+                        }
                         continue;
                     }
                     let (r, c, column) = (r, *c, *width);
+                    let commented =
+                        |c: u32| viewport.as_ref().is_some_and(|v| v.comment(r, c).is_some());
                     let shown_formula = self
                         .formulas
                         .then(|| self.core.formula(self.sheet, Pos::new(r, c)).ok().flatten())
@@ -4088,6 +4114,7 @@ impl App {
                             v.get(r, c).is_none_or(CellValue::is_empty)
                                 && v.merge_at(r, c).is_none()
                                 && v.checkbox(r, c).is_none()
+                                && v.comment(r, c).is_none()
                         }) && !(self.formulas
                             && self
                                 .core
@@ -4105,6 +4132,7 @@ impl App {
                         let reach = if k == 0
                             && lines.is_none()
                             && !numeric
+                            && !commented(c)
                             && alignment(cell, numeric) == Align::Left
                             && unicode_width::UnicodeWidthStr::width(text) >= width
                         {
@@ -4151,13 +4179,11 @@ impl App {
                         let neighbour = viewport.as_ref()?.style(r, next?);
                         ruled(neighbour, 0)
                     });
-                    if let (Some(rule), Some(last)) = (rule, spans.last_mut())
-                        && last.content.ends_with(' ')
-                    {
-                        let mut kept = last.content.to_string();
-                        kept.pop();
-                        last.content = kept.into();
-                        spans.push(Span::styled("\u{2502}", rule));
+                    // A comment's mark takes that column ahead of a border.
+                    if commented(c) && k == 0 {
+                        end_with(&mut spans, comment_span());
+                    } else if let Some(rule) = rule {
+                        end_with(&mut spans, Span::styled("\u{2502}", rule));
                     }
                 }
                 lines.push(Line::from(spans));
@@ -4197,6 +4223,9 @@ impl App {
             let _ = write!(reading, "  [{}]", role.name());
         }
         if let Some(viewport) = &viewport {
+            if let Some(comment) = viewport.comment(self.active.row, self.active.col) {
+                let _ = write!(reading, "  \u{25e5} {}", comment.line());
+            }
             for finding in viewport.findings(self.active.row, self.active.col) {
                 let _ = write!(reading, "  {} [{}]", finding.message, finding.rule);
             }
@@ -4458,6 +4487,23 @@ fn finding_color(severity: grind_core::lint::Severity) -> Color {
         Hue::Palette(_) => Color::Yellow,
         Hue::Ink | Hue::Quiet | Hue::None => Color::Gray,
     }
+}
+
+/// `mark` in the last column of what is drawn, when that is the space cells are kept apart by.
+fn end_with(spans: &mut Vec<Span<'static>>, mark: Span<'static>) {
+    if let Some(last) = spans.last_mut()
+        && last.content.ends_with(' ')
+    {
+        let mut kept = last.content.to_string();
+        kept.pop();
+        last.content = kept.into();
+        spans.push(mark);
+    }
+}
+
+/// What marks a cell with a comment.
+fn comment_span() -> Span<'static> {
+    Span::styled("\u{25e5}", Style::default().fg(Color::Magenta))
 }
 
 /// A cell's own styling, as the attributes a terminal has: four of `CellStyle`'s nine properties.
@@ -4968,6 +5014,37 @@ mod tests {
         );
         let after = super::tests::screen(&mut app, 60, 8).join("\n");
         assert!(after.contains("[x]"), "{after}");
+    }
+
+    /// A comment is marked in its cell's last column, which text running on does not cover, and
+    /// said on the formula line while the cursor is there.
+    #[test]
+    fn a_comment_is_put_marked_read_and_taken_away() {
+        let mut app = app();
+        app.core
+            .enter(
+                0,
+                Pos::new(0, 0),
+                "a text that runs on past its own cell",
+                grind_sheet::RecalcMode::Document,
+            )
+            .unwrap();
+        app.run_command("comment");
+        assert!(app.status.starts_with("No comment here"), "{}", app.status);
+        app.run_command("comment check the rate");
+        let shown = screen(&mut app, 60, 8).join("\n");
+        assert_eq!(shown.matches('\u{25e5}').count(), 2, "{shown}");
+        assert!(shown.contains("check the rate"), "{shown}");
+        press(&mut app, KeyCode::Char('j'));
+        let shown = screen(&mut app, 60, 8).join("\n");
+        assert_eq!(shown.matches('\u{25e5}').count(), 1, "{shown}");
+        press(&mut app, KeyCode::Char('k'));
+        app.run_command("comment!");
+        assert!(!screen(&mut app, 60, 8).join("\n").contains('\u{25e5}'));
+        app.run_command("comment!");
+        assert_eq!(app.status, "No comment here");
+        press(&mut app, KeyCode::Char('u'));
+        assert!(screen(&mut app, 60, 8).join("\n").contains('\u{25e5}'));
     }
 
     /// `:source` shows the projection, the cursor lands on the active cell's line, moving it

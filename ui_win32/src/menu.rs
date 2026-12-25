@@ -160,6 +160,8 @@ pub enum Command {
     /// The fit Fit on Open shows, written: one undo step per sheet.
     KeepFit,
     ColumnWidth,
+    /// The comment on the active cell, or a new one, asked for in a prompt; emptied, it goes.
+    Comment,
     /// A name for the selection, to use in formulas instead of its address (`App::set_name`
     /// through `grind_sheet::a1::definition`, as `grind sheet name` reads one).
     DefineName,
@@ -523,6 +525,7 @@ impl Command {
         Command::FitOnOpen,
         Command::KeepFit,
         Command::ColumnWidth,
+        Command::Comment,
         Command::DefineName,
         Command::RenameName,
         Command::InlineName,
@@ -1537,6 +1540,10 @@ pub const MENUS: &[Menu] = &[
                 label: "&Previous\tCtrl+PgUp",
             },
             Item::Separator,
+            Item::Verb {
+                command: Command::Comment,
+                label: "&Comment on This Cell…",
+            },
             Item::Sub {
                 label: "Na&mes",
                 items: &[
@@ -1889,6 +1896,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::FitOnOpen
         | Command::KeepFit
         | Command::ColumnWidth
+        | Command::Comment
         | Command::DefineName
         | Command::RenameName
         | Command::InlineName
@@ -2493,6 +2501,7 @@ mod tests {
             Command::FitOnOpen,
             Command::KeepFit,
             Command::ColumnWidth,
+            Command::Comment,
             Command::DefineName,
             Command::RenameName,
             Command::InlineName,

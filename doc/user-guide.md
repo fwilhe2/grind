@@ -404,7 +404,11 @@ A cell can hold a **checkbox** that shows whether another cell is TRUE or FALSE.
 $ grind sheet checkbox orders.fods E3 --link F3
 ```
 
-A **comment** is a note on a cell that is not part of its value. It is kept when you save, imported from Excel workbooks, and moves with its cell when rows are inserted or sorted. For now only the command line shows and changes comments; the windows and the terminal keep the ones a file has. A name or a date is written only when you give one:
+A **comment** is a note on a cell that is not part of its value. It is kept when you save, imported from Excel workbooks, and moves with its cell when rows are inserted or sorted. A small purple triangle in the top right corner of a cell says that it has one. Select the cell to read the comment in the status bar, or in the terminal on the formula line. In the Linux window and the browser it also shows when you point at the cell.
+
+To add a comment or change it, right-click the cell and choose **Comment on This Cell…** (in the browser it is also under **Ctrl+K**). Emptying the text takes the comment away. In the terminal, type `:comment` and the text, and `:comment!` to remove it.
+
+On the command line you can also sign a comment. A name or a date is written only when you give one:
 
 ```
 $ grind sheet comment orders.fods C5 "Check with Ana" --author Ben --date 2026-08-20T09:30:00
@@ -754,6 +758,7 @@ Type `:` and a command, then **Enter**.
 | `:print` | Print the document, through the system’s `lp` |
 | `:print-range`, `:print-repeat` | Print only the selection; repeat its rows on every printed page (spreadsheet) |
 | `:merge`, `:unmerge` | Merge the selected cells, or undo the merge |
+| `:comment text` | Put a comment on the cell; `:comment` reads it, `:comment!` removes it (spreadsheet) |
 | `:insert-rows`, `:delete-rows` | Put rows into a sheet, or a table of a document, and take them out; also `:insert-rows-below`, `:insert-cols`, `:insert-cols-right` and `:delete-cols` |
 | `:hide`, `:show` | Hide or show the selected columns; `:hide rows` and `:show rows` for rows |
 | `:rotate up` | Turn the text: `45`, `up`, `down` or `none` |

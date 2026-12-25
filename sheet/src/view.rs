@@ -156,6 +156,9 @@ pub fn finding_hue(severity: grind_core::lint::Severity) -> Hue {
     }
 }
 
+/// How the mark on a cell with a comment is coloured: like neither a finding nor a role.
+pub const COMMENT_HUE: Hue = Hue::Palette("purple");
+
 /// Where a named expression lives: a name and the rectangle it denotes. Only a plain reference has
 /// one; `[.A1]*2` denotes no place (§3.1).
 #[derive(Clone, Debug, PartialEq, Eq)]

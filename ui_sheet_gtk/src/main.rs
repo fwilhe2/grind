@@ -2562,6 +2562,40 @@ impl Ui {
         );
     }
 
+    /// The comment on the active cell, or a new one, in a one-line dialog; emptied, it goes.
+    fn comment_dialog(self: &Rc<Self>) {
+        let (sheet, at) = (self.grid.sheet(), self.grid.selection().active);
+        let was = grind_sheet::verbs::comment_at(&self.app, sheet, at);
+        let address = grind_sheet::a1::format(None, at);
+        let entry = gtk::Entry::builder()
+            .text(was.map_or_default(|comment| comment.text))
+            .activates_default(true)
+            .build();
+        let dialog = adw::AlertDialog::new(Some(&format!("Comment on {address}")), None);
+        dialog.set_extra_child(Some(&entry));
+        dialog.add_response("cancel", "Cancel");
+        dialog.add_response("set", "Set");
+        dialog.set_response_appearance("set", adw::ResponseAppearance::Suggested);
+        dialog.set_default_response(Some("set"));
+        dialog.set_close_response("cancel");
+        dialog.choose(
+            Some(&self.window),
+            gio::Cancellable::NONE,
+            glib::clone!(
+                #[strong(rename_to = ui)]
+                self,
+                move |response| {
+                    if response == "set" {
+                        match grind_sheet::verbs::comment_on(&ui.app, sheet, at, &entry.text()) {
+                            Ok(said) => ui.toast(said),
+                            Err(error) => ui.toast(&error.to_string()),
+                        }
+                    }
+                }
+            ),
+        );
+    }
+
     /// Format the selection as a table: autofilter, banded rows, an optional totals row and a
     /// name, in [`grind_sheet::App::format_table`]'s one undo step. There is no table object to
     /// reopen (`sheet/src/table_format.rs`), so this is only ever the apply step; run again over a
@@ -3526,6 +3560,13 @@ fn actions() -> Vec<Verb> {
         verb("unmerge", &[], "Unmerge Cells", "Selection", |ui| {
             ui.grid.merge(false);
         }),
+        verb(
+            "comment",
+            &[],
+            "Comment on This Cell…",
+            "Selection",
+            Ui::comment_dialog,
+        ),
         verb(
             "select-all",
             &[],

@@ -1179,6 +1179,40 @@ pub struct Comment {
 }
 
 impl Comment {
+    /// The most characters [`Comment::line`] gives, so that one comment leaves a status bar room.
+    const LINE: usize = 80;
+
+    /// Who wrote it and when, over what it says: a tooltip.
+    #[must_use]
+    pub fn said(&self) -> String {
+        let when = self.date.as_ref().map(|date| {
+            let minute: String = date.chars().take("2026-03-04T09:30".len()).collect();
+            minute.replace('T', " ")
+        });
+        let signed: Vec<&str> = [self.author.as_deref(), when.as_deref()]
+            .into_iter()
+            .flatten()
+            .collect();
+        if signed.is_empty() {
+            return self.text.clone();
+        }
+        format!("{}\n{}", signed.join(", "), self.text)
+    }
+
+    /// The comment as one line of a status bar, cut where it is long: `Ada: check the rate`.
+    #[must_use]
+    pub fn line(&self) -> String {
+        let text = self.text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let line = match &self.author {
+            Some(author) => format!("{author}: {text}"),
+            None => text,
+        };
+        match line.char_indices().nth(Self::LINE) {
+            Some((cut, _)) => format!("{}\u{2026}", line[..cut].trim_end()),
+            None => line,
+        }
+    }
+
     /// Without what a file cannot hold: a carriage return is part of a line's end, and XML has no
     /// other control character but the tab.
     pub(crate) fn storable(self) -> Self {

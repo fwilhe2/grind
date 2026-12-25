@@ -403,6 +403,19 @@ impl Viewport {
         Some(&self.comments[i.ok()?].1)
     }
 
+    /// Where a window marks a comment, in the cell's top trailing corner: the cell, and the merge
+    /// when it is one. A role that is a problem has that corner, and keeps it.
+    pub fn comment_marks(&self) -> impl Iterator<Item = (Pos, Option<&Merged>)> {
+        self.comments
+            .iter()
+            .map(|(pos, _)| *pos)
+            .filter(|pos| {
+                self.role(pos.row, pos.col)
+                    .is_none_or(|role| !role.is_diagnostic())
+            })
+            .map(|pos| (pos, self.merge_at(pos.row, pos.col)))
+    }
+
     /// The misspelt words in what one cell displays, as character ranges into [`Viewport::text`].
     /// A merge's words are its top-left cell's.
     #[must_use]
@@ -520,6 +533,11 @@ impl Viewports {
     #[must_use]
     pub fn comment(&self, row: u32, col: u32) -> Option<&Comment> {
         self.parts.iter().find_map(|part| part.comment(row, col))
+    }
+
+    /// [`Viewport::comment_marks`]; a merge meeting several of the rectangles comes once for each.
+    pub fn comment_marks(&self) -> impl Iterator<Item = (Pos, Option<&Merged>)> {
+        self.parts.iter().flat_map(Viewport::comment_marks)
     }
 
     /// [`Viewport::misspelt`].
@@ -1851,7 +1869,10 @@ impl App {
             .collect();
         let comments = s
             .comments()
-            .filter(|(pos, _)| rows.contains(&pos.row) && cols.contains(&pos.col))
+            .filter(|(pos, _)| {
+                rows.contains(&pos.row) && cols.contains(&pos.col)
+                    || merges.iter().any(|m: &Merged| m.anchor == *pos)
+            })
             .map(|(pos, c)| (pos, c.clone()))
             .collect();
         // Cloned out, so the lexicon's lock is not held across the checking.

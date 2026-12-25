@@ -799,6 +799,7 @@ pub fn cell_menu_model() -> gio::Menu {
     let range = gio::Menu::new();
     range.append(Some("Merge Cells"), Some("win.merge"));
     range.append(Some("Unmerge Cells"), Some("win.unmerge"));
+    range.append(Some("Comment on This Cell…"), Some("win.comment"));
     range.append(Some("Name This Range…"), Some("win.names"));
     range.append(Some("Sort Ascending"), Some("win.sort-ascending"));
     range.append(Some("Sort Descending"), Some("win.sort-descending"));
@@ -1386,10 +1387,7 @@ mod imp {
             widget.connect_query_tooltip(|grid, x, y, _keyboard, tooltip| {
                 let (x, y) = (f64::from(x), f64::from(y));
                 let imp = grid.imp();
-                match imp
-                    .chart_tooltip(x, y)
-                    .or_else(|| imp.finding_tooltip(x, y))
-                {
+                match imp.chart_tooltip(x, y).or_else(|| imp.cell_tooltip(x, y)) {
                     Some(text) => {
                         tooltip.set_text(Some(&text));
                         true
@@ -1948,6 +1946,7 @@ mod imp {
             // drawn in the room `draw_cells` left them.
             self.draw_roles(frame);
             self.draw_findings(frame);
+            self.draw_comments(frame);
             // Over the values, because a hint is drawn in the room the value left and has
             // to be able to sit on the space an overflowing neighbour would otherwise use.
             self.draw_hints(frame);
@@ -4204,6 +4203,10 @@ mod imp {
                         message.push_str(", named ");
                         message.push_str(name);
                     }
+                    if let Some(comment) = viewport.comment(pos.row, pos.col) {
+                        message.push_str(". Comment: ");
+                        message.push_str(&comment.text);
+                    }
                     for finding in viewport.findings(pos.row, pos.col) {
                         message.push_str(". ");
                         message.push_str(&finding.message);
@@ -5263,12 +5266,28 @@ mod imp {
             }
         }
 
-        /// What `grind lint` finds wrong with the cell under `(x, y)`, one finding a line, while
-        /// the findings are marked.
-        fn finding_tooltip(&self, x: f64, y: f64) -> Option<String> {
-            if !self.overlays.get().findings {
-                return None;
+        /// A triangle in the top-right corner of each cell with a comment
+        /// (`Viewport::comment_marks`).
+        fn draw_comments(&self, f: &Frame) {
+            let Some(viewport) = &f.cells else { return };
+            let Some(color) = crate::theme::hue_color(grind_sheet::view::COMMENT_HUE, &f.palette)
+            else {
+                return;
+            };
+            let size = 6.0 * self.zoom.get();
+            for (pos, merge) in viewport.comment_marks() {
+                let end = merge.map_or(pos, |m| m.end);
+                let cell = f.geom.range_rect((pos.row, pos.col), (end.row, end.col));
+                if cell.w > 0.0 && cell.h > 0.0 {
+                    corner(f.snapshot, cell, color, size.min(cell.h / 2.0));
+                }
             }
+        }
+
+        /// The comment on the cell under `(x, y)`, then what `grind lint` finds wrong with it, one
+        /// finding a line, while the findings are marked.
+        fn cell_tooltip(&self, x: f64, y: f64) -> Option<String> {
+            let findings = self.overlays.get().findings;
             let crate::geom::Hit::Cell { row, col } = self.geom().hit(x, y) else {
                 return None;
             };
@@ -5278,13 +5297,21 @@ mod imp {
                     self.sheet.get(),
                     row..row + 1,
                     col..col + 1,
-                    grind_sheet::view::Overlays::FINDINGS,
+                    grind_sheet::view::Overlays {
+                        findings,
+                        ..Default::default()
+                    },
                 )
                 .ok()?;
+            let at = viewport
+                .merge_at(row, col)
+                .map_or(Pos::new(row, col), |m| m.anchor);
+            let found = viewport.findings(row, col).iter();
             let lines: Vec<String> = viewport
-                .findings(row, col)
-                .iter()
-                .map(|f| format!("{} [{}]", f.message, f.rule))
+                .comment(at.row, at.col)
+                .map(grind_sheet::Comment::said)
+                .into_iter()
+                .chain(found.map(|f| format!("{} [{}]", f.message, f.rule)))
                 .collect();
             (!lines.is_empty()).then(|| lines.join("\n"))
         }

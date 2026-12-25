@@ -15,9 +15,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- Comments on spreadsheet cells are read, written and changed: `grind sheet comment` lists them, puts
-  one on a cell with an author and a date if you give them, and takes one away. The windows and the
-  terminal do not show them yet.
+- Comments on spreadsheet cells are shown, written and changed. A cell with one has a small purple
+  triangle in its top right corner, and selecting it shows the comment. **Comment on This Cell…** in
+  the windows and `:comment` in the terminal put one there, change it or take it away. On the command
+  line, `grind sheet comment` does the same, lists them, and adds an author and a date if you give them.
 - Importing an Excel workbook keeps the comments on its cells. It dropped them. Of a thread, the first
   comment is kept and the replies are counted as lost.
 

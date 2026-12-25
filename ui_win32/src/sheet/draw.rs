@@ -812,6 +812,24 @@ mod windows_impl {
                 }
             }
 
+            // Each comment: a triangle in the top-right corner of its cell or merge.
+            if let Some(colour) = crate::theme::hue_color(grind_sheet::view::COMMENT_HUE, theme) {
+                for (pos, merge) in frame.viewport.comment_marks() {
+                    let area = merge
+                        .map_or_else(|| g.cell_rect(pos.row, pos.col), |m| merged_rect(frame, m));
+                    if area.w <= 0.0 || area.h <= 0.0 {
+                        continue;
+                    }
+                    let (_, top, right, bottom) = area.edges();
+                    let size = crate::sheet::geom::scale(6.0, g.dpi).round().max(3.0) as i32;
+                    let size = size.min((bottom - top) / 2).max(1);
+                    for step in 0..size {
+                        let left = right - size + step;
+                        gdi::fill(dc, left, top + step, right, top + step + 1, colour);
+                    }
+                }
+            }
+
             // Each checkbox: a box in the ink on the paper, filled with the accent and ticked when
             // its linked cell says so.
             {

@@ -948,6 +948,14 @@ pub fn status_bar(
     ));
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     bar.set_hexpand(true);
+    // What the comment on a lone selected cell says; the whole of it is the cell's tooltip.
+    let comment = gtk::Label::builder()
+        .ellipsize(gtk::pango::EllipsizeMode::End)
+        .margin_start(12)
+        .visible(false)
+        .build();
+    comment.add_css_class("dim-label");
+    bar.append(&comment);
     bar.append(&cause);
     bar.append(&summary);
 
@@ -1009,6 +1017,7 @@ pub fn status_bar(
             }
             let (app, label, pending) = (app.clone(), label.clone(), pending.clone());
             let (summary, cause, cause_at) = (summary.clone(), cause.clone(), cause_at.clone());
+            let comment = comment.clone();
             pending.clone().set(Some(glib::timeout_add_local_once(
                 std::time::Duration::from_millis(100),
                 move || {
@@ -1016,6 +1025,9 @@ pub fn status_bar(
                     let text = status_text(&app, grid.sheet(), selection);
                     summary.set_visible(!text.is_empty());
                     label.set_text(&text);
+                    let note = grind_sheet::place::comment(&app, grid.sheet(), selection);
+                    comment.set_visible(note.is_some());
+                    comment.set_text(&note.unwrap_or_default());
                     let why = grind_sheet::place::error_cause(&app, grid.sheet(), selection);
                     cause.set_visible(why.is_some());
                     cause_at.set(why.as_ref().map(|(_, sheet, pos)| (*sheet, *pos)));

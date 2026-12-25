@@ -140,6 +140,8 @@ pub enum Command {
     /// The selection's rows, or whole columns, on every printed page, or none — File ▸ Repeat Rows
     /// on Every Page.
     PrintRepeat,
+    /// The comment on the active cell, or a new one — Insert ▸ Comment on This Cell….
+    Comment,
     /// A name for the selection — Insert ▸ Name….
     DefineName,
     /// The standard About panel, told the build's stamp (`grind_core::build_info`) — Grind ▸
@@ -460,6 +462,7 @@ impl Command {
             Command::Freeze,
             Command::PrintRange,
             Command::PrintRepeat,
+            Command::Comment,
             Command::DefineName,
             Command::ExportCsv,
             Command::ImportCsv,
@@ -550,6 +553,7 @@ impl Command {
                 | Command::InsertFunction
                 | Command::Rows(Track::Size)
                 | Command::Columns(Track::Size)
+                | Command::Comment
                 | Command::DefineName
                 | Command::ExportCsv
                 | Command::ImportCsv
@@ -709,6 +713,7 @@ impl Command {
             | Command::Freeze
             | Command::PrintRange
             | Command::PrintRepeat
+            | Command::Comment
             | Command::DefineName
             | Command::InsertChart(_)
             | Command::PreviewChart
@@ -1414,6 +1419,7 @@ pub static MENUS: &[Menu] = &[
             Item::Separator,
             command("Sheet", None, Command::AddSheet),
             command("Function…", None, Command::InsertFunction),
+            command("Comment on This Cell…", None, Command::Comment),
             command("Name…", None, Command::DefineName),
             command("Chart", None, Command::InsertChart(None)),
             command(
@@ -1601,6 +1607,7 @@ pub static GRID_CONTEXT: Menu = Menu {
             Command::InsertColsRight,
         ),
         Item::Separator,
+        command("Comment on This Cell…", None, Command::Comment),
         command("Function…", None, Command::InsertFunction),
         command("Trace Dependencies", None, Command::TraceDependencies),
     ],

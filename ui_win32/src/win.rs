@@ -2572,6 +2572,7 @@ fn grid_context(hwnd: HWND, lparam: LPARAM) -> &'static [Command] {
             Command::InsertRowsBelow,
             Command::InsertCols,
             Command::InsertColsRight,
+            Command::Comment,
             Command::NumberFormat,
             Command::ClearFormatting,
             Command::CurrencyEuro,
@@ -4790,6 +4791,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::FitOnOpen => toggle_fit_on_open(hwnd),
         Command::KeepFit => keep_fit(hwnd),
         Command::ColumnWidth => track_size(hwnd, false),
+        Command::Comment => comment_on_cell(hwnd),
         Command::DefineName => define_name(hwnd),
         Command::RenameName => rename_name(hwnd),
         Command::InlineName => inline_name(hwnd),
@@ -6049,6 +6051,30 @@ fn normalize_locale(hwnd: HWND) {
             Ok(done) => Some(done.sentence(state.app.locale().as_ref())),
             Err(error) => Some(error.to_string()),
         });
+    });
+    refresh(hwnd);
+}
+
+/// Sheet ▸ Comment on This Cell… — the text of the comment on the active cell, or of a new one;
+/// emptied, the comment goes (`grind_sheet::verbs::comment_on`).
+fn comment_on_cell(hwnd: HWND) {
+    let Some((sheet, at, was)) = with_sheet(hwnd, |state| {
+        let (sheet, at) = (state.current, state.selection.active);
+        let was = grind_sheet::verbs::comment_at(&state.app, sheet, at);
+        (sheet, at, was.map_or_default(|comment| comment.text))
+    }) else {
+        return;
+    };
+    let address = grind_sheet::a1::format(None, at);
+    let ask = format!("What to say about {address}; empty takes the comment away:");
+    let Some(text) = dialog::prompt(hwnd, "Comment on Cell", &ask, &was) else {
+        return;
+    };
+    with_sheet(hwnd, |state| {
+        let said = grind_sheet::verbs::comment_on(&state.app, sheet, at, &text);
+        state.say(Some(
+            said.map_or_else(|error| error.to_string(), str::to_owned),
+        ));
     });
     refresh(hwnd);
 }
@@ -8483,6 +8509,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::FitOnOpen
         | Command::KeepFit
         | Command::ColumnWidth
+        | Command::Comment
         | Command::DefineName
         | Command::RenameName
         | Command::InlineName
@@ -9712,6 +9739,7 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::FitOnOpen
         | Command::KeepFit
         | Command::ColumnWidth
+        | Command::Comment
         | Command::DefineName
         | Command::RenameName
         | Command::InlineName

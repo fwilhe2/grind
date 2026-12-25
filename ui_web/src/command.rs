@@ -485,6 +485,13 @@ pub const SHEET: &[Command] = &[
         false,
     ),
     cmd("sheet.keep-fit", "Keep these sizes", "Sheets", "", false),
+    cmd(
+        "sheet.comment",
+        "Comment on this cell…",
+        "Sheets",
+        "",
+        false,
+    ),
     // §6.5: a name for the selection, and the three things done to one that carries every use.
     cmd(
         "name.define",

@@ -78,6 +78,10 @@ pub fn grid_announcement(
         Some(text) => format!("{place}, {text}"),
         None => format!("{place}, empty"),
     };
+    if let Some(comment) = view.comment(at.row, at.col) {
+        said.push_str(". Comment: ");
+        said.push_str(&comment.text);
+    }
     // With findings marked, what is wrong with the cell, since its triangle says only that.
     for finding in view.findings(at.row, at.col) {
         said.push_str(". ");

@@ -1641,6 +1641,21 @@ input[type="text"] {
   background-size: 0.45rem 0.45rem, 0.4rem 0.4rem;
 }
 
+/* A cell with a comment (`view::COMMENT_HUE`), in the corner a finding does not use. */
+.comment-mark {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0.45rem;
+  height: 0.45rem;
+  background: linear-gradient(
+    225deg,
+    color-mix(in srgb, #b10dc9 85%, CanvasText) 50%,
+    transparent 50%
+  );
+  pointer-events: none;
+}
+
 /* The word processor's half (§3.6): a bookmark contributes no characters, so this is
    the only thing on the page that says it is there. */
 .mark-name {

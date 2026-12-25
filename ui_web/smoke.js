@@ -1021,6 +1021,19 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   press("Delete");
   await frame();
 
+  // A comment: asked for, marked in its cell's corner, said beside the sheet, and taken away.
+  await goTo("D5");
+  const commentPrompt = dom.window.prompt;
+  dom.window.prompt = () => "Check with Ana";
+  await command("Comment on this cell…");
+  const noted = () => document.querySelector("td.active .comment-mark") !== null;
+  check("a cell with a comment is marked", noted(), true);
+  check("and its tooltip is the comment", document.querySelector("td.active").title, "Check with Ana");
+  dom.window.prompt = () => "";
+  await command("Comment on this cell…");
+  check("and an emptied comment is gone", noted(), false);
+  dom.window.prompt = commentPrompt;
+
   // Fit on open is remembered and says what it did each way.
   await command("Fit on open");
   check("fit on open turns on", byId("message").textContent.startsWith("Fit on open: on"), true);
