@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# cargo-deny, run by ci.yml's `deny` job. Licences are core/tests/third_party.rs's and network
+# cargo-deny, run by deny.yml. Licences are core/tests/third_party.rs's and network
 # crates cli/tests/local_only.rs's, so neither is checked here.
 
 [graph]
