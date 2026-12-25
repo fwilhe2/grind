@@ -62,6 +62,7 @@ const NOT_SHIPPED: &[&str] = &[
     "doc/",
     "ci/",
     "LICENSES/",
+    "cli/tests/",
     "sheet/tests/",
     "text/tests/",
     "xlsx/tests/",
