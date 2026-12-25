@@ -72,7 +72,7 @@ Decisions to take in the document, each with a recommendation to argue over:
 - [ ] Generator: `requires` in a `.grind` file, checked by `grind build`, `grind test` and
       `grind lint`; `doc/dsl.md`; the language server's completion and diagnostics.
 - [ ] `CONTRIBUTING.md` and `CLAUDE.md`: what makes a change *breaking*, pointing at the document.
-      A breaking change making a major release is `issues/release-version-from-changelog.md`.
+      A breaking change making a major release is `doc/releasing.md` §1.
 - [ ] `CHANGELOG.md` for the JSON `version` field and `requires`; user guide via `grind text`.
 
 ## Caveats
