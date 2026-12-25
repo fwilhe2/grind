@@ -50,6 +50,8 @@ pub enum Ns {
     /// `config:` — the application settings in `settings.xml` (`office:settings`), some of which
     /// change how a document lays out.
     Config,
+    /// `dc:` — Dublin Core, who wrote something and when.
+    Dc,
     Other,
 }
 
@@ -72,6 +74,8 @@ pub const FORM: &str = "urn:oasis:names:tc:opendocument:xmlns:form:1.0";
 /// Bound to the `xml` prefix by the XML specification itself, never declared in a document.
 pub const XML: &str = "http://www.w3.org/XML/1998/namespace";
 pub const CONFIG: &str = "urn:oasis:names:tc:opendocument:xmlns:config:1.0";
+/// Dublin Core's own, which ODF borrows.
+pub const DC: &str = "http://purl.org/dc/elements/1.1/";
 
 impl Ns {
     /// The prefix ODF's own schema spells the namespace with, whatever a document binds; `?` for
@@ -93,6 +97,7 @@ impl Ns {
             Ns::Form => "form",
             Ns::Xml => "xml",
             Ns::Config => "config",
+            Ns::Dc => "dc",
             Ns::Other => "?",
         }
     }
@@ -115,6 +120,7 @@ impl Ns {
             FORM => Ns::Form,
             XML => Ns::Xml,
             CONFIG => Ns::Config,
+            DC => Ns::Dc,
             _ => Ns::Other,
         }
     }
@@ -163,6 +169,7 @@ mod tests {
             (FORM, Ns::Form),
             (XML, Ns::Xml),
             (CONFIG, Ns::Config),
+            (DC, Ns::Dc),
             (OF, Ns::Other),
             ("table", Ns::Other),
         ] {

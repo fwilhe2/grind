@@ -21,6 +21,7 @@ pub enum Dropped {
     PivotTable,
     ConditionalFormat,
     DataValidation,
+    /// A reply in a thread of comments, or a comment with no cell of its own (`comments.rs`).
     Comment,
     Drawing,
     Macro,
@@ -63,7 +64,7 @@ impl Dropped {
             Dropped::PivotTable => "pivot table",
             Dropped::ConditionalFormat => "conditional format",
             Dropped::DataValidation => "data validation",
-            Dropped::Comment => "comment",
+            Dropped::Comment => "reply to a comment",
             Dropped::Drawing => "drawing",
             Dropped::Macro => "macro",
             Dropped::ArrayFormula => "array formula",

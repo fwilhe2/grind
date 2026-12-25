@@ -2342,6 +2342,35 @@ pub(crate) enum Command {
         remove: bool,
     },
 
+    /// Put a comment on a cell, read it, or take it away
+    ///
+    /// `sheet comment book.ods B5 "Check with Ana"` puts one on B5, or gives the one there
+    /// another text and keeps its author and date. An author or a date is only written when
+    /// `--author` or `--date` says it. With a cell alone, prints its comment; with no cell,
+    /// every comment, across every sheet.
+    Comment {
+        file: PathBuf,
+        /// The cell it is on: B5, or Data.B5
+        cell: Option<String>,
+        /// What it says; a line break starts a new paragraph
+        text: Option<String>,
+        /// Who wrote it; an empty name takes the author away
+        #[arg(long, requires = "cell")]
+        author: Option<String>,
+        /// When, as 2026-03-04T09:30:00; an empty one takes the date away
+        #[arg(long, requires = "cell")]
+        date: Option<String>,
+        /// Keep it open on the sheet
+        #[arg(long, requires = "cell", conflicts_with = "hide")]
+        show: bool,
+        /// Show it only when its cell is pointed at
+        #[arg(long, requires = "cell")]
+        hide: bool,
+        /// Take it away
+        #[arg(long, requires = "cell", conflicts_with_all = ["text", "author", "date", "show", "hide"])]
+        remove: bool,
+    },
+
     /// Draw a range differently while a formula is true — a conditional-format rule — or list
     /// or take away a sheet's rules
     ///

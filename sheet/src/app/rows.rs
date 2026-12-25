@@ -171,6 +171,13 @@ fn cleared(s: &Sheet, sheet: usize, pos: Pos) -> Vec<Action> {
             style: None,
         });
     }
+    if s.comment(pos).is_some() {
+        out.push(Action::SetComment {
+            sheet,
+            pos,
+            comment: None,
+        });
+    }
     out
 }
 

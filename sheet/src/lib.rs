@@ -85,7 +85,7 @@ pub(crate) use chart::{axis_ticks, pie_slice_at, pie_slices};
 pub use chart_svg::{Words as ChartWords, svg as chart_svg};
 pub use filter::Filter;
 pub use locale_fix::Normalized;
-pub use model::{CellValue, Checkbox, Document, Link, Pos, Sheet, Span};
+pub use model::{CellValue, Checkbox, Comment, Document, Link, Pos, Sheet, Span};
 pub use notebook::{Done, Key, Notebook, Row, Step, TapeEditor};
 pub use print::{Marginal, PageStyle, Piece, Print, Printing, Regions, Said, Scale as PrintScale};
 pub use reading::Reading;
@@ -264,6 +264,8 @@ pub struct Viewport {
     /// The checkboxes drawn in this rectangle and whether each is ticked — a linked one's state is
     /// another cell's value, perhaps off screen.
     checkboxes: Vec<(Pos, bool)>,
+    /// The comments on the cells of this rectangle, in address order.
+    comments: Vec<(Pos, Comment)>,
     /// Which cells hold a plain number in the General format, the only ones that narrow to fit a
     /// column ([`Viewport::narrower`]).
     general: Vec<bool>,
@@ -393,6 +395,14 @@ impl Viewport {
         &self.checkboxes
     }
 
+    /// The comment on this cell, if it has one.
+    #[must_use]
+    pub fn comment(&self, row: u32, col: u32) -> Option<&Comment> {
+        let at = Pos::new(row, col);
+        let i = self.comments.binary_search_by_key(&at, |(pos, _)| *pos);
+        Some(&self.comments[i.ok()?].1)
+    }
+
     /// The misspelt words in what one cell displays, as character ranges into [`Viewport::text`].
     /// A merge's words are its top-left cell's.
     #[must_use]
@@ -504,6 +514,12 @@ impl Viewports {
     #[must_use]
     pub fn checkbox(&self, row: u32, col: u32) -> Option<bool> {
         self.parts.iter().find_map(|part| part.checkbox(row, col))
+    }
+
+    /// [`Viewport::comment`].
+    #[must_use]
+    pub fn comment(&self, row: u32, col: u32) -> Option<&Comment> {
+        self.parts.iter().find_map(|part| part.comment(row, col))
     }
 
     /// [`Viewport::misspelt`].
@@ -1833,6 +1849,11 @@ impl App {
             .filter(|(pos, _)| rows.contains(&pos.row) && cols.contains(&pos.col))
             .map(|(pos, c)| (pos, checkbox_state(&state.doc, sheet, c)))
             .collect();
+        let comments = s
+            .comments()
+            .filter(|(pos, _)| rows.contains(&pos.row) && cols.contains(&pos.col))
+            .map(|(pos, c)| (pos, c.clone()))
+            .collect();
         // Cloned out, so the lexicon's lock is not held across the checking.
         let lexicon = spelling
             .then(|| self.lexicon.read().unwrap().clone())
@@ -1872,6 +1893,7 @@ impl App {
             names,
             merges,
             checkboxes,
+            comments,
             general,
             locale: state.doc.locale.clone(),
             misspelt,

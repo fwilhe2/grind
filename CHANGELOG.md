@@ -15,6 +15,12 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Comments on spreadsheet cells are read, written and changed: `grind sheet comment` lists them, puts
+  one on a cell with an author and a date if you give them, and takes one away. The windows and the
+  terminal do not show them yet.
+- Importing an Excel workbook keeps the comments on its cells. It dropped them. Of a thread, the first
+  comment is kept and the replies are counted as lost.
+
 ### Fixes
 
 - The terminal stays responsive while it opens a large document, and says that it is opening it. It

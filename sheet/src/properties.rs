@@ -17,7 +17,7 @@ use crate::chart::{self, ChartKind};
 use crate::filter::{self, Filter};
 use crate::formula::parse::Expr;
 use crate::locale::Locale;
-use crate::model::{Checkbox, Document, Link, Pos, Provenance, Sheet};
+use crate::model::{Checkbox, Comment, Document, Link, Pos, Provenance, Sheet};
 use crate::sort::{SortKey, SortOrder};
 use crate::style::CellStyle;
 use crate::{App, Form, RecalcMode, numfmt, rule};
@@ -58,6 +58,8 @@ enum Step {
     NoChart,
     Checkbox(Pos, Option<Pos>),
     NoCheckbox,
+    Comment(Pos, &'static str, bool),
+    NoComment,
     /// Over a range, keeping rows whose first column says one of these; or none.
     Filter(Option<(Area, &'static [&'static str])>),
     Locale(Option<&'static str>),
@@ -96,6 +98,8 @@ const INPUTS: &[&str] = &[
 ];
 
 const NAMES: &[(&str, &str)] = &[("total", "SUM([$One.$A$1:.$A$3])"), ("Rate", "0.19")];
+
+const COMMENTS: &[&str] = &["Check", "Two\n\nlines ", " <a> & \t\"b\""];
 
 const KEPT: &[&[&str]] = &[&["1", "2"], &["text", ""]];
 
@@ -161,6 +165,9 @@ fn step() -> impl Strategy<Value = Step> {
         1 => Just(Step::NoRule),
         1 => Just(Step::NoChart),
         1 => Just(Step::NoCheckbox),
+        2 => (pos(), prop::sample::select(COMMENTS), any::<bool>())
+            .prop_map(|(at, text, shown)| Step::Comment(at, text, shown)),
+        1 => Just(Step::NoComment),
         2 => prop::option::of((area(), prop::sample::select(KEPT))).prop_map(Step::Filter),
         1 => prop::option::of(prop::sample::select(vec!["de-DE", "en-GB"])).prop_map(Step::Locale),
     ]
@@ -265,6 +272,18 @@ fn take(app: &App, sheet: usize, step: &Step) -> bool {
             };
             app.set_checkbox(sheet, at, Some(checkbox)).is_ok()
         }
+        Step::Comment(at, text, shown) => {
+            let comment = Comment {
+                text: text.to_owned(),
+                author: shown.then(|| "A & B".to_owned()),
+                date: (!shown).then(|| "2026-03-04T05:06:07".to_owned()),
+                shown,
+            };
+            app.set_comment(sheet, at, Some(comment)).is_ok()
+        }
+        Step::NoComment => (app.comments(sheet).ok())
+            .and_then(|all| all.first().map(|(at, _)| *at))
+            .is_some_and(|at| app.set_comment(sheet, at, None).is_ok()),
         Step::Name(name, to) => app.set_name(name, to).is_ok(),
         Step::Unname(name) => app.clear_name(name),
         Step::Freeze(rows, cols) => app.set_frozen(sheet, rows, cols).is_ok(),

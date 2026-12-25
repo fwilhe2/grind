@@ -8,7 +8,7 @@
 //! Excel spells every control three times — in `<controls>`, in DrawingML and in VML — and the
 //! first two sit inside an `mc:Choice` this filter does not satisfy, with no fallback. The VML
 //! says everything a linked checkbox is: its anchor, linked cell, state and caption. A comment's
-//! note in the same drawing is counted by `parts.rs`; any other form control is
+//! note in the same drawing is `comments.rs`'s; any other form control is
 //! `Dropped::FormControl`.
 
 use grind_sheet::{Checkbox, Link, Pos, Sheet};

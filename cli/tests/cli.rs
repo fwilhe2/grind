@@ -1621,6 +1621,10 @@ fn the_sample_script_still_builds_its_document() {
     // Two checkboxes, the second ticked through the CLI — which is its linked cell.
     assert_eq!(ok(&["get", &book, "I3"]).trim(), "TRUE");
     assert!(ok(&["checkbox", &book]).contains("Budget.J3\tlinked to I3"));
+    assert_eq!(
+        ok(&["comment", &book]),
+        "Budget.C5\tIs the deposit in this?\\nAsk the landlord.\tby Ana\ton 2026-08-20T09:30:00\tshown\n"
+    );
     // The functions beyond the Small Group, over the budget's own rows: rent is the one
     // category both over budget and unpaid, and 2026-08-16 is a Sunday.
     assert_eq!(ok(&["get", &book, "M1", "--raw"]).trim(), "1");
@@ -2838,7 +2842,7 @@ fn an_imported_workbook_arrives_with_its_values() {
 }
 
 /// `--strict` fails a conversion that lost anything, writes nothing, and still says what was lost.
-/// The vendored sample loses nothing; a corpus workbook with comments does.
+/// The vendored sample loses nothing; a corpus workbook with validations does.
 #[test]
 fn a_strict_import_refuses_a_lossy_conversion() {
     let dir = Sandbox::new("import-strict");
@@ -2855,15 +2859,15 @@ fn a_strict_import_refuses_a_lossy_conversion() {
     assert_eq!(field(&json, "lossless"), "true");
     assert!(std::path::Path::new(&clean).exists());
 
-    let lossy = s(&dir.path("commented.fods"));
-    let commented = format!("{data}/corpus/document/comments.xlsx");
+    let lossy = s(&dir.path("validated.fods"));
+    let validated = format!("{data}/corpus/document/data-validation.xlsx");
     let output = grind(&[
-        "--format", "json", "sheet", "import", &commented, &lossy, "--strict",
+        "--format", "json", "sheet", "import", &validated, &lossy, "--strict",
     ]);
     assert!(!output.status.success(), "a lossy strict import fails");
     let json = String::from_utf8(output.stdout).expect("utf-8");
     assert_eq!(field(&json, "written"), "false");
-    assert!(json.contains("comment"), "and says why: {json}");
+    assert!(json.contains("data validation"), "and says why: {json}");
     assert!(!std::path::Path::new(&lossy).exists(), "and writes nothing");
 }
 

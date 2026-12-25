@@ -376,6 +376,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | **Draws** a merge as one cell | ● ᵐᵈ | ● | ● | ● | ● | ● |
 | Tick a checkbox (click, Space) | ● ᶜᵇ | ● | ● | ● | ● | ● |
 | Add or remove a checkbox | ● ᶜᵇ | ○ | ○ | ○ | ○ | ○ |
+| Read, add, change or remove a comment on a cell | ● ᶜᵐ | ○ | ○ | ○ | ○ | ○ |
 | **Draws** a conditional-format rule | ● ᶜᶠ | ● | ● | ● | ● | ● |
 | Add or remove a conditional-format rule | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ |
 | Define, redefine or delete a name | ● | ● | ● | ● ᵖᵃ | ● ʷⁿ | ● ³ |
@@ -441,6 +442,8 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 ʷᶠ Ctrl+K ▸ *Fit column width to text*, *Fit row height to content* and *Fit content to cells* — widest text in cells × an estimated 7.4px, scaled by the cell's font size (`layout::Estimate`, a `Metrics` for `grind_sheet::fit`), plus padding; estimated rather than measured because the grid's size is declared (`CELL`), rows and the whole sheet too.
 ᵐᵍ Over `App::merge`/`unmerge`, `grind sheet merge [--unmerge]`): the palette and the cell menu's *Merge Cells* / *Unmerge Cells* in the GNOME window, `:merge`/`:unmerge` in the terminal, Ctrl+K's *Merge cells* / *Unmerge cells* in the browser, Sheet ▸ Merge Cells / Unmerge Cells on Windows, Edit ▸ Merge Cells / Unmerge Cells on the Mac. Every one cuts a whole row or column to the part in use first (`nav::target`). One undo step; what the covered cells held stays, out of sight. An arrow key steps over a merge and a click inside one lands on its top-left cell (`nav::through_merges`, `nav::onto_merge`) in all five. A selection *extended* across a merge is not grown to take in the whole of it — a named gap, `doc/not-doing.md` §3.
 ᶜᶠ `grind sheet rule <range> <condition> --background …` adds one, `--remove <n>` and `--clear` take them away, and with no condition it lists them (`doc/conditional-format.md`). Drawing one needs nothing of a shell: `App::get_viewport` evaluates every rule and hands over the style the cell is drawn in, so every client that draws a cell's style draws the rule — the CLI's ● is `sheet view`'s styles and the list. Every window edits them too, each a face for `grind_sheet::rule`'s editing half — the eight `Look`s, `add_from_input`, `summary` — so no shell has its own idea of what a look writes or how `=B2>0` becomes ODF: the GNOME window's *Conditional Formatting…* dialog (the cells' context menu and Ctrl+K), `:rule <look> <condition>`, `:rules` and `:rule! [n]` in the terminal, three palette rows in the browser, Data ▸ Add/Remove Conditional Format… on Windows and Format ▸ Conditional Formatting on the Mac. A window offers the eight looks; the CLI's flags can still say more, and a rule written by either reads in the other.
+
+ᶜᵐ `grind sheet comment <cell> <text>` puts one there or gives it another text, `--author` and `--date` sign it, `--show` keeps it open, `--remove` takes it away, and with no cell it lists them (`doc/ods-format.md` §3.9). The windows and the terminal keep comments and do not show them.
 
 ᶜᵇ `grind sheet checkbox <cell> --link <cell>` adds one, `--toggle` ticks it, `--remove` takes it away, and with no cell it lists them (`doc/ods-format.md` §3.5). Every shell draws the box — a GTK/GDI/AppKit square, `[x]`/`[ ]` in the terminal, a real `<input type=checkbox>` in the browser — and ticks it on a click inside the box or Space on its cell, writing the linked cell in one undo step. Making one from a window is ○ by decision for now: `doc/not-doing.md` §3.
 ʰˢ `grind info` marks a hidden sheet `hidden`. The terminal, the browser and Windows give one a tab while it is the sheet showing, which only going to it by name (`:sheet`, an address) does; Windows' Ctrl+PageDown steps past it.
@@ -729,14 +732,15 @@ Read off the ○ and ◐ cells above, largest first.
    `Session::adopt` for a text document.
 3. **Checkboxes in cells** are added and removed only from the CLI (§6 ᶜᵇ); every client draws and
    ticks one.
-4. **Another currency**: every client but the CLI offers the three of `numfmt::CURRENCIES`, and
+4. **Comments on cells** are read and written only from the CLI (§6 ᶜᵐ).
+5. **Another currency**: every client but the CLI offers the three of `numfmt::CURRENCIES`, and
    no other symbol; the GNOME spreadsheet window keeps one the cell already has (§5).
-5. **Blocks by address** — insert, delete, move — are the CLI's and the terminal's; the windows
+6. **Blocks by address** — insert, delete, move — are the CLI's and the terminal's; the windows
    move and delete the block at the caret (§7 ᵍᵖ).
-6. **The two GNOME windows have no welcome screen and do not start the other kind in place**, by
+7. **The two GNOME windows have no welcome screen and do not start the other kind in place**, by
    decision: one binary per document type (`doc/suite.md`).
-7. **The browser zooms a text document only by its own zoom**, which scales the pages (§7 ᵖᵐ).
-8. **The terminal**, by construction: no zoom, no dragging, no pictures, one font at one size, and
+8. **The browser zooms a text document only by its own zoom**, which scales the pages (§7 ᵖᵐ).
+9. **The terminal**, by construction: no zoom, no dragging, no pictures, one font at one size, and
    colours, borders and charts as near as character cells come (§§3–7).
 
 ## 9. Absent from every client

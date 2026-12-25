@@ -142,6 +142,12 @@ const DECIDED_OTHERWISE: &[(&str, &str, &str)] = &[
          imported, so this build counts none.",
     ),
     (
+        "document/comments.xlsx",
+        "dropped:Comment",
+        "The manifest expects all three dropped, from when the model had no comment; this build \
+         carries them (`the_comments_are_carried`) and counts none.",
+    ),
+    (
         "document/defined-names.xlsx",
         "dropped:PageSetup",
         "The manifest expects none; this build counts one. `Data` has a print area and print \
@@ -1854,5 +1860,31 @@ fn the_digest_is_sha256() {
     assert_eq!(
         sha256::hex(&[b'a'; 64]),
         "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"
+    );
+}
+
+/// `document/comments.xlsx`: one of its three notes has a shape, and that one hides it
+/// (`doc/xlsx-format.md` §4.17).
+#[test]
+fn the_comments_are_carried() {
+    let fixtures = manifest();
+    let fixture = fixtures
+        .iter()
+        .find(|f| f.file == "document/comments.xlsx")
+        .expect("vendored");
+    let bytes = std::fs::read(fixture.path()).unwrap();
+    let (document, _) = grind_xlsx::import_bytes(&bytes).unwrap();
+    let said: Vec<_> = document.sheets[0]
+        .comments()
+        .map(|(pos, c)| (pos, c.text.as_str(), c.author.as_deref(), c.shown))
+        .collect();
+    let (one, two) = (Some("Reviewer One"), Some("Reviewer Two"));
+    assert_eq!(
+        said,
+        [
+            (Pos::new(0, 0), "a plain comment", one, false),
+            (Pos::new(1, 1), "bold and plain in one comment", two, true),
+            (Pos::new(2, 2), "a comment on a text cell", one, true),
+        ]
     );
 }

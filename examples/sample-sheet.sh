@@ -341,6 +341,14 @@ run checkbox "$book" J3 --link I3
 run checkbox "$book" J3 --toggle
 sheet checkbox "$book"
 
+# A comment is read by pointing at its cell. Nothing signs or dates one unless it is told to.
+say "comment: a question on a cell, signed, dated and kept open, and another taken away"
+run comment "$book" C5 'Is the deposit in this?
+Ask the landlord.' --author Ana --date 2026-08-20T09:30:00 --show
+run comment "$book" C6 'Checked'
+run comment "$book" C6 --remove
+sheet comment "$book"
+
 # A conditional-format rule: a formula that is true at a cell draws it differently. Written from
 # the range's top-left and moved down it the way a fill moves a formula, so `$I2` reads each
 # row's own tick — and a paid category turns green, which is what the checkbox is *for*.

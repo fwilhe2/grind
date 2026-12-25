@@ -244,6 +244,25 @@ fn differences(label: &str, want: &Document, got: &Document) -> Vec<String> {
                 g.checkboxes().collect::<Vec<_>>()
             ));
         }
+        // Comments. A date only where the document gave one: LibreOffice dates the others with the
+        // moment it opened the file (measured, `doc/ods-format.md` §3.9).
+        let dated = |sheet: &Sheet, other: &Sheet| -> Vec<(Pos, grind_sheet::Comment)> {
+            let undated = |(pos, c): (Pos, &grind_sheet::Comment)| {
+                let mut c = c.clone();
+                if other.comment(pos).is_some_and(|o| o.date.is_none()) {
+                    c.date = None;
+                }
+                (pos, c)
+            };
+            sheet.comments().map(undated).collect()
+        };
+        if dated(w, w) != dated(g, w) {
+            out.push(format!(
+                "{label}: sheet {i} comments {:?}, back as {:?}",
+                w.comments().collect::<Vec<_>>(),
+                g.comments().collect::<Vec<_>>()
+            ));
+        }
         // Conditional-format rules (`doc/conditional-format.md`): the same rules, and on every cell
         // two of them share, the same one first. The file states no order between rules that
         // never meet on a cell (`doc/ods-format.md` §3.6), so that order is not compared.
@@ -1082,6 +1101,43 @@ fn checkboxes() -> (String, Document) {
     ("checkboxes".to_owned(), doc)
 }
 
+/// Comments (`doc/ods-format.md` §3.9): on a value, a formula, a blank past everything else and a
+/// merge's covered cell; shown and not, signed and dated and neither.
+fn comments() -> (String, Document) {
+    use grind_sheet::Comment;
+    let (name, mut doc) = case(
+        "comments",
+        &[
+            (0, 0, CellValue::Number(4200.0)),
+            (1, 0, CellValue::Text("Rent".into())),
+            (2, 0, CellValue::Number(4200.0)),
+        ],
+    );
+    let sheet = doc.sheet_mut(0).unwrap();
+    sheet.set_formula(Pos::new(2, 0), "of:=SUM([.A1:.A1])".into());
+    sheet.set_merge(Pos::new(4, 0), Some(grind_sheet::Span { cols: 2, rows: 1 }));
+    let says = |text: &str| Comment {
+        text: text.to_owned(),
+        ..Comment::default()
+    };
+    let signed = Comment {
+        author: Some("Ana & Ben".into()),
+        date: Some("2026-03-04T05:06:07".into()),
+        shown: true,
+        ..says("Check  this\n\nwith <Ana>")
+    };
+    for (row, col, comment) in [
+        (0, 0, signed),
+        (1, 0, says("plain")),
+        (2, 0, says("on a formula")),
+        (4, 1, says("covered")),
+        (8, 5, says("far")),
+    ] {
+        sheet.set_comment(Pos::new(row, col), Some(std::sync::Arc::new(comment)));
+    }
+    (name, doc)
+}
+
 /// Conditional-format rules (`doc/conditional-format.md`): two on one cell, whose order is the
 /// whole question, and one over two ranges with a relative reference written from its base.
 fn rules() -> (String, Document) {
@@ -1432,6 +1488,7 @@ fn cases() -> Vec<(String, Document)> {
         printing(),
         arrays(),
         checkboxes(),
+        comments(),
         rules(),
         rules_past_the_data(),
         filtered(),

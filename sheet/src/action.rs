@@ -105,6 +105,12 @@ pub enum Action {
         pos: Pos,
         checkbox: Option<Box<crate::model::Checkbox>>,
     },
+    /// The comment on `pos` (`doc/ods-format.md` §3.9), `None` removing it.
+    SetComment {
+        sheet: usize,
+        pos: Pos,
+        comment: Option<std::sync::Arc<crate::model::Comment>>,
+    },
     /// A sheet's conditional-format rules, the whole list (`doc/conditional-format.md` §2):
     /// changing one rule changes what its neighbours mean.
     SetRules {
@@ -414,6 +420,7 @@ impl Action {
             | Self::SetFormula { .. }
             | Self::SetKind { .. }
             | Self::SetCheckbox { .. }
+            | Self::SetComment { .. }
             | Self::SetMatrix { .. } => Deed::Typing,
             Self::SetFormat { .. } | Self::SetStyle { .. } => Deed::Formatting,
             Self::SetColWidth { .. } | Self::SetRowHeight { .. } => Deed::Size,
@@ -509,7 +516,8 @@ impl Action {
             | Self::SetFormat { sheet, pos, .. }
             | Self::SetKind { sheet, pos, .. }
             | Self::SetStyle { sheet, pos, .. }
-            | Self::SetCheckbox { sheet, pos, .. } => Some(Footprint::cell(*sheet, *pos)),
+            | Self::SetCheckbox { sheet, pos, .. }
+            | Self::SetComment { sheet, pos, .. } => Some(Footprint::cell(*sheet, *pos)),
             Self::SetMerge {
                 sheet,
                 anchor,
@@ -732,6 +740,20 @@ impl Document {
                     sheet,
                     pos,
                     checkbox: previous,
+                })
+            }
+            Action::SetComment {
+                sheet,
+                pos,
+                comment,
+            } => {
+                let s = self.sheet_mut(sheet)?;
+                let previous = s.comment(pos).cloned().map(std::sync::Arc::new);
+                s.set_comment(pos, comment);
+                Some(Action::SetComment {
+                    sheet,
+                    pos,
+                    comment: previous,
                 })
             }
             Action::SetRules { sheet, rules } => {
@@ -964,6 +986,7 @@ impl Document {
             | Action::SetKind { sheet, pos, .. }
             | Action::SetStyle { sheet, pos, .. }
             | Action::SetCheckbox { sheet, pos, .. }
+            | Action::SetComment { sheet, pos, .. }
             | Action::SetMatrix {
                 sheet, anchor: pos, ..
             } => {
@@ -1071,6 +1094,13 @@ impl Document {
                     p.checkboxes = true;
                 }
             }
+            // The cell's own content stays the file's, rich text and hyperlinks included.
+            Action::SetComment { sheet: i, pos, .. } => {
+                if let Some(p) = sheet(self, *i) {
+                    p.cells.insert(*pos);
+                    p.comments.insert(*pos);
+                }
+            }
             // Both the merge being replaced and the new one: noted before applying, so the
             // old one's rows are read off the sheet as it still is.
             Action::SetMerge {
@@ -1152,6 +1182,7 @@ impl Document {
             | Action::SetMerge { sheet, .. }
             | Action::SetMatrix { sheet, .. }
             | Action::SetCheckbox { sheet, .. }
+            | Action::SetComment { sheet, .. }
             | Action::SetRules { sheet, .. }
             | Action::InsertRows { sheet, .. }
             | Action::RemoveRows { sheet, .. }

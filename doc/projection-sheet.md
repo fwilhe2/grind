@@ -57,6 +57,7 @@ body — one or more document-level nodes — and it is executable, not illustra
 | `merge` | one entry of `Sheet::merges` — a merged range, written as the range it takes in. Its top-left cell holds the value; no two may overlap | `sheet S { at B2 { row Heading }; merge B2:D2 }` |
 | `array` | one entry of `Sheet::matrices` — an array formula, written as the range its result fills. Its top-left cell holds the formula and every cell an element of the result; no two may overlap | `sheet S { cell C1 10 formula="of:=[.A1:.A2]*2"; cell C2 20; array C1:C2 }` |
 | `checkbox` | one entry of `Sheet::checkboxes` — a checkbox drawn in a cell, `link=` the cell whose value it shows and sets (with its sheet only when that is another), or `checked=` for its own state when it is linked to nothing (`doc/ods-format.md` §3.5) | `sheet S { checkbox B5 link=E5 name="Check Box 1"; checkbox B6 checked=#true label="Done" }` |
+| `comment` | one entry of `Sheet::comments` — a comment on a cell (`doc/ods-format.md` §3.9): what it says, a line per paragraph, `author=` and `date=` (a date and time) when it has them, and `shown=#true` when it stays open on the sheet | `sheet S { comment B5 "Check with Ana" author="Ana" date="2026-03-04T09:30:00"; comment B6 "Two\nlines" shown=#true }` |
 | `rule` | one entry of `Sheet::rules`, in priority order — a conditional-format rule (`doc/conditional-format.md`): its ranges as words, `when=` the condition in ODF syntax written from the first range's top-left cell (or from `base=` when it is another), and the style it draws in `style`'s own properties | `sheet S { rule B5:D9 B12:D14 when="[.$E5]=TRUE()" background="#97e8ca"; rule A1 when="[.A1]<0" base=A1 color="#ff0000" bold=#true }` |
 | `filter` | `Sheet::filter` — §9.4's `table:database-range` | `sheet S { filter "__Anonymous_Sheet_DB__0" A1:C4 header=#true buttons=#true }` |
 | `keep` | one field of `Filter::keep`: the values that field keeps | `sheet S { filter "f" A1:C4 { keep 0 North South } }` |
@@ -164,6 +165,7 @@ thing that grows.
 | `Sheet::merges` | `merge` |
 | `Sheet::matrices` | `array` |
 | `Sheet::checkboxes` | `checkbox` |
+| `Sheet::comments` | `comment` |
 | `Sheet::rules` | `rule` |
 | `Sheet::print` | gap: print ranges, repeated rows and page breaks belong with the page style they print on, which a projection does not have either |
 | `Sheet::origin` | gap: which `table:table` of the file the sheet was read from — R6's bookkeeping for a regenerating save, equal across every sheet and never written. The same argument as `Document::source` |

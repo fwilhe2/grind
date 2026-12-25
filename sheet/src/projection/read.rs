@@ -12,7 +12,7 @@
 use grind_core::projection::kdl::{KdlDocument, KdlNode, KdlValue};
 use grind_core::projection::{Shape, Source, entry_span, node_span};
 
-use crate::model::{CellValue, Document, NumberKind, Pos, Sheet};
+use crate::model::{CellValue, Comment, Document, NumberKind, Pos, Sheet};
 use crate::numfmt::{self, Format, Kind, Map, Op, Part};
 use crate::style::CellStyle;
 use crate::{Error, Result, a1, filter, formula, locale, style};
@@ -125,6 +125,25 @@ fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
                 }
             }
             "filter" => sheet.set_filter(Some(autofilter(child)?)),
+            "comment" => {
+                let date = string_prop(child, "date");
+                if let Some(date) = date.as_ref().filter(|date| !Comment::is_date(date)) {
+                    return Err(at(
+                        child,
+                        format!("{date:?} is not a date and time like 2026-03-04T09:30:00"),
+                    ));
+                }
+                let comment = Comment {
+                    text: text_arg(child, 1)?,
+                    author: string_prop(child, "author"),
+                    date,
+                    shown: bool_prop(child, "shown").unwrap_or(false),
+                };
+                sheet.set_comment(
+                    position(child, 0)?,
+                    Some(std::sync::Arc::new(comment.storable())),
+                );
+            }
             "checkbox" => {
                 let cell_at = position(child, 0)?;
                 let link = match string_prop(child, "link") {

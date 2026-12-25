@@ -843,6 +843,62 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             finish(&app, cli, file, true)
         }
 
+        Command::Comment {
+            file,
+            cell,
+            text,
+            author,
+            date,
+            show,
+            hide,
+            remove,
+        } => {
+            let app = load(file, cli)?;
+            let Some(cell) = cell else {
+                let mut comments = Vec::new();
+                for i in 0..app.sheet_count() {
+                    let name = app.sheet_name(i).unwrap_or_default();
+                    for (pos, comment) in app.comments(i).unwrap_or_default() {
+                        let at = format!("{name}.{}", a1::format(None, pos));
+                        comments.push((at, comment_line(&comment)));
+                    }
+                }
+                return Ok(lines(comments.into_iter()));
+            };
+            let (sheet, pos, _) = single(&app, cell)?;
+            let was = (app.comments(sheet).say()?.into_iter())
+                .find(|(at, _)| *at == pos)
+                .map(|(_, comment)| comment);
+            if *remove {
+                app.set_comment(sheet, pos, None).say()?;
+                return finish(&app, cli, file, was.is_some());
+            }
+            let edits = text.is_some() || author.is_some() || date.is_some() || *show || *hide;
+            if !edits {
+                let name = app.sheet_name(sheet).unwrap_or_default();
+                let at = format!("{name}.{}", a1::format(None, pos));
+                let held = was.map(|comment| (at, comment_line(&comment)));
+                return Ok(lines(held.into_iter()));
+            }
+            if was.is_none() && text.is_none() {
+                return Err(format!("{cell} has no comment: give it a text").into());
+            }
+            let mut comment = was.clone().unwrap_or_default();
+            if let Some(text) = text {
+                comment.text.clone_from(text);
+            }
+            let said = |text: &String| (!text.is_empty()).then(|| text.clone());
+            if let Some(author) = author {
+                comment.author = said(author);
+            }
+            if let Some(date) = date {
+                comment.date = said(date);
+            }
+            comment.shown = *show || comment.shown && !*hide;
+            app.set_comment(sheet, pos, Some(comment.clone())).say()?;
+            finish(&app, cli, file, was != Some(comment))
+        }
+
         Command::Rule {
             file,
             range,
@@ -2308,6 +2364,18 @@ fn single(app: &App, address: &str) -> Result<(usize, Pos, Pos), String> {
         return Err(format!("{address}: expected one cell, not a range"));
     }
     a1::resolve(app, &reference).say()
+}
+
+/// A comment as one line: its text with its line breaks spelled, then who, when and whether it
+/// stays shown, each when it says so.
+fn comment_line(comment: &grind_sheet::Comment) -> String {
+    let text = comment.text.replace('\\', "\\\\").replace('\n', "\\n");
+    let text = text.replace('\t', "\\t");
+    let shown = comment.shown.then(|| "shown".to_owned());
+    let author = comment.author.as_ref().map(|who| format!("by {who}"));
+    let date = comment.date.as_ref().map(|when| format!("on {when}"));
+    let said = [Some(text), author, date, shown];
+    said.into_iter().flatten().collect::<Vec<_>>().join("\t")
 }
 
 fn dependencies(

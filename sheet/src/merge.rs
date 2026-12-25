@@ -603,6 +603,24 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
         }
     }
 
+    let commented: BTreeSet<Pos> = sheets
+        .iter()
+        .flat_map(|s| s.comments().map(|(pos, _)| pos))
+        .collect();
+    for pos in commented {
+        let of = sheets.map(|s| s.comment(pos).cloned());
+        let shown = |comment: &Option<crate::Comment>| {
+            comment.iter().map(|comment| comment.text.clone()).collect()
+        };
+        if let Some(comment) = p.take(&address(pos), "comment", of, shown) {
+            p.act(Action::SetComment {
+                sheet: index,
+                pos,
+                comment: comment.map(std::sync::Arc::new),
+            });
+        }
+    }
+
     tracks(p, index, sheets, &name);
     charts(p, index, sheets, &name);
 

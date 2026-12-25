@@ -396,13 +396,22 @@ A **name** stands for a cell or a range, so a formula can say `=B2*vat` instead 
 
 A number typed into a formula is easy to miss when it changes. Put the cursor on it and choose **Extract a Number into a Named Cell…**: grind moves it into a cell of its own, names that cell, and makes the formula use the name. On the command line it is `grind sheet extract book.ods D2 0.19 --to F1 --name vat`.
 
-## **3.19 Checkboxes**
+## **3.19 Checkboxes and comments**
 
 A cell can hold a **checkbox** that shows whether another cell is TRUE or FALSE. Click it, or select its cell and press **Space**, to tick or untick it; the linked cell changes with it, so formulas can count what is ticked. Every program draws and ticks checkboxes. To add one, use the command line:
 
 ```
 $ grind sheet checkbox orders.fods E3 --link F3
 ```
+
+A **comment** is a note on a cell that is not part of its value. It is kept when you save, imported from Excel workbooks, and moves with its cell when rows are inserted or sorted. For now only the command line shows and changes comments; the windows and the terminal keep the ones a file has. A name or a date is written only when you give one:
+
+```
+$ grind sheet comment orders.fods C5 "Check with Ana" --author Ben --date 2026-08-20T09:30:00
+$ grind sheet comment orders.fods
+```
+
+The second command lists every comment. Give a cell alone to read its comment, and add `--remove` to take it away.
 
 ## **3.20 Filters and tables**
 
@@ -998,6 +1007,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind sheet inspect` | Say what a range or a chart is, what its numbers add up to and what can be done with it |
 | `grind sheet dependencies` | List what a cell reads and what reads it, as many levels deep as you ask |
 | `grind sheet checkbox` | Add a checkbox, tick it, or take it away |
+| `grind sheet comment` | Put a comment on a cell, read it, or take it away |
 | `grind sheet filter` | Filter rows by their values |
 | `grind sheet format-table` | Format a range as a table, with an optional totals row |
 | `grind sheet rule` | Add, list or remove conditional formats |

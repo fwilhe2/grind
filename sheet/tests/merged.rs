@@ -238,7 +238,8 @@ fn what_the_model_does_not_hold_is_a_clash_and_not_lost() {
         .expect("the cell is there");
     let (before, after) = text.split_at(at);
     let mine = format!(
-        "{before}<office:annotation><text:p>check this</text:p></office:annotation>{after}"
+        "{before}<table:detective><table:operation table:name=\"trace-errors\" \
+         table:index=\"0\"/></table:detective>{after}"
     )
     .into_bytes();
     let theirs = edited(&base, |app| enter(app, (0, 1), "950"));
@@ -248,7 +249,7 @@ fn what_the_model_does_not_hold_is_a_clash_and_not_lost() {
     assert_eq!(merged, theirs);
     let said = &outcome.clashes[0].mine;
     assert!(
-        said.iter().any(|line| line.contains("office:annotation")),
+        said.iter().any(|line| line.contains("table:detective")),
         "{said:?}"
     );
 
@@ -257,7 +258,7 @@ fn what_the_model_does_not_hold_is_a_clash_and_not_lost() {
     assert!(
         String::from_utf8(merged.clone())
             .unwrap()
-            .contains("check this")
+            .contains("trace-errors")
     );
     assert_eq!(
         value(&merged, 0, 1),
@@ -271,7 +272,7 @@ fn what_the_model_does_not_hold_is_a_clash_and_not_lost() {
     assert!(
         String::from_utf8(merged.clone())
             .unwrap()
-            .contains("check this")
+            .contains("trace-errors")
     );
     assert_eq!(value(&merged, 0, 1), CellValue::Number(950.0));
 }

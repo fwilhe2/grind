@@ -117,6 +117,9 @@ pub struct Provenance {
     /// The ones whose value or formula was written. A cell only restyled keeps the file's own
     /// element (a hyperlink, rich text, an annotation) with a new style name.
     pub values: BTreeSet<Pos>,
+    /// The ones whose comment was, which a save replaces inside the file's own element.
+    #[serde(default)]
+    pub comments: BTreeSet<Pos>,
     /// The rows and columns put in and taken out since, in order.
     #[serde(default)]
     pub moves: Vec<Move>,
@@ -192,7 +195,12 @@ impl Provenance {
     /// What was touched goes where its rows and columns go.
     fn shift(&mut self, m: Move) {
         let cell = |p: &Pos| m.carries(*p);
-        for cells in [&mut self.cells, &mut self.looks, &mut self.values] {
+        for cells in [
+            &mut self.cells,
+            &mut self.looks,
+            &mut self.values,
+            &mut self.comments,
+        ] {
             *cells = cells.iter().filter_map(cell).collect();
         }
         // A corner taken out goes to where the hole closed, which can only report too much.
@@ -290,6 +298,10 @@ pub struct Sheet {
     /// control this model carries ([`Checkbox`]).
     #[serde(default, with = "pairs")]
     checkboxes: BTreeMap<Pos, Checkbox>,
+    /// Comments, keyed by the cell each is on (`doc/ods-format.md` §3.9). Shared, so the cells one
+    /// repeated element covers hold one between them.
+    #[serde(default, with = "pairs")]
+    comments: BTreeMap<Pos, Arc<Comment>>,
     /// Conditional-format rules in priority order: the first that holds at a cell is drawn
     /// (`doc/conditional-format.md`, [`crate::rule`]).
     #[serde(default)]
@@ -331,6 +343,7 @@ impl Sheet {
             merges: Spans::default(),
             matrices: Spans::default(),
             checkboxes: BTreeMap::new(),
+            comments: BTreeMap::new(),
             rules: Vec::new(),
             hidden: false,
             frozen: (0, 0),
@@ -411,6 +424,26 @@ impl Sheet {
             }
         }
         self.origin.rules = true;
+    }
+
+    /// Every comment, by the cell it is on, in address order.
+    pub fn comments(&self) -> impl Iterator<Item = (Pos, &Comment)> {
+        self.comments.iter().map(|(pos, c)| (*pos, &**c))
+    }
+
+    /// The comment on `pos`, if there is one.
+    #[must_use]
+    pub fn comment(&self, pos: Pos) -> Option<&Comment> {
+        self.comments.get(&pos).map(|c| &**c)
+    }
+
+    /// Put a comment on `pos`, replacing whatever one was there, or (with `None`) take it away. One
+    /// that says nothing is none, as LibreOffice reads it.
+    pub fn set_comment(&mut self, pos: Pos, comment: Option<Arc<Comment>>) {
+        match comment.filter(|c| !c.text.is_empty()) {
+            Some(c) => self.comments.insert(pos, c),
+            None => self.comments.remove(&pos),
+        };
     }
 
     /// Every checkbox, by the cell it is drawn in, in address order.
@@ -789,8 +822,8 @@ impl Sheet {
         }
     }
 
-    /// `count` empty rows before row `at`: every cell, formula, format, style and row setting from
-    /// there down moves with its row. Merges, array formulas, checkboxes and the filter are moved
+    /// `count` empty rows before row `at`: every cell, formula, format, style, comment and row
+    /// setting from there down moves with its row. Merges, array formulas, checkboxes and the filter are moved
     /// by the caller's own actions.
     pub fn insert_rows(&mut self, at: u32, count: u32) {
         let moved = Move {
@@ -808,6 +841,7 @@ impl Sheet {
         shift_keys(&mut self.kinds, |p| Some(Pos::new(down(p.row)?, p.col)));
         shift_keys(&mut self.formats, |p| Some(Pos::new(down(p.row)?, p.col)));
         shift_keys(&mut self.styles, |p| Some(Pos::new(down(p.row)?, p.col)));
+        shift_keys(&mut self.comments, |p| Some(Pos::new(down(p.row)?, p.col)));
         shift_keys(&mut self.row_heights, down);
         self.measured_rows = self.measured_rows.iter().filter_map(|r| down(*r)).collect();
         self.manually_hidden_rows = (self.manually_hidden_rows.iter())
@@ -842,6 +876,7 @@ impl Sheet {
         shift_keys(&mut self.kinds, |p| Some(Pos::new(up(p.row)?, p.col)));
         shift_keys(&mut self.formats, |p| Some(Pos::new(up(p.row)?, p.col)));
         shift_keys(&mut self.styles, |p| Some(Pos::new(up(p.row)?, p.col)));
+        shift_keys(&mut self.comments, |p| Some(Pos::new(up(p.row)?, p.col)));
         shift_keys(&mut self.row_heights, up);
         self.measured_rows = self.measured_rows.iter().filter_map(|r| up(*r)).collect();
         self.manually_hidden_rows = self
@@ -871,6 +906,7 @@ impl Sheet {
         shift_keys(&mut self.kinds, |p| Some(Pos::new(p.row, right(p.col)?)));
         shift_keys(&mut self.formats, |p| Some(Pos::new(p.row, right(p.col)?)));
         shift_keys(&mut self.styles, |p| Some(Pos::new(p.row, right(p.col)?)));
+        shift_keys(&mut self.comments, |p| Some(Pos::new(p.row, right(p.col)?)));
         shift_keys(&mut self.col_widths, right);
         self.hidden_cols = self.hidden_cols.iter().filter_map(|c| right(*c)).collect();
     }
@@ -899,6 +935,7 @@ impl Sheet {
         shift_keys(&mut self.kinds, |p| Some(Pos::new(p.row, left(p.col)?)));
         shift_keys(&mut self.formats, |p| Some(Pos::new(p.row, left(p.col)?)));
         shift_keys(&mut self.styles, |p| Some(Pos::new(p.row, left(p.col)?)));
+        shift_keys(&mut self.comments, |p| Some(Pos::new(p.row, left(p.col)?)));
         shift_keys(&mut self.col_widths, left);
         self.hidden_cols = self.hidden_cols.iter().filter_map(|c| left(*c)).collect();
         gone
@@ -926,6 +963,7 @@ impl Sheet {
             .chain(self.formats.keys())
             .chain(self.styles.keys())
             .chain(self.checkboxes.keys())
+            .chain(self.comments.keys())
             .map(|pos| pos.row..pos.row + 1);
         let merges = self.merges();
         let merges = merges.map(|(anchor, span)| anchor.row..span.end(anchor).row + 1);
@@ -954,6 +992,7 @@ impl Sheet {
                 .map(|(anchor, span)| span.end(anchor).col)
                 .max(),
             self.checkboxes.keys().map(|pos| pos.col).max(),
+            self.comments.keys().map(|pos| pos.col).max(),
         ]
         .into_iter()
         .flatten()
@@ -1063,8 +1102,9 @@ impl Sheet {
                     .chain(self.styles.keys())
                     .map(|pos| pos.row..pos.row + 1),
             )
-            // A checkbox's cell is written to hold its control.
+            // A checkbox's cell is written to hold its control, and a commented one its comment.
             .chain(self.checkboxes.keys().map(|pos| pos.row..pos.row + 1))
+            .chain(self.comments.keys().map(|pos| pos.row..pos.row + 1))
             // A merge's every row is written, covered cells and all.
             .chain(
                 self.merges()
@@ -1112,6 +1152,7 @@ impl Sheet {
                 .map(|(anchor, span)| span.end(anchor))
                 .max_by_key(|pos| pos.row),
             self.checkboxes.keys().next_back().copied(),
+            self.comments.keys().next_back().copied(),
         ]
         .into_iter()
     }
@@ -1123,6 +1164,82 @@ pub const DEFAULT_ROW_MM: f64 = 4.52;
 
 /// A column's width when it states none: LibreOffice's `2.258cm`.
 pub const DEFAULT_COL_MM: f64 = 22.58;
+
+/// A comment on a cell: ODF's `office:annotation` (`doc/ods-format.md` §3.9).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Comment {
+    /// What it says, a line per paragraph.
+    pub text: String,
+    /// `dc:creator`.
+    pub author: Option<String>,
+    /// `dc:date`, as the file spells it: an `xsd:dateTime` ([`Comment::is_date`]).
+    pub date: Option<String>,
+    /// `office:display`: drawn beside the cell always, rather than when it is pointed at.
+    pub shown: bool,
+}
+
+impl Comment {
+    /// Without what a file cannot hold: a carriage return is part of a line's end, and XML has no
+    /// other control character but the tab.
+    pub(crate) fn storable(self) -> Self {
+        let clean = |text: &str| -> String {
+            text.replace("\r\n", "\n")
+                .replace('\r', "\n")
+                .chars()
+                .filter(|c| {
+                    matches!(c, '\n' | '\t') || *c >= ' ' && !matches!(c, '\u{fffe}' | '\u{ffff}')
+                })
+                .collect()
+        };
+        let author = self.author.map(|author| clean(&author));
+        Self {
+            text: clean(&self.text),
+            author: author.filter(|author| !author.is_empty()),
+            ..self
+        }
+    }
+
+    /// Whether `text` is a moment as `dc:date` spells one, `2026-03-04T09:30:00` with an optional
+    /// fraction and zone — the only spelling the schema takes.
+    #[must_use]
+    pub fn is_date(text: &str) -> bool {
+        let Some((day, time)) = text.split_once('T') else {
+            return false;
+        };
+        let number = |s: &str, len: usize, range: std::ops::RangeInclusive<u32>| {
+            s.len() == len
+                && s.bytes().all(|b| b.is_ascii_digit())
+                && s.parse().is_ok_and(|n: u32| range.contains(&n))
+        };
+        let clock = |s: &str| {
+            s.split_once(':')
+                .is_some_and(|(h, m)| number(h, 2, 0..=23) && number(m, 2, 0..=59))
+        };
+        let time = match time.strip_suffix('Z') {
+            Some(local) => local,
+            None => match time.rsplit_once(['+', '-']) {
+                Some((local, zone)) if clock(zone) => local,
+                Some(_) => return false,
+                None => time,
+            },
+        };
+        let Some((minutes, seconds)) = time.rsplit_once(':') else {
+            return false;
+        };
+        let (whole, fraction) = seconds.split_once('.').unwrap_or((seconds, "0"));
+        let mut parts = day.splitn(3, '-');
+        let mut next = |len, range| parts.next().is_some_and(|s| number(s, len, range));
+        next(4, 1..=9999)
+            && next(2, 1..=12)
+            && next(2, 1..=31)
+            && crate::formula::date::parse_date(day, 0)
+                .is_some_and(|serial| crate::formula::date::format_date(serial, 0) == day)
+            && clock(minutes)
+            && number(whole, 2, 0..=59)
+            && !fraction.is_empty()
+            && fraction.bytes().all(|b| b.is_ascii_digit())
+    }
+}
 
 /// A checkbox drawn in a cell: ODF's `form:checkbox`, cut down to a checklist (`doc/ods-format.md`
 /// §3.5). Linked, its state is the linked cell's value — ticking writes `TRUE` — and `checked` is

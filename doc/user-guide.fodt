@@ -63,7 +63,7 @@
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc30">3.16 Merging, hiding and turning cells</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc30">20</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">3.17 Inserting and deleting rows and columns</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">20</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc32">3.18 Names</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc32">21</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">3.19 Checkboxes</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">21</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">3.19 Checkboxes and comments</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">21</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">3.20 Filters and tables</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">21</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc35">3.21 Conditional formatting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc35">22</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc36">3.22 The scratch calculator</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc36">22</text:a></text:p>
@@ -107,17 +107,17 @@
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc73">8.6 Grammar from the command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc73">44</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc74">8.7 More commands</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc74">45</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc88">8.8 Your settings</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc88">46</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">9. Automating work</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">48</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">9.1 Scripts that build documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">48</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">9.2 A letter to each person on a list</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">48</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">9.3 Checking documents automatically</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">48</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">9.4 The plain-text form</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">48</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">9.5 Writing scripts in an editor</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">48</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc86">9.6 In containers and CI jobs</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc86">49</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc87">9.7 In a sandbox</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc87">50</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">10. Troubleshooting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">51</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">Appendix A: Keyboard shortcuts</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">52</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">Appendix B: Glossary</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">54</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">9. Automating work</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">49</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">9.1 Scripts that build documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">49</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">9.2 A letter to each person on a list</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">49</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">9.3 Checking documents automatically</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">49</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">9.4 The plain-text form</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">49</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">9.5 Writing scripts in an editor</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">49</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc86">9.6 In containers and CI jobs</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc86">50</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc87">9.7 In a sandbox</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc87">51</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">10. Troubleshooting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">52</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">Appendix A: Keyboard shortcuts</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">53</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">Appendix B: Glossary</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">55</text:a></text:p>
      </text:index-body>
     </text:table-of-content>
     <text:h text:style-name="P13" text:outline-level="1"><text:bookmark text:name="__RefHeading___Toc1"/><text:span text:style-name="T9">1. About this guide</text:span></text:h>
@@ -781,9 +781,13 @@
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc32"/><text:span text:style-name="T10">3.18 Names</text:span></text:h>
     <text:p>A <text:span text:style-name="T1">name</text:span><text:s/>stands for a cell or a range, so a formula can say <text:span text:style-name="T2">=B2*vat</text:span><text:s/>instead of <text:span text:style-name="T2">=B2*$F$1</text:span>. Select the cells, right-click and choose <text:span text:style-name="T1">Name This Range…</text:span>. <text:span text:style-name="T1">Names…</text:span><text:s/>in the main menu lists every name: renaming one changes every formula that uses it, and a name can be removed by writing its cells back into each formula.</text:p>
     <text:p>A number typed into a formula is easy to miss when it changes. Put the cursor on it and choose <text:span text:style-name="T1">Extract a Number into a Named Cell…</text:span>: grind moves it into a cell of its own, names that cell, and makes the formula use the name. On the command line it is <text:span text:style-name="T2">grind sheet extract book.ods D2 0.19 --to F1 --name vat</text:span>.</text:p>
-    <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc33"/><text:span text:style-name="T10">3.19 Checkboxes</text:span></text:h>
+    <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc33"/><text:span text:style-name="T10">3.19 Checkboxes and comments</text:span></text:h>
     <text:p>A cell can hold a <text:span text:style-name="T1">checkbox</text:span><text:s/>that shows whether another cell is TRUE or FALSE. Click it, or select its cell and press <text:span text:style-name="T1">Space</text:span>, to tick or untick it; the linked cell changes with it, so formulas can count what is ticked. Every program draws and ticks checkboxes. To add one, use the command line:</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet checkbox orders.fods E3 --link F3</text:p>
+    <text:p>A <text:span text:style-name="T1">comment</text:span><text:s/>is a note on a cell that is not part of its value. It is kept when you save, imported from Excel workbooks, and moves with its cell when rows are inserted or sorted. For now only the command line shows and changes comments; the windows and the terminal keep the ones a file has. A name or a date is written only when you give one:</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ grind sheet comment orders.fods C5 &quot;Check with Ana&quot; --author Ben --date 2026-08-20T09:30:00</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ grind sheet comment orders.fods</text:p>
+    <text:p>The second command lists every comment. Give a cell alone to read its comment, and add <text:span text:style-name="T2">--remove</text:span><text:s/>to take it away.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc34"/><text:span text:style-name="T10">3.20 Filters and tables</text:span></text:h>
     <text:p><text:span text:style-name="T1">Filtering rows.</text:span><text:s/>Select a table, including its headings, and choose <text:span text:style-name="T1">Filter Rows</text:span><text:s/>from its context menu. Each heading gets a small button; click one and choose which values to show. Rows that do not match are hidden, not deleted, and calculations still use them. Choose <text:span text:style-name="T1">Filter Rows</text:span><text:s/>again to remove the filter.</text:p>
     <text:p><text:span text:style-name="T1">Sorting rows.</text:span><text:s/>Put the cursor in the column to sort by and choose <text:span text:style-name="T1">Sort Ascending</text:span><text:s/>or <text:span text:style-name="T1">Sort Descending</text:span><text:s/>from the context menu or <text:span text:style-name="T1">Find a Command</text:span><text:s/>(the palette in the browser, the Data menu on Windows, the Edit menu on a Mac, <text:span text:style-name="T2">:sort</text:span><text:s/>and <text:span text:style-name="T2">:sort desc</text:span><text:s/>in the terminal). With one cell selected, the whole table around it is sorted; with a range selected, only that range. A first row of headings above rows of numbers stays where it is. Numbers come before text, and empty cells always come last. Text is sorted the way the document&apos;s language sorts it, so in a Swedish document <text:span text:style-name="T3">å</text:span>, <text:span text:style-name="T3">ä</text:span><text:s/>and <text:span text:style-name="T3">ö</text:span><text:s/>come after <text:span text:style-name="T3">z</text:span>. Each row moves as a whole, with its formatting and its formulas, and one <text:span text:style-name="T1">Ctrl+Z</text:span><text:s/>puts everything back. To sort by more than one column, or with capital letters after small ones, use <text:span text:style-name="T2">grind sheet sort</text:span><text:s/>(section 8).</text:p>
@@ -1970,6 +1974,14 @@
       </table:table-cell>
       <table:table-cell>
        <text:p>Add a checkbox, tick it, or take it away</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">grind sheet comment</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Put a comment on a cell, read it, or take it away</text:p>
       </table:table-cell>
      </table:table-row>
      <table:table-row>

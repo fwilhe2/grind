@@ -15,14 +15,14 @@ use std::fmt::Write as _;
 use std::sync::LazyLock;
 
 use super::names::{
-    CALCEXT, CHART, CONFIG, DRAW, FO, FORM, LOEXT, NUMBER, OF, OFFICE, STYLE, SVG, TABLE, TEXT,
+    CALCEXT, CHART, CONFIG, DC, DRAW, FO, FORM, LOEXT, NUMBER, OF, OFFICE, STYLE, SVG, TABLE, TEXT,
     XLINK,
 };
 use super::settings::OOO;
 use crate::Result;
 use crate::chart::Axis;
 use crate::formula::date;
-use crate::model::{CellValue, Document, Link, NumberKind, Pos, Sheet, TrackLook};
+use crate::model::{CellValue, Comment, Document, Link, NumberKind, Pos, Sheet, TrackLook};
 use crate::numfmt::{self, Format, Kind, Part};
 use crate::style::{CellStyle, EDGES};
 use grind_core::odf::envelope;
@@ -320,6 +320,31 @@ fn overwritten(
             // a checkbox taken away (`patched_forms`).
             out.extend(children_named(bytes, cell.range.clone(), ":control"));
         }
+        // A comment taken away goes whole, and one that changed with what it said. A thread of
+        // replies under changed text is not what changed (`patched_annotation`).
+        for pos in &sheet.origin.comments {
+            let i = t
+                .rows
+                .partition_point(|e| e.first.saturating_add(e.repeat) <= pos.row);
+            let Some(e) = t.rows.get(i).filter(|e| e.first <= pos.row) else {
+                continue;
+            };
+            let (cells, _) = scan_all_cells(bytes, e);
+            let Some(scanned) = cells.iter().find(|s| s.cell.cols.contains(&pos.col)) else {
+                continue;
+            };
+            for note in children_named(bytes, scanned.cell.range.clone(), ":annotation") {
+                if sheet.comment(*pos).is_none() {
+                    out.push(note);
+                    continue;
+                }
+                let parts = xml::children(bytes, note).into_iter();
+                out.extend(parts.filter_map(|(tag, extent)| {
+                    let tag = String::from_utf8_lossy(&bytes[tag]);
+                    said_in_comment(qname(&tag)).then_some(extent)
+                }));
+            }
+        }
         // The checkboxes a save takes away, or unlinks.
         if sheet.origin.checkboxes {
             for (pos, (id, was)) in &t.checkboxes {
@@ -497,6 +522,15 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
         if mine.checkboxes().ne(theirs.checkboxes()) {
             return refuse(format!("{}'s checkboxes", mine.name));
         }
+        // Of the comments, the ones the model holds and the ones it changed: a run too long to
+        // hold (`MAX_TRACK_RUN`) may come back shorter.
+        let changed = mine.origin.comments.iter().copied();
+        for pos in mine.comments().map(|(pos, _)| pos).chain(changed) {
+            if mine.comment(pos) != theirs.comment(pos) {
+                let at = crate::a1::format(Some(&mine.name), pos);
+                return refuse(format!("the comment on {at}"));
+            }
+        }
         // Values on every row either side carries anything on — the sparse way round a sheet
         // whose one far cell would make its rectangle enormous.
         let cols = mine.used_cols().max(theirs.used_cols());
@@ -604,6 +638,8 @@ fn owned(key: &str) -> bool {
                 "default-cell-style-name",
             ],
         ),
+        // Whether a comment stays shown. The comment itself is the file's to lose.
+        (OFFICE, "annotation") => attribute == Some((OFFICE, "display")),
         (TABLE, "calculation-settings") => only(TABLE, &["null-year"]),
         (TEXT, "s") => only(TEXT, &["c"]),
         // `filter-or` is how LibreOffice saves a one-column filter.
@@ -757,6 +793,11 @@ fn content(
             let _ = write!(out, " xmlns:draw=\"{DRAW}\" xmlns:svg=\"{SVG}\"");
         }
         let _ = write!(out, " xmlns:form=\"{FORM}\"");
+    }
+    // Who wrote a comment, and when (§3.9).
+    let dated = |c: &Comment| c.author.is_some() || c.date.is_some();
+    if (doc.sheets.iter()).any(|s| s.comments().any(|(_, c)| dated(c))) {
+        let _ = write!(out, " xmlns:dc=\"{DC}\"");
     }
     // The flat form's view settings, ahead of the styles (§1.2).
     let settings = (form == Form::Flat)
@@ -1749,7 +1790,7 @@ fn patched_row(
             let mut element = element.clone();
             element.cols = cols_here.clone();
             if ruled {
-                text += &restyle(sheet, row, &element, &[cols_here], bytes, pool, tp);
+                text += &restyle(sheet, row, &element, &[cols_here], source, pool, tp);
                 return;
             }
             let cols: Vec<u32> = cols
@@ -1762,7 +1803,7 @@ fn patched_row(
                 .all(|col| !sheet.origin.values.contains(&Pos::new(row, *col)))
             {
                 let runs: Vec<_> = cols.iter().map(|col| *col..col + 1).collect();
-                text += &restyle(sheet, row, &element, &runs, bytes, pool, tp);
+                text += &restyle(sheet, row, &element, &runs, source, pool, tp);
                 return;
             }
             // A value under a merge stays in a covered cell.
@@ -1852,7 +1893,7 @@ fn patched_row(
                 1,
                 &format!("{attr}{}", matrix_spanned(sheet, pos)),
             );
-            let one = with_control(one, sheet, pos, &pool.checkbox_ids);
+            let one = with_drawn(one, sheet, pos, &pool.checkbox_ids);
             if sheet.covered(pos) {
                 ours.push_str(&covered_element(&one));
             } else {
@@ -2010,18 +2051,20 @@ fn remerge(
                     .source
                     .as_deref()
                     .and_then(|source| file_rest(sheet, pos, source, pool, element.range.clone()));
-                let one = with_rest(one, control);
+                let mut one = with_rest(one, control);
+                if let Some(source) = doc.source.as_deref() {
+                    one = commented(sheet, pos, one, source);
+                }
                 match m {
                     Merging::Covered => out.push_str(&covered_element(&one)),
                     _ => out.push_str(&one),
                 }
             } else {
-                let attr = pool.attr(pool.look(sheet, pos));
-                out.push_str(&copy(
-                    1,
-                    m,
-                    Some(tag_attr(&attr, "table:style-name").map(str::to_owned)),
-                ));
+                let one = copy(1, m, new_style(sheet, pos, pool));
+                out.push_str(&match doc.source.as_deref() {
+                    Some(source) => commented(sheet, pos, one, source),
+                    None => one,
+                });
             }
             col += 1;
             continue;
@@ -2046,7 +2089,17 @@ fn remerge(
     out
 }
 
-/// A cell element whose columns `restyled` only had their look changed: copies of the element
+/// The `table:style-name` a copy of a file's element takes at `pos`: the pool's, or `None` to leave
+/// the element's own where only the comment changed.
+fn new_style(sheet: &Sheet, pos: Pos, pool: &Pool) -> Option<Option<String>> {
+    if sheet.origin.comments.contains(&pos) && !pool.restyles(sheet, pos) {
+        return None;
+    }
+    let attr = pool.attr(pool.look(sheet, pos));
+    Some(tag_attr(&attr, "table:style-name").map(str::to_owned))
+}
+
+/// A cell element whose columns `restyled` only had their look or their comment changed: copies of the element
 /// for the runs between them (`table:number-columns-repeated` set to each run's length) and a
 /// copy per restyled run carrying the pool's style for its first column.
 fn restyle(
@@ -2054,11 +2107,11 @@ fn restyle(
     row: u32,
     element: &super::source::Cell,
     restyled: &[std::ops::Range<u32>],
-    bytes: &[u8],
+    source: &super::source::Source,
     pool: &Pool,
     tp: &str,
 ) -> String {
-    let (tag, rest) = split_tag(bytes, element.range.clone());
+    let (tag, rest) = split_tag(&source.bytes, element.range.clone());
     let repeated = format!("{tp}:number-columns-repeated");
     let styled = format!("{tp}:style-name");
     let copy = |n: u32, style: Option<Option<String>>| {
@@ -2078,11 +2131,9 @@ fn restyle(
         if run.start > cursor {
             out.push_str(&copy(run.start - cursor, None));
         }
-        let attr = pool.attr(pool.look(sheet, Pos::new(row, run.start)));
-        out.push_str(&copy(
-            run.end - run.start,
-            Some(tag_attr(&attr, "table:style-name").map(str::to_owned)),
-        ));
+        let pos = Pos::new(row, run.start);
+        let one = copy(run.end - run.start, new_style(sheet, pos, pool));
+        out.push_str(&commented(sheet, pos, one, source));
         cursor = run.end;
     }
     if cursor < element.cols.end {
@@ -2169,7 +2220,8 @@ fn rewrite_cells(
         let (value, formula, kind) = (sheet.get(pos), sheet.formula(pos), sheet.kind(pos));
         let restyled = pool.restyles(sheet, pos);
         let look = pool.look(sheet, pos);
-        // Not even itself when it holds a formula or a checkbox, which stand alone.
+        // Not even itself when it holds a formula, a checkbox or a changed comment, which stand
+        // alone.
         let repeat = (col..at.cols.end)
             .take_while(|c| {
                 let p = Pos::new(row, *c);
@@ -2179,6 +2231,7 @@ fn rewrite_cells(
                     && pool.restyles(sheet, p) == restyled
                     && (!restyled || pool.look(sheet, p) == look)
                     && sheet.checkbox(p).is_none()
+                    && !sheet.origin.comments.contains(&p)
             })
             .count()
             .max(1) as u32;
@@ -2192,10 +2245,8 @@ fn rewrite_cells(
         cell(
             &mut one, &value, formula, kind, look, null_date, repeat, &attrs,
         );
-        out.push_str(&with_rest(
-            one,
-            file_rest(sheet, pos, source, pool, at.range.clone()),
-        ));
+        let one = with_rest(one, file_rest(sheet, pos, source, pool, at.range.clone()));
+        out.push_str(&commented(sheet, pos, one, source));
         col += repeat;
     }
     out
@@ -3886,8 +3937,13 @@ fn carries(sheet: &Sheet, pos: Pos) -> bool {
         || sheet.format(pos).is_some()
         || sheet.style(pos).is_some()
         || sheet.merge_at(pos).is_some()
-        || sheet.checkbox(pos).is_some()
+        || draws(sheet, pos)
         || sheet.rules().iter().any(|rule| rule.covers(pos))
+}
+
+/// Whether a cell holds a checkbox or a comment, and so stands for itself alone.
+fn draws(sheet: &Sheet, pos: Pos) -> bool {
+    sheet.checkbox(pos).is_some() || sheet.comment(pos).is_some()
 }
 
 /// The first and the last cell of a rectangle.
@@ -4264,11 +4320,11 @@ fn write_row(
         if let Some((anchor, span)) = merge.filter(|(anchor, _)| *anchor != pos) {
             let end = span.end(anchor).col.min(last);
             let empty = |p: Pos| sheet.get(p).is_empty() && sheet.formula(p).is_none();
-            let repeat = if empty(pos) && sheet.checkbox(pos).is_none() {
+            let repeat = if empty(pos) && !draws(sheet, pos) {
                 (col..=end)
                     .take_while(|c| {
                         let p = Pos::new(row, *c);
-                        empty(p) && sheet.checkbox(p).is_none() && pool.look(sheet, p) == look
+                        empty(p) && !draws(sheet, p) && pool.look(sheet, p) == look
                     })
                     .count() as u32
             } else {
@@ -4285,7 +4341,7 @@ fn write_row(
                 repeat,
                 &pool.attr(look),
             );
-            out.push_str(&covered_element(&with_control(
+            out.push_str(&covered_element(&with_drawn(
                 one,
                 sheet,
                 pos,
@@ -4300,7 +4356,7 @@ fn write_row(
         };
         // Only blank runs are compressed; a repeated formula would move. A run of blanks stops
         // where the format changes.
-        let alone = merge.is_some() || sheet.checkbox(pos).is_some();
+        let alone = merge.is_some() || draws(sheet, pos);
         let repeat = if value.is_empty() && formula.is_none() && !alone {
             (col..=last)
                 .take_while(|c| {
@@ -4309,7 +4365,7 @@ fn write_row(
                         && sheet.formula(p).is_none()
                         && pool.look(sheet, p) == look
                         && sheet.merge_at(p).is_none()
-                        && sheet.checkbox(p).is_none()
+                        && !draws(sheet, p)
                 })
                 .count() as u32
         } else {
@@ -4326,7 +4382,7 @@ fn write_row(
             repeat,
             &format!("{}{spanned}{}", pool.attr(look), matrix_spanned(sheet, pos)),
         );
-        out.push_str(&with_control(one, sheet, pos, &pool.checkbox_ids));
+        out.push_str(&with_drawn(one, sheet, pos, &pool.checkbox_ids));
         col += repeat;
     }
     last + 1
@@ -4511,13 +4567,155 @@ fn write_forms(out: &mut String, sheet: &Sheet, ids: &str) {
     out.push_str("</form:form></office:forms>\n");
 }
 
-/// A cell element written by [`cell`] with the `draw:control` of the checkbox drawn in it, when
-/// there is one — first among its children, where LibreOffice puts it.
-fn with_control(cell: String, sheet: &Sheet, pos: Pos, ids: &str) -> String {
-    let control = sheet
-        .checkbox(pos)
-        .map(|_| control_element(&checkbox_id(ids, sheet, pos)));
-    with_rest(cell, control)
+/// A cell element written by [`cell`] with its comment and the `draw:control` of its checkbox,
+/// ahead of its text: the schema's order, and LibreOffice's.
+fn with_drawn(cell: String, sheet: &Sheet, pos: Pos, ids: &str) -> String {
+    let mut drawn = sheet.comment(pos).map_or_default(annotation);
+    if sheet.checkbox(pos).is_some() {
+        drawn.push_str(&control_element(&checkbox_id(ids, sheet, pos)));
+    }
+    with_rest(cell, (!drawn.is_empty()).then_some(drawn))
+}
+
+/// An `office:annotation` (`doc/ods-format.md` §3.9). Without a `dc:date` when there is none: grind
+/// makes none up.
+fn annotation(comment: &Comment) -> String {
+    let display = if comment.shown {
+        " office:display=\"true\""
+    } else {
+        ""
+    };
+    format!(
+        "<office:annotation{display}>{}{}{}</office:annotation>",
+        said("dc:creator", comment.author.as_deref()),
+        said("dc:date", comment.date.as_deref()),
+        annotation_text(&comment.text)
+    )
+}
+
+/// An element holding `text`, or nothing without one.
+fn said(name: &str, text: Option<&str>) -> String {
+    text.map_or_default(|text| format!("<{name}>{}</{name}>", esc(text)))
+}
+
+fn annotation_text(text: &str) -> String {
+    let mut out = String::new();
+    for line in text.split('\n') {
+        let _ = write!(out, "<text:p>{}</text:p>", paragraph(line));
+    }
+    out
+}
+
+/// Whether an annotation's child says what the model holds of it, or repeats that another way.
+fn said_in_comment(qname: &str) -> bool {
+    let local = qname.split_once(':').map_or(qname, |(_, local)| local);
+    matches!(
+        local,
+        "creator" | "date" | "date-string" | "creator-initials" | "p" | "list"
+    )
+}
+
+/// A cell element of the file's with its comment as `sheet` now has it, when that changed. An
+/// annotation the file has keeps whatever did not change: its box, its formatted text when only its
+/// author is another.
+fn commented(sheet: &Sheet, pos: Pos, element: String, source: &super::source::Source) -> String {
+    if !sheet.origin.comments.contains(&pos) {
+        return element;
+    }
+    let bytes = element.as_bytes();
+    let notes = children_named(bytes, 0..element.len(), ":annotation");
+    let Some(comment) = sheet.comment(pos) else {
+        let gone = notes.into_iter().map(|note| (note, String::new()));
+        return apply(bytes, 0..element.len(), gone.collect());
+    };
+    // Of two, the last is the one that is read.
+    let Some((last, others)) = notes.split_last() else {
+        let at = children_named(bytes, 0..element.len(), ":cell-range-source");
+        return match at.last() {
+            Some(at) => format!(
+                "{}{}{}",
+                &element[..at.end],
+                annotation(comment),
+                &element[at.end..]
+            ),
+            None => with_rest(element, Some(annotation(comment))),
+        };
+    };
+    let mut patches: Vec<_> = (others.iter())
+        .map(|note| (note.clone(), String::new()))
+        .collect();
+    let was = comment_in(&element, source).unwrap_or_default();
+    patches.push((
+        last.clone(),
+        patched_annotation(&element[last.clone()], &was, comment),
+    ));
+    apply(bytes, 0..element.len(), patches)
+}
+
+/// The annotation `own` of the file, which reads as `was`, made to say `comment`.
+fn patched_annotation(own: &str, was: &Comment, comment: &Comment) -> String {
+    let (tag, rest) = split_tag(own.as_bytes(), 0..own.len());
+    let name = qname(&tag);
+    let display = format!("{}:display", name.split(':').next().unwrap_or("office"));
+    let shown = comment.shown.then_some("true");
+    let mut tag_now = tag.clone();
+    if was.shown != comment.shown {
+        tag_now = envelope::set_attributes(&tag, &[(&display, shown)]);
+    }
+    let same = (
+        was.author == comment.author,
+        was.date == comment.date,
+        was.text == comment.text,
+    );
+    if same == (true, true, true) {
+        return format!("{tag_now}{rest}");
+    }
+    let (mut author, mut date, mut others, mut text) =
+        (String::new(), String::new(), String::new(), String::new());
+    for (tag, extent) in xml::children(own.as_bytes(), 0..own.len()) {
+        let own_child = &own[extent];
+        let child = qname(&own[tag]);
+        match child.split_once(':').map_or(child, |(_, local)| local) {
+            "creator" => author.push_str(own_child),
+            "date" => date.push_str(own_child),
+            "creator-initials" if !same.0 => {}
+            "date-string" if !same.1 => {}
+            "p" | "list" => text.push_str(own_child),
+            // Replies answer the text they were written under.
+            "threaded-comment" if !same.2 => {}
+            _ => others.push_str(own_child),
+        }
+    }
+    if !same.0 {
+        author = said("dc:creator", comment.author.as_deref());
+    }
+    if !same.1 {
+        date = said("dc:date", comment.date.as_deref());
+    }
+    if !same.2 {
+        text = annotation_text(&comment.text);
+    }
+    let open = tag_now.trim_end_matches('>').trim_end_matches('/');
+    format!("{open}>{author}{date}{others}{text}</{name}>")
+}
+
+/// The comment in a cell element of the file, as the reader reads it: the element on its own under
+/// the file's root, whose prefixes it is spelled with.
+fn comment_in(element: &str, source: &super::source::Source) -> Option<Comment> {
+    let bytes = &source.bytes;
+    let start = (0..bytes.len()).find(|at| {
+        bytes[*at] == b'<' && bytes.get(at + 1).is_some_and(|c| !matches!(c, b'?' | b'!'))
+    })?;
+    let root = std::str::from_utf8(&bytes[start..xml::tag_end(bytes, start)?]).ok()?;
+    let name = qname(root);
+    let (op, tp) = (envelope::prefix_for(bytes, OFFICE)?, table_prefix(source));
+    let document = format!(
+        "{root}<{op}:body><{op}:spreadsheet><{tp}:table {tp}:name=\"x\"><{tp}:table-row>{element}\
+         </{tp}:table-row></{tp}:table></{op}:spreadsheet></{op}:body></{name}>"
+    );
+    let back = super::read(document.as_bytes()).ok()?;
+    let comment = back.sheets.first()?.comments().next()?.1.clone();
+    Some(comment)
 }
 
 /// What a cell of the file holds besides its text, for a save that writes the cell again: its

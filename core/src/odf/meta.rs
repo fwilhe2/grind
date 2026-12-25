@@ -15,12 +15,11 @@ use quick_xml::NsReader;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::name::ResolveResult;
 
-use super::names::{CONFIG, LOEXT, OFFICE};
+use super::names::{CONFIG, DC, LOEXT, OFFICE};
 use super::{envelope, package, xml};
 use crate::Moment;
 use crate::{Error, Result};
 
-const DC: &str = "http://purl.org/dc/elements/1.1/";
 const META: &str = "urn:oasis:names:tc:opendocument:xmlns:meta:1.0";
 const MANIFEST: &str = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0";
 

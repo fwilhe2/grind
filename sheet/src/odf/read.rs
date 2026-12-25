@@ -11,7 +11,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use crate::filter::Filter;
 use crate::formula::date;
 use crate::locale::Locale;
-use crate::model::{CellValue, Document, NumberKind, Pos, Sheet};
+use crate::model::{CellValue, Comment, Document, NumberKind, Pos, Sheet};
 use crate::numfmt::{self, Format, Kind, Map, Op, Part};
 use crate::print::Print;
 use crate::style::{CellStyle, EDGES};
@@ -51,6 +51,8 @@ pub struct Builder {
     row_repeat: u32,
     /// Text accumulated by the paragraph contexts under the current cell.
     text: String,
+    /// The comment of the cell being read, and whether a line of it has been.
+    comment: (Comment, bool),
     /// Value and formula cells left in the materialisation budget ([`MAX_MATERIALISED_CELLS`]).
     budget: u64,
     /// Styled blanks left in theirs.
@@ -239,10 +241,11 @@ struct RowCell {
     kind: Option<NumberKind>,
     format: Option<std::sync::Arc<Format>>,
     style: Option<std::sync::Arc<CellStyle>>,
+    comment: Option<std::sync::Arc<Comment>>,
 }
 
 impl RowCell {
-    /// Kept only for its style.
+    /// Kept only for its style or its comment.
     fn is_blank(&self) -> bool {
         self.value.is_empty() && self.formula.is_none()
     }
@@ -283,6 +286,7 @@ impl Builder {
             text: String::new(),
             budget: MAX_MATERIALISED_CELLS,
             blank_budget: MAX_MATERIALISED_CELLS,
+            comment: Default::default(),
             number_styles: HashMap::new(),
             cell_styles: HashMap::new(),
             style_props: HashMap::new(),
@@ -725,6 +729,9 @@ impl Builder {
                 }
                 if let Some(s) = &cell.style {
                     sheet.set_style_shared(pos, s.clone());
+                }
+                if cell.comment.is_some() {
+                    sheet.set_comment(pos, cell.comment.clone());
                 }
             }
         }
@@ -2221,6 +2228,17 @@ impl Context<Builder> for Cell {
             }
             return None;
         }
+        if name.is(Ns::Office, "annotation") {
+            let shown = attrs.get(Ns::Office, "display") == Some("true");
+            let comment = Comment {
+                shown,
+                ..Comment::default()
+            };
+            b.comment = (comment, false);
+            return Some(Box::new(Annotation {
+                held: std::mem::take(&mut b.text),
+            }));
+        }
         if !name.is(Ns::Text, "p") {
             return None;
         }
@@ -2238,23 +2256,31 @@ impl Context<Builder> for Cell {
         let (value, kind) = self.resolve(&text, b.doc.null_date);
 
         let formula = self.formula.clone();
+        let short = self.repeat <= MAX_TRACK_RUN && b.row_repeat <= MAX_TRACK_RUN;
+        let comment = Some(std::mem::take(&mut b.comment).0)
+            .filter(|c| short && !c.text.is_empty())
+            .map(std::sync::Arc::new);
 
-        // An empty cell is kept only when it carries a style of its own, within the column and row
+        // An empty cell is kept only when it carries a style or a comment of its own, within the column and row
         // repeat bounds (`MAX_TRACK_RUN`). A column default on a blank is still dropped: over
         // `sc/qa/unit/data` blanks reached by their own style are about 1.1 million addresses, but
         // those reached by a column default are 125.9 billion (17.2 billion in
         // `ods/value-in-column-2000.ods` alone). Carrying column defaults needs a per-column side
         // table, with its own writer and projection spelling.
-        let own_style =
-            self.style.is_some() && self.repeat <= MAX_TRACK_RUN && b.row_repeat <= MAX_TRACK_RUN;
-        if value.is_empty() && formula.is_none() && !own_style {
+        let own_style = self.style.is_some() && short;
+        if value.is_empty() && formula.is_none() && !own_style && comment.is_none() {
             return; // Nothing to write; the columns were claimed at start.
         }
 
         // §5.1's indirection, resolved once per style name.
         let (format, style) = b.shared_look(self.style.as_deref(), self.start);
         // A blank whose own style says nothing — LibreOffice's plain `Default` — is no cell.
-        if value.is_empty() && formula.is_none() && style.is_none() && format.is_none() {
+        if value.is_empty()
+            && formula.is_none()
+            && style.is_none()
+            && format.is_none()
+            && comment.is_none()
+        {
             return;
         }
         for i in 0..self.repeat {
@@ -2269,7 +2295,74 @@ impl Context<Builder> for Cell {
                 kind,
                 format: format.clone(),
                 style: style.clone(),
+                comment: comment.clone(),
             });
+        }
+    }
+}
+
+/// A cell's comment, `office:annotation` (`doc/ods-format.md` §3.9). Its text is not the cell's,
+/// which may have begun already.
+struct Annotation {
+    held: String,
+}
+
+impl Context<Builder> for Annotation {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+        match (name.ns, name.local.as_str()) {
+            (Ns::Dc, "creator" | "date") => Some(Box::new(AnnotationSaid {
+                date: name.local == "date",
+                text: String::new(),
+            })),
+            _ => AnnotationText.start_child(name, attrs, b),
+        }
+    }
+
+    fn end(&mut self, b: &mut Builder) {
+        b.comment.0.text = std::mem::replace(&mut b.text, std::mem::take(&mut self.held));
+    }
+}
+
+/// What a comment says: a line per paragraph, and per list item, as LibreOffice reads a list.
+struct AnnotationText;
+
+impl Context<Builder> for AnnotationText {
+    fn start_child(&mut self, name: &Name, _attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+        match (name.ns, name.local.as_str()) {
+            (Ns::Text, "list" | "list-item" | "list-header") => Some(Box::new(Self)),
+            (Ns::Text, "p" | "h") => {
+                if std::mem::replace(&mut b.comment.1, true) {
+                    b.text.push('\n');
+                }
+                Some(Box::new(Paragraph::CELL))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Who wrote a comment, or when: `dc:creator` or `dc:date`.
+struct AnnotationSaid {
+    date: bool,
+    text: String,
+}
+
+impl Context<Builder> for AnnotationSaid {
+    fn text(&mut self, text: &str, _b: &mut Builder) {
+        self.text.push_str(text);
+    }
+
+    fn end(&mut self, b: &mut Builder) {
+        let said = std::mem::take(&mut self.text);
+        let comment = &mut b.comment.0;
+        if self.date {
+            // A date alone is the start of its day, as LibreOffice reads it.
+            let said = said.trim();
+            comment.date = [said.to_owned(), format!("{said}T00:00:00")]
+                .into_iter()
+                .find(|date| Comment::is_date(date));
+        } else {
+            comment.author = Some(said).filter(|author| !author.is_empty());
         }
     }
 }
@@ -2906,6 +2999,7 @@ mod tests {
                 font_weight: Some("bold".into()),
                 ..CellStyle::default()
             })),
+            comment: None,
         };
         let mut b = Builder::new();
         b.doc.sheets = vec![Sheet::new("S")];

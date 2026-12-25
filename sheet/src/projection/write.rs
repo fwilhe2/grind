@@ -97,6 +97,7 @@ pub fn project(doc: &Document) -> Projection {
         merges(&mut out, sheet);
         arrays(&mut out, sheet);
         checkboxes(&mut out, sheet);
+        comments(&mut out, sheet);
         rules(&mut out, sheet);
         filter(&mut out, sheet);
         out.close();
@@ -672,6 +673,26 @@ fn checkboxes(out: &mut Emitter, sheet: &Sheet) {
         }
         out.prop_some("name", checkbox.name.as_deref());
         out.prop_some("label", checkbox.label.as_deref());
+        out.end();
+    }
+}
+
+/// `comment` — one per comment, on its cell: what it says, a line per paragraph, then who wrote it
+/// and when, and whether it stays shown.
+fn comments(out: &mut Emitter, sheet: &Sheet) {
+    if sheet.comments().next().is_none() {
+        return;
+    }
+    out.blank();
+    for (pos, comment) in sheet.comments() {
+        out.begin("comment");
+        out.arg_word(&a1::format(None, pos));
+        out.arg_string(&comment.text);
+        out.prop_some("author", comment.author.as_deref());
+        out.prop_some("date", comment.date.as_deref());
+        if comment.shown {
+            out.prop("shown", true);
+        }
         out.end();
     }
 }

@@ -10,7 +10,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 Three things real spreadsheets carry have no place in grind's spreadsheet model:
 
-- **Comments** on a cell (`office:annotation` in a `table:table-cell`).
+- **Comments** on a cell (`office:annotation` in a `table:table-cell`). Now in the model and the
+  CLI; no window or terminal shows one.
 - **Hyperlinks** in a cell (`text:a` in the cell's paragraph).
 - **Validation**: a cell restricted to a list, a range of numbers or dates
   (`table:content-validations`, `table:content-validation-name` on the cell; `doc/ods-format.md`
@@ -60,8 +61,11 @@ Decisions:
 - [x] Facts for comments: `doc/ods-format.md` §3.9 and `doc/xlsx-format.md` §4.17, measured against
       the pinned LibreOffice.
 - [ ] Facts for links and validations in the same two documents, measured the same way.
-- [ ] Comments: model, ODS read/write (splice), xlsx import (`Dropped::Comment` gone), viewport,
-      CLI, every client draws and shows; then editing; loop C; samples line.
+- [x] Comments in the core and the CLI: model, ODS read/write (splice), xlsx import (replies alone
+      are `Dropped::Comment`), viewport (`Viewport::comment`), projection, `grind sheet comment`,
+      loop C, samples line.
+- [ ] Comments in every client: a marker in the cell's corner and the text on hover or selection;
+      then adding, editing and deleting.
 - [ ] Links: the same steps; xlsx `Dropped::Hyperlink` gone; open with confirmation.
 - [ ] Validation: the same steps; xlsx `Dropped::DataValidation` gone; refusal on entry in
       `App::enter`, so every client and the CLI refuse the same way.

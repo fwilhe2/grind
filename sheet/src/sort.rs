@@ -178,5 +178,12 @@ pub(crate) fn moved_cell(
             kind,
         });
     }
+    if s.comment(from) != s.comment(to) {
+        out.push(Action::SetComment {
+            sheet,
+            pos: to,
+            comment: s.comment(from).cloned().map(std::sync::Arc::new),
+        });
+    }
     out
 }

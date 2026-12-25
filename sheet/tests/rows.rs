@@ -472,7 +472,7 @@ fn an_array_formula_moves_whole_and_an_edit_through_one_is_refused() {
     );
 }
 
-/// **Never worse.** The model has no annotation, and a cell with one that moved keeps it.
+/// **Never worse.** A cell with an annotation that moved keeps it, as the file spells it.
 #[test]
 fn a_moved_row_keeps_its_annotation() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

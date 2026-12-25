@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! What a sheet has besides its cells' values: an autofilter, merges, checkboxes, conditional
-//! formats, and tables.
+//! What a sheet has besides its cells' values: an autofilter, merges, checkboxes, comments,
+//! conditional formats, and tables.
 
 use crate::{
-    Action, App, CellValue, Checkbox, Error, Filter, MAX_COLS, MAX_ROWS, Pos, RecalcMode, Result,
-    Sheet, apply_batch, chart, checkbox_state, commit, formula, model, rule, sort, table_format,
+    Action, App, CellValue, Checkbox, Comment, Error, Filter, MAX_COLS, MAX_ROWS, Pos, RecalcMode,
+    Result, Sheet, apply_batch, chart, checkbox_state, commit, formula, model, rule, sort,
+    table_format,
 };
 
 impl App {
@@ -175,6 +176,46 @@ impl App {
             )
             .map(|_| ())
         })
+    }
+
+    /// Put a comment on `pos`, or with `None` remove it (`doc/ods-format.md` §3.9), as one undo
+    /// step. One that says nothing, or whose date is not a moment ([`Comment::is_date`]), is
+    /// refused.
+    pub fn set_comment(&self, sheet: usize, pos: Pos, comment: Option<Comment>) -> Result<()> {
+        let comment = comment.map(Comment::storable);
+        if let Some(comment) = &comment {
+            if comment.text.is_empty() {
+                return Err(Error::BadSheet("a comment needs some text".to_owned()));
+            }
+            if let Some(date) = comment.date.as_deref().filter(|d| !Comment::is_date(d)) {
+                return Err(Error::BadSheet(format!(
+                    "{date:?} is not a date and time: write it like 2026-03-04T09:30:00"
+                )));
+            }
+        }
+        self.mutate(|state| {
+            let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+            if s.comment(pos) == comment.as_ref() {
+                return Ok(());
+            }
+            self::apply_batch(
+                state,
+                sheet,
+                vec![Action::SetComment {
+                    sheet,
+                    pos,
+                    comment: comment.map(std::sync::Arc::new),
+                }],
+            )
+            .map(|_| ())
+        })
+    }
+
+    /// Every comment on a sheet, by the cell it is on.
+    pub fn comments(&self, sheet: usize) -> Result<Vec<(Pos, Comment)>> {
+        let state = self.state.read().unwrap();
+        let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+        Ok(s.comments().map(|(pos, c)| (pos, c.clone())).collect())
     }
 
     /// A sheet's conditional-format rules, first-holding-wins order (`doc/conditional-format.md`).

@@ -96,6 +96,10 @@ stops ratcheting.
   `--remove`
 - `checkboxes` — `grind sheet checkbox` with no cell, which prints every checkbox on every sheet
 - `toggle_checkbox` — `grind sheet checkbox <cell> --toggle`
+- `set_comment` — `grind sheet comment <cell> <text> [--author <name>] [--date <date>]
+  [--show|--hide]`, and `--remove`
+- `comments` — `grind sheet comment` with no cell, which prints every comment on every sheet; with a
+  cell alone, that one
 - `rules` — `grind sheet rule` with no condition, which prints every conditional-format rule on
   every sheet, numbered per sheet in priority order
 - `add_rule` — `grind sheet rule <range> <condition> --background … | --color … | --bold …`

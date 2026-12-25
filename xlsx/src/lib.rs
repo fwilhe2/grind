@@ -35,6 +35,7 @@ use grind_sheet::model::Document;
 
 pub mod address;
 mod color;
+mod comments;
 mod controls;
 mod dates;
 mod drawing;
@@ -95,6 +96,8 @@ pub fn import_bytes(bytes: &[u8]) -> Result<(Document, Report)> {
     let source = package.part(&part).ok_or(Error::NotSpreadsheet)?;
     let mut book = workbook::read(&source, &mut report)?;
     workbook::resolve_parts(&mut book, &mut package, &part, &mut seen);
+
+    let persons = comments::persons(&mut package, &part, &mut seen);
 
     // A macro-enabled workbook imports its data like any other; the macro is counted and **never
     // executed**.
@@ -186,6 +189,7 @@ pub fn import_bytes(bytes: &[u8]) -> Result<(Document, Report)> {
             &mut report,
             &mut seen,
         );
+        comments::read(&mut package, part, &persons, target, &mut report, &mut seen);
         parts::count(&mut package, part, &mut report, &mut seen);
     }
     // The flavour is whatever the *whole* read saw, not only what the workbook part did: a

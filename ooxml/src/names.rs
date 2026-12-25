@@ -134,6 +134,8 @@ pub const MCE: &str = "http://schemas.openxmlformats.org/markup-compatibility/20
 /// VML and its Excel vocabulary — one spelling in every file, since VML predates both flavours.
 pub const VML: &str = "urn:schemas-microsoft-com:vml";
 pub const VML_EXCEL: &str = "urn:schemas-microsoft-com:office:excel";
+/// Threaded comments' relationships: Microsoft's, in neither family.
+const REL_THREADS: &str = "http://schemas.microsoft.com/office/2017/10/relationships/";
 
 impl Ns {
     #[must_use]
@@ -188,6 +190,10 @@ pub enum RelType {
     /// A worksheet's comments part, or a Word document's, which shares the type. Its VML anchor
     /// (`vmlDrawing`) is not a `Drawing`.
     Comments,
+    /// A worksheet's threads of comments, a part of Microsoft's own beside `Comments`.
+    ThreadedComment,
+    /// The people a workbook's threads name.
+    Person,
     /// A worksheet's legacy VML drawing: a comment's anchor, and every form control's own
     /// spelling (`controls.rs`).
     VmlDrawing,
@@ -217,6 +223,11 @@ impl RelType {
     /// last segment, which would accept `http://example.invalid/relationships/worksheet`.
     #[must_use]
     pub fn from_uri(uri: &str) -> RelType {
+        match uri.strip_prefix(REL_THREADS) {
+            Some("threadedComment") => return RelType::ThreadedComment,
+            Some("person") => return RelType::Person,
+            _ => {}
+        }
         let rest = uri
             .strip_prefix(REL_T)
             .or_else(|| uri.strip_prefix(REL_S))

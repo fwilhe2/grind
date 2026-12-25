@@ -229,10 +229,11 @@ fn compare(was: &Sheet, now: &Sheet) -> Changed {
         .collect();
     out.restyled = ranges(restyled);
 
-    let parts: [(&'static str, bool); 9] = [
+    let parts: [(&'static str, bool); 10] = [
         ("merges", was.merges().ne(now.merges())),
         ("conditional formats", was.rules() != now.rules()),
         ("charts", was.charts() != now.charts()),
+        ("comments", was.comments().ne(now.comments())),
         ("checkboxes", was.checkboxes().ne(now.checkboxes())),
         ("filter", was.filter() != now.filter()),
         ("column widths", was.col_widths().ne(now.col_widths())),
