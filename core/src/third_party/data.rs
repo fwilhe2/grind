@@ -16,7 +16,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "ahash",
-        version: "0.8.15",
+        version: "0.8.17",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) 2018 Tom Kaitchuck",
         source: "https://github.com/tkaitchuck/ahash",
@@ -565,7 +565,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "field-offset",
-        version: "0.3.6",
+        version: "0.3.7",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) 2016-2021 Diggory Blake, and other contributors.",
         source: "https://github.com/Diggsey/rust-field-offset",
@@ -628,7 +628,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "fontconfig-parser",
-        version: "0.5.8",
+        version: "0.5.9",
         licence: "MIT",
         copyright: "Copyright (c) 2021 Riey",
         source: "https://github.com/Riey/fontconfig-parser",
@@ -763,7 +763,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "getrandom",
-        version: "0.4.3",
+        version: "0.4.4",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) 2018-2026 The rust-random Project Developers",
         source: "https://github.com/rust-random/getrandom",
@@ -934,7 +934,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "httpdate",
-        version: "1.0.3",
+        version: "1.0.4",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) 2016 Pyfisch",
         source: "https://github.com/pyfisch/httpdate",
@@ -1069,7 +1069,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "indexmap",
-        version: "2.14.2",
+        version: "2.15.0",
         licence: "Apache-2.0 OR MIT",
         copyright: "Copyright (c) 2016--2017",
         source: "https://github.com/indexmap-rs/indexmap",
@@ -1078,7 +1078,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "indoc",
-        version: "2.0.8",
+        version: "2.0.9",
         licence: "MIT OR Apache-2.0",
         copyright: "By David Tolnay <dtolnay@gmail.com>",
         source: "https://github.com/dtolnay/indoc",
@@ -1177,7 +1177,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "kurbo",
-        version: "0.13.1",
+        version: "0.13.2",
         licence: "Apache-2.0 OR MIT",
         copyright: "Copyright (c) 2018 Raph Levien",
         source: "https://github.com/linebender/kurbo",
@@ -1204,7 +1204,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "libc",
-        version: "0.2.191",
+        version: "0.2.192",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) The Rust Project Developers",
         source: "https://github.com/rust-lang/libc",
@@ -1240,7 +1240,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "line-clipping",
-        version: "0.3.8",
+        version: "0.3.9",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright 2024 Josh McKinney",
         source: "https://github.com/ratatui/line-clipping",
@@ -1321,7 +1321,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "memchr",
-        version: "2.8.3",
+        version: "2.8.4",
         licence: "Unlicense OR MIT",
         copyright: "Copyright (c) 2015 Andrew Gallant",
         source: "https://github.com/BurntSushi/memchr",
@@ -1393,7 +1393,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "mio",
-        version: "1.2.5",
+        version: "1.2.6",
         licence: "MIT",
         copyright: "Copyright (c) 2014 Carl Lerche and other MIO contributors",
         source: "https://github.com/tokio-rs/mio",
@@ -1717,7 +1717,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "r-efi",
-        version: "6.0.0",
+        version: "7.2.0",
         licence: "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
         copyright: "Copyright (c) the r-efi authors",
         source: "https://github.com/r-efi/r-efi",
@@ -1843,15 +1843,6 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "roxmltree",
-        version: "0.20.0",
-        licence: "MIT OR Apache-2.0",
-        copyright: "Copyright (c) 2018 Yevhenii Reizner",
-        source: "https://github.com/RazrFalcon/roxmltree",
-        kind: Kind::Crate,
-        notices: &[3, 142],
-    },
-    Component {
-        name: "roxmltree",
         version: "0.21.2",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) 2018 Yevhenii Reizner",
@@ -1870,7 +1861,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "rustc-hash",
-        version: "2.1.3",
+        version: "2.1.5",
         licence: "Apache-2.0 OR MIT",
         copyright: "By The Rust Project Developers",
         source: "https://github.com/rust-lang/rustc-hash",
@@ -1879,7 +1870,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "rustix",
-        version: "1.1.6",
+        version: "1.1.7",
         licence: "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
         copyright: "Copyrights in the `rustix` project are retained by their contributors.",
         source: "https://github.com/bytecodealliance/rustix",
@@ -2005,7 +1996,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "signal-hook-registry",
-        version: "1.4.8",
+        version: "1.4.9",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) 2017 tokio-jsonrpc developers",
         source: "https://github.com/vorner/signal-hook",
@@ -2032,7 +2023,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "siphasher",
-        version: "1.0.4",
+        version: "1.0.6",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright 2012-2016 The Rust Project Developers.",
         source: "https://github.com/jedisct1/rust-siphash",
@@ -2077,7 +2068,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "smallvec",
-        version: "1.16.6",
+        version: "1.16.7",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) 2018 The Servo Project Developers",
         source: "https://github.com/smallvec/smallvec",
@@ -2212,7 +2203,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "thiserror",
-        version: "2.0.21",
+        version: "2.0.24",
         licence: "MIT OR Apache-2.0",
         copyright: "By David Tolnay <dtolnay@gmail.com>",
         source: "https://github.com/dtolnay/thiserror",
@@ -2221,7 +2212,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "thiserror-impl",
-        version: "2.0.21",
+        version: "2.0.24",
         licence: "MIT OR Apache-2.0",
         copyright: "By David Tolnay <dtolnay@gmail.com>",
         source: "https://github.com/dtolnay/thiserror",
@@ -2302,7 +2293,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "tokio",
-        version: "1.54.1",
+        version: "1.55.0",
         licence: "MIT",
         copyright: "Copyright (c) Tokio Contributors",
         source: "https://github.com/tokio-rs/tokio",
@@ -2320,7 +2311,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "toml_edit",
-        version: "0.25.21+spec-1.1.0",
+        version: "0.25.22+spec-1.1.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright Individual contributors",
         source: "https://github.com/toml-rs/toml",
@@ -2428,7 +2419,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "unicode-segmentation",
-        version: "1.13.3",
+        version: "1.14.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) 2015 The Rust Project Developers",
         source: "https://github.com/unicode-rs/unicode-segmentation",
@@ -2914,7 +2905,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "xmp-writer",
-        version: "0.3.3",
+        version: "0.3.4",
         licence: "MIT OR Apache-2.0",
         copyright: "By Martin Haug <mhaug@live.de>",
         source: "https://github.com/typst/xmp-writer",
@@ -3022,7 +3013,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "zip",
-        version: "9.10.0",
+        version: "9.10.1",
         licence: "MIT",
         copyright: "Copyright (c) 2014 Mathijs van de Nes",
         source: "https://github.com/zip-rs/zip2",
@@ -3031,7 +3022,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "zlib-rs",
-        version: "0.6.9",
+        version: "0.6.10",
         licence: "Zlib",
         copyright: "",
         source: "https://github.com/trifectatechfoundation/zlib-rs",
@@ -3058,7 +3049,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "zune-core",
-        version: "0.5.4",
+        version: "0.5.6",
         licence: "MIT OR Apache-2.0 OR Zlib",
         copyright: "Copyright (c) zune-image developers",
         source: "https://github.com/etemesi254/zune-image",
@@ -3067,7 +3058,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "zune-jpeg",
-        version: "0.5.17",
+        version: "0.5.19",
         licence: "MIT OR Apache-2.0 OR Zlib",
         copyright: "Copyright (c) zune-image developers",
         source: "https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg",
