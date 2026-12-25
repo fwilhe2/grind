@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: dependabot-toolchain
+
+# Dependabot's pull request for a new Rust (doc/rust-idioms.md §5) is merged once everything that
+# ran on it has passed. One with a failure stays open for somebody to look at.
+#
+# - `gh pr merge --auto` waits only for checks a branch rule requires, and main has none: a rule
+#   would refuse the direct pushes too. So this waits itself, as release.yml does for main.
+# - The merge uses the Dependabot secret `PUSH_TOKEN` (dependabot-third-party.yml), because a merge
+#   made with `GITHUB_TOKEN` starts no workflow, and a release wants main's checks to have run.
+# - The job holds that token and checks nothing out. It admits only a pull request Dependabot
+#   opened that changes `rust-toolchain.toml` and nothing else, and merges the commit it saw pass.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths: [rust-toolchain.toml]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-toolchain-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  merge:
+    # `github.actor` alone is spoofable; here it only narrows the non-spoofable author check.
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'dependabot/') # zizmor: ignore[bot-conditions]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      actions: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Only the toolchain changes
+        run: |
+          files="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')"
+          echo "$files"
+          [ "$files" = rust-toolchain.toml ]
+
+      # A run that failed for want of a runner is started again by runner-retry.yml, so a failure
+      # counts when it is still there ten minutes later.
+      - name: Every check passed
+        run: |
+          failures=0
+          while sleep 120; do
+            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&event=pull_request&per_page=100" \
+              --jq '.workflow_runs[] | select(.id != '"$GITHUB_RUN_ID"') | "\(.name): \(.status) \(.conclusion // "")"')" \
+              || continue
+            waiting="$(grep -v ': completed ' <<< "$runs" || true)"
+            failed="$(grep ': completed ' <<< "$runs" | grep -v ': completed \(success\|skipped\|neutral\)$' || true)"
+            if [ -n "$waiting" ]; then
+              failures=0
+              echo "waiting for: $(tr '\n' ' ' <<< "$waiting")"
+            elif [ -n "$failed" ]; then
+              failures=$((failures + 1))
+              echo "failed: $(tr '\n' ' ' <<< "$failed")"
+              [ "$failures" -lt 6 ] || { echo "::error::not merged: $(tr '\n' ' ' <<< "$failed")"; exit 1; }
+            else
+              echo "$runs"
+              grep -q '^ci: completed success$' <<< "$runs"
+              exit
+            fi
+          done
+
+      - name: Merge
+        env:
+          GH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" -f sha="$SHA" -f merge_method=merge --jq .message

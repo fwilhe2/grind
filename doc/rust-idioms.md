@@ -125,8 +125,9 @@ The toolchain is `rust-toolchain.toml`'s, on every machine and in every workflow
 Flatpak build: rustup installs it, and a check that fails in CI fails the same way here. Unpinned,
 1.100 and 1.101 each turned main red without a commit, through lints that had grown stricter, and
 nobody on an older stable could reproduce it. Dependabot proposes each new stable, so its lints
-fail on that pull request. It is still the newest stable the tree is written for, never an old one
-kept: take the pull request the week it comes. On its branch:
+fail on that pull request, and `dependabot-toolchain.yml` merges it when every check has passed. It
+is still the newest stable the tree is written for, never an old one kept: one that stays open is
+fixed the week it comes. On its branch:
 
 ```sh
 cargo clippy --workspace --all-targets -- -D warnings
