@@ -3126,3 +3126,92 @@ fn starter(
             format!("expected {}", ids.join(" or "))
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use clap::{Arg, Command, CommandFactory as _};
+
+    const LIST: &str = "tests/data/commands.txt";
+
+    /// Every verb and flag, a line for each: what scripts are written against. A changed list
+    /// rewrites the file and fails, so a renamed or removed one is a removed line to review — and,
+    /// in a release, a breaking change (`doc/releasing.md` §1).
+    #[test]
+    fn the_verbs_and_flags_are_the_listed_ones() {
+        // clap builds every verb in one frame, which a debug build's test thread has no room for.
+        let now = std::thread::Builder::new()
+            .stack_size(32 << 20)
+            .spawn(|| {
+                let mut now = Vec::new();
+                list(&super::Cli::command(), "grind", &mut now);
+                now
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(LIST);
+        let listed = std::fs::read_to_string(&path).unwrap_or_default();
+        let written = now.join("\n") + "\n";
+        if listed == written {
+            return;
+        }
+        std::fs::write(&path, &written).unwrap();
+        let now: BTreeSet<&str> = now.iter().map(String::as_str).collect();
+        let gone: Vec<&str> = listed.lines().filter(|line| !now.contains(line)).collect();
+        panic!(
+            "cli/{LIST} was out of date and has been rewritten: review its diff and commit it. \
+             Gone or changed, which breaks a script that used it:\n{}",
+            gone.join("\n")
+        );
+    }
+
+    /// `command`'s flags and positions, then its verbs'.
+    fn list(command: &Command, path: &str, out: &mut Vec<String>) {
+        out.push(path.to_owned());
+        for alias in command.get_all_aliases() {
+            out.push(format!("{path} (also {alias})"));
+        }
+        let positions = command.get_arguments().filter(|arg| arg.is_positional());
+        for (n, arg) in positions.enumerate() {
+            out.push(format!("{path} {}: {}", n + 1, spelled(arg)));
+        }
+        let mut flags: Vec<String> = (command.get_arguments())
+            .filter(|arg| !arg.is_positional())
+            .map(|arg| format!("{path} {}", spelled(arg)))
+            .collect();
+        flags.sort();
+        out.extend(flags);
+        let mut verbs: Vec<&Command> = command.get_subcommands().collect();
+        verbs.sort_by_key(|verb| verb.get_name());
+        for verb in verbs {
+            list(verb, &format!("{path} {}", verb.get_name()), out);
+        }
+    }
+
+    /// An argument as it is typed: `--paper <a4|a5>`, `-o --out <OUT>`, `[CELL]`, and whether it
+    /// has to be there. A flag's value goes by the flag, so only what a script types is held.
+    fn spelled(arg: &Arg) -> String {
+        let mut names: Vec<String> = Vec::new();
+        names.extend(arg.get_short().map(|short| format!("-{short}")));
+        names.extend(arg.get_long().map(|long| format!("--{long}")));
+        for alias in arg.get_all_aliases().unwrap_or_default() {
+            names.push(format!("--{alias}"));
+        }
+        if arg.get_action().takes_values() {
+            let choices: Vec<String> = (arg.get_possible_values().iter())
+                .map(|value| value.get_name().to_owned())
+                .collect();
+            names.push(match (arg.is_positional(), choices.is_empty()) {
+                (_, false) => format!("<{}>", choices.join("|")),
+                (true, true) => format!("<{}>", arg.get_id().as_str().to_uppercase()),
+                (false, true) => "<…>".to_owned(),
+            });
+        }
+        if arg.is_required_set() {
+            names.push("(required)".to_owned());
+        }
+        names.join(" ")
+    }
+}

@@ -64,7 +64,8 @@ Decisions to take in the document, each with a recommendation to argue over:
 
 - [ ] `doc/stability.md`: every surface, its class, what a break costs; the list of issues 1.0
       waits for. Decide each recommendation above.
-- [ ] CLI: a test that holds the verb and flag list.
+- [x] CLI: a test that holds the verb and flag list: `cli/tests/data/commands.txt`, held by
+      `cli/src/args.rs`.
 - [ ] JSON: write down each verb's success shape; add `"version"`; a test per verb.
 - [x] Settings: an unknown or retired name warns and is ignored; a test. Built with the settings
       file: "… is no setting; did you mean …?", and `cli/tests/settings.rs`'s

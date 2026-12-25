@@ -1,0 +1,763 @@
+grind
+grind --anonymous
+grind --dry-run
+grind --format <text|json>
+grind --session <…>
+grind build
+grind build 1: <SCRIPT> (required)
+grind build --as <…>
+grind build --data <…>
+grind build --no-recalc
+grind build -o --out <…> (required)
+grind calc
+grind calc 1: <LINES>
+grind calc --extract <…>
+grind calc --force
+grind calc --locale <…>
+grind calc --nth <…>
+grind calc --open <…>
+grind calc --save <…>
+grind convert
+grind convert 1: <FILE> (required)
+grind convert 2: <OUT> (required)
+grind definitions
+grind definitions --projection
+grind definitions --snippets
+grind diff
+grind diff 1: <FILES> (required)
+grind diff --exit-code
+grind diff --git
+grind guide
+grind info
+grind info 1: <FILE> (required)
+grind init
+grind init 1: <DIR>
+grind init --force
+grind init --template <generator|sheet|text|none>
+grind init --update
+grind licences
+grind licences (also licenses)
+grind licences --list
+grind lint
+grind lint 1: <FILE> (required)
+grind lint --hints
+grind lint --off <…>
+grind lsp
+grind merge
+grind merge 1: <BASE> (required)
+grind merge 2: <MINE> (required)
+grind merge 3: <THEIRS> (required)
+grind merge --prefer <mine|theirs>
+grind merge -o --out <…> (required)
+grind meta
+grind meta 1: <FILE> (required)
+grind meta --author <…>
+grind meta --description <…>
+grind meta --keyword <…>
+grind meta --no-author
+grind meta --no-keywords
+grind meta --subject <…>
+grind meta --title <…>
+grind project
+grind project 1: <FILE> (required)
+grind project --anchors
+grind project --as-read
+grind project --tokens
+grind search
+grind search 1: <DIR> (required)
+grind search 2: <QUERY> (required)
+grind serve
+grind serve 1: <DIR> (required)
+grind serve --history
+grind serve --host <…>
+grind serve --page <…>
+grind serve --port <…>
+grind serve --user-header <…>
+grind settings
+grind settings get
+grind settings get 1: <KEY> (required)
+grind settings set
+grind settings set 1: <KEY> (required)
+grind settings set 2: <VALUES>
+grind settings unset
+grind settings unset 1: <KEY> (required)
+grind sheet
+grind sheet add
+grind sheet add 1: <FILE> (required)
+grind sheet add 2: <NAME>
+grind sheet calculations
+grind sheet calculations 1: <FILE> (required)
+grind sheet calculations --filter <…>
+grind sheet chart-add
+grind sheet chart-add 1: <FILE> (required)
+grind sheet chart-add --categories <…>
+grind sheet chart-add --clockwise <true|false>
+grind sheet chart-add --from <…>
+grind sheet chart-add --height <…>
+grind sheet chart-add --legend <none|end|bottom|top|start>
+grind sheet chart-add --reversed <true|false>
+grind sheet chart-add --series <…>
+grind sheet chart-add --sheet <…>
+grind sheet chart-add --title <…>
+grind sheet chart-add --type <bar|line|pie|area>
+grind sheet chart-add --width <…>
+grind sheet chart-add --x <…>
+grind sheet chart-add --x-axis-label <…>
+grind sheet chart-add --x-gridlines <true|false>
+grind sheet chart-add --x-tick-labels <true|false>
+grind sheet chart-add --y <…>
+grind sheet chart-add --y-axis-label <…>
+grind sheet chart-add --y-gridlines <true|false>
+grind sheet chart-add --y-log <true|false>
+grind sheet chart-add --y-max <…>
+grind sheet chart-add --y-min <…>
+grind sheet chart-add --y-tick-labels <true|false>
+grind sheet chart-edit
+grind sheet chart-edit 1: <FILE> (required)
+grind sheet chart-edit 2: <INDEX> (required)
+grind sheet chart-edit --categories <…>
+grind sheet chart-edit --clockwise <true|false>
+grind sheet chart-edit --legend <none|end|bottom|top|start>
+grind sheet chart-edit --reversed <true|false>
+grind sheet chart-edit --series <…>
+grind sheet chart-edit --sheet <…>
+grind sheet chart-edit --title <…>
+grind sheet chart-edit --type <bar|line|pie|area>
+grind sheet chart-edit --x-axis-label <…>
+grind sheet chart-edit --x-gridlines <true|false>
+grind sheet chart-edit --x-tick-labels <true|false>
+grind sheet chart-edit --y-axis-label <…>
+grind sheet chart-edit --y-gridlines <true|false>
+grind sheet chart-edit --y-log <true|false>
+grind sheet chart-edit --y-max <…>
+grind sheet chart-edit --y-min <…>
+grind sheet chart-edit --y-tick-labels <true|false>
+grind sheet chart-export
+grind sheet chart-export 1: <FILE> (required)
+grind sheet chart-export 2: <INDEX> (required)
+grind sheet chart-export 3: <OUT> (required)
+grind sheet chart-export --sheet <…>
+grind sheet chart-list
+grind sheet chart-list 1: <FILE> (required)
+grind sheet chart-list 2: <SHEET>
+grind sheet chart-remove
+grind sheet chart-remove 1: <FILE> (required)
+grind sheet chart-remove 2: <INDEX> (required)
+grind sheet chart-remove 3: <SHEET>
+grind sheet chart-reshape
+grind sheet chart-reshape 1: <FILE> (required)
+grind sheet chart-reshape 2: <INDEX> (required)
+grind sheet chart-reshape --height <…> (required)
+grind sheet chart-reshape --sheet <…>
+grind sheet chart-reshape --width <…> (required)
+grind sheet chart-reshape --x <…> (required)
+grind sheet chart-reshape --y <…> (required)
+grind sheet chart-style
+grind sheet chart-style 1: <FILE> (required)
+grind sheet chart-style 2: <INDEX> (required)
+grind sheet chart-style --point-color <…>
+grind sheet chart-style --series-color <…>
+grind sheet chart-style --sheet <…>
+grind sheet chart-style --x-axis-label <…>
+grind sheet chart-style --x-gridlines <true|false>
+grind sheet chart-style --x-tick-labels <true|false>
+grind sheet chart-style --y-axis-label <…>
+grind sheet chart-style --y-gridlines <true|false>
+grind sheet chart-style --y-log <true|false>
+grind sheet chart-style --y-max <…>
+grind sheet chart-style --y-min <…>
+grind sheet chart-style --y-tick-labels <true|false>
+grind sheet checkbox
+grind sheet checkbox 1: <FILE> (required)
+grind sheet checkbox 2: <CELL>
+grind sheet checkbox --label <…>
+grind sheet checkbox --link <…>
+grind sheet checkbox --remove
+grind sheet checkbox --toggle
+grind sheet clear
+grind sheet clear 1: <FILE> (required)
+grind sheet clear 2: <ADDRESS> (required)
+grind sheet clear --formula-only
+grind sheet clone-format
+grind sheet clone-format 1: <FILE> (required)
+grind sheet clone-format 2: <SOURCE> (required)
+grind sheet clone-format 3: <TARGET> (required)
+grind sheet comment
+grind sheet comment 1: <FILE> (required)
+grind sheet comment 2: <CELL>
+grind sheet comment 3: <TEXT>
+grind sheet comment --author <…>
+grind sheet comment --date <…>
+grind sheet comment --hide
+grind sheet comment --remove
+grind sheet comment --show
+grind sheet correct
+grind sheet correct 1: <FILE> (required)
+grind sheet correct 2: <ADDRESS> (required)
+grind sheet correct 3: <WORD> (required)
+grind sheet correct 4: <WITH> (required)
+grind sheet correct --at <…>
+grind sheet delete-cols
+grind sheet delete-cols 1: <FILE> (required)
+grind sheet delete-cols 2: <AT> (required)
+grind sheet delete-cols --count <…>
+grind sheet delete-rows
+grind sheet delete-rows 1: <FILE> (required)
+grind sheet delete-rows 2: <AT> (required)
+grind sheet delete-rows --count <…>
+grind sheet dependencies
+grind sheet dependencies 1: <FILE> (required)
+grind sheet dependencies 2: <CELL> (required)
+grind sheet dependencies --depth <…>
+grind sheet eval
+grind sheet eval 1: <FILE> (required)
+grind sheet eval 2: <ADDRESS> (required)
+grind sheet eval 3: <FORMULA> (required)
+grind sheet eval --display
+grind sheet eval --pretty
+grind sheet eval --trace
+grind sheet eval --width <…>
+grind sheet eval --with <…>
+grind sheet export-csv
+grind sheet export-csv 1: <FILE> (required)
+grind sheet export-csv 2: <ADDRESS>
+grind sheet export-csv --bom
+grind sheet export-csv --crlf
+grind sheet export-csv --delimiter <…>
+grind sheet export-csv --formulas
+grind sheet export-csv --quote <…>
+grind sheet export-csv --quote-all
+grind sheet export-csv -o --out <…>
+grind sheet export-pdf
+grind sheet export-pdf 1: <FILE> (required)
+grind sheet export-pdf 2: <OUT> (required)
+grind sheet export-pdf --bundled-fonts
+grind sheet export-pdf --paper <…>
+grind sheet export-pdf --sheet <…>
+grind sheet export-pdf --title <…>
+grind sheet export-pdf --without-properties
+grind sheet extend
+grind sheet extend 1: <FILE> (required)
+grind sheet extend 2: <RANGE> (required)
+grind sheet extend 3: <TO> (required)
+grind sheet extend --recalc
+grind sheet extract
+grind sheet extract 1: <FILE> (required)
+grind sheet extract 2: <CELL> (required)
+grind sheet extract 3: <NUMBER> (required)
+grind sheet extract --name <…> (required)
+grind sheet extract --nth <…>
+grind sheet extract --to <…> (required)
+grind sheet fill
+grind sheet fill 1: <FILE> (required)
+grind sheet fill 2: <SOURCE> (required)
+grind sheet fill 3: <ADDRESS> (required)
+grind sheet fill --recalc
+grind sheet filter
+grind sheet filter 1: <FILE> (required)
+grind sheet filter 2: <RANGE>
+grind sheet filter 3: <KEEP>
+grind sheet filter --clear
+grind sheet filter --no-header
+grind sheet find
+grind sheet find 1: <FILE> (required)
+grind sheet find 2: <NEEDLE> (required)
+grind sheet find --in <…>
+grind sheet find --match-case
+grind sheet find --sheet <…>
+grind sheet find --whole-cell
+grind sheet fit
+grind sheet fit 1: <FILE> (required)
+grind sheet fit 2: <TRACKS>
+grind sheet fmt
+grind sheet fmt 1: <FORMULA> (required)
+grind sheet fmt --display
+grind sheet fmt --friendly
+grind sheet fmt --from-display
+grind sheet fmt --inline
+grind sheet format
+grind sheet format 1: <FILE> (required)
+grind sheet format 2: <ADDRESS> (required)
+grind sheet format 3: <general|number|percent|currency|date|datetime|time|duration|fraction|boolean|text>
+grind sheet format --decimals <…>
+grind sheet format --grouping
+grind sheet format --locale <…>
+grind sheet format --show
+grind sheet format --symbol <…>
+grind sheet format-table
+grind sheet format-table 1: <FILE> (required)
+grind sheet format-table 2: <RANGE> (required)
+grind sheet format-table --name <…>
+grind sheet format-table --no-header
+grind sheet format-table --totals <…>
+grind sheet freeze
+grind sheet freeze 1: <FILE> (required)
+grind sheet freeze 2: <AT>
+grind sheet functions
+grind sheet functions --filter <…>
+grind sheet functions --long
+grind sheet get
+grind sheet get 1: <FILE> (required)
+grind sheet get 2: <ADDRESS> (required)
+grind sheet get --formula
+grind sheet get --input
+grind sheet get --raw
+grind sheet get --value
+grind sheet height
+grind sheet height 1: <FILE> (required)
+grind sheet height 2: <ROWS> (required)
+grind sheet height 3: <LENGTH>
+grind sheet height --clear
+grind sheet hide
+grind sheet hide 1: <FILE> (required)
+grind sheet hide 2: <TRACKS>
+grind sheet hide --unhide
+grind sheet hide-sheet
+grind sheet hide-sheet 1: <FILE> (required)
+grind sheet hide-sheet 2: <SHEET>
+grind sheet hide-sheet --unhide
+grind sheet import
+grind sheet import 1: <INPUT> (required)
+grind sheet import 2: <OUTPUT> (required)
+grind sheet import --force
+grind sheet import --strict
+grind sheet import-csv
+grind sheet import-csv 1: <FILE> (required)
+grind sheet import-csv 2: <SOURCE> (required)
+grind sheet import-csv --at <…>
+grind sheet import-csv --dates
+grind sheet import-csv --delimiter <…>
+grind sheet import-csv --formulas
+grind sheet import-csv --locale <…>
+grind sheet import-csv --quote <…>
+grind sheet import-csv --recalc
+grind sheet import-csv --text
+grind sheet import-csv --trim
+grind sheet insert-cols
+grind sheet insert-cols 1: <FILE> (required)
+grind sheet insert-cols 2: <AT> (required)
+grind sheet insert-cols --count <…>
+grind sheet insert-rows
+grind sheet insert-rows 1: <FILE> (required)
+grind sheet insert-rows 2: <AT> (required)
+grind sheet insert-rows --count <…>
+grind sheet inspect
+grind sheet inspect 1: <FILE> (required)
+grind sheet inspect 2: <RANGE>
+grind sheet inspect --chart <…>
+grind sheet inspect --sheet <…>
+grind sheet link
+grind sheet link 1: <FILE> (required)
+grind sheet link 2: <CELL>
+grind sheet link 3: <ADDRESS>
+grind sheet link --remove
+grind sheet link --text <…>
+grind sheet lint
+grind sheet lint 1: <FILE> (required)
+grind sheet lint --hints
+grind sheet lint --off <…>
+grind sheet lint --rules
+grind sheet locale
+grind sheet locale 1: <FILE> (required)
+grind sheet locale 2: <TAG>
+grind sheet locale --clear
+grind sheet merge
+grind sheet merge 1: <FILE> (required)
+grind sheet merge 2: <RANGE>
+grind sheet merge --unmerge
+grind sheet move
+grind sheet move 1: <FILE> (required)
+grind sheet move 2: <SHEET> (required)
+grind sheet move 3: <POSITION> (required)
+grind sheet name
+grind sheet name 1: <FILE> (required)
+grind sheet name 2: <NAME> (required)
+grind sheet name 3: <TARGET>
+grind sheet name --delete
+grind sheet name --inline
+grind sheet name --rename <…>
+grind sheet new
+grind sheet new 1: <FILE> (required)
+grind sheet new --force
+grind sheet new --from <…>
+grind sheet new --locale <…>
+grind sheet normalize-locale
+grind sheet normalize-locale 1: <FILE> (required)
+grind sheet normalize-locale --recalc
+grind sheet normalize-locale --to <…>
+grind sheet paste
+grind sheet paste 1: <FILE> (required)
+grind sheet paste 2: <ANCHOR> (required)
+grind sheet paste 3: <ROWS> (required)
+grind sheet paste --display
+grind sheet paste --op <add|subtract|multiply|divide>
+grind sheet paste --recalc
+grind sheet paste --transpose
+grind sheet print-range
+grind sheet print-range 1: <FILE> (required)
+grind sheet print-range 2: <RANGES>
+grind sheet print-range --clear <…>
+grind sheet print-repeat
+grind sheet print-repeat 1: <FILE> (required)
+grind sheet print-repeat 2: <TRACKS>
+grind sheet print-repeat --clear <…>
+grind sheet project
+grind sheet project 1: <FILE> (required)
+grind sheet project --anchors
+grind sheet project --as-read
+grind sheet project --tokens
+grind sheet recalc
+grind sheet recalc 1: <FILE> (required)
+grind sheet redo
+grind sheet redo 1: <FILE> (required)
+grind sheet remove
+grind sheet remove 1: <FILE> (required)
+grind sheet remove 2: <SHEET> (required)
+grind sheet rename
+grind sheet rename 1: <FILE> (required)
+grind sheet rename 2: <SHEET> (required)
+grind sheet rename 3: <NAME> (required)
+grind sheet replace
+grind sheet replace 1: <FILE> (required)
+grind sheet replace 2: <NEEDLE> (required)
+grind sheet replace 3: <REPLACEMENT> (required)
+grind sheet replace --in <…>
+grind sheet replace --match-case
+grind sheet replace --recalc
+grind sheet replace --sheet <…>
+grind sheet replace --whole-cell
+grind sheet rule
+grind sheet rule 1: <FILE> (required)
+grind sheet rule 2: <RANGE>
+grind sheet rule 3: <CONDITION>
+grind sheet rule --background <…>
+grind sheet rule --bold
+grind sheet rule --border <…>
+grind sheet rule --clear
+grind sheet rule --color <…>
+grind sheet rule --italic
+grind sheet rule --remove <…>
+grind sheet rule --size <…>
+grind sheet rule --strike
+grind sheet rule --underline
+grind sheet set
+grind sheet set 1: <FILE> (required)
+grind sheet set 2: <ADDRESS> (required)
+grind sheet set 3: <VALUE> (required)
+grind sheet set --display
+grind sheet set --recalc
+grind sheet set --text
+grind sheet sort
+grind sheet sort 1: <FILE> (required)
+grind sheet sort 2: <RANGE> (required)
+grind sheet sort 3: <KEYS>
+grind sheet sort --case
+grind sheet sort --header
+grind sheet sort --no-header
+grind sheet spell
+grind sheet spell 1: <FILE>
+grind sheet spell 2: <RANGE>
+grind sheet spell --add <…>
+grind sheet spell --language <…>
+grind sheet spell --sheet <…>
+grind sheet spell --suggest
+grind sheet style
+grind sheet style 1: <FILE> (required)
+grind sheet style 2: <ADDRESS> (required)
+grind sheet style --align <left|center|right|justify>
+grind sheet style --background <…>
+grind sheet style --bold
+grind sheet style --border <…>
+grind sheet style --color <…>
+grind sheet style --indent <…>
+grind sheet style --italic
+grind sheet style --rotate <…>
+grind sheet style --show
+grind sheet style --size <…>
+grind sheet style --strike
+grind sheet style --underline
+grind sheet style --valign <top|middle|bottom>
+grind sheet style --wrap
+grind sheet undo
+grind sheet undo 1: <FILE> (required)
+grind sheet view
+grind sheet view 1: <FILE> (required)
+grind sheet view 2: <ADDRESS>
+grind sheet view --findings
+grind sheet view --formulas
+grind sheet view --max-rows <…>
+grind sheet view --names
+grind sheet view --raw
+grind sheet view --roles
+grind sheet width
+grind sheet width 1: <FILE> (required)
+grind sheet width 2: <COLUMNS> (required)
+grind sheet width 3: <LENGTH>
+grind sheet width --clear
+grind test
+grind test 1: <SCRIPT> (required)
+grind test --data <…>
+grind text
+grind text alt
+grind text alt 1: <FILE> (required)
+grind text alt 2: <AT> (required)
+grind text alt 3: <TITLE> (required)
+grind text alt --description <…>
+grind text break
+grind text break 1: <FILE> (required)
+grind text break 2: <AT> (required)
+grind text break --remove
+grind text caret
+grind text caret 1: <FILE> (required)
+grind text caret 2: <AT> (required)
+grind text caret --down <…>
+grind text caret --end
+grind text caret --home
+grind text caret --width <…>
+grind text contents
+grind text contents 1: <FILE> (required)
+grind text contents 2: <AT>
+grind text contents --bundled-fonts
+grind text contents --levels <…>
+grind text contents --title <…>
+grind text correct
+grind text correct 1: <FILE> (required)
+grind text correct 2: <AT> (required)
+grind text correct 3: <WORD> (required)
+grind text correct 4: <WITH> (required)
+grind text delete
+grind text delete 1: <FILE> (required)
+grind text delete 2: <RANGE> (required)
+grind text erase
+grind text erase 1: <FILE> (required)
+grind text erase 2: <RANGE> (required)
+grind text export-md
+grind text export-md 1: <FILE> (required)
+grind text export-md 2: <RANGE>
+grind text export-md --images-dir <…>
+grind text export-md --inline-images
+grind text export-md --out <…>
+grind text export-pdf
+grind text export-pdf 1: <FILE> (required)
+grind text export-pdf 2: <OUT> (required)
+grind text export-pdf --bundled-fonts
+grind text export-pdf --paper <…>
+grind text export-pdf --title <…>
+grind text export-pdf --without-properties
+grind text find
+grind text find 1: <FILE> (required)
+grind text find 2: <NEEDLE> (required)
+grind text find -i --ignore-case
+grind text format
+grind text format 1: <FILE> (required)
+grind text format 2: <RANGE> (required)
+grind text format --background <…>
+grind text format --bold
+grind text format --color <…>
+grind text format --font <…>
+grind text format --italic
+grind text format --show
+grind text format --size <…>
+grind text format --strike
+grind text format --underline
+grind text formatting
+grind text formatting 1: <FILE> (required)
+grind text get
+grind text get 1: <FILE> (required)
+grind text get 2: <AT> (required)
+grind text grammar
+grind text grammar 1: <FILE> (required)
+grind text grammar 2: <RANGE>
+grind text grammar --picky
+grind text hit
+grind text hit 1: <FILE> (required)
+grind text hit 2: <X> (required)
+grind text hit 3: <Y> (required)
+grind text hit --bundled-fonts
+grind text hit --page <…>
+grind text hit --paper <…>
+grind text image
+grind text image 1: <FILE> (required)
+grind text image 2: <AT> (required)
+grind text image --from <…> (required)
+grind text image --height <…>
+grind text image --mime <…>
+grind text image --replace
+grind text image --width <…>
+grind text import
+grind text import 1: <INPUT> (required)
+grind text import 2: <OUTPUT> (required)
+grind text import --force
+grind text import --strict
+grind text import-md
+grind text import-md 1: <FILE> (required)
+grind text import-md 2: <SOURCE> (required)
+grind text import-md 3: <AT>
+grind text import-md --after
+grind text insert
+grind text insert 1: <FILE> (required)
+grind text insert 2: <AT>
+grind text insert --after
+grind text insert --heading <…>
+grind text insert --list <…>
+grind text insert --numbered
+grind text insert --text <…>
+grind text inspect
+grind text inspect 1: <FILE> (required)
+grind text inspect 2: <RANGE> (required)
+grind text join
+grind text join 1: <FILE> (required)
+grind text join 2: <AT> (required)
+grind text kind
+grind text kind 1: <FILE> (required)
+grind text kind 2: <AT> (required)
+grind text kind --heading <…>
+grind text kind --list <…>
+grind text kind --numbered
+grind text link
+grind text link 1: <FILE> (required)
+grind text link 2: <RANGE> (required)
+grind text link 3: <TARGET>
+grind text link --remove
+grind text lint
+grind text lint 1: <FILE> (required)
+grind text lint --hints
+grind text lint --off <…>
+grind text lint --rules
+grind text list
+grind text list 1: <FILE> (required)
+grind text list 2: <RANGE> (required)
+grind text list --numbered
+grind text locate
+grind text locate 1: <FILE> (required)
+grind text locate 2: <AT> (required)
+grind text locate --bundled-fonts
+grind text locate --paper <…>
+grind text move
+grind text move 1: <FILE> (required)
+grind text move 2: <RANGE> (required)
+grind text move 3: <TO> (required)
+grind text move-image
+grind text move-image 1: <FILE> (required)
+grind text move-image 2: <FROM> (required)
+grind text move-image 3: <TO> (required)
+grind text name
+grind text name 1: <FILE> (required)
+grind text name 2: <NAME>
+grind text name 3: <AT>
+grind text name --delete
+grind text new
+grind text new 1: <FILE> (required)
+grind text new --force
+grind text new --from <…>
+grind text note
+grind text note 1: <FILE> (required)
+grind text note 2: <AT> (required)
+grind text note 3: <TEXT> (required)
+grind text note --endnote
+grind text notes
+grind text notes 1: <FILE> (required)
+grind text outline
+grind text outline 1: <FILE> (required)
+grind text outline --filter <…>
+grind text page-setup
+grind text page-setup 1: <FILE> (required)
+grind text page-setup --bottom <…>
+grind text page-setup --landscape
+grind text page-setup --left <…>
+grind text page-setup --margins <…>
+grind text page-setup --paper <…>
+grind text page-setup --portrait
+grind text page-setup --right <…>
+grind text page-setup --top <…>
+grind text pages
+grind text pages 1: <FILE> (required)
+grind text pages --bundled-fonts
+grind text pages --paper <…>
+grind text preview
+grind text preview 1: <FILE> (required)
+grind text preview 2: <OUT> (required)
+grind text preview --bundled-fonts
+grind text preview --dpi <…>
+grind text preview --page <…>
+grind text preview --paper <…>
+grind text project
+grind text project 1: <FILE> (required)
+grind text project --anchors
+grind text project --as-read
+grind text project --tokens
+grind text replace
+grind text replace 1: <FILE> (required)
+grind text replace 2: <NEEDLE> (required)
+grind text replace 3: <REPLACEMENT> (required)
+grind text resize-image
+grind text resize-image 1: <FILE> (required)
+grind text resize-image 2: <AT> (required)
+grind text resize-image --height <…> (required)
+grind text resize-image --width <…> (required)
+grind text set
+grind text set 1: <FILE> (required)
+grind text set 2: <AT> (required)
+grind text set 3: <TEXT> (required)
+grind text spell
+grind text spell 1: <FILE>
+grind text spell 2: <RANGE>
+grind text spell --add <…>
+grind text spell --language <…>
+grind text spell --suggest
+grind text split
+grind text split 1: <FILE> (required)
+grind text split 2: <AT> (required)
+grind text style
+grind text style 1: <FILE> (required)
+grind text style 2: <RANGE> (required)
+grind text style --style <…>
+grind text table
+grind text table 1: <FILE> (required)
+grind text table 2: <AT>
+grind text table --after
+grind text table --cells <…>
+grind text table --columns <…>
+grind text table --name <…>
+grind text table --rows <…>
+grind text table --show
+grind text table-delete
+grind text table-delete 1: <FILE> (required)
+grind text table-delete 2: <RANGE> (required)
+grind text table-delete 3: <rows|columns> (required)
+grind text table-header
+grind text table-header 1: <FILE> (required)
+grind text table-header 2: <AT> (required)
+grind text table-header 3: <ROWS>
+grind text table-insert
+grind text table-insert 1: <FILE> (required)
+grind text table-insert 2: <RANGE> (required)
+grind text table-insert 3: <above|below|left|right> (required)
+grind text table-merge
+grind text table-merge 1: <FILE> (required)
+grind text table-merge 2: <RANGE> (required)
+grind text table-merge --unmerge
+grind text table-width
+grind text table-width 1: <FILE> (required)
+grind text table-width 2: <AT> (required)
+grind text table-width 3: <COLUMN>
+grind text table-width 4: <WIDTH>
+grind text table-width --equal
+grind text type
+grind text type 1: <FILE> (required)
+grind text type 2: <AT> (required)
+grind text type 3: <TEXT> (required)
+grind text type --markdown
+grind text view
+grind text view 1: <FILE> (required)
+grind text view 2: <RANGE>
+grind text view --marks
+grind text view --names
+grind text view --width <…>
+grind text words
+grind text words 1: <FILE> (required)
+grind user-guide
+grind user-guide 1: <OUT> (required)
+grind words
+grind words --add <…>
+grind words --remove <…>
