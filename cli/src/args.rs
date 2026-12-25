@@ -2371,6 +2371,26 @@ pub(crate) enum Command {
         remove: bool,
     },
 
+    /// Make a cell's text a link, read where it goes, or make it plain text again
+    ///
+    /// `sheet link book.ods B5 https://example.org/` links the whole text of B5; an empty cell
+    /// says the address, or what `--text` gives it. `#Data.B2` goes to a cell of the document.
+    /// Only text can be a link, not a number or a formula. With a cell alone, prints its links;
+    /// with no cell, every link, across every sheet. Nothing is opened or fetched.
+    Link {
+        file: PathBuf,
+        /// The cell: B5, or Data.B5
+        cell: Option<String>,
+        /// Where it goes: an address, or `#` and a cell, a sheet or a name of the document
+        address: Option<String>,
+        /// What the cell says
+        #[arg(long, requires = "address")]
+        text: Option<String>,
+        /// Make it plain text again
+        #[arg(long, requires = "cell", conflicts_with_all = ["address", "text"])]
+        remove: bool,
+    },
+
     /// Draw a range differently while a formula is true — a conditional-format rule — or list
     /// or take away a sheet's rules
     ///

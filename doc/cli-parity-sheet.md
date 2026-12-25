@@ -100,6 +100,9 @@ stops ratcheting.
   [--show|--hide]`, and `--remove`
 - `comments` — `grind sheet comment` with no cell, which prints every comment on every sheet; with a
   cell alone, that one
+- `set_link` — `grind sheet link <cell> <address> [--text <text>]`, and `--remove`
+- `links` — `grind sheet link` with no cell, which prints every link on every sheet; with a cell
+  alone, that cell's
 - `rules` — `grind sheet rule` with no condition, which prints every conditional-format rule on
   every sheet, numbered per sheet in priority order
 - `add_rule` — `grind sheet rule <range> <condition> --background … | --color … | --bold …`

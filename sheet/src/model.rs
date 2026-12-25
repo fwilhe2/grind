@@ -120,6 +120,9 @@ pub struct Provenance {
     /// The ones whose comment was, which a save replaces inside the file's own element.
     #[serde(default)]
     pub comments: BTreeSet<Pos>,
+    /// The ones whose links were, whose text a save writes again.
+    #[serde(default)]
+    pub links: BTreeSet<Pos>,
     /// The rows and columns put in and taken out since, in order.
     #[serde(default)]
     pub moves: Vec<Move>,
@@ -200,6 +203,7 @@ impl Provenance {
             &mut self.looks,
             &mut self.values,
             &mut self.comments,
+            &mut self.links,
         ] {
             *cells = cells.iter().filter_map(cell).collect();
         }
@@ -302,6 +306,9 @@ pub struct Sheet {
     /// repeated element covers hold one between them.
     #[serde(default, with = "pairs")]
     comments: BTreeMap<Pos, Arc<Comment>>,
+    /// The links in a text cell's text, keyed by the cell (`doc/ods-format.md` §3.10).
+    #[serde(default, with = "pairs")]
+    links: BTreeMap<Pos, Arc<[Hyperlink]>>,
     /// Conditional-format rules in priority order: the first that holds at a cell is drawn
     /// (`doc/conditional-format.md`, [`crate::rule`]).
     #[serde(default)]
@@ -344,6 +351,7 @@ impl Sheet {
             matrices: Spans::default(),
             checkboxes: BTreeMap::new(),
             comments: BTreeMap::new(),
+            links: BTreeMap::new(),
             rules: Vec::new(),
             hidden: false,
             frozen: (0, 0),
@@ -444,6 +452,41 @@ impl Sheet {
             Some(c) => self.comments.insert(pos, c),
             None => self.comments.remove(&pos),
         };
+    }
+
+    /// Every cell with links in its text, in address order, and the links in the order they stand.
+    pub fn links(&self) -> impl Iterator<Item = (Pos, &[Hyperlink])> {
+        self.links.iter().map(|(pos, links)| (*pos, &**links))
+    }
+
+    /// The links in one cell's text.
+    #[must_use]
+    pub fn links_at(&self, pos: Pos) -> &[Hyperlink] {
+        self.links.get(&pos).map_or(&[], |links| links)
+    }
+
+    /// Give a cell's text these links and no others. Only text has links, so another value or a
+    /// formula takes none ([`Hyperlink::on`]).
+    pub fn set_links(&mut self, pos: Pos, links: &[Hyperlink]) {
+        let kept = match self.get(pos) {
+            CellValue::Text(text) if self.formula(pos).is_none() => Hyperlink::on(&text, links),
+            _ => Vec::new(),
+        };
+        if kept.is_empty() {
+            self.links.remove(&pos);
+        } else {
+            self.links.insert(pos, kept.into());
+        }
+    }
+
+    /// Take the links off a cell about to hold `value`, unless that is the text they are on.
+    pub(crate) fn take_links(&mut self, pos: Pos, value: &CellValue) -> Vec<Hyperlink> {
+        if !self.links.contains_key(&pos) || self.get(pos) == *value {
+            return Vec::new();
+        }
+        self.links
+            .remove(&pos)
+            .map_or_default(|links| links.to_vec())
     }
 
     /// Every checkbox, by the cell it is drawn in, in address order.
@@ -842,6 +885,7 @@ impl Sheet {
         shift_keys(&mut self.formats, |p| Some(Pos::new(down(p.row)?, p.col)));
         shift_keys(&mut self.styles, |p| Some(Pos::new(down(p.row)?, p.col)));
         shift_keys(&mut self.comments, |p| Some(Pos::new(down(p.row)?, p.col)));
+        shift_keys(&mut self.links, |p| Some(Pos::new(down(p.row)?, p.col)));
         shift_keys(&mut self.row_heights, down);
         self.measured_rows = self.measured_rows.iter().filter_map(|r| down(*r)).collect();
         self.manually_hidden_rows = (self.manually_hidden_rows.iter())
@@ -877,6 +921,7 @@ impl Sheet {
         shift_keys(&mut self.formats, |p| Some(Pos::new(up(p.row)?, p.col)));
         shift_keys(&mut self.styles, |p| Some(Pos::new(up(p.row)?, p.col)));
         shift_keys(&mut self.comments, |p| Some(Pos::new(up(p.row)?, p.col)));
+        shift_keys(&mut self.links, |p| Some(Pos::new(up(p.row)?, p.col)));
         shift_keys(&mut self.row_heights, up);
         self.measured_rows = self.measured_rows.iter().filter_map(|r| up(*r)).collect();
         self.manually_hidden_rows = self
@@ -907,6 +952,7 @@ impl Sheet {
         shift_keys(&mut self.formats, |p| Some(Pos::new(p.row, right(p.col)?)));
         shift_keys(&mut self.styles, |p| Some(Pos::new(p.row, right(p.col)?)));
         shift_keys(&mut self.comments, |p| Some(Pos::new(p.row, right(p.col)?)));
+        shift_keys(&mut self.links, |p| Some(Pos::new(p.row, right(p.col)?)));
         shift_keys(&mut self.col_widths, right);
         self.hidden_cols = self.hidden_cols.iter().filter_map(|c| right(*c)).collect();
     }
@@ -936,6 +982,7 @@ impl Sheet {
         shift_keys(&mut self.formats, |p| Some(Pos::new(p.row, left(p.col)?)));
         shift_keys(&mut self.styles, |p| Some(Pos::new(p.row, left(p.col)?)));
         shift_keys(&mut self.comments, |p| Some(Pos::new(p.row, left(p.col)?)));
+        shift_keys(&mut self.links, |p| Some(Pos::new(p.row, left(p.col)?)));
         shift_keys(&mut self.col_widths, left);
         self.hidden_cols = self.hidden_cols.iter().filter_map(|c| left(*c)).collect();
         gone
@@ -1164,6 +1211,62 @@ pub const DEFAULT_ROW_MM: f64 = 4.52;
 
 /// A column's width when it states none: LibreOffice's `2.258cm`.
 pub const DEFAULT_COL_MM: f64 = 22.58;
+
+/// A link in a cell's text: ODF's `text:a` (`doc/ods-format.md` §3.10).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hyperlink {
+    /// The characters it is on.
+    pub chars: std::ops::Range<usize>,
+    /// Where it goes, as the file spells it: an address, or `#Data.B2` for a place in the document.
+    pub href: String,
+}
+
+impl Hyperlink {
+    /// `links` as `text` can hold them. One that goes nowhere, is on no characters, reaches past
+    /// the end or is over another is left out. One over a line break, a tab or spaces ODF writes as
+    /// an element is split there: LibreOffice loses an element in a link
+    /// (`doc/ods-format.md` §3.10).
+    #[must_use]
+    pub fn on(text: &str, links: &[Hyperlink]) -> Vec<Hyperlink> {
+        let chars: Vec<char> = text.chars().collect();
+        let length = chars.len();
+        let is = |at: Option<usize>, c: char| at.and_then(|at| chars.get(at)) == Some(&c);
+        let edge = |at: Option<usize>| at.is_none_or(|at| at >= length) || is(at, '\n');
+        let breaks: Vec<usize> = (0..length)
+            .filter(|&at| match chars[at] {
+                '\n' | '\t' => true,
+                ' ' => [at.checked_sub(1), Some(at + 1)]
+                    .into_iter()
+                    .any(|beside| edge(beside) || is(beside, ' ')),
+                _ => false,
+            })
+            .collect();
+        let mut end = 0;
+        let mut kept = Vec::new();
+        for link in links {
+            let (start, stop) = (link.chars.start, link.chars.end);
+            if start < end || start >= stop || stop > length || link.href.is_empty() {
+                continue;
+            }
+            end = stop;
+            let mut from = start;
+            let inside = breaks
+                .iter()
+                .copied()
+                .filter(|at| (start..stop).contains(at));
+            for at in inside.chain([stop]) {
+                if from < at {
+                    kept.push(Self {
+                        chars: from..at,
+                        href: link.href.clone(),
+                    });
+                }
+                from = at + 1;
+            }
+        }
+        kept
+    }
+}
 
 /// A comment on a cell: ODF's `office:annotation` (`doc/ods-format.md` §3.9).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

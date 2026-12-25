@@ -81,7 +81,7 @@ Measured 2026-11-15 with WordCraft 0.16 and GridCraft 0.17 on a laptop (8 thread
 release build of `9ed97c5`. Every silent loss the first run found was confirmed by reading the
 ODF, and every one that was a loss of the report rather than of the model is now counted:
 
-- **Fixed — now reported.** Spreadsheets: a cell's hyperlink, an Excel table (its cells and
+- **Fixed — now reported.** Spreadsheets: an Excel table (its cells and
   structured references were and are carried), page setup — landscape, scaling, a header or
   footer other than the oracle's default, breaks, a print area or titles
   (`doc/xlsx-format.md` §7.3) — sparklines, and document properties. Text: a comment the body
@@ -98,7 +98,7 @@ ODF, and every one that was a loss of the report rather than of the model is now
 What remains reported is what the models have no home for: charts of a kind not built yet
 (a waterfall) and other drawings in a workbook,
 conditional formats other than a cell-value or formula rule, data validation, pivot tables,
-cell comments, frozen panes, outline groups, protection and a font family other than the
+replies to a cell's comment, outline groups, protection and a font family other than the
 default (counted per cell, which on the openpyxl-written Northstar workbook is 168,870 times);
 in a document, fields (kept as their text), equations, shapes, charts, watermarks, multi-column
 sections, drop caps and text boxes (their text kept).
@@ -115,7 +115,7 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 
 ### Spreadsheets (`.xlsx` → `.ods`)
 
-✅ carried: 36 · 🟡 kept, altered: 1 · ⚠️ dropped, reported: 25 · ❌ silent loss: 3 · ➖ Craft did not write it: 2
+✅ carried: 39 · 🟡 kept, altered: 2 · ⚠️ dropped, reported: 21 · ❌ silent loss: 3 · ➖ Craft did not write it: 2
 
 | Feature | Probe | Result | Grind reported |
 |---|---|---|---|
@@ -154,13 +154,13 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 | Row and column outline groups | `grouping` | ⚠️ dropped, reported | row or column outline (per sheet) ×1 |
 | Header and footer with fields | `header-footer` | ⚠️ dropped, reported | page setup (per sheet) ×1 |
 | Hidden rows and columns | `hidden-rows-cols` | ✅ carried |  |
-| Hyperlink to a URL | `hyperlink` | ⚠️ dropped, reported | hyperlink (its text kept) ×1 |
-| Hyperlink to a cell in another sheet | `hyperlink-internal` | ⚠️ dropped, reported | hyperlink (its text kept) ×1 |
+| Hyperlink to a URL | `hyperlink` | ✅ carried |  |
+| Hyperlink to a cell in another sheet | `hyperlink-internal` | ✅ carried |  |
 | Numeric-looking text kept as text | `leading-apostrophe` | ✅ carried |  |
 | Text near the 32,767-character cell limit | `long-text` | ✅ carried |  |
 | Forty sheets | `many-sheets` | ✅ carried |  |
 | Merged cells | `merge` | ✅ carried |  |
-| Legacy note | `note` | ⚠️ dropped, reported | comment ×1 |
+| Legacy note | `note` | ✅ carried |  |
 | Currency number format | `number-currency` | ✅ carried |  |
 | Custom format with colour and sections | `number-custom` | ✅ carried |  |
 | Long date format | `number-date` | ✅ carried | number-format locale ×1 |
@@ -180,7 +180,7 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 | Sheet tab colour | `tab-color` | ❌ silent loss |  |
 | Excel table (ListObject) with style | `table` | ⚠️ dropped, reported | table (its data kept) ×1 |
 | Table total row | `table-total-row` | ✅ carried | table (its data kept) ×1 |
-| Threaded comment with reply | `threaded-comment` | ⚠️ dropped, reported | comment ×1 |
+| Threaded comment with reply | `threaded-comment` | 🟡 kept, altered | comment ×1 |
 | Unicode, emoji, RTL, CJK text | `unicode` | ✅ carried |  |
 | List data validation | `validation-list` | ⚠️ dropped, reported | data validation ×1 |
 | Whole-number validation with error message | `validation-whole` | ⚠️ dropped, reported | data validation ×1 |

@@ -1625,6 +1625,10 @@ fn the_sample_script_still_builds_its_document() {
         ok(&["comment", &book]),
         "Budget.C5\tIs the deposit in this?\\nAsk the landlord.\tby Ana\ton 2026-08-20T09:30:00\tshown\n"
     );
+    assert_eq!(
+        ok(&["link", &book]),
+        "Budget.M28\tTariffs\thttps://example.org/?a=1&b=2\n"
+    );
     // The functions beyond the Small Group, over the budget's own rows: rent is the one
     // category both over budget and unpaid, and 2026-08-16 is a Sunday.
     assert_eq!(ok(&["get", &book, "M1", "--raw"]).trim(), "1");

@@ -98,6 +98,7 @@ pub fn project(doc: &Document) -> Projection {
         arrays(&mut out, sheet);
         checkboxes(&mut out, sheet);
         comments(&mut out, sheet);
+        links(&mut out, sheet);
         rules(&mut out, sheet);
         filter(&mut out, sheet);
         out.close();
@@ -694,6 +695,31 @@ fn comments(out: &mut Emitter, sheet: &Sheet) {
             out.prop("shown", true);
         }
         out.end();
+    }
+}
+
+/// `link` — one per link in a cell's text: the cell, where it goes, and the characters it is on
+/// when that is not all of them (`from=` the first, counted from 1, `to=` the last).
+fn links(out: &mut Emitter, sheet: &Sheet) {
+    if sheet.links().next().is_none() {
+        return;
+    }
+    out.blank();
+    for (pos, links) in sheet.links() {
+        let length = match sheet.get(pos) {
+            CellValue::Text(text) => text.chars().count(),
+            _ => 0,
+        };
+        for link in links {
+            out.begin("link");
+            out.arg_word(&a1::format(None, pos));
+            out.arg_string(&link.href);
+            if link.chars != (0..length) {
+                out.prop("from", link.chars.start as i128 + 1);
+                out.prop("to", link.chars.end as i128);
+            }
+            out.end();
+        }
     }
 }
 

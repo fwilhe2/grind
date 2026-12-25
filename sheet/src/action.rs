@@ -111,6 +111,12 @@ pub enum Action {
         pos: Pos,
         comment: Option<std::sync::Arc<crate::model::Comment>>,
     },
+    /// The links in the text of `pos` (`doc/ods-format.md` §3.10), all of them.
+    SetLinks {
+        sheet: usize,
+        pos: Pos,
+        links: Vec<crate::model::Hyperlink>,
+    },
     /// A sheet's conditional-format rules, the whole list (`doc/conditional-format.md` §2):
     /// changing one rule changes what its neighbours mean.
     SetRules {
@@ -421,6 +427,7 @@ impl Action {
             | Self::SetKind { .. }
             | Self::SetCheckbox { .. }
             | Self::SetComment { .. }
+            | Self::SetLinks { .. }
             | Self::SetMatrix { .. } => Deed::Typing,
             Self::SetFormat { .. } | Self::SetStyle { .. } => Deed::Formatting,
             Self::SetColWidth { .. } | Self::SetRowHeight { .. } => Deed::Size,
@@ -517,7 +524,8 @@ impl Action {
             | Self::SetKind { sheet, pos, .. }
             | Self::SetStyle { sheet, pos, .. }
             | Self::SetCheckbox { sheet, pos, .. }
-            | Self::SetComment { sheet, pos, .. } => Some(Footprint::cell(*sheet, *pos)),
+            | Self::SetComment { sheet, pos, .. }
+            | Self::SetLinks { sheet, pos, .. } => Some(Footprint::cell(*sheet, *pos)),
             Self::SetMerge {
                 sheet,
                 anchor,
@@ -571,6 +579,14 @@ impl Action {
     }
 }
 
+/// `undo` for a cell whose links went with its text, bringing them back too.
+fn relinked(undo: Action, sheet: usize, pos: Pos, links: Vec<crate::model::Hyperlink>) -> Action {
+    if links.is_empty() {
+        return undo;
+    }
+    Action::Batch(vec![undo, Action::SetLinks { sheet, pos, links }])
+}
+
 impl Document {
     /// Apply `action`, returning the action that undoes it, or `None` if it names a sheet that
     /// does not exist.
@@ -581,12 +597,14 @@ impl Document {
             Action::SetCell { sheet, pos, value } => {
                 let s = self.sheet_mut(sheet)?;
                 let previous = s.get(pos);
+                let links = s.take_links(pos, &value);
                 s.set(pos, value);
-                Some(Action::SetCell {
+                let undo = Action::SetCell {
                     sheet,
                     pos,
                     value: previous,
-                })
+                };
+                Some(relinked(undo, sheet, pos, links))
             }
             Action::SetFormula {
                 sheet,
@@ -601,12 +619,14 @@ impl Document {
                     formula: s.formula(pos).map(str::to_owned),
                     value: s.get(pos),
                 };
+                let to = formula.is_none().then_some(&value);
+                let links = s.take_links(pos, to.unwrap_or(&CellValue::Empty));
                 match formula {
                     Some(f) => s.set_formula(pos, f),
                     None => s.clear_formula(pos),
                 }
                 s.set(pos, value);
-                Some(previous)
+                Some(relinked(previous, sheet, pos, links))
             }
             Action::SetFormat { sheet, pos, format } => {
                 let s = self.sheet_mut(sheet)?;
@@ -754,6 +774,16 @@ impl Document {
                     sheet,
                     pos,
                     comment: previous,
+                })
+            }
+            Action::SetLinks { sheet, pos, links } => {
+                let s = self.sheet_mut(sheet)?;
+                let previous = s.links_at(pos).to_vec();
+                s.set_links(pos, &links);
+                Some(Action::SetLinks {
+                    sheet,
+                    pos,
+                    links: previous,
                 })
             }
             Action::SetRules { sheet, rules } => {
@@ -987,6 +1017,7 @@ impl Document {
             | Action::SetStyle { sheet, pos, .. }
             | Action::SetCheckbox { sheet, pos, .. }
             | Action::SetComment { sheet, pos, .. }
+            | Action::SetLinks { sheet, pos, .. }
             | Action::SetMatrix {
                 sheet, anchor: pos, ..
             } => {
@@ -1101,6 +1132,12 @@ impl Document {
                     p.comments.insert(*pos);
                 }
             }
+            Action::SetLinks { sheet: i, pos, .. } => {
+                if let Some(p) = sheet(self, *i) {
+                    p.cells.insert(*pos);
+                    p.links.insert(*pos);
+                }
+            }
             // Both the merge being replaced and the new one: noted before applying, so the
             // old one's rows are read off the sheet as it still is.
             Action::SetMerge {
@@ -1183,6 +1220,7 @@ impl Document {
             | Action::SetMatrix { sheet, .. }
             | Action::SetCheckbox { sheet, .. }
             | Action::SetComment { sheet, .. }
+            | Action::SetLinks { sheet, .. }
             | Action::SetRules { sheet, .. }
             | Action::InsertRows { sheet, .. }
             | Action::RemoveRows { sheet, .. }

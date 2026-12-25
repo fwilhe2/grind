@@ -40,6 +40,7 @@ mod controls;
 mod dates;
 mod drawing;
 pub mod formula;
+mod links;
 pub mod numfmt;
 mod parts;
 pub mod report;
@@ -178,7 +179,16 @@ pub fn import_bytes(bytes: &[u8]) -> Result<(Document, Report)> {
         let Some(bytes) = package.part(part) else {
             continue;
         };
-        sheet::read(&bytes, &context, index, target, &mut report, &mut seen);
+        let links = sheet::read(&bytes, &context, index, target, &mut report, &mut seen);
+        links::place(
+            links,
+            &mut package,
+            part,
+            &renames,
+            target,
+            &mut report,
+            &mut seen,
+        );
         controls::read(&mut package, part, target, &mut report, &mut seen);
         drawing::read(
             &mut package,

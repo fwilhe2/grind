@@ -95,7 +95,7 @@ C1:C4 and D1:E2, or C3:C6, C3 and C3:D3.
   function over the parsed formula (`formula::rows`), the way renaming a sheet rewrites them.
 - **Saving**: the same rows and columns are first put into and taken out of the file's own XML
   (`odf::moved`), and the save then goes into that as into any file (`odf::source`). A cell that
-  only moved keeps its element and what the model does not hold — a hyperlink, a
+  only moved keeps its element and what the model does not hold — a text's formatting, a
   validation — and an inserted row is one element more. A picture drawn in a cell keeps reaching
   the same cells (`table:end-cell-address`), a group that lost everything in it goes, and what
   the repeated row at the end stood for past the last row a sheet has is let go of.

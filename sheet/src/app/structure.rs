@@ -5,9 +5,9 @@
 //! conditional formats, and tables.
 
 use crate::{
-    Action, App, CellValue, Checkbox, Comment, Error, Filter, MAX_COLS, MAX_ROWS, Pos, RecalcMode,
-    Result, Sheet, apply_batch, chart, checkbox_state, commit, formula, model, rule, sort,
-    table_format,
+    Action, App, CellValue, Checkbox, Comment, Error, Filter, Hyperlink, MAX_COLS, MAX_ROWS, Pos,
+    RecalcMode, Result, Sheet, apply_batch, chart, checkbox_state, commit, formula, model, rule,
+    sort, table_format,
 };
 
 impl App {
@@ -209,6 +209,76 @@ impl App {
             )
             .map(|_| ())
         })
+    }
+
+    /// Make the whole text of `pos` a link to `href`, or with `None` plain text again, as one undo
+    /// step. With `text` the cell says that; an empty one without it says its address. Refused on a
+    /// number and a formula, where LibreOffice keeps none (`doc/ods-format.md` §3.10).
+    pub fn set_link(
+        &self,
+        sheet: usize,
+        pos: Pos,
+        href: Option<&str>,
+        text: Option<&str>,
+    ) -> Result<()> {
+        // A space in an address is written as `%20`, as LibreOffice writes it.
+        let href = href.map(|href| href.trim().replace(' ', "%20"));
+        if let Some(href) = &href
+            && (href.is_empty() || href.chars().any(char::is_control))
+        {
+            return Err(Error::BadSheet("a link needs an address".to_owned()));
+        }
+        self.mutate(|state| {
+            let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+            let was = s.get(pos);
+            let formula = s.formula(pos).is_some();
+            let mut actions = Vec::new();
+            let says = match (text.filter(|text| !text.is_empty()), &was) {
+                (Some(text), _) => text.to_owned(),
+                (None, CellValue::Text(text)) if !formula => text.clone(),
+                (None, CellValue::Empty) if !formula => href.clone().unwrap_or_default(),
+                _ => {
+                    return Err(Error::BadSheet(format!(
+                        "{} holds no text, and only text can be a link: give it one",
+                        crate::a1::format(None, pos)
+                    )));
+                }
+            };
+            let value = CellValue::Text(says.clone());
+            if formula {
+                actions.push(Action::SetFormula {
+                    sheet,
+                    pos,
+                    formula: None,
+                    value,
+                });
+            } else if !says.is_empty() && value != was {
+                actions.push(Action::SetCell { sheet, pos, value });
+            }
+            let links: Vec<Hyperlink> = (href.into_iter())
+                .map(|href| Hyperlink {
+                    chars: 0..says.chars().count(),
+                    href,
+                })
+                .collect();
+            let links = Hyperlink::on(&says, &links);
+            if s.links_at(pos) != links {
+                actions.push(Action::SetLinks { sheet, pos, links });
+            }
+            if actions.is_empty() {
+                return Ok(());
+            }
+            self::apply_batch(state, sheet, actions).map(|_| ())
+        })
+    }
+
+    /// Every cell of a sheet with links in its text, and the links.
+    pub fn links(&self, sheet: usize) -> Result<Vec<(Pos, Vec<Hyperlink>)>> {
+        let state = self.state.read().unwrap();
+        let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+        Ok(s.links()
+            .map(|(pos, links)| (pos, links.to_vec()))
+            .collect())
     }
 
     /// Every comment on a sheet, by the cell it is on.

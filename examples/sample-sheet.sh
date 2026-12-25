@@ -349,6 +349,13 @@ run comment "$book" C6 'Checked'
 run comment "$book" C6 --remove
 sheet comment "$book"
 
+# A link is on a cell's text. grind keeps it and says where it goes; it opens nothing by itself.
+say "link: a cell that goes to a web page, one that goes to another cell, and one taken away"
+run link "$book" M28 'https://example.org/?a=1&b=2' --text 'Tariffs'
+run link "$book" M29 '#Budget.B3'
+run link "$book" M29 --remove
+sheet link "$book"
+
 # A conditional-format rule: a formula that is true at a cell draws it differently. Written from
 # the range's top-left and moved down it the way a fill moves a formula, so `$I2` reads each
 # row's own tick — and a paid category turns green, which is what the checkbox is *for*.

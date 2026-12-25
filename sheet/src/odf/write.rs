@@ -22,7 +22,9 @@ use super::settings::OOO;
 use crate::Result;
 use crate::chart::Axis;
 use crate::formula::date;
-use crate::model::{CellValue, Comment, Document, Link, NumberKind, Pos, Sheet, TrackLook};
+use crate::model::{
+    CellValue, Comment, Document, Hyperlink, Link, NumberKind, Pos, Sheet, TrackLook,
+};
 use crate::numfmt::{self, Format, Kind, Part};
 use crate::style::{CellStyle, EDGES};
 use grind_core::odf::envelope;
@@ -277,6 +279,11 @@ const SETTINGS_ENTRY: &str =
 /// Parts for [`envelope::repackage`] to replace, and manifest entries for the ones it adds.
 type SettingsPart = (Vec<(String, Vec<u8>)>, Vec<String>);
 
+/// Whether a save writes this cell's content from the model.
+fn rewritten(sheet: &Sheet, pos: Pos) -> bool {
+    sheet.origin.values.contains(&pos) || sheet.origin.links.contains(&pos)
+}
+
 /// The paragraphs of every cell that got a new value: the text it replaced, a hyperlink or bold
 /// run included, is the edit, not a loss — as typing over a cell in LibreOffice replaces it.
 fn overwritten(
@@ -299,7 +306,7 @@ fn overwritten(
         };
         // The cells of the row element last looked in: the next cell is mostly in it too.
         let mut scanned: Option<(usize, Vec<Scanned>)> = None;
-        for pos in &sheet.origin.values {
+        for pos in sheet.origin.values.union(&sheet.origin.links) {
             // The file's rows are in order, and a recalculation may have changed every one.
             let i = t
                 .rows
@@ -315,7 +322,13 @@ fn overwritten(
             let Some(cell) = cells.find(|c| c.cols.contains(&pos.col)) else {
                 continue;
             };
-            out.extend(paragraphs(bytes, cell.range.clone()));
+            let typed = sheet.origin.values.contains(pos);
+            // Links changed on text that stayed are no reason to lose how it is formatted.
+            out.extend(
+                paragraphs(bytes, cell.range.clone())
+                    .into_iter()
+                    .filter(|p| typed || children_named(bytes, p.clone(), ":span").is_empty()),
+            );
             // And the checkbox shape the cell held: written again with the cell, or gone with
             // a checkbox taken away (`patched_forms`).
             out.extend(children_named(bytes, cell.range.clone(), ":control"));
@@ -518,6 +531,12 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
                 mine.name
             )])
             .into());
+        }
+        for (pos, links) in mine.links() {
+            if links != theirs.links_at(pos) {
+                let at = crate::a1::format(Some(&mine.name), pos);
+                return refuse(format!("the links in {at}"));
+            }
         }
         if mine.checkboxes().ne(theirs.checkboxes()) {
             return refuse(format!("{}'s checkboxes", mine.name));
@@ -793,6 +812,9 @@ fn content(
             let _ = write!(out, " xmlns:draw=\"{DRAW}\" xmlns:svg=\"{SVG}\"");
         }
         let _ = write!(out, " xmlns:form=\"{FORM}\"");
+    }
+    if !charts && doc.sheets.iter().any(|s| s.links().next().is_some()) {
+        let _ = write!(out, " xmlns:xlink=\"{XLINK}\"");
     }
     // Who wrote a comment, and when (§3.9).
     let dated = |c: &Comment| c.author.is_some() || c.date.is_some();
@@ -1800,7 +1822,7 @@ fn patched_row(
                 .collect();
             if cols
                 .iter()
-                .all(|col| !sheet.origin.values.contains(&Pos::new(row, *col)))
+                .all(|col| !rewritten(sheet, Pos::new(row, *col)))
             {
                 let runs: Vec<_> = cols.iter().map(|col| *col..col + 1).collect();
                 text += &restyle(sheet, row, &element, &runs, source, pool, tp);
@@ -1886,6 +1908,7 @@ fn patched_row(
             cell(
                 &mut one,
                 &sheet.get(pos),
+                sheet.links_at(pos),
                 sheet.formula(pos),
                 sheet.kind(pos),
                 look,
@@ -2015,7 +2038,7 @@ fn remerge(
         let m = wanted(col);
         let pos = Pos::new(row, col);
         if patched.contains(&col) {
-            if sheet.origin.values.contains(&pos) {
+            if rewritten(sheet, pos) {
                 // Written from the model, with the element's own attributes but its spans.
                 let keep = grind_core::odf::envelope::attributes_except(
                     format!("<x{}>", element.keep).as_bytes(),
@@ -2040,6 +2063,7 @@ fn remerge(
                 cell(
                     &mut one,
                     &sheet.get(pos),
+                    sheet.links_at(pos),
                     sheet.formula(pos),
                     sheet.kind(pos),
                     look,
@@ -2232,6 +2256,7 @@ fn rewrite_cells(
                     && (!restyled || pool.look(sheet, p) == look)
                     && sheet.checkbox(p).is_none()
                     && !sheet.origin.comments.contains(&p)
+                    && sheet.links_at(p) == sheet.links_at(pos)
             })
             .count()
             .max(1) as u32;
@@ -2243,7 +2268,15 @@ fn rewrite_cells(
         let mut one = String::new();
         let attrs = format!("{attrs}{}", matrix_spanned(sheet, pos));
         cell(
-            &mut one, &value, formula, kind, look, null_date, repeat, &attrs,
+            &mut one,
+            &value,
+            sheet.links_at(pos),
+            formula,
+            kind,
+            look,
+            null_date,
+            repeat,
+            &attrs,
         );
         let one = with_rest(one, file_rest(sheet, pos, source, pool, at.range.clone()));
         out.push_str(&commented(sheet, pos, one, source));
@@ -4334,6 +4367,7 @@ fn write_row(
             cell(
                 &mut one,
                 &value,
+                sheet.links_at(pos),
                 formula,
                 sheet.kind(pos),
                 look,
@@ -4375,6 +4409,7 @@ fn write_row(
         cell(
             &mut one,
             &value,
+            sheet.links_at(pos),
             formula,
             sheet.kind(pos),
             look,
@@ -4392,6 +4427,7 @@ fn write_row(
 fn cell(
     out: &mut String,
     value: &CellValue,
+    links: &[Hyperlink],
     formula: Option<&str>,
     kind: Option<NumberKind>,
     look: Look,
@@ -4444,12 +4480,14 @@ fn cell(
                 out,
                 "<table:table-cell{attrs} office:value-type=\"string\">"
             );
+            let mut at = 0;
             for line in s.split('\n') {
                 if line.is_empty() {
                     out.push_str("<text:p/>");
                 } else {
-                    let _ = write!(out, "<text:p>{}</text:p>", paragraph(line));
+                    let _ = write!(out, "<text:p>{}</text:p>", linked(line, at, links));
                 }
+                at += line.chars().count() + 1;
             }
             out.push_str("</table:table-cell>");
         }
@@ -4814,10 +4852,44 @@ fn count(n: u32, axis: &str) -> String {
     }
 }
 
+/// [`paragraph`] with the links on it, the line's first character being the cell's `at`th. A link
+/// over a line break is one in each paragraph.
+fn linked(line: &str, at: usize, links: &[Hyperlink]) -> String {
+    if links.is_empty() {
+        return paragraph(line);
+    }
+    let length = line.chars().count();
+    let part = |from: usize, to: usize| -> String {
+        let run: String = line.chars().skip(from).take(to - from).collect();
+        spaced(&run, from == 0, to == length)
+    };
+    let (mut out, mut from) = (String::new(), 0);
+    for link in links {
+        let start = link.chars.start.saturating_sub(at).clamp(from, length);
+        let end = link.chars.end.saturating_sub(at).clamp(start, length);
+        if start < end {
+            let _ = write!(
+                out,
+                "{}<text:a xlink:type=\"simple\" xlink:href=\"{}\">{}</text:a>",
+                part(from, start),
+                esc(&link.href),
+                part(start, end)
+            );
+            from = end;
+        }
+    }
+    out + &part(from, length)
+}
+
 /// One line of cell text as the body of a `text:p`. A conforming reader collapses whitespace in
 /// `text:p`, so runs of spaces and spaces at either end are written as `text:s`; a single interior
 /// space stays literal.
 fn paragraph(line: &str) -> String {
+    spaced(line, true, true)
+}
+
+/// [`paragraph`] for a part of a line that may begin or end it.
+fn spaced(line: &str, begins: bool, ends: bool) -> String {
     let mut out = String::with_capacity(line.len());
     let mut rest = line;
     while !rest.is_empty() {
@@ -4833,8 +4905,8 @@ fn paragraph(line: &str) -> String {
             continue;
         }
         let spaces = rest.len() - rest.trim_start_matches(' ').len();
-        let ends_the_line = spaces == rest.len();
-        if spaces == 1 && !out.is_empty() && !ends_the_line {
+        let at_an_end = begins && out.is_empty() || ends && spaces == rest.len();
+        if spaces == 1 && !at_an_end {
             out.push(' ');
         } else {
             let _ = write!(out, "<text:s text:c=\"{spaces}\"/>");

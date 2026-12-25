@@ -82,7 +82,8 @@ pub struct Context<'a> {
 /// Read one worksheet part into `sheet`. Flavour evidence and `mc:MustUnderstand` findings come
 /// back through `report` and `seen`, since a Transitional workbook can hold a Strict worksheet
 /// (`realworld/mixed-flavour.xlsx`). An XML error partway keeps every cell read before it,
-/// silently — there is no `Dropped` for "the rest of a broken part".
+/// silently — there is no `Dropped` for "the rest of a broken part". The links come back unplaced:
+/// their addresses are in the part's relationships (`links.rs`).
 pub fn read(
     bytes: &[u8],
     context: &Context<'_>,
@@ -90,7 +91,8 @@ pub fn read(
     sheet: &mut Sheet,
     report: &mut Report,
     seen: &mut crate::names::Seen,
-) {
+) -> Vec<crate::links::Link> {
+    let mut links = Vec::new();
     let mut reader = Reader::new(bytes);
     let mut shared = Shared::default();
     let mut tracks = Tracks {
@@ -155,7 +157,20 @@ pub fn read(
             } else if name.is("autoFilter") {
                 filter = autofilter(reader, attrs, report)?;
             } else if name.is("hyperlinks") {
-                report.drop_many(Dropped::Hyperlink, count(reader, "hyperlink")?);
+                reader.children(|_, name, attrs| {
+                    if name.is("hyperlink")
+                        && let Some(cells) = attrs.plain("ref").and_then(corners)
+                    {
+                        links.push(crate::links::Link {
+                            cells,
+                            id: attrs
+                                .get(crate::names::Ns::Relationships, "id")
+                                .map(str::to_owned),
+                            location: attrs.plain("location").map(str::to_owned),
+                        });
+                    }
+                    Ok(Handled::No)
+                })?;
             } else if name.is("sheetPr") {
                 reader.children(|_, name, attrs| {
                     printed |= name.is("pageSetUpPr") && attrs.flag("fitToPage");
@@ -192,6 +207,13 @@ pub fn read(
     report.must_understand.append(&mut reader.must_understand);
     seen.transitional |= reader.seen.transitional;
     seen.strict |= reader.seen.strict;
+    links
+}
+
+/// The corners of a `ref` of one cell or several.
+fn corners(reference: &str) -> Option<(grind_sheet::Pos, grind_sheet::Pos)> {
+    let (a, b) = reference.split_once(':').unwrap_or((reference, reference));
+    Some((address::cell(a)?, address::cell(b)?))
 }
 
 /// Every name an expression uses, in any position.
@@ -1752,13 +1774,13 @@ mod tests {
         assert_eq!(report.styled, 3);
     }
 
-    /// What the model has no home for is counted, not dropped without a word: a link, a page
+    /// What the model has no home for is counted, not dropped without a word: a page
     /// set to print (once per sheet, however many ways), a sparkline. Default margins and the
     /// oracle's own default header and footer count for nothing.
     #[test]
-    fn links_page_setup_and_sparklines_are_counted() {
+    fn page_setup_and_sparklines_are_counted() {
         let (_, report) = worksheet(
-            r#"<sheetData/><hyperlinks><hyperlink ref="A1"/><hyperlink ref="A2"/></hyperlinks>
+            r#"<sheetData/>
                <pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>
                <pageSetup orientation="landscape"/>
                <headerFooter><oddHeader>&amp;CReport</oddHeader></headerFooter>
@@ -1769,7 +1791,6 @@ mod tests {
                  </x14:sparklines></x14:sparklineGroup></x14:sparklineGroups></ext></extLst>"#,
             &Styles::default(),
         );
-        assert_eq!(report.dropped[&Dropped::Hyperlink], 2);
         assert_eq!(report.dropped[&Dropped::PageSetup], 1);
         assert_eq!(report.dropped[&Dropped::Sparkline], 3);
         let (_, report) = worksheet(

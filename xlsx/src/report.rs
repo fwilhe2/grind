@@ -40,7 +40,7 @@ pub enum Dropped {
     /// A form control that is not a checkbox — a button, a list, a spinner — or a checkbox with
     /// nowhere to go (`controls.rs`).
     FormControl,
-    /// A cell's hyperlink. The cell's text is kept; where it pointed is not.
+    /// A link on a cell that holds no text, or one that goes nowhere (`links.rs`).
     Hyperlink,
     /// An Excel table (`<tablePart>`). Its cells are carried, and a structured reference into it
     /// is translated to the range it meant; the table's name, style and filter buttons are not.
@@ -78,7 +78,7 @@ impl Dropped {
             Dropped::FontFamily => "font family",
             Dropped::Protection => "protection",
             Dropped::FormControl => "form control",
-            Dropped::Hyperlink => "hyperlink (its text kept)",
+            Dropped::Hyperlink => "hyperlink on a number, a formula or an empty cell",
             Dropped::Table => "table (its data kept)",
             Dropped::PageSetup => "page setup (per sheet)",
             Dropped::Sparkline => "sparkline",

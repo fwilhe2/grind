@@ -60,6 +60,8 @@ enum Step {
     NoCheckbox,
     Comment(Pos, &'static str, bool),
     NoComment,
+    Linked(Pos, &'static str, Option<&'static str>),
+    Unlinked,
     /// Over a range, keeping rows whose first column says one of these; or none.
     Filter(Option<(Area, &'static [&'static str])>),
     Locale(Option<&'static str>),
@@ -99,6 +101,11 @@ const INPUTS: &[&str] = &[
 
 const NAMES: &[(&str, &str)] = &[("total", "SUM([$One.$A$1:.$A$3])"), ("Rate", "0.19")];
 
+const LINKS: &[&str] = &[
+    "https://example.org/?a=1&b=\"2\"",
+    "#Data.B2",
+    "mailto:a@example.org",
+];
 const COMMENTS: &[&str] = &["Check", "Two\n\nlines ", " <a> & \t\"b\""];
 
 const KEPT: &[&[&str]] = &[&["1", "2"], &["text", ""]];
@@ -168,6 +175,9 @@ fn step() -> impl Strategy<Value = Step> {
         2 => (pos(), prop::sample::select(COMMENTS), any::<bool>())
             .prop_map(|(at, text, shown)| Step::Comment(at, text, shown)),
         1 => Just(Step::NoComment),
+        2 => (pos(), prop::sample::select(LINKS), prop::option::of(prop::sample::select(COMMENTS)))
+            .prop_map(|(at, href, text)| Step::Linked(at, href, text)),
+        1 => Just(Step::Unlinked),
         2 => prop::option::of((area(), prop::sample::select(KEPT))).prop_map(Step::Filter),
         1 => prop::option::of(prop::sample::select(vec!["de-DE", "en-GB"])).prop_map(Step::Locale),
     ]
@@ -284,6 +294,10 @@ fn take(app: &App, sheet: usize, step: &Step) -> bool {
         Step::NoComment => (app.comments(sheet).ok())
             .and_then(|all| all.first().map(|(at, _)| *at))
             .is_some_and(|at| app.set_comment(sheet, at, None).is_ok()),
+        Step::Linked(at, href, text) => app.set_link(sheet, at, Some(href), text).is_ok(),
+        Step::Unlinked => (app.links(sheet).ok())
+            .and_then(|all| all.first().map(|(at, _)| *at))
+            .is_some_and(|at| app.set_link(sheet, at, None, None).is_ok()),
         Step::Name(name, to) => app.set_name(name, to).is_ok(),
         Step::Unname(name) => app.clear_name(name),
         Step::Freeze(rows, cols) => app.set_frozen(sheet, rows, cols).is_ok(),

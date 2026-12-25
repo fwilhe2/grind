@@ -9,10 +9,12 @@
 //! is where a person types: a missing property takes ODF's default, `"=SUM(…)"` in the value
 //! position is a formula, and a range of one cell is one cell.
 
+use std::collections::BTreeMap;
+
 use grind_core::projection::kdl::{KdlDocument, KdlNode, KdlValue};
 use grind_core::projection::{Shape, Source, entry_span, node_span};
 
-use crate::model::{CellValue, Comment, Document, NumberKind, Pos, Sheet};
+use crate::model::{CellValue, Comment, Document, Hyperlink, NumberKind, Pos, Sheet};
 use crate::numfmt::{self, Format, Kind, Map, Op, Part};
 use crate::style::CellStyle;
 use crate::{Error, Result, a1, filter, formula, locale, style};
@@ -86,6 +88,7 @@ fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
             .map_err(|_| at(node, format!("{name} counts rows or columns from 0")))
     };
     sheet.set_frozen(frozen("frozen-rows")?, frozen("frozen-cols")?);
+    let mut links: BTreeMap<Pos, Vec<(usize, Option<usize>, String)>> = BTreeMap::new();
     for child in children(node) {
         match child.name().value() {
             "col" => {
@@ -143,6 +146,22 @@ fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
                     position(child, 0)?,
                     Some(std::sync::Arc::new(comment.storable())),
                 );
+            }
+            // Set when the sheet is whole: the text may come after its link.
+            "link" => {
+                let chars = |name: &str| -> Result<Option<usize>> {
+                    if child.get(name).is_none() {
+                        return Ok(None);
+                    }
+                    (usize::try_from(prop_integer(child, name)?)
+                        .ok()
+                        .filter(|n| *n > 0))
+                    .map(Some)
+                    .ok_or_else(|| at(child, format!("{name} counts characters from 1")))
+                };
+                let from = chars("from")?.unwrap_or(1) - 1;
+                let link = (from, chars("to")?, text_arg(child, 1)?);
+                links.entry(position(child, 0)?).or_default().push(link);
             }
             "checkbox" => {
                 let cell_at = position(child, 0)?;
@@ -230,6 +249,28 @@ fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
                 sheet.set_matrix(anchor, Some(span));
             }
             other => return Err(unknown(child, other, "a sheet")),
+        }
+    }
+    for (pos, on) in links {
+        let length = match sheet.get(pos) {
+            CellValue::Text(text) => text.chars().count(),
+            _ => 0,
+        };
+        let on: Vec<Hyperlink> = (on.into_iter())
+            .map(|(from, to, href)| Hyperlink {
+                chars: from..to.unwrap_or(length),
+                href,
+            })
+            .collect();
+        sheet.set_links(pos, &on);
+        if sheet.links_at(pos).len() < on.len() {
+            let cell = a1::format(None, pos);
+            return Err(at(
+                node,
+                format!(
+                    "{cell}: a link needs an address and characters of the cell's text, and may not overlap another"
+                ),
+            ));
         }
     }
     Ok(sheet)

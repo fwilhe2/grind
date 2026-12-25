@@ -21,9 +21,13 @@ lands, and the release workflow publishes the section as it stands.
   line, `grind sheet comment` does the same, lists them, and adds an author and a date if you give them.
 - Importing an Excel workbook keeps the comments on its cells. It dropped them. Of a thread, the first
   comment is kept and the replies are counted as lost.
+- `grind sheet link` puts a link on a cell's text, lists the links of a spreadsheet and takes one away.
+- Importing an Excel workbook keeps the links on cells that hold text. It dropped them. A link on a
+  number or a formula is still counted as lost, since a spreadsheet in OpenDocument can link only text.
 
 ### Fixes
 
+- Sorting a list keeps the links in its cells. Every cell that moved lost its link.
 - The terminal stays responsive while it opens a large document, and says that it is opening it. It
   froze until the document was there. Esc stops and goes back to the document that was open.
 - In the terminal, `:open` on a damaged file says what is wrong and keeps the document that was open.

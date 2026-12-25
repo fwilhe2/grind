@@ -363,3 +363,72 @@ fn a_workbook_part_in_utf16_imports() {
         assert_eq!(sheet_names(&bytes), ["Übersicht"]);
     }
 }
+
+/// A text cell's link is its text's, to an address or a place in the workbook as ODF names one; on
+/// a number or an empty cell, or going nowhere, it is counted (`doc/xlsx-format.md` §4.18).
+#[test]
+fn a_link_is_kept_on_text_and_counted_elsewhere() {
+    let text = |at: &str| format!(r#"<c r="{at}" t="inlineStr"><is><t>says</t></is></c>"#);
+    let sheet = format!(
+        r#"<worksheet xmlns="{MAIN}" xmlns:r="{REL}"><sheetData>
+             <row r="1">{}{}{}</row><row r="2">{}<c r="B2"><v>4</v></c>{}</row>
+           </sheetData><hyperlinks>
+             <hyperlink ref="A1" r:id="rId1"/>
+             <hyperlink ref="B1:C1" r:id="rId1" location="part"/>
+             <hyperlink ref="A2" location="'My Data'!B2" display="other"/>
+             <hyperlink ref="B2" r:id="rId1"/>
+             <hyperlink ref="C2" r:id="rId7"/>
+             <hyperlink ref="A9:XFD1048576" r:id="rId1"/>
+           </hyperlinks></worksheet>"#,
+        text("A1"),
+        text("B1"),
+        text("C1"),
+        text("A2"),
+        text("C2"),
+    );
+    let rel = |id: &str, kind: &str, target: &str, more: &str| {
+        format!(
+            r#"<Relationships xmlns="{PKG}"><Relationship Id="{id}" Type="{REL}/{kind}" Target="{target}"{more}/></Relationships>"#
+        )
+    };
+    let bytes = package(&[
+        ("_rels/.rels", root_rels("xl/workbook.xml")),
+        (
+            "xl/workbook.xml",
+            format!(
+                r#"<workbook xmlns="{MAIN}" xmlns:r="{REL}"><sheets><sheet name="My Data" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+            ),
+        ),
+        (
+            "xl/_rels/workbook.xml.rels",
+            rel("rId1", "worksheet", "worksheets/sheet1.xml", ""),
+        ),
+        ("xl/worksheets/sheet1.xml", sheet),
+        (
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            rel(
+                "rId1",
+                "hyperlink",
+                "https://example.invalid/?a=1&amp;b=2",
+                r#" TargetMode="External""#,
+            ),
+        ),
+    ]);
+    let (document, report) = grind_xlsx::import_bytes(&bytes).expect("a workbook");
+    let links: Vec<_> = (document.sheets[0].links())
+        .map(|(at, on)| {
+            assert_eq!((on.len(), on[0].chars.clone()), (1, 0..4));
+            (at.row, at.col, on[0].href.as_str())
+        })
+        .collect();
+    assert_eq!(
+        links,
+        [
+            (0, 0, "https://example.invalid/?a=1&b=2"),
+            (0, 1, "https://example.invalid/?a=1&b=2#part"),
+            (0, 2, "https://example.invalid/?a=1&b=2#part"),
+            (1, 0, "#'My Data'.B2"),
+        ]
+    );
+    assert_eq!(report.dropped[&Dropped::Hyperlink], 3);
+}

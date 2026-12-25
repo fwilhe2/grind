@@ -178,6 +178,13 @@ pub(crate) fn moved_cell(
             kind,
         });
     }
+    if s.links_at(from) != s.links_at(to) || !s.links_at(from).is_empty() {
+        out.push(Action::SetLinks {
+            sheet,
+            pos: to,
+            links: s.links_at(from).to_vec(),
+        });
+    }
     if s.comment(from) != s.comment(to) {
         out.push(Action::SetComment {
             sheet,

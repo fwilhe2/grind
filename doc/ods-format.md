@@ -581,6 +581,7 @@ LibreOffice ignores it.
 | a link with no text | a link round one space |
 | a link in a `text:span` | the same |
 | **a `text:span` in a link** | **the span and its text lost**, what follows it in the link kept |
+| **a `text:s`, `text:tab` or `text:line-break` in a link** | **the element lost**, the text on both sides joined; next to the link it is kept, and so is a single space in it, first or last too |
 | **a link in a number's or a formula's cell** | **no link**: the value and its text stay |
 | `office:target-frame-name` | the same |
 | `office:title`, `office:name`, `xlink:show`, both style names | dropped |
@@ -591,8 +592,8 @@ LibreOffice ignores it.
 `#'My Data'.A1`, `#A1`, `#Data` for a sheet, `#total` for a name. Each comes back as it was written,
 Excel's own `#Data!B2` included, and in the export to Excel all of them are places.
 
-**What follows for a writer.** A link goes on a text cell only, never round a span, and its text is
-never empty. `javascript:` and every other scheme come back unread, so what may be opened is the
+**What follows for a writer.** A link goes on a text cell only, never round a span or an element that stands
+for white space, and its text is never empty: a link over two spaces is two links. `javascript:` and every other scheme come back unread, so what may be opened is the
 reader's decision, not the file's.
 
 `UNVERIFIED`, and so not built: where LibreOffice goes for a `#word` that is a sheet's name and a

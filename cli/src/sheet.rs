@@ -899,6 +899,45 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             finish(&app, cli, file, was != Some(comment))
         }
 
+        Command::Link {
+            file,
+            cell,
+            address,
+            text,
+            remove,
+        } => {
+            let app = load(file, cli)?;
+            let only = match cell {
+                Some(cell) => Some(single(&app, cell)?),
+                None => None,
+            };
+            if let Some((sheet, pos, _)) = only
+                && (*remove || address.is_some())
+            {
+                let was = app.can_undo();
+                app.set_link(sheet, pos, address.as_deref(), text.as_deref())
+                    .say()?;
+                return finish(&app, cli, file, app.can_undo() != was);
+            }
+            let mut links = Vec::new();
+            for i in 0..app.sheet_count() {
+                let name = app.sheet_name(i).unwrap_or_default();
+                for (pos, on) in app.links(i).unwrap_or_default() {
+                    if only.is_some_and(|(sheet, at, _)| (sheet, at) != (i, pos)) {
+                        continue;
+                    }
+                    let says = app.value_text(i, pos).unwrap_or_default();
+                    for link in on {
+                        let run = says.chars().skip(link.chars.start).take(link.chars.len());
+                        let run: String = run.collect::<String>().replace(['\n', '\t'], " ");
+                        let at = format!("{name}.{}", a1::format(None, pos));
+                        links.push((at, format!("{run}\t{}", link.href)));
+                    }
+                }
+            }
+            Ok(lines(links.into_iter()))
+        }
+
         Command::Rule {
             file,
             range,

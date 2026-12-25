@@ -12,22 +12,21 @@ Three things real spreadsheets carry have no place in grind's spreadsheet model:
 
 - **Comments** on a cell (`office:annotation` in a `table:table-cell`). Done: read, kept, shown and
   edited in every client.
-- **Hyperlinks** in a cell (`text:a` in the cell's paragraph).
+- **Hyperlinks** in a cell (`text:a` in the cell's paragraph). Read, kept, imported and set from the
+  CLI; no window shows one.
 - **Validation**: a cell restricted to a list, a range of numbers or dates
   (`table:content-validations`, `table:content-validation-name` on the cell; `doc/ods-format.md`
   mentions both only by name).
 
 **From ODF** they survive a save untouched: an edited cell keeps its element and its annotation or
 link (`sheet/src/model.rs`, the splice note; `doc/not-doing.md` §2, *Saving never makes an existing
-file worse*). But no client shows the other two. A link is plain text, and a validated cell
-accepts anything.
+file worse*). But no window shows the other two. A link is drawn as plain text, and a validated
+cell accepts anything.
 
-**From Excel** those two are dropped. `grind sheet import` counts each and drops it
-(`xlsx/src/report.rs`, `Dropped::Hyperlink`, `Dropped::DataValidation`). The
-import corpus at X5 had 40 validations (`doc/xlsx-import.md`).
+**From Excel** validations are dropped: `grind sheet import` counts each
+(`xlsx/src/report.rs`, `Dropped::DataValidation`). The import corpus at X5 had 40 validations (`doc/xlsx-import.md`).
 
-Links and validation have no row in `doc/not-doing.md`, so they are neither decided against nor
-planned.
+Validation has no row in `doc/not-doing.md`, so it is neither decided against nor planned.
 
 ## Proposal
 
@@ -67,7 +66,11 @@ Decisions:
       loop C, samples line.
 - [x] Comments in every client: a marker in the cell's corner and the text on hover or selection;
       then adding, editing and deleting.
-- [ ] Links: the same steps; xlsx `Dropped::Hyperlink` gone; open with confirmation.
+- [x] Links in the core and the CLI: model (`Sheet::links`, dropped with the text they are on), ODS
+      read/write (splice), xlsx import (`Dropped::Hyperlink` only where the cell holds no text),
+      `Viewport::links`, projection, `grind sheet link`, loop C, samples line.
+- [ ] Links in every client: drawn as links, the address shown, opened with Ctrl+click after the
+      address was shown; then adding and changing one.
 - [ ] Validation: the same steps; xlsx `Dropped::DataValidation` gone; refusal on entry in
       `App::enter`, so every client and the CLI refuse the same way.
 - [ ] `doc/cli-parity-sheet.md`, `doc/feature-matrix.md`, user guide via `grind text`,

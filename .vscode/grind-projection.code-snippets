@@ -149,6 +149,14 @@
     ],
     "description": "A comment on a cell, with author= and date= when it has them, and shown=#true to keep it open on the sheet."
   },
+  "node: link": {
+    "scope": "kdl",
+    "prefix": "link",
+    "body": [
+      "link ${1:B7} \"${2:https://example.org/}\""
+    ],
+    "description": "A link on a cell's text: an address, or #Data.B2 for a cell of the document. from= and to= when it is on some of the characters."
+  },
   "node: rule": {
     "scope": "kdl",
     "prefix": "rule",

@@ -263,6 +263,14 @@ fn differences(label: &str, want: &Document, got: &Document) -> Vec<String> {
                 g.comments().collect::<Vec<_>>()
             ));
         }
+        // Links in cells' text (`doc/ods-format.md` §3.10): the characters and the addresses.
+        if w.links().ne(g.links()) {
+            out.push(format!(
+                "{label}: sheet {i} links {:?}, back as {:?}",
+                w.links().collect::<Vec<_>>(),
+                g.links().collect::<Vec<_>>()
+            ));
+        }
         // Conditional-format rules (`doc/conditional-format.md`): the same rules, and on every cell
         // two of them share, the same one first. The file states no order between rules that
         // never meet on a cell (`doc/ods-format.md` §3.6), so that order is not compared.
@@ -1138,6 +1146,49 @@ fn comments() -> (String, Document) {
     (name, doc)
 }
 
+/// Links in cells' text (`doc/ods-format.md` §3.10): the whole of one, two in one, one beginning
+/// with a space, one after a run of spaces, one in a second line, and one to a place in the document.
+fn links() -> (String, Document) {
+    let text = |text: &str| CellValue::Text(text.into());
+    let (name, mut doc) = case(
+        "links",
+        &[
+            (0, 0, text("Tariffs")),
+            (1, 0, text("é: one and two")),
+            (2, 0, text("a  b\nsecond line")),
+            (3, 0, text("back")),
+        ],
+    );
+    let sheet = doc.sheet_mut(0).unwrap();
+    let link = |chars, href: &str| grind_sheet::Hyperlink {
+        chars,
+        href: href.to_owned(),
+    };
+    let place = format!("#{}.A1", sheet.name);
+    for (row, links) in [
+        (0, vec![link(0..7, "https://example.org/?a=1&b=%20")]),
+        (
+            1,
+            vec![
+                link(2..6, "mailto:a@example.org"),
+                link(11..14, "https://example.org/2"),
+            ],
+        ),
+        (
+            2,
+            vec![
+                link(3..4, "https://example.org/3"),
+                link(5..11, "https://example.org/4"),
+            ],
+        ),
+        (3, vec![link(0..4, &place)]),
+    ] {
+        sheet.set_links(Pos::new(row, 0), &links);
+        assert_eq!(sheet.links_at(Pos::new(row, 0)), links);
+    }
+    (name, doc)
+}
+
 /// Conditional-format rules (`doc/conditional-format.md`): two on one cell, whose order is the
 /// whole question, and one over two ranges with a relative reference written from its base.
 fn rules() -> (String, Document) {
@@ -1489,6 +1540,7 @@ fn cases() -> Vec<(String, Document)> {
         arrays(),
         checkboxes(),
         comments(),
+        links(),
         rules(),
         rules_past_the_data(),
         filtered(),

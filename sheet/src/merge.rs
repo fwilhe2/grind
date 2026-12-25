@@ -520,6 +520,42 @@ fn on_off(on: bool) -> Vec<String> {
     vec![if on { "hidden" } else { "shown" }.to_owned()]
 }
 
+/// The links in cells' text: with the text where that was taken over, and on their own where both
+/// sides have the same.
+fn links(p: &mut Planner, index: usize, sheets: [&Sheet; 3], address: &impl Fn(Pos) -> String) {
+    let [_, mine, theirs] = sheets;
+    let typed: BTreeSet<Pos> = (p.out.actions.iter())
+        .filter_map(|action| match action {
+            Action::SetCell { sheet, pos, .. } if *sheet == index => Some(*pos),
+            _ => None,
+        })
+        .collect();
+    let linked: BTreeSet<Pos> = sheets
+        .iter()
+        .flat_map(|s| s.links().map(|(pos, _)| pos))
+        .collect();
+    for pos in linked {
+        let links = if typed.contains(&pos) {
+            Some(mine.links_at(pos).to_vec()).filter(|links| !links.is_empty())
+        } else if mine.get(pos) == theirs.get(pos) {
+            let of = sheets.map(|s| s.links_at(pos).to_vec());
+            let shown = |links: &Vec<crate::Hyperlink>| {
+                links.iter().map(|link| link.href.clone()).collect()
+            };
+            p.take(&address(pos), "link", of, shown)
+        } else {
+            None
+        };
+        if let Some(links) = links {
+            p.act(Action::SetLinks {
+                sheet: index,
+                pos,
+                links,
+            });
+        }
+    }
+}
+
 fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
     let [_, mine, theirs] = sheets;
     let name = theirs.name.clone();
@@ -621,6 +657,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
         }
     }
 
+    links(p, index, sheets, &address);
     tracks(p, index, sheets, &name);
     charts(p, index, sheets, &name);
 

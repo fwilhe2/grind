@@ -85,7 +85,7 @@ pub(crate) use chart::{axis_ticks, pie_slice_at, pie_slices};
 pub use chart_svg::{Words as ChartWords, svg as chart_svg};
 pub use filter::Filter;
 pub use locale_fix::Normalized;
-pub use model::{CellValue, Checkbox, Comment, Document, Link, Pos, Sheet, Span};
+pub use model::{CellValue, Checkbox, Comment, Document, Hyperlink, Link, Pos, Sheet, Span};
 pub use notebook::{Done, Key, Notebook, Row, Step, TapeEditor};
 pub use print::{Marginal, PageStyle, Piece, Print, Printing, Regions, Said, Scale as PrintScale};
 pub use reading::Reading;
@@ -266,6 +266,7 @@ pub struct Viewport {
     checkboxes: Vec<(Pos, bool)>,
     /// The comments on the cells of this rectangle, in address order.
     comments: Vec<(Pos, Comment)>,
+    links: Vec<(Pos, Vec<Hyperlink>)>,
     /// Which cells hold a plain number in the General format, the only ones that narrow to fit a
     /// column ([`Viewport::narrower`]).
     general: Vec<bool>,
@@ -401,6 +402,16 @@ impl Viewport {
         let at = Pos::new(row, col);
         let i = self.comments.binary_search_by_key(&at, |(pos, _)| *pos);
         Some(&self.comments[i.ok()?].1)
+    }
+
+    /// The links in this cell's text, in the order they stand; a merge's are its top-left cell's.
+    #[must_use]
+    pub fn links(&self, row: u32, col: u32) -> &[Hyperlink] {
+        let at = Pos::new(row, col);
+        match self.links.binary_search_by_key(&at, |(pos, _)| *pos) {
+            Ok(i) => &self.links[i].1,
+            Err(_) => &[],
+        }
     }
 
     /// Where a window marks a comment, in the cell's top trailing corner: the cell, and the merge
@@ -1875,6 +1886,14 @@ impl App {
             })
             .map(|(pos, c)| (pos, c.clone()))
             .collect();
+        let links = s
+            .links()
+            .filter(|(pos, _)| {
+                rows.contains(&pos.row) && cols.contains(&pos.col)
+                    || merges.iter().any(|m: &Merged| m.anchor == *pos)
+            })
+            .map(|(pos, links)| (pos, links.to_vec()))
+            .collect();
         // Cloned out, so the lexicon's lock is not held across the checking.
         let lexicon = spelling
             .then(|| self.lexicon.read().unwrap().clone())
@@ -1915,6 +1934,7 @@ impl App {
             merges,
             checkboxes,
             comments,
+            links,
             general,
             locale: state.doc.locale.clone(),
             misspelt,

@@ -11,7 +11,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use crate::filter::Filter;
 use crate::formula::date;
 use crate::locale::Locale;
-use crate::model::{CellValue, Comment, Document, NumberKind, Pos, Sheet};
+use crate::model::{CellValue, Comment, Document, Hyperlink, NumberKind, Pos, Sheet};
 use crate::numfmt::{self, Format, Kind, Map, Op, Part};
 use crate::print::Print;
 use crate::style::{CellStyle, EDGES};
@@ -53,6 +53,8 @@ pub struct Builder {
     text: String,
     /// The comment of the cell being read, and whether a line of it has been.
     comment: (Comment, bool),
+    /// The links of the text being read, on its bytes.
+    links: Vec<(std::ops::Range<usize>, String)>,
     /// Value and formula cells left in the materialisation budget ([`MAX_MATERIALISED_CELLS`]).
     budget: u64,
     /// Styled blanks left in theirs.
@@ -242,6 +244,7 @@ struct RowCell {
     format: Option<std::sync::Arc<Format>>,
     style: Option<std::sync::Arc<CellStyle>>,
     comment: Option<std::sync::Arc<Comment>>,
+    links: std::sync::Arc<[Hyperlink]>,
 }
 
 impl RowCell {
@@ -287,6 +290,7 @@ impl Builder {
             budget: MAX_MATERIALISED_CELLS,
             blank_budget: MAX_MATERIALISED_CELLS,
             comment: Default::default(),
+            links: Vec::new(),
             number_styles: HashMap::new(),
             cell_styles: HashMap::new(),
             style_props: HashMap::new(),
@@ -732,6 +736,9 @@ impl Builder {
                 }
                 if cell.comment.is_some() {
                     sheet.set_comment(pos, cell.comment.clone());
+                }
+                if !cell.links.is_empty() {
+                    sheet.set_links(pos, &cell.links);
                 }
             }
         }
@@ -2236,7 +2243,7 @@ impl Context<Builder> for Cell {
             };
             b.comment = (comment, false);
             return Some(Box::new(Annotation {
-                held: std::mem::take(&mut b.text),
+                held: (std::mem::take(&mut b.text), std::mem::take(&mut b.links)),
             }));
         }
         if !name.is(Ns::Text, "p") {
@@ -2253,6 +2260,7 @@ impl Context<Builder> for Cell {
 
     fn end(&mut self, b: &mut Builder) {
         let text = std::mem::take(&mut b.text);
+        let links = links_on(&text, std::mem::take(&mut b.links));
         let (value, kind) = self.resolve(&text, b.doc.null_date);
 
         let formula = self.formula.clone();
@@ -2296,15 +2304,35 @@ impl Context<Builder> for Cell {
                 format: format.clone(),
                 style: style.clone(),
                 comment: comment.clone(),
+                links: links.clone(),
             });
         }
     }
 }
 
+/// Links on a text's bytes, as links on its characters.
+fn links_on(
+    text: &str,
+    links: Vec<(std::ops::Range<usize>, String)>,
+) -> std::sync::Arc<[Hyperlink]> {
+    let (mut byte, mut char) = (0, 0);
+    let mut at = |to: usize| {
+        char += text.get(byte..to).map_or(0, |run| run.chars().count());
+        byte = to.max(byte);
+        char
+    };
+    (links.into_iter())
+        .map(|(bytes, href)| Hyperlink {
+            chars: at(bytes.start)..at(bytes.end),
+            href,
+        })
+        .collect()
+}
+
 /// A cell's comment, `office:annotation` (`doc/ods-format.md` §3.9). Its text is not the cell's,
 /// which may have begun already.
 struct Annotation {
-    held: String,
+    held: (String, Vec<(std::ops::Range<usize>, String)>),
 }
 
 impl Context<Builder> for Annotation {
@@ -2319,7 +2347,9 @@ impl Context<Builder> for Annotation {
     }
 
     fn end(&mut self, b: &mut Builder) {
-        b.comment.0.text = std::mem::replace(&mut b.text, std::mem::take(&mut self.held));
+        let (text, links) = std::mem::take(&mut self.held);
+        b.comment.0.text = std::mem::replace(&mut b.text, text);
+        b.links = links;
     }
 }
 
@@ -2925,11 +2955,19 @@ struct Paragraph {
     /// titles need the rule: LibreOffice pretty-prints a chart document, and read verbatim an axis
     /// title came back as `"\n               Euro"`.
     collapse: bool,
+    /// For a `text:a` of a cell's, where its text begins and where it goes.
+    link: Option<(usize, String)>,
 }
 
 impl Paragraph {
-    const CELL: Paragraph = Paragraph { collapse: false };
-    const CHART: Paragraph = Paragraph { collapse: true };
+    const CELL: Paragraph = Paragraph {
+        collapse: false,
+        link: None,
+    };
+    const CHART: Paragraph = Paragraph {
+        collapse: true,
+        link: None,
+    };
 }
 
 impl Context<Builder> for Paragraph {
@@ -2956,8 +2994,17 @@ impl Context<Builder> for Paragraph {
             // A note's text is not the cell's, nor is a ruby's reading over its base; any other
             // inline element — a ruby's base, a field's cached text — holds the cell's characters.
             (Ns::Text, "note" | "ruby-text") => None,
-            (Ns::Text, "span" | "a" | _) => Some(Box::new(Paragraph {
+            // A link in a link is not one: the outer has every character of it.
+            (Ns::Text, "a") if !self.collapse && self.link.is_none() => {
+                let href = attrs.get(Ns::Xlink, "href").map(str::to_owned);
+                Some(Box::new(Paragraph {
+                    collapse: false,
+                    link: href.map(|href| (b.text.len(), href)),
+                }))
+            }
+            (Ns::Text, _) => Some(Box::new(Paragraph {
                 collapse: self.collapse,
+                link: None,
             })),
             _ => None,
         }
@@ -2977,6 +3024,12 @@ impl Context<Builder> for Paragraph {
                 }
                 c => b.text.push(c),
             }
+        }
+    }
+
+    fn end(&mut self, b: &mut Builder) {
+        if let Some((start, href)) = self.link.take() {
+            b.links.push((start..b.text.len(), href));
         }
     }
 }
@@ -3000,6 +3053,7 @@ mod tests {
                 ..CellStyle::default()
             })),
             comment: None,
+            links: std::sync::Arc::new([]),
         };
         let mut b = Builder::new();
         b.doc.sheets = vec![Sheet::new("S")];

@@ -47,7 +47,7 @@ was read out of its source.
    set, so undo and the save's carrying of untouched cells need nothing new. A cell's date or time
    kind moves with it (`Action::SetKind`).
 3. **A comment moves with its cell**, as a format does. Not measured: the pinned image has no
-   scripting to sort with.
+   scripting to sort with. The links in a cell's text go with the text.
 4. **Refused, rather than half done:** a merged cell or an array formula overlapping the range
    (§1.9 — LibreOffice silently does nothing with a merge), a checkbox in it, a key outside it,
    more than `MAX_FORMATTED_CELLS` cells.

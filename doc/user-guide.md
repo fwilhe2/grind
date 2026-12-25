@@ -396,7 +396,7 @@ A **name** stands for a cell or a range, so a formula can say `=B2*vat` instead 
 
 A number typed into a formula is easy to miss when it changes. Put the cursor on it and choose **Extract a Number into a Named Cell…**: grind moves it into a cell of its own, names that cell, and makes the formula use the name. On the command line it is `grind sheet extract book.ods D2 0.19 --to F1 --name vat`.
 
-## **3.19 Checkboxes and comments**
+## **3.19 Checkboxes, comments and links**
 
 A cell can hold a **checkbox** that shows whether another cell is TRUE or FALSE. Click it, or select its cell and press **Space**, to tick or untick it; the linked cell changes with it, so formulas can count what is ticked. Every program draws and ticks checkboxes. To add one, use the command line:
 
@@ -416,6 +416,10 @@ $ grind sheet comment orders.fods
 ```
 
 The second command lists every comment. Give a cell alone to read its comment, and add `--remove` to take it away.
+
+The text of a cell can be a **link** to a web page or to another place in the spreadsheet. grind keeps links when you save, sort and insert rows, and imports them from Excel workbooks. For now you put one there and read it on the command line; the windows show the text alone. Only text can be a link, not a number or a formula.
+
+To link the text of a cell, type `grind sheet link orders.fods B5 https://example.org/`. An empty cell shows the address, or the text you give with `--text`. For a cell of the same spreadsheet, write `#Orders.A1`. Without a cell, the command lists every link, and `--remove` makes a cell plain text again.
 
 ## **3.20 Filters and tables**
 
@@ -1013,6 +1017,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind sheet dependencies` | List what a cell reads and what reads it, as many levels deep as you ask |
 | `grind sheet checkbox` | Add a checkbox, tick it, or take it away |
 | `grind sheet comment` | Put a comment on a cell, read it, or take it away |
+| `grind sheet link` | Make a cell’s text a link, see where it goes, or make it plain text again |
 | `grind sheet filter` | Filter rows by their values |
 | `grind sheet format-table` | Format a range as a table, with an optional totals row |
 | `grind sheet rule` | Add, list or remove conditional formats |
