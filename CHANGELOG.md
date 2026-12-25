@@ -13,47 +13,51 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Breaking changes
 
+- A `grind` command no longer writes to a document that somebody has open in the browser from
+  `grind serve`: it says where the document is open, changes nothing and fails. A script that edits
+  a served folder can now stop there. Close the document in the browser, or stop that server, and
+  run it again.
+
 ### Changes
 
-- A spreadsheet can be printed and exported as a PDF, in every window, in the terminal (`:print`,
-  `:pdf`) and with `grind sheet export-pdf`. It comes out on the pages its file asks for: print
-  ranges, repeated rows and columns, page breaks, scaling to a number of pages, headers and footers,
-  as LibreOffice prints them.
-- *Print Only the Selection* leaves the rest of a sheet off the paper, and *Repeat Rows on Every
-  Page* puts the heading row at the top of each. On the command line they are
-  `grind sheet print-range` and `grind sheet print-repeat`.
-- On a `grind serve` several people use behind a login, *Earlier versions…* says who saved each
-  version: start it with `--user-header` and the name of the header the login's proxy sets.
+- Spreadsheets can be printed and exported as PDF: in every window, in the terminal (`:print`,
+  `:pdf`), and with `grind sheet export-pdf`.
+  - They come out on the pages the file asks for, as LibreOffice prints them: print ranges, repeated
+    rows and columns, page breaks, scaling to a number of pages, headers and footers.
+  - *Print Only the Selection* leaves the rest of a sheet off the paper, and *Repeat Rows on Every
+    Page* puts the heading row at the top of each. On the command line they are
+    `grind sheet print-range` and `grind sheet print-repeat`.
 - `grind merge` puts two people's changes to one document together: cell by cell in a spreadsheet,
-  paragraph by paragraph in a text document. Where both changed the same thing it lists both
+  paragraph by paragraph in a text document. Where both changed the same thing, it lists both
   versions and writes nothing until you say whose to take. Git can use it to merge documents.
-- On `grind serve`, a field above the documents searches what all of them say, and a click on a
-  place opens the document there. `grind search ~/Documents ferry` does it on the command line.
-- On `grind serve`, *Check every document* lists the problems in all the documents of the folder, and
-  a click on one opens the document there.
-- A `grind` command no longer changes a document that somebody has open in the browser from
-  `grind serve`: it says where it is open and writes nothing. Close it there and run the command again.
+- `grind serve` is made for several people and many documents:
+  - Two people can work in one document. Whoever saves second no longer has to choose between the
+    two versions: both are saved together, and the page asks only where both changed the same cell
+    or paragraph. A page also shows what somebody else saved without being reloaded.
+  - Behind a login, *Earlier versions…* says who saved each version. Start the server with
+    `--user-header` and the name of the header the login's proxy sets.
+  - A field above the documents searches the text of all of them, and a click on a place opens the
+    document there. `grind search ~/Documents ferry` does it on the command line.
+  - *Check every document* lists the problems in all the documents of the folder, and a click on one
+    opens the document there.
 - A small script on every release, `grind-wasi`, downloads the sandboxed `grind` and runs it as
   easily as a container: `grind-wasi info book.ods`.
-- Two people can work in one document on `grind serve`: whoever saves second no longer has to choose
-  between the two versions. Both are saved together, and where both changed the same cell or paragraph
-  the page shows the two and asks. A page also shows what somebody else saved without being reloaded.
 
 ### Fixes
 
 - The word processor on Linux stays responsive while it opens a large document, and says that it is
-  opening; one that cannot be opened leaves the window as it was.
+  opening. The window froze until the document was there.
 - In the word processor on Linux, a Markdown file opened from the window no longer counts as changed
-  before anything was.
-- In the word processor, deleting a row or column of a table with a heading row no longer leaves a
-  document that cannot be saved.
+  before you changed anything.
+- In the word processor, a document can be saved after a row or column is deleted from a table with
+  a heading row. The save was refused.
 - In a spreadsheet that repeats rows or columns on every printed page, a column can be made wider
-  without the save being refused, and what repeats stays the same rows when others are inserted
-  above them; print ranges and page breaks move along too.
-- Updating a table of contents no longer moves what follows it in the file, and grind does not
-  show, in front of it.
-- In a spreadsheet with everything below or beside the table hidden, setting a filter no longer
-  shows the hidden rows in the saved file, nor changing a column the hidden columns.
+  and the document still saved. Rows inserted above move the repeated rows, the print ranges and
+  the page breaks along with their cells.
+- Updating a table of contents leaves what follows it in its place, even something grind does not
+  show. It ended up in front of the table in the saved file.
+- In a spreadsheet with everything below or beside the table hidden, those rows and columns stay
+  hidden in the saved file after you set a filter or change a column.
 
 ## 0.9.0 — 2026-12-23
 
