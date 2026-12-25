@@ -10729,23 +10729,25 @@ fn say(hwnd: HWND, said: String) {
 }
 
 /// The document typeset once, for the preview and the printer: the pages as display lists, and
-/// the typesetter whose faces they name.
+/// the typesetter whose faces they name. Says why when it cannot be.
 fn typeset(hwnd: HWND) -> Option<(grind_print::ops::Document, grind_print::Typesetter)> {
     let options = grind_print::Options::default();
-    with_pane(hwnd, |pane| match pane {
+    let set = with_pane(hwnd, |pane| match pane {
         Pane::Text(text) => {
             let fonts = grind_print::fonts_for(&text.app);
-            Some(grind_print::typeset(&text.app, fonts, &options))
+            Some(Ok(grind_print::typeset(&text.app, fonts, &options)))
         }
         Pane::Sheet(sheet) => {
             let fonts = grind_print::fonts_for_sheets(&sheet.app);
             let setter = grind_print::Typesetter::new(fonts);
-            let doc = grind_print::typeset_sheets(&sheet.app, &setter, &options, None).ok()?;
-            Some((doc, setter))
+            let doc = grind_print::typeset_sheets(&sheet.app, &setter, &options, None);
+            Some(doc.map(|doc| (doc, setter)))
         }
         Pane::Welcome(_) => None,
     })
-    .flatten()
+    .flatten()?;
+    set.map_err(|why| dialog::error(hwnd, &why.to_string()))
+        .ok()
 }
 
 /// File ▸ Print Preview — every page as it prints (`doc/pdf-export.md` §4); Print… in it prints.
