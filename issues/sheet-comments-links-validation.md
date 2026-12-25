@@ -60,7 +60,8 @@ Decisions:
 
 - [x] Facts for comments: `doc/ods-format.md` §3.9 and `doc/xlsx-format.md` §4.17, measured against
       the pinned LibreOffice.
-- [ ] Facts for links and validations in the same two documents, measured the same way.
+- [x] Facts for links and validations: `doc/ods-format.md` §3.10 and §3.11, `doc/xlsx-format.md`
+      §4.18 and §4.19, measured the same way.
 - [x] Comments in the core and the CLI: model, ODS read/write (splice), xlsx import (replies alone
       are `Dropped::Comment`), viewport (`Viewport::comment`), projection, `grind sheet comment`,
       loop C, samples line.

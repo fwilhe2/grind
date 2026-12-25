@@ -562,6 +562,88 @@ making them.
 
 `UNVERIFIED`, and so not built: how a comment prints (`style:print`'s `annotations`, §3.8).
 
+### 3.10 A link in a cell — `MEASURED` (2026-12-25, LibreOffice 26.8.3.1)
+
+Measured as §3.9 was, one case per cell, validity with `jing -i`.
+
+**The element.** `text:a` (rng:16452) stands in the cell's `text:p` round the text that is the link,
+so a cell can have several and text beside them. `xlink:type="simple"` and `xlink:href` are both
+required. A cell has no link of its own: `xlink:href` on `table:table-cell` is invalid, and
+LibreOffice ignores it.
+
+**What LibreOffice reads, and writes back:**
+
+| In the file | Comes back as |
+|---|---|
+| a link, several in a paragraph, one in each of several, text before and after | the same |
+| no `xlink:type` | read, and written with it |
+| `xlink:href=""`, or none | a link with an empty address |
+| a link with no text | a link round one space |
+| a link in a `text:span` | the same |
+| **a `text:span` in a link** | **the span and its text lost**, what follows it in the link kept |
+| **a link in a number's or a formula's cell** | **no link**: the value and its text stay |
+| `office:target-frame-name` | the same |
+| `office:title`, `office:name`, `xlink:show`, both style names | dropped |
+| a space in the address | `%20`; a letter outside ASCII stays as it is |
+| `file:///…`, `other.ods` | relative to where the file is written, one `../` more than the folder needs: a package's own top counts as a folder, in the flat form too |
+
+**A place in the document** is an address that starts with `#`: `#Data.B2`, `#$Data.$B$2`,
+`#'My Data'.A1`, `#A1`, `#Data` for a sheet, `#total` for a name. Each comes back as it was written,
+Excel's own `#Data!B2` included, and in the export to Excel all of them are places.
+
+**What follows for a writer.** A link goes on a text cell only, never round a span, and its text is
+never empty. `javascript:` and every other scheme come back unread, so what may be opened is the
+reader's decision, not the file's.
+
+`UNVERIFIED`, and so not built: where LibreOffice goes for a `#word` that is a sheet's name and a
+defined name both.
+
+### 3.11 What a cell accepts — `MEASURED` (2026-12-25, LibreOffice 26.8.3.1)
+
+Measured as §3.9 was, and from workbooks (`doc/xlsx-format.md` §4.19).
+
+**The elements.** `table:content-validations` (rng:14292) comes before the first `table:table`, with
+a `table:content-validation` for each rule; a cell names its rule in `table:content-validation-name`
+(rng:16072), an empty cell and a run of repeated ones too. A name no rule has is ignored. A rule has
+`table:name`, `table:condition`, `table:allow-empty-cell` (`true` when missing),
+`table:display-list` (`unsorted` when missing, `sort-ascending`, or `none`, below), and
+`table:base-cell-address`, the cell its relative references are written for; without one it was read
+all the same. In it, both optional: `table:help-message` and `table:error-message`, each with
+`table:title`, `table:display` (**`false` when missing**) and a `text:p` per line, and the second
+with `table:message-type` (`stop` when missing, `warning`, `information`).
+
+The schema takes any string as the condition. **These are the ones LibreOffice reads**, `of:` before
+each; without a prefix, and with `oooc:`, they read the same:
+
+| Condition | A cell may hold |
+|---|---|
+| `cell-content-is-whole-number() and C` | a whole number for which C is true |
+| `cell-content-is-decimal-number() and C` | any number for which it is |
+| `cell-content-is-date() and C`, `cell-content-is-time() and C` | a date, a time |
+| `cell-content-text-length()>3`, `cell-content-text-length-is-between(2,5)`, `…-is-not-between(2,5)` | text of that length |
+| `cell-content-is-in-list("red";"green")` | one of these, numbers without quotes; a `;` in quotes is text |
+| `cell-content-is-in-list([$Data.$A$1:.$A$3])`, `…(choices)` | what these cells, or a named range's, hold |
+| `is-true-formula([.B1]>[.C1])` | anything while the formula is true |
+
+C is `cell-content()` with `=`, `!=`, `<`, `<=`, `>` or `>=` and an expression, or
+`cell-content-is-between(a,b)`, or `cell-content-is-not-between(a,b)`. The two bounds are any
+expressions with a **comma** between them, where a function's own arguments have semicolons:
+`cell-content-is-between(MAX(1;2),10)`.
+
+**What it does not read**, leaving a rule with no condition, which accepts everything: a comparison
+with no type before it (`cell-content()>5`), a type with none after it (`cell-content-is-date()`),
+`cell-content-is-text()`, capitals, and a `;` between the bounds. `<>` is not "not equal": it comes
+back as `<>3` and not as `!=3`, so it is read as something else, and a writer writes `!=`. A rule
+that reads as none keeps its messages, and loses its `table:allow-empty-cell`.
+
+**A list without its button** cannot be written so that both sides agree. The schema's word is `none`
+(rng:16414), which LibreOffice reads as `unsorted` and shows the button; its own word is `no`, the
+only one it hides the button for, and that is invalid. R2 outranks it: a writer writes `none`, and
+a reader takes both.
+
+`UNVERIFIED`, and so not built: `table:error-macro` and `office:event-listeners`; which text counts
+as equal to a list's entry (case, spaces, a number stored as text); what `<>` is read as.
+
 ## 4. Formulas **[ODS]**
 
 `table:formula` is a plain string attribute (schema type: unrestricted `string` — the `of:`

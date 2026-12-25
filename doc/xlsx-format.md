@@ -939,6 +939,55 @@ the thread**, and its `dT` does not become the comment's date. The wording of Ex
 `UNVERIFIED`, so it may not be taken apart: the first text is the `<threadedComment>` without a
 `parentId`.
 
+### 4.18 Links — `MEASURED`
+
+Measured 2026-12-25 (LibreOffice 26.8.3.1) with `soffice --convert-to fods` over a workbook built by
+hand, one case per cell, and by exporting the cases of `doc/ods-format.md` §3.10, which is the ODF
+side. No file here was saved by Excel.
+
+**Where they are.** `<hyperlinks>` in the worksheet, a `<hyperlink ref="B2">` per cell or range. The
+address is in the worksheet's relationships, by `r:id` (type `…/relationships/hyperlink`,
+`TargetMode="External"`); a place in the workbook is in `location` instead, without a `#`; with
+both, the place is in the file the address names.
+
+| In the workbook | The oracle's cell |
+|---|---|
+| a text cell | the whole text is the link |
+| `ref="B21:C21"` | a link on each cell |
+| **a number, a formula, a boolean, an error, an empty cell** | **no link**; the cell's look and value stay |
+| `display` | not read: the cell's own text is the link's |
+| `tooltip` | dropped |
+| `location="'My Data'!B2"`, `"One!$C$3"`, `"C3"`, `"total"` | `#'My Data'.B2`, `#One.$C$3`, `#C3`, `#total` |
+| `r:id` and `location` | `other.xlsx#Sheet9!A1`: the place as it was written |
+| an `r:id` with no relationship, or neither | plain text |
+
+### 4.19 Data validation — `MEASURED`
+
+Measured 2026-12-25 as §4.18 was. `doc/ods-format.md` §3.11 has the ODF spelling of each.
+
+`<dataValidations>` has a `<dataValidation>` per rule, `sqref` naming its cells: several ranges with
+spaces between. `<formula1>` and `<formula2>` are formulas in the workbook's own spelling, relative
+references written for the first cell of `sqref`.
+
+| `type`, with `operator` | The oracle's condition |
+|---|---|
+| `whole`, `decimal`, `date`, `time` | `cell-content-is-whole-number()`, `…-decimal-number()`, `…-date()`, `…-time()`, `and` the comparison |
+| no `operator`, `between`; `notBetween` | `cell-content-is-between(f1,f2)`; `cell-content-is-not-between(f1,f2)` |
+| `equal`, `notEqual`, `lessThan`, `lessThanOrEqual`, `greaterThan`, `greaterThanOrEqual` | `cell-content()=f1`, `!=`, `<`, `<=`, `>`, `>=` |
+| `textLength` | `cell-content-text-length()=5`, `cell-content-text-length-is-between(2,5)` |
+| `list` with `"red,green"` | `cell-content-is-in-list("red";"green")`: spaces before an entry go, those after it stay |
+| `list` with a range or a name | `cell-content-is-in-list([.$D$1:.$D$3])`, `…(choices)` |
+| `custom` | `is-true-formula(f1)` |
+| `none`, or no `type` | no condition, its messages kept |
+
+A date or a time is its serial number (`46023`, `0.5`). `allowBlank="1"` is
+`table:allow-empty-cell="true"`, and missing is `false`. **`showDropDown="1"` hides the list's
+button** (`table:display-list="no"`, which is invalid ODF: `doc/ods-format.md` §3.11), the reverse
+of its name. `showErrorMessage` and
+`showInputMessage` say whether each message is shown: with neither, the rule stays and refuses
+nothing. `errorStyle` is `stop` when missing, `warning` or `information`; `errorTitle`, `error`,
+`promptTitle` and `prompt` are the messages' titles and texts.
+
 ## 5. Functions whose semantics differ under the same name
 
 `doc/xlsx-import.md` Part II §3 takes the decision: the importer translates a function by its
