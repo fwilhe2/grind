@@ -7,7 +7,7 @@
 #
 #   scripts/release-notes.py next
 #       # the version the section makes of the latest release tag on `origin`, on stdout; what
-#       # decided it, as Markdown, on stderr. The rule is CLAUDE.md's, Releases
+#       # decided it, as Markdown, on stderr. The rule is doc/releasing.md's
 #   scripts/release-notes.py cut 1.2.0 notes.md owner/repo
 #       # the release page's notes to notes.md: where to download, then the section with empty
 #       # headings dropped; in CHANGELOG.md the section's heading becomes `## 1.2.0 — <date>`

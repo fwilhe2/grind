@@ -85,6 +85,7 @@ semantics never are.
 | Shells | `doc/sheet-shell.md` (its "Four surfaces" governs the GTK chrome; `doc/native-chrome.md` is what replaces it, milestone by milestone), `doc/text-shell.md`, `doc/tui-shell.md`, `doc/web-shell.md`, `doc/windows-shell.md`, `doc/macos-shell.md`, `doc/flatpak.md` |
 | The sandboxed CLI | `doc/wasi.md` (`grind` as a WASI component: what it can reach, what it cannot do) |
 | Parity and licences | `doc/cli-parity-sheet.md`, `doc/cli-parity-text.md`, `doc/cli-parity-calc.md`, `doc/feature-matrix.md`, `doc/third-party.md` |
+| Releases | `doc/releasing.md` (which version comes out, how to make a release, going to 1.0) |
 | The language | `doc/rust-idioms.md` (which spelling, what CI's lints hold, what to do when a toolchain arrives) |
 
 ## Commands
@@ -266,15 +267,11 @@ Things that bite if forgotten:
 Main carries the next version with `-dev` (`0.1.1-dev`), in `[workspace.package]`; every crate,
 the meta-package's pins in `suite/Cargo.toml` and the VS Code extension follow it. Only
 `scripts/set-version.sh` changes it, and only the release workflow runs that: never bump a
-version by hand or in a feature commit. The one exception is going to 1.0: a commit of its own that
-sets main to `1.0.0-dev` with that script, once `doc/stability.md` exists.
+version by hand or in a feature commit. Going to 1.0 is the one exception (`doc/releasing.md` §3).
 
 A release is **Actions → Release** (`release.yml`, `workflow_dispatch`), whose only input is
 `dry_run`. Nobody chooses the version: `scripts/release-notes.py next` computes it from the latest
-release tag and `## Unreleased`. A line under *Breaking changes* makes a major release, else one
-under *Changes* a minor, else a patch; before 1.0, *Breaking changes* a minor and everything else a
-patch. Main's version without `-dev` is a floor, and the first release is that version. The run's
-summary shows the lines that decided it.
+release tag, the headings under `## Unreleased` and main's own version (`doc/releasing.md` §1).
 
 It refuses unless main's push checks passed, commits the release
 (`CHANGELOG.md`'s `## Unreleased` filed under the version by `scripts/release-notes.py`), tags
