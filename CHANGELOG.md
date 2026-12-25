@@ -27,6 +27,8 @@ lands, and the release workflow publishes the section as it stands.
   - *Print Only the Selection* leaves the rest of a sheet off the paper, and *Repeat Rows on Every
     Page* puts the heading row at the top of each. On the command line they are
     `grind sheet print-range` and `grind sheet print-repeat`.
+  - On Windows and the Mac, printing a spreadsheet has not been tried on a real machine yet. Look at
+    the preview or the PDF before you print something that matters.
 - `grind merge` puts two people's changes to one document together: cell by cell in a spreadsheet,
   paragraph by paragraph in a text document. Where both changed the same thing, it lists both
   versions and writes nothing until you say whose to take. Git can use it to merge documents.
