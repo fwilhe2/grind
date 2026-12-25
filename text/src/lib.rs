@@ -896,6 +896,22 @@ impl App {
         })
     }
 
+    /// Hold the document `opened` holds, as though it had been opened here, and the layouts made
+    /// of it: what a worker thread read and laid out, handed to the window's own `App`.
+    pub fn take_over(&self, opened: App) -> Result<()> {
+        let App { state, layouts, .. } = opened;
+        let opened = state.into_inner().unwrap();
+        self.write(false, |state| {
+            *self.layouts.lock().unwrap() = layouts.into_inner().unwrap();
+            *state = State {
+                doc: opened.doc,
+                read_only: opened.read_only,
+                ..State::default()
+            };
+            Ok(())
+        })
+    }
+
     pub fn open_file(&self, path: &Path) -> Result<()> {
         self.open_markdown(
             &path.display().to_string(),

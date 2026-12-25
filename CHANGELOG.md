@@ -41,6 +41,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- The word processor on Linux stays responsive while it opens a large document, and says that it is
+  opening; one that cannot be opened leaves the window as it was.
+- In the word processor on Linux, a Markdown file opened from the window no longer counts as changed
+  before anything was.
 - In the word processor, deleting a row or column of a table with a heading row no longer leaves a
   document that cannot be saved.
 - In a spreadsheet that repeats rows or columns on every printed page, a column can be made wider

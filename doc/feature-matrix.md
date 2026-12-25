@@ -713,14 +713,18 @@ Read off the ○ and ◐ cells above, largest first.
 
 1. **Text undo is not on the CLI** (§2 ᶜ): `grind_text::Action` is not serialisable, so there is
    no text session to carry it between invocations. Every window undoes.
-2. **Opening a large document, or recalculating one, blocks every window but the GNOME
-   spreadsheet's.** A workbook of 1.6 million styled cells takes about a minute to open, and
+2. **Opening a large document blocks every window but the two GNOME ones, and recalculating one
+   every window but the GNOME spreadsheet's.** A workbook of 1.6 million styled cells takes about a minute to open, and
    `grind-sheet-gtk` reads it on a worker thread (`Ui::load_then`: the read, `grind_open::import`
    and `grind_sheet::read_bytes` hold no `App` and no widget) and shows a toast while the window
    stays drawn. It also defers recalculation (`App::defer_recalc`) and pays it on a worker under
-   a read lock, with the window's actions off. Every other shell opens and recalculates on its UI
-   thread. Each needs the work off that thread, an *opening…* state and a second open refused
-   meanwhile; the browser needs a Worker for it. `App::open_document` is the shared half.
+   a read lock, with the window's actions off. `grind-text-gtk` does the same for a document
+   (`Ui::load`) and sets its pages on the worker too (`grind_print::session::Prepared`), which is
+   the larger half: a Word document of 1,001 pages takes 0.47 s to import, 0.13 s to read and
+   0.70 s to find fonts for and set (release build, 4 cores, 2026-12-25). Every other shell opens
+   and recalculates on its UI thread. Each needs the work off that thread, an *opening…* state and a second open refused
+   meanwhile; the browser needs a Worker for it. `App::open_document` is
+   the shared half for a spreadsheet, `App::take_over` and `Session::adopt` for a text document.
 3. **Checkboxes in cells** are added and removed only from the CLI (§6 ᶜᵇ); every client draws and
    ticks one.
 4. **Another currency**: every client but the CLI offers the three of `numfmt::CURRENCIES`, and

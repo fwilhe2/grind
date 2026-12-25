@@ -36,6 +36,35 @@ pub struct Session {
     sought: RefCell<std::collections::BTreeSet<char>>,
 }
 
+/// A document's pages set where no window waits for them, on a worker thread, for the window's
+/// own [`Session`] to take over ([`Session::adopt`]).
+pub struct Prepared {
+    named: Vec<String>,
+    setter: Typesetter,
+    set: Document,
+    sought: std::collections::BTreeSet<char>,
+}
+
+impl Prepared {
+    /// Set `app`'s pages as [`Session::document`] sets them, `bundled` as in [`Session::new`].
+    #[must_use]
+    pub fn new(app: &App, bundled: bool) -> Self {
+        let session = Session::new(bundled);
+        let set = session.document(app);
+        let (named, setter) = session
+            .setter
+            .take()
+            .expect("the pages were set with a typesetter");
+        session.set.take();
+        Prepared {
+            named,
+            setter: Rc::into_inner(setter).expect("nothing else holds this session's typesetter"),
+            set: Rc::unwrap_or_clone(set),
+            sought: session.sought.take(),
+        }
+    }
+}
+
 impl Session {
     #[must_use]
     pub fn new(bundled: bool) -> Self {
@@ -47,6 +76,17 @@ impl Session {
             previous: RefCell::new(None),
             sought: RefCell::default(),
         }
+    }
+
+    /// Show the document `prepared` was set from, which the window's `App` has taken over
+    /// ([`App::take_over`]).
+    pub fn adopt(&self, prepared: Prepared) {
+        self.named.replace(None);
+        self.previous.replace(None);
+        self.sought.replace(prepared.sought);
+        self.setter
+            .replace(Some((prepared.named, Rc::new(prepared.setter))));
+        self.set.replace(Some(Rc::new(prepared.set)));
     }
 
     /// The document changed: its pages are set again when next asked for.
@@ -263,6 +303,50 @@ mod tests {
             Rc::ptr_eq(&session.typesetter(&app), &session.typesetter(&app)),
             "one typesetter, so what it measured is kept"
         );
+    }
+
+    /// Pages set on a worker thread are the ones the window shows, the open's own notification
+    /// included, endnotes or not; an edit after it sets them again.
+    #[test]
+    fn pages_set_on_another_thread_are_taken_over_and_kept() {
+        for endnotes in [false, true] {
+            let (opened, prepared) = std::thread::spawn(move || {
+                let app = App::new();
+                app.insert(0, BlockKind::Paragraph, "one two").unwrap();
+                if endnotes {
+                    let at = Caret {
+                        block: 0,
+                        offset: 3,
+                    };
+                    app.insert_note(at, true, "A note.").unwrap();
+                }
+                let prepared = Prepared::new(&app, true);
+                (app, prepared)
+            })
+            .join()
+            .unwrap();
+            let pages = prepared.set.pages.clone();
+            let app = App::new();
+            app.take_over(opened).unwrap();
+            let session = Session::new(true);
+            session.adopt(prepared);
+            session.changed();
+            let shown = session.document(&app);
+            assert_eq!(shown.pages.len(), pages.len());
+            for (shown, set) in shown.pages.iter().zip(&pages) {
+                assert!(
+                    std::sync::Arc::ptr_eq(shown, set),
+                    "not drawn again, endnotes: {endnotes}"
+                );
+            }
+            let start = Caret {
+                block: 0,
+                offset: 0,
+            };
+            app.insert_text(start, "zero ").unwrap();
+            session.changed();
+            assert_ne!(session.document(&app).pages[0].ops, pages[0].ops);
+        }
     }
 
     #[test]

@@ -9,12 +9,12 @@ SPDX-License-Identifier: CC-BY-4.0
 ## Problem
 
 Opening a large workbook takes time: one of 1.6 million styled cells takes about a minute
-(`doc/feature-matrix.md`, gap 2). Only the GNOME spreadsheet window does that work off its UI
-thread. It reads on a worker (`Ui::load_then`), shows a toast, defers recalculation
+(`doc/feature-matrix.md`, gap 2). Only the two GNOME windows do that work off their UI thread.
+The spreadsheet's reads on a worker (`Ui::load_then`), shows a toast, defers recalculation
 (`App::defer_recalc`) and pays it on a worker under a read lock, with its actions off.
 
-Every other client reads, imports and recalculates on its UI thread: the GNOME text window,
-Windows, the Mac, the terminal and the browser. While it works, the window does not redraw, does
+Every other client reads, imports and recalculates on its UI thread: Windows, the Mac, the
+terminal and the browser. While it works, the window does not redraw, does
 not answer, and on Windows and the Mac is marked as not responding. A large `.docx` import has the
 same problem in the text windows. The shared half, `App::open_document`, exists
 (`sheet/src/lib.rs`).
@@ -42,11 +42,15 @@ Decisions:
 
 ## To do
 
-- [ ] Measure each client opening the 1.6-million-cell workbook and a large `.docx`; write the
+- [ ] (The Word document's steps are measured: `doc/feature-matrix.md`, gap 2.) Measure each client opening the 1.6-million-cell workbook and a large `.docx`; write the
       numbers in `doc/feature-matrix.md`.
 - [ ] Core: anything `Ui::load_then` does that another shell would repeat moves into
-      `grind_open` or the app crates.
-- [ ] GNOME text window.
+      `grind_open` or the app crates. For text it is there: a worker opens a document in an `App`
+      of its own and sets its pages (`grind_print::session::Prepared`); the window takes both over
+      (`App::take_over`, `Session::adopt`). The spreadsheet's read and import are still the GNOME
+      window's own.
+- [x] GNOME text window (`Ui::load`), a file handed to a running window included. At start-up the
+      file is read and its pages set before there is a window, so none stands there frozen.
 - [ ] Windows: a worker thread, a message back to the window, the status bar.
 - [ ] Mac: off the main thread, back on it with the document.
 - [ ] Terminal: a worker, the status line, keys refused meanwhile except quit.

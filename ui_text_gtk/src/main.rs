@@ -43,7 +43,8 @@ use libadwaita as adw;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
-use grind_core::{DocumentKind, Observer, kind};
+use grind_core::{DocumentKind, Observer};
+use grind_print::session::Prepared;
 use grind_text::caret::Editor;
 use grind_text::table_look::Axis;
 use grind_text::{App, BlockKind, Form};
@@ -62,6 +63,9 @@ const KIND: DocumentKind = DocumentKind::Text;
 /// cannot start it by its application id (`sibling`).
 const SHEET_APP: &str = "grind-sheet-gtk";
 const SHEET_ID: &str = "io.github.fwilhe2.Sheet";
+
+/// Said to a second open while a first one is under way.
+const STILL_OPENING: &str = "Still opening another file";
 
 type Handler = fn(&Rc<Ui>);
 
@@ -143,7 +147,7 @@ fn main() -> ExitCode {
     let named = path.is_some();
     let named_path = path.clone();
     if let Some(given) = path.clone() {
-        match open_path(&app, &given) {
+        match read_into(&app, &given) {
             Ok(Some(imported)) => {
                 notice = Some(imported);
                 path = None;
@@ -151,7 +155,7 @@ fn main() -> ExitCode {
             Ok(None) => {}
             Err(error) => {
                 eprintln!("grind-text-gtk: {}: {error}", given.display());
-                if is_spreadsheet(&given) {
+                if matches!(error, Unopened::Spreadsheet) {
                     eprintln!(
                         "grind-text-gtk: that is a spreadsheet — try: {SHEET_APP} {}",
                         given.display()
@@ -200,18 +204,24 @@ fn main() -> ExitCode {
     });
     application.connect_open(|application, files, _| {
         for path in files.iter().filter_map(gio::prelude::FileExt::path) {
-            let app = Arc::new(App::new());
-            match open_path(&app, &path) {
-                Ok(imported) => {
-                    let named = imported.is_none().then(|| path.clone());
-                    let ui = Ui::build(application, &app, named);
-                    if let Some(imported) = imported {
-                        ui.adopt_import(imported);
+            // Held, or an application without a window yet would end before it has one.
+            let held = application.hold();
+            let application = application.clone();
+            glib::spawn_future_local(async move {
+                match open_on_worker(&path).await {
+                    Ok(opened) => {
+                        let named = opened.imported.is_none().then(|| path.clone());
+                        let app = Arc::new(opened.app);
+                        let ui = Ui::build(&application, &app, named, Some(opened.pages));
+                        if let Some(imported) = opened.imported {
+                            ui.adopt_import(imported);
+                        }
+                        ui.window.present();
                     }
-                    ui.window.present();
+                    Err(error) => eprintln!("grind-text-gtk: {}: {error}", path.display()),
                 }
-                Err(error) => eprintln!("grind-text-gtk: {}: {error}", path.display()),
-            }
+                drop(held);
+            });
         }
     });
     // A file given while a window of this application is already open goes to that one, which
@@ -229,14 +239,16 @@ fn main() -> ExitCode {
     // The document read above is the first window's; a later activation — the desktop's
     // launcher again — is a new, empty one.
     let first = Cell::new(true);
+    // Its pages too, so that window never stands there without them.
+    let pages = Cell::new(named.then(|| Prepared::new(&app, false)));
     application.connect_activate(move |application| {
         if !first.replace(false) {
             let app = Arc::new(App::new());
             let _ = app.insert(0, BlockKind::Paragraph, "");
-            Ui::build(application, &app, None).window.present();
+            Ui::build(application, &app, None, None).window.present();
             return;
         }
-        let ui = Ui::build(application, &app, path.clone());
+        let ui = Ui::build(application, &app, path.clone(), pages.take());
         if let Some(imported) = notice.clone() {
             ui.adopt_import(imported);
         }
@@ -334,6 +346,12 @@ struct Ui {
     /// Set by a load and consumed by the change it causes: opening notifies like any other
     /// change and must not leave the new document marked as modified.
     loading: Cell<bool>,
+    /// A file is being read and its pages set on a worker thread ([`Ui::load`]).
+    opening: Cell<bool>,
+    /// The actions [`Ui::set_busy`] switched off, to switch back on.
+    parked: RefCell<Vec<gio::SimpleAction>>,
+    /// What had the keyboard when [`Ui::set_busy`] shut the window, to be given it back.
+    refocus: RefCell<Option<gtk::Widget>>,
     /// A close waiting on a save must not ask again.
     closing: Cell<bool>,
     /// Set by Save and Export Markdown: the next successful save also writes its `.md` twin.
@@ -345,8 +363,17 @@ struct Ui {
 }
 
 impl Ui {
-    fn build(application: &adw::Application, app: &Arc<App>, path: Option<PathBuf>) -> Rc<Self> {
+    /// A window on `app`'s document, its `pages` already set or, with `None`, set as it draws.
+    fn build(
+        application: &adw::Application,
+        app: &Arc<App>,
+        path: Option<PathBuf>,
+        pages: Option<Prepared>,
+    ) -> Rc<Self> {
         let doc = Doc::new(app.clone());
+        if let Some(pages) = pages {
+            doc.adopt(pages);
+        }
         let scroller = gtk::ScrolledWindow::builder()
             .hexpand(true)
             .vexpand(true)
@@ -575,6 +602,9 @@ impl Ui {
             handoff: RefCell::new(None),
             dirty: Cell::new(false),
             loading: Cell::new(false),
+            opening: Cell::new(false),
+            parked: RefCell::default(),
+            refocus: RefCell::new(None),
             closing: Cell::new(false),
             markdown_twin: Cell::new(false),
             // The person's own choice for text documents, remembered across windows and
@@ -1365,6 +1395,9 @@ impl Ui {
     }
 
     fn drop_file(self: &Rc<Self>, path: &Path) {
+        if self.opening.get() {
+            return self.toast(STILL_OPENING);
+        }
         let bytes = match std::fs::read(path) {
             Ok(bytes) => bytes,
             Err(error) => {
@@ -1388,38 +1421,120 @@ impl Ui {
         }
     }
 
+    /// Open `path` in this window. Reading, importing and setting the pages run on a worker
+    /// thread with an `App` of their own, so the window stays drawn however long the document
+    /// is, and keeps the one it has when the open fails.
     fn load(self: &Rc<Self>, path: &Path) {
-        // An ODF document is a load, not an edit. Anything else is imported as an unsaved
-        // document, the one open that *should* leave the window dirty.
-        let imported = std::fs::read(path).is_ok_and(|bytes| kind(&bytes).is_none());
-        self.loading.set(!imported);
+        if self.opening.replace(true) {
+            return self.toast(STILL_OPENING);
+        }
+        let notice = adw::Toast::builder()
+            .title(format!(
+                "Opening {} — a large file takes a while…",
+                document_name(Some(path))
+            ))
+            .timeout(0)
+            .build();
+        // Said only when the open is still going after a moment, or every small file flashes it.
+        let pending = Rc::new(Cell::new(true));
+        glib::timeout_add_local_once(
+            std::time::Duration::from_millis(400),
+            glib::clone!(
+                #[strong(rename_to = toasts)]
+                self.toasts,
+                #[strong]
+                notice,
+                #[strong]
+                pending,
+                move || {
+                    if pending.get() {
+                        toasts.add_toast(notice);
+                    }
+                }
+            ),
+        );
+        self.set_busy(true);
+        let (ui, path) = (self.clone(), path.to_owned());
+        glib::spawn_future_local(async move {
+            let opened = open_on_worker(&path).await;
+            pending.set(false);
+            notice.dismiss();
+            ui.set_busy(false);
+            ui.opening.set(false);
+            match opened {
+                Ok(opened) => ui.show_opened(&path, opened),
+                // Cross-app handoff (`doc/suite.md`): opening a spreadsheet here must not
+                // fail obscurely.
+                Err(Unopened::Spreadsheet) => ui.offer_handoff(&path),
+                Err(error) => ui.toast(&format!("Could not open: {error}")),
+            }
+            ui.refresh();
+        });
+    }
+
+    fn show_opened(self: &Rc<Self>, path: &Path, opened: Opened) {
         self.remember_window();
-        match open_path(&self.app, path) {
-            Ok(imported) => {
-                *self.path.borrow_mut() = match imported {
-                    Some(_) => None,
-                    None => Some(path.to_owned()),
-                };
-                self.banner.set_revealed(false);
-                *self.import_report.borrow_mut() = None;
-                self.doc.reset();
-                self.check_spelling();
-                if let Some(imported) = imported {
-                    self.adopt_import(imported);
-                } else {
-                    remember_recent(path);
-                    self.recall_window(path);
+        // An open is no edit, but an import has never been saved: it leaves the window dirty.
+        self.loading.set(opened.imported.is_none());
+        if let Err(error) = self.app.take_over(opened.app) {
+            self.loading.set(false);
+            return self.toast(&format!("Could not open: {error}"));
+        }
+        self.doc.adopt(opened.pages);
+        *self.path.borrow_mut() = opened.imported.is_none().then(|| path.to_owned());
+        self.banner.set_revealed(false);
+        *self.import_report.borrow_mut() = None;
+        self.doc.reset();
+        self.check_spelling();
+        if let Some(imported) = opened.imported {
+            self.adopt_import(imported);
+        } else {
+            remember_recent(path);
+            self.recall_window(path);
+        }
+    }
+
+    /// Shut the window against edits while a worker thread opens another document: the page, the
+    /// bars, the panes and every action, which takes the menus, the buttons and the accelerators
+    /// with it. The caller refreshes once it is open again.
+    fn set_busy(&self, busy: bool) {
+        if busy {
+            self.refocus
+                .replace(gtk::prelude::GtkWindowExt::focus(&self.window));
+        }
+        for widget in [
+            self.stack.upcast_ref::<gtk::Widget>(),
+            self.format.widget.upcast_ref(),
+            self.find.bar.upcast_ref(),
+            &self.outline.widget,
+            self.utility.widget.upcast_ref(),
+        ] {
+            widget.set_sensitive(!busy);
+        }
+        if busy {
+            self.undo.set_sensitive(false);
+            self.redo.set_sensitive(false);
+            let mut parked = self.parked.borrow_mut();
+            for name in self.window.list_actions() {
+                if let Some(action) = self
+                    .window
+                    .lookup_action(&name)
+                    .and_downcast::<gio::SimpleAction>()
+                    && action.is_enabled()
+                {
+                    action.set_enabled(false);
+                    parked.push(action);
                 }
             }
-            Err(error) => {
-                self.loading.set(false);
-                // Cross-app handoff (`doc/suite.md`): opening a spreadsheet here must not
-                // fail obscurely. `grind_core::kind` knows before any parsing does.
-                if is_spreadsheet(path) {
-                    self.offer_handoff(path);
-                } else {
-                    self.toast(&format!("Could not open: {error}"));
-                }
+        } else {
+            for action in self.parked.borrow_mut().drain(..) {
+                action.set_enabled(true);
+            }
+            // Only into a window nothing else has taken the keyboard in meanwhile.
+            if let Some(widget) = self.refocus.take()
+                && gtk::prelude::GtkWindowExt::focus(&self.window).is_none()
+            {
+                widget.grab_focus();
             }
         }
     }
@@ -2907,7 +3022,7 @@ fn remember_recent(path: &Path) {
 fn open_guide(application: &adw::Application) -> grind_text::Result<()> {
     let app = Arc::new(App::new());
     app.open_read_only(grind_open::USER_GUIDE_NAME, grind_open::USER_GUIDE)?;
-    Ui::build(application, &app, None).window.present();
+    Ui::build(application, &app, None, None).window.present();
     Ok(())
 }
 
@@ -2918,19 +3033,72 @@ struct Imported {
     report: String,
 }
 
-/// Read `path` into `app`. `Ok(Some(..))` for a file imported as a new, unsaved document under an
-/// ODF name — no path for Save to write back over. `Ok(None)` for an ODF document, which keeps its
-/// path.
-fn open_path(app: &App, path: &Path) -> Result<Option<Imported>, String> {
-    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
-    if grind_open::kind(&path.display().to_string(), &bytes)
-        .is_some_and(|found| found != DocumentKind::Text)
-    {
-        return Err("not a text document".to_owned());
+/// A document read and its pages set, for a window to show.
+struct Opened {
+    app: App,
+    pages: Prepared,
+    /// For a file imported as a new, unsaved document: no path for Save to write back over.
+    imported: Option<Imported>,
+}
+
+/// Why a file did not open.
+#[derive(Debug)]
+enum Unopened {
+    /// It is the spreadsheet window's: an ODF spreadsheet, or a workbook or CSV that it imports.
+    Spreadsheet,
+    Failed(String),
+}
+
+impl std::fmt::Display for Unopened {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Unopened::Spreadsheet => f.write_str("not a text document"),
+            Unopened::Failed(why) => f.write_str(why),
+        }
     }
-    if let Some(imported) = grind_open::import_file(path, &bytes).transpose()? {
+}
+
+/// [`open_path`] on a worker thread.
+async fn open_on_worker(path: &Path) -> Result<Opened, Unopened> {
+    let path = path.to_owned();
+    gio::spawn_blocking(move || open_path(&path))
+        .await
+        .unwrap_or_else(|_| {
+            Err(Unopened::Failed(
+                "the file was too much for the reader".to_owned(),
+            ))
+        })
+}
+
+/// Everything slow about opening `path`: reading it, importing it, and setting its pages. Needs
+/// no window and no toolkit.
+fn open_path(path: &Path) -> Result<Opened, Unopened> {
+    let app = App::new();
+    let imported = read_into(&app, path)?;
+    let pages = Prepared::new(&app, false);
+    Ok(Opened {
+        app,
+        pages,
+        imported,
+    })
+}
+
+fn read_into(app: &App, path: &Path) -> Result<Option<Imported>, Unopened> {
+    let failed = |error: grind_text::Error| Unopened::Failed(error.to_string());
+    let bytes = std::fs::read(path).map_err(|error| Unopened::Failed(error.to_string()))?;
+    match grind_open::kind(&path.display().to_string(), &bytes) {
+        Some(DocumentKind::Spreadsheet) => return Err(Unopened::Spreadsheet),
+        Some(DocumentKind::Presentation) => {
+            return Err(Unopened::Failed("not a text document".to_owned()));
+        }
+        Some(DocumentKind::Text) | None => {}
+    }
+    if let Some(imported) = grind_open::import_file(path, &bytes)
+        .transpose()
+        .map_err(Unopened::Failed)?
+    {
         app.open_bytes(&imported.name, &imported.odf)
-            .map_err(|error| error.to_string())?;
+            .map_err(failed)?;
         Ok(Some(Imported {
             warning: imported.warning,
             report: imported.report,
@@ -2942,7 +3110,7 @@ fn open_path(app: &App, path: &Path) -> Result<Option<Imported>, String> {
             &bytes,
             &grind_open::beside(path),
         )
-        .map_err(|error| error.to_string())?;
+        .map_err(failed)?;
         Ok(None)
     }
 }
@@ -2952,14 +3120,6 @@ fn document_name(path: Option<&Path>) -> String {
         || "Untitled".to_owned(),
         |name| name.to_string_lossy().into_owned(),
     )
-}
-
-/// Whether a file is the spreadsheet window's: an ODF spreadsheet, or a workbook or CSV that it
-/// imports.
-fn is_spreadsheet(path: &Path) -> bool {
-    std::fs::read(path).is_ok_and(|bytes| {
-        grind_open::kind(&path.display().to_string(), &bytes) == Some(DocumentKind::Spreadsheet)
-    })
 }
 
 /// How long the document is and how much of it is selected: `90 words  ·  1 min read  ·  12
@@ -3471,6 +3631,30 @@ mod tests {
             "report.fodt"
         );
         assert_eq!(document_name(None), "Untitled");
+    }
+
+    fn is_spreadsheet(path: &Path) -> bool {
+        matches!(read_into(&App::new(), path), Err(Unopened::Spreadsheet))
+    }
+
+    /// What a worker thread hands a window: the document, what an import says, and its pages.
+    #[test]
+    fn a_document_is_opened_and_its_pages_set_away_from_the_window() {
+        let sample = concat!(env!("CARGO_MANIFEST_DIR"), "/../doc/user-guide.fodt");
+        let opened = std::thread::spawn(move || open_path(Path::new(sample)))
+            .join()
+            .expect("the worker finishes")
+            .expect("it opens");
+        assert!(opened.imported.is_none(), "an ODF document keeps its path");
+        let app = App::new();
+        app.take_over(opened.app).expect("a window's app holds it");
+        assert!(app.block_count() > 100);
+        let session = grind_print::session::Session::new(false);
+        session.adopt(opened.pages);
+        assert!(session.document(&app).pages.len() > 10);
+
+        let missing = open_path(Path::new("/nowhere/at-all.fodt"));
+        assert!(matches!(missing, Err(Unopened::Failed(_))));
     }
 
     /// The cross-app handoff decides on the *bytes*, never the extension — a `.odt` that is

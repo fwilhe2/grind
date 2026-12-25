@@ -11,7 +11,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use grind_core::layout::Metrics;
@@ -106,7 +105,7 @@ pub struct Typesetter {
     shapers: RefCell<HashMap<FaceId, Option<harfrust::Font>>>,
     /// What harfrust compiles from a face's layout tables for a run's direction, script and
     /// language and whether it is kerned — the same for every run that shares them.
-    plans: RefCell<HashMap<Plan, Rc<harfrust::ShapePlan>>>,
+    plans: RefCell<HashMap<Plan, Arc<harfrust::ShapePlan>>>,
     resolved: RefCell<BTreeMap<Asked, Resolved>>,
     /// The advances of text already shaped, each the sum of those before it. A document is
     /// measured several times over — to stack its blocks, to cut its pages, to draw them.
@@ -225,7 +224,7 @@ impl Case {
 }
 
 /// What was made of each text.
-type Made<T> = HashMap<Box<str>, Rc<[T]>>;
+type Made<T> = HashMap<Box<str>, Arc<[T]>>;
 
 /// What was made of texts, by their face, their size and how their letters are set.
 struct Kept<T> {
@@ -246,7 +245,7 @@ impl<T: Clone> Kept<T> {
     /// How many bytes may be held.
     const MOST: usize = 256 << 20;
 
-    fn get(&self, face: FaceId, set: Set, text: &str) -> Option<Rc<[T]>> {
+    fn get(&self, face: FaceId, set: Set, text: &str) -> Option<Arc<[T]>> {
         self.by_face.get(&(face, set))?.get(text).cloned()
     }
 
@@ -393,7 +392,7 @@ impl Typesetter {
             let features: &[harfrust::Feature] = if kern { &[] } else { &unkerned };
             let (direction, script) = (out.direction(), out.script());
             let language = out.language().cloned();
-            let plan = Rc::clone(
+            let plan = Arc::clone(
                 self.plans
                     .borrow_mut()
                     .entry((face, direction, script, language.clone(), kern))
@@ -405,7 +404,7 @@ impl Typesetter {
                             language.as_ref(),
                             features,
                         );
-                        Rc::new(plan)
+                        Arc::new(plan)
                     }),
             );
             let options = harfrust::ShapeOptions::new()

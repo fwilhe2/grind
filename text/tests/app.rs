@@ -2044,6 +2044,36 @@ fn a_read_only_document_refuses_every_edit_until_another_is_opened() {
     app.insert_text(start, "x").unwrap();
 }
 
+/// A document read into an `App` of its own, on a worker thread say, is held as one opened here:
+/// its history gone, its revision with it, and whoever watches told once.
+#[test]
+fn a_document_opened_elsewhere_is_taken_over() {
+    struct Count(std::sync::atomic::AtomicUsize);
+    impl grind_core::Observer for Count {
+        fn changed(&self) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    let window = app(&["The old one."]);
+    let told = std::sync::Arc::new(Count(0.into()));
+    window.set_observer(told.clone());
+    let opened = app(&["The new one."]);
+    let revision = opened.revision();
+    window.take_over(opened).unwrap();
+    assert_eq!(text(&window), "The new one.");
+    assert_eq!(window.revision(), revision);
+    assert!(!window.can_undo() && !window.can_redo());
+    assert_eq!(told.0.load(std::sync::atomic::Ordering::Relaxed), 1);
+
+    let guide = App::new();
+    let bytes = window.save_bytes(Form::Flat).unwrap();
+    guide.open_read_only("guide.fodt", &bytes).unwrap();
+    window.take_over(guide).unwrap();
+    assert!(window.is_read_only());
+    window.take_over(app(&["Mine."])).unwrap();
+    assert!(!window.is_read_only());
+}
+
 /// A window's properties edit: read back at once, written by every save in either form, undone
 /// in one step.
 #[test]

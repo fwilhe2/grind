@@ -47,6 +47,11 @@ impl Doc {
         doc
     }
 
+    /// Show the pages a worker thread set of the document the `App` now holds.
+    pub fn adopt(&self, pages: grind_print::session::Prepared) {
+        self.imp().session.adopt(pages);
+    }
+
     /// Draw underlines under the words `speller` does not know — the same speller the window
     /// attached to the `App` — or with `None` none at all.
     pub fn set_speller(&self, speller: Option<Arc<grind_spell::Speller>>) {

@@ -77,8 +77,14 @@ pub fn typeset_after(
         .filter_map(|(_, note)| note.endnote.then_some(note))
         .collect();
     let had_endnotes = |previous: &&Document| previous.cut.as_ref().is_some_and(|cut| cut.endnotes);
-    if let Some(previous) =
-        previous.filter(|previous| endnotes.is_empty() && !had_endnotes(previous))
+    let unchanged = |previous: &Document| {
+        let since = previous.cut.as_ref().map(|cut| cut.revision);
+        since
+            .and_then(|revision| app.changed_since(revision))
+            .is_some_and(|changed| changed.none())
+    };
+    if let Some(previous) = previous
+        .filter(|previous| unchanged(previous) || endnotes.is_empty() && !had_endnotes(previous))
         && let Some(set) = touch_up(app, setter, options, previous)
             .or_else(|| recut(app, setter, options, previous))
     {

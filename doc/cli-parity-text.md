@@ -217,6 +217,9 @@ had no width and therefore no lines.
 - `open_read_only` — `grind user-guide <file>` writes the document every shell's Help opens
   this way. The CLI needs no read-only mode: every command that does not edit leaves the file
   as it was
+- `take_over` — not exposed: `open_bytes` with the slow half already done in an `App` of a
+  worker thread's own, so that a window can hold what was read. An invocation has no thread to
+  keep free
 - `is_read_only` — not exposed: only a document opened with `open_read_only` answers yes, and
   the CLI opens none that way
 - `save_file` — `grind text new`, and every command that changes something
