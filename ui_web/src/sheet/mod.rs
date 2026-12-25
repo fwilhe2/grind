@@ -1845,7 +1845,7 @@ impl Ui {
         let Ok(reference) = parsed else {
             return self.set_message(format!("{where_} is not an address"));
         };
-        match a1::resolve(&self.app, &reference) {
+        match a1::resolve_in(&self.app, self.sheet.get(), &reference) {
             Ok((sheet, start, end)) => {
                 if sheet != self.sheet.get() {
                     self.sheet.set(sheet);

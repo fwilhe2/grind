@@ -103,7 +103,7 @@ pub fn locate(app: &App, sheet: usize, text: &str) -> Option<Selection> {
             _ => return None,
         },
     };
-    let (found, start, end) = a1::resolve(app, &reference).ok()?;
+    let (found, start, end) = a1::resolve_in(app, sheet, &reference).ok()?;
     // A name on another sheet is refused rather than landing on the wrong sheet. The active cell
     // is the range's start, which the grid scrolls into view.
     (found == sheet).then_some(Selection {
@@ -157,6 +157,19 @@ mod tests {
             anchor: Pos::new(a.0, a.1),
             active: Pos::new(b.0, b.1),
         }
+    }
+
+    /// An address that names no sheet is on the one in front.
+    #[test]
+    fn a_bare_address_is_found_on_a_later_sheet() {
+        let app = book();
+        let second = app.add_sheet("Two").unwrap();
+        for text in ["C4", "Two.C4"] {
+            let to = locate(&app, second, text).unwrap();
+            assert_eq!(to.active, Pos::new(3, 2), "{text}");
+        }
+        assert_eq!(locate(&app, second, "B2:C4").unwrap().cells(), 6);
+        assert_eq!(locate(&app, 0, "Two.C4"), None);
     }
 
     #[test]

@@ -2019,7 +2019,7 @@ impl Ui {
                         return;
                     }
                     let into = a1::parse(target.text().trim())
-                        .and_then(|reference| a1::resolve(&ui.app, &reference));
+                        .and_then(|reference| a1::resolve_in(&ui.app, sheet, &reference));
                     let into = match into {
                         Ok((into_sheet, into, _)) if into_sheet == sheet => into,
                         Ok(_) => return ui.toast("The cell has to be on the same sheet"),

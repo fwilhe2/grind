@@ -3538,7 +3538,10 @@ impl App {
             self.status = format!("{addr} \u{2014} {expression}");
             return;
         }
-        match grind_sheet::a1::parse(addr).and_then(|r| grind_sheet::a1::resolve(&self.core, &r)) {
+        let here = self.sheet;
+        match grind_sheet::a1::parse(addr)
+            .and_then(|r| grind_sheet::a1::resolve_in(&self.core, here, &r))
+        {
             Ok((sheet, start, _end)) => {
                 self.sheet = sheet;
                 self.active = start;
@@ -5371,6 +5374,17 @@ mod tests {
         let status = status_line(&mut app, 40, 6);
         assert!(status.starts_with(" COMMAND "), "{status:?}");
         assert!(status.contains(":bogus"), "{status:?}");
+    }
+
+    /// An address that names no sheet is on the one in front.
+    #[test]
+    fn a_bare_address_stays_on_the_sheet() {
+        let mut app = app();
+        app.sheet = app.core.add_sheet("Two").unwrap();
+        app.run_command("C4");
+        assert_eq!((app.sheet, app.active), (1, Pos::new(3, 2)));
+        app.run_command("Sheet1.B2");
+        assert_eq!((app.sheet, app.active), (0, Pos::new(1, 1)));
     }
 
     /// Fill a few cells the way a reader would, so the styling tests have something to look at.

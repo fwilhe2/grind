@@ -4527,7 +4527,9 @@ mod imp {
                 let Ok(reference) = grind_sheet::a1::parse(&text[range.clone()]) else {
                     continue;
                 };
-                let Ok((sheet, start, end)) = grind_sheet::a1::resolve(&app, &reference) else {
+                let Ok((sheet, start, end)) =
+                    grind_sheet::a1::resolve_in(&app, self.sheet.get(), &reference)
+                else {
                     continue;
                 };
                 if sheet != self.sheet.get() {

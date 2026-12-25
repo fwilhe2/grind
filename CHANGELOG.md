@@ -27,6 +27,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Typing an address such as `C4` into the name box goes there on every sheet. On any sheet but the
+  first it did nothing, or went to the first sheet in the browser and with `:C4` in the terminal.
+- In the Linux window, the cells a formula reads are outlined on every sheet while you edit it, and a
+  number can be extracted into a cell on every sheet. Both worked on the first sheet only.
 - Sorting a list keeps the links in its cells. Every cell that moved lost its link.
 - The terminal stays responsive while it opens a large document, and says that it is opening it. It
   froze until the document was there. Esc stops and goes back to the document that was open.
