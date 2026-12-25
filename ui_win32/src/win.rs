@@ -2573,6 +2573,8 @@ fn grid_context(hwnd: HWND, lparam: LPARAM) -> &'static [Command] {
             Command::InsertCols,
             Command::InsertColsRight,
             Command::Comment,
+            Command::LinkCell,
+            Command::FollowLink,
             Command::NumberFormat,
             Command::ClearFormatting,
             Command::CurrencyEuro,
@@ -3992,6 +3994,16 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
         }
         _ => {}
     }
+    // Ctrl+click on a cell follows its link, and the press is spent: the button comes up over a
+    // browser or another cell.
+    if mods().ctrl
+        && !extend
+        && with_sheet(hwnd, |state| matches!(state.drag, Some(Drag::Cells))) == Some(true)
+        && follow_link(hwnd)
+    {
+        with_sheet(hwnd, |state| state.drag = None);
+        return;
+    }
     // SAFETY: the borrow is released. `SetCapture` and `SetFocus` both send messages
     // synchronously, which is exactly why they are out here.
     unsafe {
@@ -4792,6 +4804,15 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::KeepFit => keep_fit(hwnd),
         Command::ColumnWidth => track_size(hwnd, false),
         Command::Comment => comment_on_cell(hwnd),
+        Command::LinkCell => link_cell(hwnd),
+        Command::FollowLink => {
+            if !follow_link(hwnd) {
+                with_sheet(hwnd, |state| {
+                    state.say(Some("No link in this cell".to_owned()));
+                });
+                refresh(hwnd);
+            }
+        }
         Command::DefineName => define_name(hwnd),
         Command::RenameName => rename_name(hwnd),
         Command::InlineName => inline_name(hwnd),
@@ -6053,6 +6074,76 @@ fn normalize_locale(hwnd: HWND) {
         });
     });
     refresh(hwnd);
+}
+
+/// Sheet ▸ Link This Cell… — where the active cell's text links to; emptied, it is plain text
+/// (`grind_sheet::verbs::link_on`).
+fn link_cell(hwnd: HWND) {
+    let Some((sheet, at, was)) = with_sheet(hwnd, |state| {
+        let (sheet, at) = (state.current, state.selection.active);
+        let was = grind_sheet::verbs::link_at(&state.app, sheet, at);
+        (sheet, at, was.unwrap_or_default())
+    }) else {
+        return;
+    };
+    let address = grind_sheet::a1::format(None, at);
+    let ask = format!("Where {address} goes: a web or mail address, or #Sheet1.A1 for a cell:");
+    let Some(to) = dialog::prompt(hwnd, "Link Cell", &ask, &was) else {
+        return;
+    };
+    with_sheet(hwnd, |state| {
+        let said = grind_sheet::verbs::link_on(&state.app, sheet, at, &to);
+        state.say(Some(
+            said.map_or_else(|error| error.to_string(), str::to_owned),
+        ));
+    });
+    refresh(hwnd);
+}
+
+/// Follow the active cell's link (`place::follow`): to its cells, or with the program Windows opens
+/// web and mail addresses with. Whether it has one.
+fn follow_link(hwnd: HWND) -> bool {
+    use grind_sheet::place::Goes;
+    let goes = with_sheet(hwnd, |state| {
+        grind_sheet::place::follow(&state.app, state.current, state.selection.active)
+    });
+    match goes.flatten() {
+        None => return false,
+        Some(Err(why)) => {
+            with_sheet(hwnd, |state| state.say(Some(why)));
+        }
+        Some(Ok(Goes::Here(sheet, selection))) => {
+            with_sheet(hwnd, |state| {
+                state.current = sheet;
+                state.selection = selection;
+                state.reveal();
+            });
+        }
+        Some(Ok(Goes::Out(address))) => {
+            let (open, address) = (gdi::wide("open"), gdi::wide(&address));
+            // SAFETY: both strings end in a nul and outlive the call, and no borrow is held while
+            // the shell dispatches messages. The address is a web or mail one
+            // (`grind_core::is_web_or_mail`), so this starts no program a file names.
+            let done = unsafe {
+                windows::Win32::UI::Shell::ShellExecuteW(
+                    Some(hwnd),
+                    PCWSTR(open.as_ptr()),
+                    PCWSTR(address.as_ptr()),
+                    PCWSTR::null(),
+                    PCWSTR::null(),
+                    windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
+                )
+            };
+            // Documented to answer 32 or less for a failure.
+            if done.0 as usize <= 32 {
+                with_sheet(hwnd, |state| {
+                    state.say(Some("Windows could not open the link".to_owned()));
+                });
+            }
+        }
+    }
+    refresh(hwnd);
+    true
 }
 
 /// Sheet ▸ Comment on This Cell… — the text of the comment on the active cell, or of a new one;
@@ -8510,6 +8601,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::KeepFit
         | Command::ColumnWidth
         | Command::Comment
+        | Command::LinkCell
+        | Command::FollowLink
         | Command::DefineName
         | Command::RenameName
         | Command::InlineName
@@ -9740,6 +9833,8 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::KeepFit
         | Command::ColumnWidth
         | Command::Comment
+        | Command::LinkCell
+        | Command::FollowLink
         | Command::DefineName
         | Command::RenameName
         | Command::InlineName

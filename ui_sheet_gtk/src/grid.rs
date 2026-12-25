@@ -568,6 +568,8 @@ pub enum Notice {
     DeleteChart(usize),
     /// Scrolling past row 1 on a sheet whose first row reads as headings.
     FreezeHeader(usize),
+    /// Ctrl+click on a cell: its link, when it has one, is to be followed.
+    FollowLink(Pos),
 }
 
 impl Default for Grid {
@@ -800,6 +802,8 @@ pub fn cell_menu_model() -> gio::Menu {
     range.append(Some("Merge Cells"), Some("win.merge"));
     range.append(Some("Unmerge Cells"), Some("win.unmerge"));
     range.append(Some("Comment on This Cell…"), Some("win.comment"));
+    range.append(Some("Link This Cell…"), Some("win.link"));
+    range.append(Some("Open Link"), Some("win.follow-link"));
     range.append(Some("Name This Range…"), Some("win.names"));
     range.append(Some("Sort Ascending"), Some("win.sort-ascending"));
     range.append(Some("Sort Descending"), Some("win.sort-descending"));
@@ -1625,8 +1629,10 @@ mod imp {
             drag.connect_drag_end(glib::clone!(
                 #[weak(rename_to = grid)]
                 widget,
-                move |_, offset_x, offset_y| {
+                move |gesture, offset_x, offset_y| {
                     let started = grid.imp().drag.take();
+                    let ctrl = (gesture.current_event_state())
+                        .contains(gtk::gdk::ModifierType::CONTROL_MASK);
                     let selected = !grid.imp().filling.get()
                         && !grid.imp().mode.get().is_editing()
                         && matches!(
@@ -1640,6 +1646,13 @@ mod imp {
                         for hook in grid.imp().on_released.borrow().iter() {
                             hook();
                         }
+                    }
+                    if selected
+                        && ctrl
+                        && let Some(Hit::Cell { row, col }) = started
+                        && grid.imp().selection.get() == Selection::at(Pos::new(row, col))
+                    {
+                        grid.imp().notice(Notice::FollowLink(Pos::new(row, col)));
                     }
                 }
             ));
@@ -4207,6 +4220,10 @@ mod imp {
                         message.push_str(". Comment: ");
                         message.push_str(&comment.text);
                     }
+                    for link in viewport.links(pos.row, pos.col) {
+                        message.push_str(". Link to ");
+                        message.push_str(&link.href);
+                    }
                     for finding in viewport.findings(pos.row, pos.col) {
                         message.push_str(". ");
                         message.push_str(&finding.message);
@@ -5286,8 +5303,8 @@ mod imp {
             }
         }
 
-        /// The comment on the cell under `(x, y)`, then what `grind lint` finds wrong with it, one
-        /// finding a line, while the findings are marked.
+        /// The comment on the cell under `(x, y)`, where its links go, then what `grind lint` finds
+        /// wrong with it, one finding a line, while the findings are marked.
         fn cell_tooltip(&self, x: f64, y: f64) -> Option<String> {
             let findings = self.overlays.get().findings;
             let crate::geom::Hit::Cell { row, col } = self.geom().hit(x, y) else {
@@ -5313,6 +5330,12 @@ mod imp {
                 .comment(at.row, at.col)
                 .map(grind_sheet::Comment::said)
                 .into_iter()
+                .chain(
+                    viewport
+                        .links(at.row, at.col)
+                        .iter()
+                        .map(grind_sheet::Hyperlink::line),
+                )
                 .chain(found.map(|f| format!("{} [{}]", f.message, f.rule)))
                 .collect();
             (!lines.is_empty()).then(|| lines.join("\n"))

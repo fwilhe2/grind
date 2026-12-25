@@ -713,6 +713,28 @@ impl Pane {
             .collect()
     }
 
+    /// Follow the link of the cell at `at` (`place::follow`): to its cells, or with the program the
+    /// Mac opens web and mail addresses with. Whether it has one.
+    pub fn follow_link(&self, at: grind_sheet::Pos) -> bool {
+        use grind_sheet::place::Goes;
+        match grind_sheet::place::follow(&self.app, self.sheet.get(), at) {
+            None => return false,
+            Some(Err(why)) => self.say(Some((&why, None))),
+            Some(Ok(Goes::Here(sheet, selection))) => {
+                self.show_sheet(sheet);
+                self.select(selection);
+            }
+            Some(Ok(Goes::Out(address))) => {
+                let url = objc2_foundation::NSURL::URLWithString(&NSString::from_str(&address));
+                let workspace = objc2_app_kit::NSWorkspace::sharedWorkspace();
+                if !url.is_some_and(|url| workspace.openURL(&url)) {
+                    self.say(Some(("The Mac could not open the link", None)));
+                }
+            }
+        }
+        true
+    }
+
     /// Show another sheet: its own axes, the views resized to them, the cursor home and the view
     /// at the top left — what choosing a sheet in the sidebar does.
     pub fn show_sheet(&self, sheet: usize) {
@@ -1397,6 +1419,12 @@ define_class!(
             self.click(event, shifted(event));
             if event.clickCount() == 2 {
                 self.ivars().begin_edit(Seed::Cell);
+            } else if event.modifierFlags().contains(NSEventModifierFlags::Command)
+                && !self.ivars().is_editing()
+                && self.ivars().selection.get().is_single()
+            {
+                let at = self.ivars().selection.get().active;
+                self.ivars().follow_link(at);
             }
         }
 

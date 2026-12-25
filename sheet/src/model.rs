@@ -1212,6 +1212,14 @@ pub const DEFAULT_ROW_MM: f64 = 4.52;
 /// A column's width when it states none: LibreOffice's `2.258cm`.
 pub const DEFAULT_COL_MM: f64 = 22.58;
 
+/// `line`, cut at the most characters one thing said of a cell takes of a status bar.
+fn cut(line: String) -> String {
+    match line.char_indices().nth(80) {
+        Some((cut, _)) => format!("{}\u{2026}", line[..cut].trim_end()),
+        None => line,
+    }
+}
+
 /// A link in a cell's text: ODF's `text:a` (`doc/ods-format.md` §3.10).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hyperlink {
@@ -1222,6 +1230,13 @@ pub struct Hyperlink {
 }
 
 impl Hyperlink {
+    /// The address as one line of a status bar, cut where it is long: what a person sees before
+    /// following it.
+    #[must_use]
+    pub fn line(&self) -> String {
+        format!("\u{2192} {}", cut(self.href.clone()))
+    }
+
     /// `links` as `text` can hold them. One that goes nowhere, is on no characters, reaches past
     /// the end or is over another is left out. One over a line break, a tab or spaces ODF writes as
     /// an element is split there: LibreOffice loses an element in a link
@@ -1282,9 +1297,6 @@ pub struct Comment {
 }
 
 impl Comment {
-    /// The most characters [`Comment::line`] gives, so that one comment leaves a status bar room.
-    const LINE: usize = 80;
-
     /// Who wrote it and when, over what it says: a tooltip.
     #[must_use]
     pub fn said(&self) -> String {
@@ -1310,10 +1322,7 @@ impl Comment {
             Some(author) => format!("{author}: {text}"),
             None => text,
         };
-        match line.char_indices().nth(Self::LINE) {
-            Some((cut, _)) => format!("{}\u{2026}", line[..cut].trim_end()),
-            None => line,
-        }
+        cut(line)
     }
 
     /// Without what a file cannot hold: a carriage return is part of a line's end, and XML has no

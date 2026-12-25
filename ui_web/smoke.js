@@ -1032,6 +1032,31 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   dom.window.prompt = () => "";
   await command("Comment on this cell…");
   check("and an emptied comment is gone", noted(), false);
+  // A link: drawn as one, its address in the tooltip, and opened in a tab of its own on Ctrl+click.
+  dom.window.prompt = () => "https://example.org/?a=1&b=2";
+  await command("Link this cell…");
+  const linked = document.querySelector("td.active");
+  check("a linked cell says where it goes", linked.title, "\u2192 https://example.org/?a=1&b=2");
+  check("and is underlined", linked.outerHTML.includes("underline"), true);
+  const open = dom.window.open;
+  const opened = [];
+  dom.window.open = (...what) => (opened.push(what.join(" ")), null);
+  const clickLink = (keys) => {
+    const cell = document.querySelector("td.active");
+    cell.dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true, detail: 1, ...keys }));
+    document.dispatchEvent(new dom.window.MouseEvent("mouseup", { bubbles: true }));
+  };
+  clickLink({});
+  check("a plain click only selects it", opened.length, 0);
+  clickLink({ ctrlKey: true });
+  check("and Ctrl+click opens it", opened.join(), "https://example.org/?a=1&b=2 _blank noopener,noreferrer");
+  dom.window.prompt = () => "javascript:alert(1)";
+  await command("Link this cell…");
+  await command("Open link");
+  check("a script is not opened", opened.length, 1);
+  dom.window.prompt = () => "";
+  await command("Link this cell…");
+  dom.window.open = open;
   dom.window.prompt = commentPrompt;
 
   // Fit on open is remembered and says what it did each way.

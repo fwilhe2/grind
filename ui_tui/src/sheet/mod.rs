@@ -78,6 +78,7 @@ Spreadsheet:
                             write the fitted sizes
   :merge  :unmerge        — the selection into one cell, or every merge in it undone
   :comment [text]         — the comment on this cell, or put one there; :comment! removes it
+  :link [address]         — where this cell links to, or link it; :link! removes it, :follow goes
   :total                  — yank the selection's sum (or its count)
   :cause                  — to the cell that made the error under the cursor
   :sum-below  :count-below  :average-below

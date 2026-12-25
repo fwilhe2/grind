@@ -33,17 +33,85 @@ pub fn error_cause(app: &App, sheet: usize, selection: Selection) -> Option<(Str
     crate::verbs::error_status(app, sheet, selection.active)
 }
 
-/// What the comment on a lone selected cell says, as a line (`Comment::line`).
-pub fn comment(app: &App, sheet: usize, selection: Selection) -> Option<String> {
+/// What the comment on a lone selected cell says and where its first link goes, as a line
+/// (`Comment::line`, `Hyperlink::line`).
+pub fn note(app: &App, sheet: usize, selection: Selection) -> Option<String> {
     if !selection.is_single() {
         return None;
     }
     let (at, _) = selection.rect();
     let cell = app.get_viewport(sheet, at.row..at.row + 1, at.col..at.col + 1);
-    Some(cell.ok()?.comment(at.row, at.col)?.line())
+    let cell = cell.ok()?;
+    let comment = cell.comment(at.row, at.col).map(crate::Comment::line);
+    let link = cell.links(at.row, at.col).first();
+    let said: Vec<String> = (comment.into_iter())
+        .chain(link.map(crate::Hyperlink::line))
+        .collect();
+    (!said.is_empty()).then(|| said.join("  \u{00b7}  "))
 }
 
-/// [`status`], or a lone error cell's [`error_cause`], after a lone cell's [`comment`], then how the document spells a number
+/// Where a link goes, for the shell that was asked to follow it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Goes {
+    /// To cells of this document.
+    Here(usize, Selection),
+    /// To the web or a mail address: the platform's to open.
+    Out(String),
+}
+
+/// Where the first link of a cell's text goes: `None` without one, and an error to say when it goes
+/// nowhere grind takes it. Only a web and a mail address leave the document
+/// (`grind_core::is_web_or_mail`); any other could start a program.
+///
+/// ponytail: a cell with several links follows its first; the one under the pointer needs the
+/// text's layout, which is the shell's.
+pub fn follow(app: &App, sheet: usize, pos: Pos) -> Option<Result<Goes, String>> {
+    let cell = app.get_viewport(sheet, pos.row..pos.row + 1, pos.col..pos.col + 1);
+    let cell = cell.ok()?;
+    let at = cell.merge_at(pos.row, pos.col).map_or(pos, |m| m.anchor);
+    let href = &cell.links(at.row, at.col).first()?.href;
+    let Some(place) = href.strip_prefix('#') else {
+        return Some(if grind_core::is_web_or_mail(href) {
+            Ok(Goes::Out(href.clone()))
+        } else {
+            Err(format!(
+                "grind opens web and mail addresses only, not {href}"
+            ))
+        });
+    };
+    let goes = linked_place(app, sheet, &place.replace("%20", " "));
+    Some(goes.ok_or_else(|| format!("{href} is no place in this document")))
+}
+
+/// Where a link's `Data.B2`, `$'My Data'.$B$2`, `Data!B2`, `total` or `Data` is. A word that is a
+/// name and a sheet both is neither: LibreOffice's answer is not measured
+/// (`doc/ods-format.md` §3.10).
+fn linked_place(app: &App, sheet: usize, place: &str) -> Option<Goes> {
+    let named = app
+        .names()
+        .into_iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(place));
+    let whole = a1::sheet(app, place.trim_start_matches('$').trim_matches('\'')).ok();
+    let place = match (named, whole) {
+        (Some(_), Some(_)) => return None,
+        (Some((_, expression)), None) => strip_brackets(&expression).to_owned(),
+        (None, Some(sheet)) => return Some(Goes::Here(sheet, Selection::default())),
+        // Excel's spelling, which an import leaves in no link but another program may.
+        (None, None) => match place.rsplit_once('!') {
+            Some((sheet, cell)) => format!("{sheet}.{cell}"),
+            None => place.to_owned(),
+        },
+    };
+    let reference = a1::parse(&place).ok()?;
+    let (sheet, start, end) = a1::resolve_in(app, sheet, &reference).ok()?;
+    let selection = Selection {
+        anchor: end,
+        active: start,
+    };
+    Some(Goes::Here(sheet, selection))
+}
+
+/// [`status`], or a lone error cell's [`error_cause`], after a lone cell's [`note`], then how the document spells a number
 /// (`locale::badge`, `1.234,5 · de-DE`), for a status bar with one string.
 pub fn status_and_numbers(app: &App, sheet: usize, selection: Selection) -> String {
     let badge = crate::locale::badge(app.locale().as_ref());
@@ -51,7 +119,7 @@ pub fn status_and_numbers(app: &App, sheet: usize, selection: Selection) -> Stri
         Some((why, ..)) => why,
         None => status(app, sheet, selection),
     };
-    let note = comment(app, sheet, selection).unwrap_or_default();
+    let note = note(app, sheet, selection).unwrap_or_default();
     [note, said, badge]
         .into_iter()
         .filter(|part| !part.is_empty())
@@ -157,6 +225,48 @@ mod tests {
             anchor: Pos::new(a.0, a.1),
             active: Pos::new(b.0, b.1),
         }
+    }
+
+    /// A link into the document is its cells, a sheet's start or a name; the web and mail are the
+    /// platform's, and nothing else is opened.
+    #[test]
+    fn a_link_goes_into_the_document_or_to_the_web() {
+        let app = book();
+        let second = app.add_sheet("My Data").unwrap();
+        name(&app, "total", "Sheet1.B2:B4");
+        let at = Pos::new(9, 0);
+        let goes = |to: &str| {
+            app.set_link(0, at, Some(to), Some("there")).unwrap();
+            follow(&app, 0, at).unwrap()
+        };
+        let here = |sheet, start, end| Ok(Goes::Here(sheet, from(end, start)));
+        for to in ["#'My Data'.B2", "#$'My Data'.$B$2", "#'My Data'!B2"] {
+            assert_eq!(goes(to), here(second, (1, 1), (1, 1)), "{to}");
+        }
+        assert_eq!(goes("#My Data"), here(second, (0, 0), (0, 0)));
+        assert_eq!(goes("#total"), here(0, (1, 1), (3, 1)));
+        assert_eq!(goes("#C3"), here(0, (2, 2), (2, 2)));
+        assert_eq!(
+            goes("https://e.org/"),
+            Ok(Goes::Out("https://e.org/".to_owned()))
+        );
+        for to in [
+            "javascript:x",
+            "file:///etc/passwd",
+            "other.ods",
+            "#Nowhere.A1",
+        ] {
+            assert!(goes(to).is_err(), "{to}");
+        }
+        assert!(
+            note(&app, 0, Selection::at(at))
+                .unwrap()
+                .contains("#Nowhere.A1")
+        );
+        assert_eq!(follow(&app, 0, Pos::new(0, 0)), None);
+        // One word, two places.
+        let _ = app.rename_sheet(second, "total");
+        assert!(goes("#total").is_err());
     }
 
     /// An address that names no sheet is on the one in front.
@@ -268,16 +378,16 @@ mod tests {
     fn a_comment_is_said_for_a_lone_cell() {
         let app = book();
         let at = Selection::at(Pos::new(1, 1));
-        assert_eq!(comment(&app, 0, at), None);
-        let note = crate::Comment {
+        assert_eq!(note(&app, 0, at), None);
+        let said = crate::Comment {
             text: format!("check\nthe {}", "rate ".repeat(40)),
             author: Some("Ada".to_owned()),
             date: Some("2026-03-04T09:30:00".to_owned()),
             shown: false,
         };
-        assert!(note.said().starts_with("Ada, 2026-03-04 09:30\ncheck\nthe"));
-        app.set_comment(0, at.active, Some(note)).unwrap();
-        let line = comment(&app, 0, at).unwrap();
+        assert!(said.said().starts_with("Ada, 2026-03-04 09:30\ncheck\nthe"));
+        app.set_comment(0, at.active, Some(said)).unwrap();
+        let line = note(&app, 0, at).unwrap();
         assert!(line.starts_with("Ada: check the rate rate"), "{line}");
         assert!(
             line.ends_with('\u{2026}') && line.chars().count() <= 81,
@@ -288,6 +398,6 @@ mod tests {
             anchor: Pos::new(1, 1),
             active: Pos::new(2, 1),
         };
-        assert_eq!(comment(&app, 0, wide), None);
+        assert_eq!(note(&app, 0, wide), None);
     }
 }

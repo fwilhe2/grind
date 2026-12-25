@@ -546,6 +546,15 @@ impl Viewports {
         self.parts.iter().find_map(|part| part.comment(row, col))
     }
 
+    /// [`Viewport::links`].
+    #[must_use]
+    pub fn links(&self, row: u32, col: u32) -> &[Hyperlink] {
+        (self.parts.iter())
+            .map(|part| part.links(row, col))
+            .find(|links| !links.is_empty())
+            .unwrap_or_default()
+    }
+
     /// [`Viewport::comment_marks`]; a merge meeting several of the rectangles comes once for each.
     pub fn comment_marks(&self) -> impl Iterator<Item = (Pos, Option<&Merged>)> {
         self.parts.iter().flat_map(Viewport::comment_marks)
@@ -1806,6 +1815,13 @@ impl App {
                 Some(rule) => Some(rule.over(own)),
                 None => own.cloned(),
             };
+            // ponytail: a cell with a link on part of its text is drawn as one altogether, since
+            // a cell's text has one look; one per run would be every shell's text drawing.
+            if !s.links_at(pos).is_empty() {
+                let look = look.get_or_insert_with(Default::default);
+                (look.color).get_or_insert_with(|| view::LINK_INK.to_owned());
+                (look.underline).get_or_insert_with(|| "solid".to_owned());
+            }
             // A number format's own colour (a red negative's red) is drawn over the cell's
             // (`doc/ods-format.md` §5.2).
             if let Some(color) = s.format(pos).and_then(|f| f.color_of(&s.get(pos))) {

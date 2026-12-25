@@ -732,6 +732,9 @@ impl Ui {
                         cell.append_child(&mark)?;
                     }
                 }
+                said.extend(
+                    (viewport.links(pos.row, pos.col).iter()).map(grind_sheet::Hyperlink::line),
+                );
                 let findings = viewport.findings(row, col);
                 if let Some(worst) = findings.first() {
                     cell.set_attribute("data-finding", worst.severity.label())?;
@@ -983,7 +986,7 @@ impl Ui {
                 summary = format!("{reading}  \u{b7}  {summary}");
             }
         }
-        if let Some(comment) = grind_sheet::place::comment(&self.app, sheet, *selection) {
+        if let Some(comment) = grind_sheet::place::note(&self.app, sheet, *selection) {
             summary = if summary.is_empty() {
                 comment
             } else {
@@ -1376,6 +1379,12 @@ impl Ui {
             "sheet.fit-on-open" => self.toggle_fit_on_open(),
             "sheet.keep-fit" => self.keep_fit(),
             "sheet.comment" => self.edit_comment(),
+            "sheet.link" => self.edit_link(),
+            "sheet.follow-link" => {
+                if !self.follow_link(self.selection.get().active) {
+                    self.set_message("No link in this cell".to_owned());
+                }
+            }
             "name.define" => self.define_name(),
             "name.rename" => self.rename_name(),
             "name.inline" => self.inline_name(),
@@ -2563,6 +2572,53 @@ impl Ui {
             Ok(_) => {}
             Err(error) => self.set_message(error.to_string()),
         }
+    }
+
+    /// *Link this cell…* — where the active cell's text links to; emptied, it is plain text.
+    fn edit_link(&self) {
+        let (sheet, at) = (self.sheet.get(), self.selection.get().active);
+        let was = grind_sheet::verbs::link_at(&self.app, sheet, at).unwrap_or_default();
+        let ask = format!(
+            "Link {}: a web or mail address, or #Sheet1.A1 for a cell",
+            a1::format(None, at)
+        );
+        let Some(address) = Self::ask(&ask, &was) else {
+            return;
+        };
+        let said = grind_sheet::verbs::link_on(&self.app, sheet, at, &address);
+        self.set_message(said.map_or_else(|error| error.to_string(), str::to_owned));
+        self.request_repaint();
+    }
+
+    /// Follow the link of the cell at `at` (`place::follow`): to its cells, or in a tab of its own
+    /// that is told nothing of this one. Whether the cell has one.
+    fn follow_link(&self, at: Pos) -> bool {
+        use grind_sheet::place::Goes;
+        match grind_sheet::place::follow(&self.app, self.sheet.get(), at) {
+            None => return false,
+            Some(Err(why)) => self.set_message(why),
+            Some(Ok(Goes::Here(sheet, selection))) => {
+                if sheet != self.sheet.get()
+                    && let Err(error) = self.switch_to(sheet)
+                {
+                    web_sys::console::error_1(&error);
+                }
+                self.set_selection(selection);
+            }
+            Some(Ok(Goes::Out(address))) => {
+                let opened = web_sys::window().map(|window| {
+                    window.open_with_url_and_target_and_features(
+                        &address,
+                        "_blank",
+                        "noopener,noreferrer",
+                    )
+                });
+                if let Some(Err(error)) = opened {
+                    web_sys::console::error_1(&error);
+                }
+            }
+        }
+        true
     }
 
     /// *Comment on this cell…* — the text of the comment there, or of a new one; emptied, the
@@ -3853,6 +3909,10 @@ impl Ui {
                 active: pos,
             });
             self.dom.surface.focus()?;
+            if (event.ctrl_key() || event.meta_key()) && self.follow_link(pos) {
+                // The press is spent: the button comes up over another tab or another cell.
+                self.dragging.set(None);
+            }
         }
         Ok(())
     }

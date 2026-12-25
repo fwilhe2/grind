@@ -21,7 +21,11 @@ lands, and the release workflow publishes the section as it stands.
   line, `grind sheet comment` does the same, lists them, and adds an author and a date if you give them.
 - Importing an Excel workbook keeps the comments on its cells. It dropped them. Of a thread, the first
   comment is kept and the replies are counted as lost.
-- `grind sheet link` puts a link on a cell's text, lists the links of a spreadsheet and takes one away.
+- Links on spreadsheet cells are shown, followed and changed. A cell with one is drawn as a link, and
+  selecting it shows the address. Ctrl+click (⌘+click on the Mac) or **Open Link** goes to a cell of
+  the spreadsheet or opens a web or mail address in your browser; other addresses are not opened.
+  **Link This Cell…** puts one there. In the terminal it is `:link` and `:follow`, and on the command
+  line `grind sheet link`.
 - Importing an Excel workbook keeps the links on cells that hold text. It dropped them. A link on a
   number or a formula is still counted as lost, since a spreadsheet in OpenDocument can link only text.
 

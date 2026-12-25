@@ -142,6 +142,10 @@ pub enum Command {
     PrintRepeat,
     /// The comment on the active cell, or a new one — Insert ▸ Comment on This Cell….
     Comment,
+    /// Where the active cell's text links to — Insert ▸ Link This Cell….
+    LinkCell,
+    /// The active cell's link followed, as ⌘-click does — Insert ▸ Open Link.
+    FollowLink,
     /// A name for the selection — Insert ▸ Name….
     DefineName,
     /// The standard About panel, told the build's stamp (`grind_core::build_info`) — Grind ▸
@@ -463,6 +467,8 @@ impl Command {
             Command::PrintRange,
             Command::PrintRepeat,
             Command::Comment,
+            Command::LinkCell,
+            Command::FollowLink,
             Command::DefineName,
             Command::ExportCsv,
             Command::ImportCsv,
@@ -554,6 +560,7 @@ impl Command {
                 | Command::Rows(Track::Size)
                 | Command::Columns(Track::Size)
                 | Command::Comment
+                | Command::LinkCell
                 | Command::DefineName
                 | Command::ExportCsv
                 | Command::ImportCsv
@@ -714,6 +721,8 @@ impl Command {
             | Command::PrintRange
             | Command::PrintRepeat
             | Command::Comment
+            | Command::LinkCell
+            | Command::FollowLink
             | Command::DefineName
             | Command::InsertChart(_)
             | Command::PreviewChart
@@ -1420,6 +1429,8 @@ pub static MENUS: &[Menu] = &[
             command("Sheet", None, Command::AddSheet),
             command("Function…", None, Command::InsertFunction),
             command("Comment on This Cell…", None, Command::Comment),
+            command("Link This Cell…", None, Command::LinkCell),
+            command("Open Link", None, Command::FollowLink),
             command("Name…", None, Command::DefineName),
             command("Chart", None, Command::InsertChart(None)),
             command(
@@ -1608,6 +1619,8 @@ pub static GRID_CONTEXT: Menu = Menu {
         ),
         Item::Separator,
         command("Comment on This Cell…", None, Command::Comment),
+        command("Link This Cell…", None, Command::LinkCell),
+        command("Open Link", None, Command::FollowLink),
         command("Function…", None, Command::InsertFunction),
         command("Trace Dependencies", None, Command::TraceDependencies),
     ],

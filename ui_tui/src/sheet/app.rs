@@ -1895,6 +1895,9 @@ impl App {
             "delete-cols" => self.cmd_delete(true),
             "comment" => self.cmd_comment(),
             "comment!" => self.cmd_set_comment(""),
+            "link" => self.cmd_link(),
+            "link!" => self.cmd_set_link(""),
+            "follow" => self.cmd_follow(),
             "merge" => self.cmd_merge(true),
             "unmerge" => self.cmd_merge(false),
             "hide" => self.cmd_hide(true, false),
@@ -1911,6 +1914,7 @@ impl App {
             "name!" => self.cmd_unname(),
             "format-table" => self.cmd_table(""),
             _ if let Some(rest) = cmd.strip_prefix("comment ") => self.cmd_set_comment(rest),
+            _ if let Some(rest) = cmd.strip_prefix("link ") => self.cmd_set_link(rest),
             _ if let Some(rest) = cmd.strip_prefix("align ") => self.cmd_align(rest.trim()),
             _ if cmd == "rotate" || cmd.starts_with("rotate ") => self.cmd_rotate(&cmd[6..]),
             _ if let Some(rest) = cmd.strip_prefix("color ") => self.cmd_color(rest.trim(), false),
@@ -2947,6 +2951,34 @@ impl App {
     fn cmd_set_comment(&mut self, text: &str) {
         let said = grind_sheet::verbs::comment_on(&self.core, self.sheet, self.active, text);
         self.status = said.map_or_else(|e| e.to_string(), str::to_owned);
+    }
+
+    /// `:link` — where the active cell's text links to, whole.
+    fn cmd_link(&mut self) {
+        self.status = grind_sheet::verbs::link_at(&self.core, self.sheet, self.active)
+            .unwrap_or_else(|| "No link here \u{2014} :link <address> puts one".to_owned());
+    }
+
+    /// `:link <address>` / `:link!` — make the active cell's text a link, or plain text again.
+    fn cmd_set_link(&mut self, address: &str) {
+        let said = grind_sheet::verbs::link_on(&self.core, self.sheet, self.active, address);
+        self.status = said.map_or_else(|e| e.to_string(), str::to_owned);
+    }
+
+    /// `:follow` — to where the active cell's link goes. An address outside the document is said
+    /// whole, for the terminal to open: grind in a terminal starts no program.
+    fn cmd_follow(&mut self) {
+        use grind_sheet::place::Goes;
+        match grind_sheet::place::follow(&self.core, self.sheet, self.active) {
+            None => "No link here".clone_into(&mut self.status),
+            Some(Err(why)) => self.status = why,
+            Some(Ok(Goes::Out(address))) => self.status = address,
+            Some(Ok(Goes::Here(sheet, selection))) => {
+                self.sheet = sheet;
+                self.active = selection.active;
+                self.status.clear();
+            }
+        }
     }
 
     /// `:merge` / `:unmerge` — the selection into one cell, or every merge in it taken away, one
@@ -4229,6 +4261,9 @@ impl App {
             if let Some(comment) = viewport.comment(self.active.row, self.active.col) {
                 let _ = write!(reading, "  \u{25e5} {}", comment.line());
             }
+            if let Some(link) = viewport.links(self.active.row, self.active.col).first() {
+                let _ = write!(reading, "  {}", link.line());
+            }
             for finding in viewport.findings(self.active.row, self.active.col) {
                 let _ = write!(reading, "  {} [{}]", finding.message, finding.rule);
             }
@@ -5374,6 +5409,30 @@ mod tests {
         let status = status_line(&mut app, 40, 6);
         assert!(status.starts_with(" COMMAND "), "{status:?}");
         assert!(status.contains(":bogus"), "{status:?}");
+    }
+
+    /// A link is said on the formula line, followed to its cells, and never opened when it leaves
+    /// the document.
+    #[test]
+    fn a_link_is_put_said_followed_and_taken_away() {
+        let mut app = app();
+        app.core.add_sheet("Data").unwrap();
+        app.run_command("link");
+        assert!(app.status.starts_with("No link here"), "{}", app.status);
+        app.run_command("link #Data.B2");
+        assert!(
+            screen(&mut app, 60, 8)
+                .join("\n")
+                .contains("\u{2192} #Data.B2")
+        );
+        app.run_command("follow");
+        assert_eq!((app.sheet, app.active), (1, Pos::new(1, 1)));
+        app.run_command("link https://example.org/");
+        app.run_command("follow");
+        assert_eq!(app.status, "https://example.org/");
+        app.run_command("link!");
+        app.run_command("follow");
+        assert_eq!(app.status, "No link here");
     }
 
     /// An address that names no sheet is on the one in front.

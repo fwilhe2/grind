@@ -1261,6 +1261,9 @@ impl Ui {
             Notice::EditChart(index) => self.chart_dialog(Some(index)),
             Notice::ExportChart(index) => self.export_chart(index),
             Notice::DeleteChart(index) => self.delete_chart(index),
+            Notice::FollowLink(at) => {
+                self.follow_link(at);
+            }
             Notice::FreezeHeader(sheet) => {
                 if grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet)
                     && let Ok(name) = self.app.sheet_name(sheet)
@@ -2566,12 +2569,38 @@ impl Ui {
     fn comment_dialog(self: &Rc<Self>) {
         let (sheet, at) = (self.grid.sheet(), self.grid.selection().active);
         let was = grind_sheet::verbs::comment_at(&self.app, sheet, at);
-        let address = grind_sheet::a1::format(None, at);
+        self.ask_line(
+            &format!("Comment on {}", grind_sheet::a1::format(None, at)),
+            None,
+            &was.map_or_default(|comment| comment.text),
+            move |app, text| grind_sheet::verbs::comment_on(app, sheet, at, text),
+        );
+    }
+
+    /// Where the active cell's text links to, in a one-line dialog; emptied, it is plain text.
+    fn link_dialog(self: &Rc<Self>) {
+        let (sheet, at) = (self.grid.sheet(), self.grid.selection().active);
+        self.ask_line(
+            &format!("Link {}", grind_sheet::a1::format(None, at)),
+            Some("A web or mail address, or #Sheet1.A1 for a cell of this spreadsheet"),
+            &grind_sheet::verbs::link_at(&self.app, sheet, at).unwrap_or_default(),
+            move |app, text| grind_sheet::verbs::link_on(app, sheet, at, text),
+        );
+    }
+
+    /// One line asked for, given to `set`, and what that says.
+    fn ask_line(
+        self: &Rc<Self>,
+        title: &str,
+        detail: Option<&str>,
+        was: &str,
+        set: impl Fn(&App, &str) -> grind_sheet::Result<&'static str> + 'static,
+    ) {
         let entry = gtk::Entry::builder()
-            .text(was.map_or_default(|comment| comment.text))
+            .text(was)
             .activates_default(true)
             .build();
-        let dialog = adw::AlertDialog::new(Some(&format!("Comment on {address}")), None);
+        let dialog = adw::AlertDialog::new(Some(title), detail);
         dialog.set_extra_child(Some(&entry));
         dialog.add_response("cancel", "Cancel");
         dialog.add_response("set", "Set");
@@ -2586,7 +2615,7 @@ impl Ui {
                 self,
                 move |response| {
                     if response == "set" {
-                        match grind_sheet::verbs::comment_on(&ui.app, sheet, at, &entry.text()) {
+                        match set(&ui.app, &entry.text()) {
                             Ok(said) => ui.toast(said),
                             Err(error) => ui.toast(&error.to_string()),
                         }
@@ -2594,6 +2623,34 @@ impl Ui {
                 }
             ),
         );
+    }
+
+    /// Follow the link of the cell at `at` (`place::follow`): to its cells, or with the desktop.
+    /// Whether it has one.
+    fn follow_link(self: &Rc<Self>, at: grind_sheet::Pos) -> bool {
+        use grind_sheet::place::Goes;
+        match grind_sheet::place::follow(&self.app, self.grid.sheet(), at) {
+            None => return false,
+            Some(Err(why)) => self.toast(&why),
+            Some(Ok(Goes::Here(sheet, selection))) => {
+                self.grid.set_sheet(sheet);
+                self.grid.set_selection(selection);
+            }
+            Some(Ok(Goes::Out(address))) => gtk::UriLauncher::new(&address).launch(
+                Some(&self.window),
+                gio::Cancellable::NONE,
+                glib::clone!(
+                    #[strong(rename_to = ui)]
+                    self,
+                    move |result| {
+                        if let Err(error) = result {
+                            ui.toast(&format!("Could not open the link: {error}"));
+                        }
+                    }
+                ),
+            ),
+        }
+        true
     }
 
     /// Format the selection as a table: autofilter, banded rows, an optional totals row and a
@@ -3567,6 +3624,12 @@ fn actions() -> Vec<Verb> {
             "Selection",
             Ui::comment_dialog,
         ),
+        verb("link", &[], "Link This Cell…", "Selection", Ui::link_dialog),
+        verb("follow-link", &[], "Open Link", "Selection", |ui| {
+            if !ui.follow_link(ui.grid.selection().active) {
+                ui.toast("No link in this cell");
+            }
+        }),
         verb(
             "select-all",
             &[],

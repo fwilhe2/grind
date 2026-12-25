@@ -12,16 +12,15 @@ Three things real spreadsheets carry have no place in grind's spreadsheet model:
 
 - **Comments** on a cell (`office:annotation` in a `table:table-cell`). Done: read, kept, shown and
   edited in every client.
-- **Hyperlinks** in a cell (`text:a` in the cell's paragraph). Read, kept, imported and set from the
-  CLI; no window shows one.
+- **Hyperlinks** in a cell (`text:a` in the cell's paragraph). Done: read, kept, imported, shown,
+  followed and edited in every client.
 - **Validation**: a cell restricted to a list, a range of numbers or dates
   (`table:content-validations`, `table:content-validation-name` on the cell; `doc/ods-format.md`
   mentions both only by name).
 
 **From ODF** they survive a save untouched: an edited cell keeps its element and its annotation or
 link (`sheet/src/model.rs`, the splice note; `doc/not-doing.md` §2, *Saving never makes an existing
-file worse*). But no window shows the other two. A link is drawn as plain text, and a validated
-cell accepts anything.
+file worse*). But no client shows a validation: such a cell accepts anything.
 
 **From Excel** validations are dropped: `grind sheet import` counts each
 (`xlsx/src/report.rs`, `Dropped::DataValidation`). The import corpus at X5 had 40 validations (`doc/xlsx-import.md`).
@@ -69,8 +68,8 @@ Decisions:
 - [x] Links in the core and the CLI: model (`Sheet::links`, dropped with the text they are on), ODS
       read/write (splice), xlsx import (`Dropped::Hyperlink` only where the cell holds no text),
       `Viewport::links`, projection, `grind sheet link`, loop C, samples line.
-- [ ] Links in every client: drawn as links, the address shown, opened with Ctrl+click after the
-      address was shown; then adding and changing one.
+- [x] Links in every client: drawn as links, the address shown, followed with Ctrl+click; then adding
+      and changing one.
 - [ ] Validation: the same steps; xlsx `Dropped::DataValidation` gone; refusal on entry in
       `App::enter`, so every client and the CLI refuse the same way.
 - [ ] `doc/cli-parity-sheet.md`, `doc/feature-matrix.md`, user guide via `grind text`,

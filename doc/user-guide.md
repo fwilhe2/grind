@@ -417,9 +417,11 @@ $ grind sheet comment orders.fods
 
 The second command lists every comment. Give a cell alone to read its comment, and add `--remove` to take it away.
 
-The text of a cell can be a **link** to a web page or to another place in the spreadsheet. grind keeps links when you save, sort and insert rows, and imports them from Excel workbooks. For now you put one there and read it on the command line; the windows show the text alone. Only text can be a link, not a number or a formula.
+The text of a cell can be a **link** to a web page, a mail address or another place in the spreadsheet. It is blue and underlined, and the status bar shows where it goes when you select the cell. Hold **Ctrl** and click it to follow it (⌘ on a Mac), or choose **Open Link** from its context menu. grind opens web and mail addresses in your browser and mail program, and no others. In the terminal, `:follow` goes to a place in the spreadsheet and shows any other address.
 
-To link the text of a cell, type `grind sheet link orders.fods B5 https://example.org/`. An empty cell shows the address, or the text you give with `--text`. For a cell of the same spreadsheet, write `#Orders.A1`. Without a cell, the command lists every link, and `--remove` makes a cell plain text again.
+To add a link or change it, choose **Link This Cell…** from the context menu. Type an address such as `https://example.org/`, or `#Orders.A1` for a cell of the same spreadsheet. Emptying it makes the cell plain text again. An empty cell shows the address. Only text can be a link, not a number or a formula. Links are kept when you save, sort and insert rows, and imported from Excel workbooks.
+
+On the command line, `grind sheet link orders.fods B5 https://example.org/ --text "Our shop"` links a cell and says what it shows. Without a cell, the command lists every link, and `--remove` makes a cell plain text again.
 
 ## **3.20 Filters and tables**
 
@@ -763,6 +765,7 @@ Type `:` and a command, then **Enter**.
 | `:print-range`, `:print-repeat` | Print only the selection; repeat its rows on every printed page (spreadsheet) |
 | `:merge`, `:unmerge` | Merge the selected cells, or undo the merge |
 | `:comment text` | Put a comment on the cell; `:comment` reads it, `:comment!` removes it (spreadsheet) |
+| `:link address` | Link the text of the cell; `:link` reads the address, `:link!` removes it, `:follow` goes there (spreadsheet) |
 | `:insert-rows`, `:delete-rows` | Put rows into a sheet, or a table of a document, and take them out; also `:insert-rows-below`, `:insert-cols`, `:insert-cols-right` and `:delete-cols` |
 | `:hide`, `:show` | Hide or show the selected columns; `:hide rows` and `:show rows` for rows |
 | `:rotate up` | Turn the text: `45`, `up`, `down` or `none` |

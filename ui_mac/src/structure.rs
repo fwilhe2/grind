@@ -243,6 +243,25 @@ impl Pane {
                 };
                 verbs::comment_on(&self.app, sheet, at, &text).map(|_| ())
             }
+            Command::LinkCell => {
+                let at = selection.active;
+                let Some(address) = prompt::edit(
+                    mtm,
+                    &format!("Link {}", grind_sheet::a1::format(None, at)),
+                    "A web or mail address, or #Sheet1.A1 for a cell. Leave it empty for plain text.",
+                    "Set",
+                    &verbs::link_at(&self.app, sheet, at).unwrap_or_default(),
+                ) else {
+                    return;
+                };
+                verbs::link_on(&self.app, sheet, at, &address).map(|_| ())
+            }
+            Command::FollowLink => {
+                if !self.follow_link(selection.active) {
+                    self.say(Some(("No link in this cell", None)));
+                }
+                return;
+            }
             Command::DefineName => {
                 let target = verbs::name_target(&self.sheet_name(), selection);
                 let Some(name) = prompt::ask(

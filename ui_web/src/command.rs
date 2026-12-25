@@ -492,6 +492,8 @@ pub const SHEET: &[Command] = &[
         "",
         false,
     ),
+    cmd("sheet.link", "Link this cell…", "Sheets", "", false),
+    cmd("sheet.follow-link", "Open link", "Sheets", "", false),
     // §6.5: a name for the selection, and the three things done to one that carries every use.
     cmd(
         "name.define",

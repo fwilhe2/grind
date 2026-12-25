@@ -592,9 +592,10 @@ LibreOffice ignores it.
 `#'My Data'.A1`, `#A1`, `#Data` for a sheet, `#total` for a name. Each comes back as it was written,
 Excel's own `#Data!B2` included, and in the export to Excel all of them are places.
 
-**What follows for a writer.** A link goes on a text cell only, never round a span or an element that stands
-for white space, and its text is never empty: a link over two spaces is two links. `javascript:` and every other scheme come back unread, so what may be opened is the
-reader's decision, not the file's.
+**What follows for a writer.** A link goes on a text cell only, never round a span or an element
+that stands for white space, and its text is never empty: a link over two spaces is two links.
+`javascript:` and every other scheme come back unread, so what may be opened is the reader's
+decision, not the file's.
 
 `UNVERIFIED`, and so not built: where LibreOffice goes for a `#word` that is a sheet's name and a
 defined name both.

@@ -377,7 +377,8 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | Tick a checkbox (click, Space) | ● ᶜᵇ | ● | ● | ● | ● | ● |
 | Add or remove a checkbox | ● ᶜᵇ | ○ | ○ | ○ | ○ | ○ |
 | Read, add, change or remove a comment on a cell | ● ᶜᵐ | ● | ● | ● | ● | ● |
-| Read, add, change or remove a link on a cell's text | ● ˡᵏ | ○ | ○ | ○ | ○ | ○ |
+| Read, add, change or remove a link on a cell's text | ● ˡᵏ | ● | ● | ● | ● | ● |
+| Follow a cell's link | — ˡᵏ | ● | ○ ˡᵏ | ● | ● | ● |
 | **Draws** a conditional-format rule | ● ᶜᶠ | ● | ● | ● | ● | ● |
 | Add or remove a conditional-format rule | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ |
 | Define, redefine or delete a name | ● | ● | ● | ● ᵖᵃ | ● ʷⁿ | ● ³ |
@@ -446,7 +447,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 
 ᶜᵐ `grind sheet comment <cell> <text>` puts one there or gives it another text, `--author` and `--date` sign it, `--show` keeps it open, `--remove` takes it away, and with no cell it lists them (`doc/ods-format.md` §3.9). Every client marks the cell at its top trailing corner (`Viewport::comment_marks`; the terminal in the cell's last column) and says the comment of a lone selected cell as a line; GNOME and the browser show the whole of it in a tooltip, and the terminal with `:comment`. *Comment on This Cell…* in the windows and `:comment <text>` / `:comment!` in the terminal set and remove one through `verbs::comment_on`: one line of text, the author and the date it had kept. Signing one, and keeping it open, are the CLI's.
 
-ˡᵏ `grind sheet link <cell> <address>` links the whole text of a cell, `--text` gives it one, `--remove` makes it plain text again, and with no cell it lists them (`doc/ods-format.md` §3.10). A number or a formula is refused, as LibreOffice keeps no link on either. The windows and the terminal show the text without saying that it is a link.
+ˡᵏ `grind sheet link <cell> <address>` links the whole text of a cell, `--text` gives it one, `--remove` makes it plain text again, and with no cell it lists them (`doc/ods-format.md` §3.10). A number or a formula is refused, as LibreOffice keeps no link on either. Every client draws the text of such a cell as a link, all of it (`view::LINK_INK`, underlined), and says the address of a lone selected cell as a line beside the sheet; GNOME and the browser show it in a tooltip too. *Link This Cell…* and *Open Link* in the windows, Ctrl+click (⌘+click on the Mac), and `:link <address>` / `:link!` / `:follow` in the terminal share `verbs::link_on` and `place::follow`: a place in the document is gone to, a web or mail address is handed to the platform, and every other address is refused, `file:` and `javascript:` among them. The terminal goes to a place in the document and prints an address in whole, starting no program. A cell with several links follows its first.
 
 ᶜᵇ `grind sheet checkbox <cell> --link <cell>` adds one, `--toggle` ticks it, `--remove` takes it away, and with no cell it lists them (`doc/ods-format.md` §3.5). Every shell draws the box — a GTK/GDI/AppKit square, `[x]`/`[ ]` in the terminal, a real `<input type=checkbox>` in the browser — and ticks it on a click inside the box or Space on its cell, writing the linked cell in one undo step. Making one from a window is ○ by decision for now: `doc/not-doing.md` §3.
 ʰˢ `grind info` marks a hidden sheet `hidden`. The terminal, the browser and Windows give one a tab while it is the sheet showing, which only going to it by name (`:sheet`, an address) does; Windows' Ctrl+PageDown steps past it.

@@ -1643,7 +1643,7 @@ impl Ui {
             }
             return;
         }
-        if opens_without_asking(href) {
+        if grind_core::is_web_or_mail(href) {
             return self.launch(href);
         }
         let dialog = adw::AlertDialog::new(
@@ -3201,15 +3201,6 @@ fn render_once(window: &gtk::Window, target: PathBuf, main: &adw::ApplicationWin
     });
 }
 
-/// A link the desktop is handed on a click: the web and mail, by their scheme, in any case.
-fn opens_without_asking(href: &str) -> bool {
-    href.split_once(':').is_some_and(|(scheme, _)| {
-        ["http", "https", "mailto"]
-            .iter()
-            .any(|known| scheme.eq_ignore_ascii_case(known))
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3235,27 +3226,6 @@ mod tests {
             length(counts(2, 7), counts(0, 1)),
             "2 words  ·  1 min read  ·  1 character selected"
         );
-    }
-
-    #[test]
-    fn only_the_web_and_mail_open_without_asking() {
-        for href in [
-            "https://example.org/a",
-            "HTTP://example.org",
-            "mailto:someone@example.org",
-        ] {
-            assert!(opens_without_asking(href), "{href}");
-        }
-        for href in [
-            "file:///etc/passwd",
-            "smb://host/share",
-            "javascript:x",
-            "ms-settings:",
-            "example.org",
-            "",
-        ] {
-            assert!(!opens_without_asking(href), "{href}");
-        }
     }
 
     /// The status bar's vocabulary — the one thing in this file that is not a widget call.

@@ -162,6 +162,10 @@ pub enum Command {
     ColumnWidth,
     /// The comment on the active cell, or a new one, asked for in a prompt; emptied, it goes.
     Comment,
+    /// Where the active cell's text links to, asked for in a prompt; emptied, it is plain text.
+    LinkCell,
+    /// The active cell's link followed: to its cells, or with the browser (`place::follow`).
+    FollowLink,
     /// A name for the selection, to use in formulas instead of its address (`App::set_name`
     /// through `grind_sheet::a1::definition`, as `grind sheet name` reads one).
     DefineName,
@@ -526,6 +530,8 @@ impl Command {
         Command::KeepFit,
         Command::ColumnWidth,
         Command::Comment,
+        Command::LinkCell,
+        Command::FollowLink,
         Command::DefineName,
         Command::RenameName,
         Command::InlineName,
@@ -1544,6 +1550,14 @@ pub const MENUS: &[Menu] = &[
                 command: Command::Comment,
                 label: "&Comment on This Cell…",
             },
+            Item::Verb {
+                command: Command::LinkCell,
+                label: "L&ink This Cell…",
+            },
+            Item::Verb {
+                command: Command::FollowLink,
+                label: "&Open Link",
+            },
             Item::Sub {
                 label: "Na&mes",
                 items: &[
@@ -1897,6 +1911,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::KeepFit
         | Command::ColumnWidth
         | Command::Comment
+        | Command::LinkCell
+        | Command::FollowLink
         | Command::DefineName
         | Command::RenameName
         | Command::InlineName
@@ -2502,6 +2518,8 @@ mod tests {
             Command::KeepFit,
             Command::ColumnWidth,
             Command::Comment,
+            Command::LinkCell,
+            Command::FollowLink,
             Command::DefineName,
             Command::RenameName,
             Command::InlineName,

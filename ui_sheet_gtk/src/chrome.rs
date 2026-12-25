@@ -1025,7 +1025,7 @@ pub fn status_bar(
                     let text = status_text(&app, grid.sheet(), selection);
                     summary.set_visible(!text.is_empty());
                     label.set_text(&text);
-                    let note = grind_sheet::place::comment(&app, grid.sheet(), selection);
+                    let note = grind_sheet::place::note(&app, grid.sheet(), selection);
                     comment.set_visible(note.is_some());
                     comment.set_text(&note.unwrap_or_default());
                     let why = grind_sheet::place::error_cause(&app, grid.sheet(), selection);

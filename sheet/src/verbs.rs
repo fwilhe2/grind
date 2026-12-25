@@ -117,6 +117,31 @@ pub fn comment_on(app: &App, sheet: usize, pos: Pos, text: &str) -> crate::Resul
     }
 }
 
+/// Where the first link of a cell's text goes, as a field shows it.
+#[must_use]
+pub fn link_at(app: &App, sheet: usize, pos: Pos) -> Option<String> {
+    let cell = app.get_viewport(sheet, pos.row..pos.row + 1, pos.col..pos.col + 1);
+    Some(cell.ok()?.links(pos.row, pos.col).first()?.href.clone())
+}
+
+/// A cell's text made a link to the address in a field, or with an empty one plain text again; the
+/// address as it was changes nothing. What to say about it.
+pub fn link_on(app: &App, sheet: usize, pos: Pos, address: &str) -> crate::Result<&'static str> {
+    let address = address.trim();
+    match link_at(app, sheet, pos) {
+        None if address.is_empty() => Ok("No link here"),
+        Some(_) if address.is_empty() => {
+            app.set_link(sheet, pos, None, None)?;
+            Ok("Link removed")
+        }
+        Some(was) if was == address => Ok("The link stays as it was"),
+        _ => {
+            app.set_link(sheet, pos, Some(address), None)?;
+            Ok("Link set")
+        }
+    }
+}
+
 fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -871,6 +896,29 @@ mod tests {
         let sum = definition(&app, "=SUM(A1:A3)").unwrap();
         assert!(sum.starts_with("SUM(") && sum.contains("[."), "{sum}");
         assert!(definition(&app, "=SUM(").is_err());
+    }
+
+    #[test]
+    fn a_link_is_set_kept_and_taken_away_from_a_field() {
+        let app = App::new();
+        let at = Pos::new(1, 1);
+        assert_eq!(link_on(&app, 0, at, " ").unwrap(), "No link here");
+        link_on(&app, 0, at, "https://e.org").unwrap();
+        assert_eq!(link_at(&app, 0, at).as_deref(), Some("https://e.org"));
+        let look = |app: &App| {
+            app.get_viewport(0, 1..2, 1..2)
+                .unwrap()
+                .style(1, 1)
+                .cloned()
+        };
+        let drawn = look(&app).unwrap();
+        assert!(drawn.is_underlined() && drawn.color.as_deref() == Some(crate::view::LINK_INK));
+        assert_eq!(app.style_at(0, at).unwrap(), None, "drawn, not formatted");
+        link_on(&app, 0, at, "https://e.org").unwrap();
+        link_on(&app, 0, at, "").unwrap();
+        assert_eq!((link_at(&app, 0, at), look(&app)), (None, None));
+        app.undo();
+        assert!(link_at(&app, 0, at).is_some(), "one step");
     }
 
     /// A one-line field gives a comment's lines back as spaces: that changes nothing, other text
