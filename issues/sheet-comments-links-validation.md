@@ -57,8 +57,9 @@ Decisions:
 
 ## To do
 
-- [ ] Facts: annotations, links and validations in `doc/ods-format.md` and `doc/xlsx-format.md`,
-      measured against the pinned LibreOffice.
+- [x] Facts for comments: `doc/ods-format.md` §3.9 and `doc/xlsx-format.md` §4.17, measured against
+      the pinned LibreOffice.
+- [ ] Facts for links and validations in the same two documents, measured the same way.
 - [ ] Comments: model, ODS read/write (splice), xlsx import (`Dropped::Comment` gone), viewport,
       CLI, every client draws and shows; then editing; loop C; samples line.
 - [ ] Links: the same steps; xlsx `Dropped::Hyperlink` gone; open with confirmation.
@@ -71,6 +72,7 @@ Decisions:
 
 - **Comments are not review.** Replies, resolving and threads are Excel's newer *threaded
   comments* and a collaboration feature, which `doc/server.md` §9 keeps out. A threaded comment
-  imports as its first text. Comments in text documents are a separate question.
+  imports as its first text, which is in its own part and not in `comments1.xml`
+  (`doc/xlsx-format.md` §4.17). Comments in text documents are a separate question.
 - **Validation is not protection.** Sheet protection is a separate feature and stays out.
 - **The `HYPERLINK` function** is a formula and a separate decision (`doc/small-group.md`).

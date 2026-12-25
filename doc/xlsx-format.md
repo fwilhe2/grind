@@ -891,6 +891,54 @@ rows — the counts `doc/ods-format.md` §3.7 writes as `HorizontalSplitPosition
 `VerticalSplitPosition`. A `split` pane is measured in twentieths of a point and has no home in
 the model; it stays counted as `Appearance::Pane`.
 
+### 4.17 Comments — `MEASURED`
+
+Measured 2026-12-25 (LibreOffice 26.8.3.1) with `soffice --convert-to fods`, over
+`xlsx/tests/data/corpus/document/comments.xlsx` and workbooks built by hand with one case per cell.
+They say what the oracle does; no file here was saved by Excel. `doc/ods-format.md` §3.9 is the ODF
+side.
+
+**Where they are.** The worksheet's relationship of type `…/relationships/comments` names a part
+(`xl/comments1.xml`) with an `<authors>` list and a `<commentList>`: one `<comment ref="B2"
+authorId="1">` per cell, `authorId` counting `<author>`s from 0, and its text in `<text>`, as a `<t>`
+or as `<r><t>` runs. The cell needs no `<c>` of its own. The part has no date.
+
+| In the part | The oracle's comment |
+|---|---|
+| a newline in `<t>`, `_x000D_` before it included | a new `text:p` |
+| several runs | one text; the first run's formatting is the whole comment's |
+| `<rPh>` | left out |
+| `xml:space="preserve"` spaces | kept |
+| a first bold run `Ada:` naming the author | text like any other, kept |
+| an empty `<author>`, or an `authorId` past the list | the author `Unknown Author`, words of the oracle's own |
+| an empty `<text/>` | a comment with one empty paragraph, which §3.9 loses at the next save |
+| two comments with one `ref` | the second |
+| the date | none: an empty `meta:date-string`, valid, which a second pass replaces with the moment it ran |
+
+**Whether one is shown** is in the sheet's VML drawing (`<legacyDrawing r:id>`), in the `<v:shape>`
+whose `<x:ClientData ObjectType="Note">` has the cell's 0-based `<x:Row>` and `<x:Column>`. The oracle
+goes by the shape's style alone:
+
+| `style` | `<x:Visible/>` | The oracle shows it |
+|---|---|---|
+| `visibility:hidden` | either | no |
+| `visibility:visible` | either | yes |
+| no `visibility` | either | yes |
+| no shape for the cell, or no VML at all | | yes |
+
+Which of the two Excel goes by, and what it does with a comment that has no shape, is `UNVERIFIED`.
+
+**Threaded comments** are parts of their own beside that one: `xl/threadedComments/threadedComment1.xml`
+(from the worksheet, relationship type
+`http://schemas.microsoft.com/office/2017/10/relationships/threadedComment`) with a
+`<threadedComment ref dT personId id>` per text, a reply having a `parentId`, and
+`xl/persons/person.xml` (from the workbook, type `…/relationships/person`) with the names. The oracle
+takes the author from the person's `displayName` and keeps the thread in `loext:` elements. The
+comment's own text stays what `comments1.xml` says, which is **a stand-in and not the first text of
+the thread**, and its `dT` does not become the comment's date. The wording of Excel's stand-in is
+`UNVERIFIED`, so it may not be taken apart: the first text is the `<threadedComment>` without a
+`parentId`.
+
 ## 5. Functions whose semantics differ under the same name
 
 `doc/xlsx-import.md` Part II §3 takes the decision: the importer translates a function by its

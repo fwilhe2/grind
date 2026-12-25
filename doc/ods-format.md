@@ -510,6 +510,58 @@ their exact boxes not worked out); a scale below 10 %, where LibreOffice's resul
 `text:date`, `text:time`, `text:file-name` and `text:author-name` in a header, which LibreOffice
 fills from the moment, the machine and the person printing.
 
+### 3.9 A comment on a cell — `MEASURED` (2026-12-25, LibreOffice 26.8.3.1)
+
+Measured by writing a flat document with one case per cell, converting it with
+`soffice --convert-to fods` in the pinned image and reading the output; validity with `jing -i`.
+
+**The element.** `office:annotation` (rng:7619) is a child of the cell, at most one, and the schema
+puts it before the cell's `text:p` (rng:16131). In it, in this order and all optional:
+`dc:creator`, `dc:date` (an `xsd:dateTime`: a date alone is invalid), `meta:date-string`,
+`meta:creator-initials`, then any number of `text:p` and `text:list`. The smallest valid one is
+`<office:annotation><text:p>…</text:p></office:annotation>`. An empty cell can have one, and so can
+a formula cell and a `table:covered-table-cell`.
+
+**What LibreOffice reads, and writes back:**
+
+| In the file | Comes back as |
+|---|---|
+| `dc:creator` | the same; an empty one is left out. `dc:creator` after the text is read too |
+| `dc:date` `2026-03-04T05:06:07` | the same |
+| `dc:date` with a fraction | the fraction dropped |
+| `dc:date` `2026-03-04` | `2026-03-04T00:00:00` |
+| `dc:date` with `Z` or an offset | converted, the zone dropped: `05:06:07+02:00` is `03:06:07` (the container's clock is UTC) |
+| **no `dc:date`**, an empty one or one that is no date | **the moment the file was opened** |
+| `meta:date-string` | never kept, and does not stop the date above from being made up |
+| `meta:creator-initials`, `office:name` | dropped |
+| several `text:p`, an empty one among them | the same paragraphs |
+| `text:span`, `text:a`, `text:s`, `text:tab`, `text:line-break` | the same |
+| `text:list` | one plain `text:p` per item |
+| no paragraph, or one empty `text:p` | **no comment at all**, its author gone too; one of spaces only is kept |
+| two annotations in one cell | the second |
+| an annotation after the cell's `text:p` | read, and written before it |
+| a cell with `table:number-columns-repeated`, or a repeated row | one comment on every cell of the run |
+
+**Whether it is shown.** `office:display="true"` (rng:7652) keeps the box open on the sheet. Missing
+and `false` are the same, a comment shown only on hover, and LibreOffice then writes no attribute. In
+a hidden row a shown comment stays `office:display="true"`, with a `drawooo:display="printer"`
+beside it.
+
+**The box** is a shape's attributes: `svg:x`, `svg:y`, `svg:width`, `svg:height`,
+`draw:caption-point-x` and `-y`, `draw:style-name`. None is needed: LibreOffice places a box without
+them right of its cell, 1.14 in wide and as high as its text. With all four `svg:` ones a shown box
+stays where it was put.
+
+**What follows for a writer.** A comment is written with its `dc:date` whenever it has one. One that
+has none is written without, and LibreOffice will date it the next time it opens and saves the file,
+so loop C compares a date only where the document gave one. An empty comment is not written.
+
+A thread of replies from Excel is a `loext:threaded-comment` in the annotation, before its `text:p`,
+and a `loext:persons` in `office:spreadsheet`. Neither is in the schema, so R2 keeps this writer from
+making them.
+
+`UNVERIFIED`, and so not built: how a comment prints (`style:print`'s `annotations`, §3.8).
+
 ## 4. Formulas **[ODS]**
 
 `table:formula` is a plain string attribute (schema type: unrestricted `string` — the `of:`
