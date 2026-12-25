@@ -6,10 +6,9 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # PDF export for the word processor — the plan
 
-> **Status: built** (decided 2026-10-04); §6 is what is not. **Paper is ISO 216, never a US size** (§8, decision 7). The spreadsheet is out of scope on purpose: printing a
-> spreadsheet is rarer, and its page model (print ranges, repeated rows, scaling to fit) is a
-> different program. Nothing below shuts that door. The generic half is kept generic so that
-> `grind sheet export-pdf` could reuse it later.
+> **Status: built** (decided 2026-10-04); §6 is what is not. **Paper is ISO 216, never a US size** (§8, decision 7). §1 to §8 are
+> the word processor's. The spreadsheet has a page model of its own (print ranges, repeated rows,
+> scaling to fit) over the same generic half: §9.
 
 This plan overturns two written decisions, so it says which ones first:
 
@@ -153,8 +152,8 @@ the result: krilla and harfrust must agree on `read-fonts`/`skrifa`, or we drop 
 * **`grind-print`: the font stack and the two backends.** It is a separate crate because
   `doc/text-layout.md` decision 2 kept the font stack *out of `grind-core`*, and this keeps that
   promise. Internally it splits like the core does: `fonts/`, `ops.rs` and both backends are
-  generic, and `text.rs` (blocks → ops) is the word processor's half. A future
-  `grind sheet export-pdf` would add a `sheet.rs` beside it.
+  generic; `text/` (blocks → ops) is the word processor's half and `sheet/`
+  (cells → ops, §9) the spreadsheet's.
 
 ### The display list is the seam
 
