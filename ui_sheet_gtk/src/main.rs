@@ -1090,10 +1090,22 @@ impl Ui {
     /// Say what is wrong with the person's settings, if anything is, until it is dismissed.
     fn check_settings(&self) {
         if let Some(wrong) = grind_spell::preference::settings().notice() {
-            let said = gtk::Label::builder().label(wrong).wrap(true).build();
-            self.toasts
-                .add_toast(adw::Toast::builder().custom_title(&said).timeout(0).build());
+            self.stay(&wrong);
         }
+    }
+
+    /// Say that the file just opened from `path` ended in the middle, if it did.
+    fn check_whole(&self, path: &Path) {
+        if self.app.is_cut_short() {
+            self.stay(&grind_open::cut_short(&path.display().to_string()));
+        }
+    }
+
+    /// A toast that stays until it is dismissed, however long it is.
+    fn stay(&self, text: &str) {
+        let said = gtk::Label::builder().label(text).wrap(true).build();
+        self.toasts
+            .add_toast(adw::Toast::builder().custom_title(&said).timeout(0).build());
     }
 
     // --- spelling (`doc/spelling.md`, "In a spreadsheet") ---
@@ -1654,6 +1666,7 @@ impl Ui {
                             } else {
                                 remember_recent(&path);
                                 ui.recall_window(&path);
+                                ui.check_whole(&path);
                                 ui.offer_recovery();
                             }
                         }

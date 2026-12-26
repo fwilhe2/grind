@@ -1226,7 +1226,7 @@ A document outside that folder cannot be read or written, but the others inside 
 
 # **10. Troubleshooting**
 
-**A file does not open.** Check what the file is with `grind info` followed by the file name. Password-protected files cannot be opened. A flat file is plain text, so a damaged one can be read in a text editor.
+**A file does not open.** Check what the file is with `grind info` followed by the file name. Password-protected files cannot be opened. A flat file is plain text, so a damaged one can be read in a text editor. A file that ends in the middle, as after a broken download, opens with its beginning, and a message says so. Look for a whole copy before you save over it.
 
 **A cell shows an error such as `#DIV/0!` or `#NAME?`.** Select the cell and read its formula, or let grind explain it (section 3.6). **Check the Document** (**F8**) lists every cell with an error.
 

@@ -21,6 +21,19 @@ use grind_core::Result;
 /// form — sniffed from the content, not from a file name.
 pub fn read(bytes: &[u8]) -> Result<Document> {
     let content = package::content_xml(bytes)?;
+    match read_content(bytes, &content) {
+        // Read again from XML that is whole, so that a save has something sound to splice into.
+        Err(grind_core::Error::CutShort) => {
+            let mut doc = read_content(bytes, &context::mend(&content))?;
+            doc.cut_short = true;
+            Ok(doc)
+        }
+        read => read,
+    }
+}
+
+/// [`read`], its body from `content`: the flat document or the package's `content.xml`.
+fn read_content(bytes: &[u8], content: &[u8]) -> Result<Document> {
     let mut builder = read::Builder::new();
     // Kept so a `draw:image`'s `xlink:href` resolves against the archive: a package stores a
     // picture as its own part.
@@ -29,7 +42,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
     }
     // Installed before parsing, since the block contexts record their spans into it. For a package
     // its bytes are `content.xml`, and the archive rides along (`envelope::repackage`).
-    let mut source = source::Source::new(form_of(bytes), content.clone());
+    let mut source = source::Source::new(form_of(bytes), content.to_vec());
     if package::is_package(bytes) {
         source.package = Some(bytes.to_vec());
     }

@@ -160,7 +160,53 @@ fn repair_utf8(bytes: &mut [u8]) {
     }
 }
 
-/// Drive `root` over the XML in `input`, mutating `sink`.
+/// Whether `error`, met where `rest` begins, is the input ending inside a piece of markup. One that
+/// opens again further on is not: something in the middle is broken, and what follows it is there.
+fn breaks_off(error: &quick_xml::Error, rest: &[u8]) -> bool {
+    let ended = matches!(
+        error,
+        quick_xml::Error::Syntax(_)
+            | quick_xml::Error::IllFormed(quick_xml::errors::IllFormedError::UnclosedReference)
+    );
+    ended && !rest.iter().skip(1).any(|&byte| byte == b'<')
+}
+
+/// XML that [`parse`] found [`Error::CutShort`], up to its last whole piece of markup or text and
+/// with every element still open closed.
+#[must_use]
+pub fn mend(bytes: &[u8]) -> Vec<u8> {
+    let mut whole = bytes.to_vec();
+    if let Err(e) = std::str::from_utf8(bytes)
+        && e.error_len().is_none()
+    {
+        // The cut went through a character.
+        whole.truncate(e.valid_up_to());
+    }
+    let mut readable = whole.clone();
+    repair_utf8(&mut readable);
+    let mut reader = quick_xml::Reader::from_reader(readable.as_slice());
+    let shift = super::xml::bom_len(&readable);
+    let (mut open, mut end) = (Vec::new(), shift);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e)) => open.push(e.name().as_ref().to_owned()),
+            Ok(Event::End(_)) => drop(open.pop()),
+            Ok(Event::Eof) | Err(_) => break,
+            Ok(_) => {}
+        }
+        end = reader.buffer_position() as usize + shift;
+    }
+    whole.truncate(end);
+    for name in open.iter().rev() {
+        whole.extend_from_slice(b"</");
+        whole.extend_from_slice(name.as_ref());
+        whole.push(b'>');
+    }
+    whole
+}
+
+/// Drive `root` over the XML in `input`, mutating `sink`. Input that ends before its elements do is
+/// read as far as it goes, and then [`Error::CutShort`].
 pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut S) -> Result<()> {
     // Read it all up front rather than streaming: every caller already holds the whole part in
     // memory (a `content.xml` out of a zip, or a flat document's bytes), and [`repair_utf8`]
@@ -186,9 +232,11 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
         // `trim_text` is off, the whitespace between two elements arrives as its own `Text`
         // event rather than being folded into the next element's span.
         let from = reader.buffer_position() as usize + shift;
-        let event = reader
-            .read_event_into(&mut buf)
-            .map_err(|e| Error::Xml(e.to_string()))?;
+        let event = match reader.read_event_into(&mut buf) {
+            Ok(event) => event,
+            Err(e) if stack.len() > 1 && breaks_off(&e, &input_bytes[from..]) => break,
+            Err(e) => return Err(Error::Xml(e.to_string())),
+        };
         let span = from..reader.buffer_position() as usize + shift;
 
         match event {
@@ -268,12 +316,16 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
     }
 
     // Close anything the document left open rather than discarding its content.
+    let cut_short = stack.len() > 1;
     while stack.len() > 1 {
         let mut done = stack.pop().expect("checked len");
         done.end(sink);
     }
     if let Some(mut root) = stack.pop() {
         root.end(sink);
+    }
+    if cut_short {
+        return Err(Error::CutShort);
     }
     Ok(())
 }
@@ -307,6 +359,7 @@ pub fn white_space<'a>(text: &'a str, spaced: &mut bool) -> std::borrow::Cow<'a,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     /// The contexts below use a made-up `x:` vocabulary rather than a real ODF one, and
     /// deliberately: nothing in this module knows a document type (R8).
@@ -336,6 +389,34 @@ mod tests {
 
     /// An entity reference is a character of the document, and arrives from the parser as its
     /// own event: the run it sits between must not lose it.
+    /// Wherever a document is cut, what is left can be closed off into XML that is whole; one broken
+    /// in the middle is not taken for one that ends there.
+    #[test]
+    fn a_document_cut_anywhere_is_mended() {
+        let read = |bytes: &[u8]| parse(bytes, Box::new(Collect), &mut String::new());
+        let whole = "\u{feff}<?xml version=\"1.0\"?><a x=\"1 > 0\"><b>größer &amp; <c/>€</b><!-- n --><b y='2'>z</b></a>";
+        assert!(read(whole.as_bytes()).is_ok());
+        let begins = whole.find("\"><b>").unwrap() + 2;
+        for cut in begins..whole.len() {
+            let part = &whole.as_bytes()[..cut];
+            assert_matches!(read(part), Err(Error::CutShort), "cut at {cut}");
+            let mended = mend(part);
+            assert!(std::str::from_utf8(&mended).is_ok(), "cut at {cut}");
+            assert!(
+                read(&mended).is_ok(),
+                "cut at {cut}: {}",
+                String::from_utf8_lossy(&mended)
+            );
+        }
+        for broken in [
+            "<a><b x=\"1><c/></b></a>",
+            "<a><b></a>",
+            "<a><b <c/></b></a>",
+        ] {
+            assert_matches!(read(broken.as_bytes()), Err(Error::Xml(_)), "{broken}");
+        }
+    }
+
     #[test]
     fn white_space_is_one_space_and_none_after_another() {
         let read = |pieces: &[&str], opened: bool| -> Vec<String> {
@@ -406,7 +487,8 @@ mod tests {
 
     fn recorded(xml: &[u8]) -> Vec<String> {
         let mut out = Vec::new();
-        parse(xml, Box::new(Record(0)), &mut out).expect("parses");
+        let read = parse(xml, Box::new(Record(0)), &mut out);
+        assert_matches!(read, Ok(()) | Err(Error::CutShort));
         out
     }
 

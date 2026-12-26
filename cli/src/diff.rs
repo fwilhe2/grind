@@ -122,6 +122,7 @@ fn open_sheet(file: &Path) -> Result<App, String> {
     let app = App::new();
     app.open_file(file)
         .map_err(|e| format!("{}: {e}", file.display()))?;
+    super::warn_if(app.is_cut_short(), file);
     Ok(app)
 }
 

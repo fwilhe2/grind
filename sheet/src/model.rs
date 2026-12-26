@@ -1622,6 +1622,8 @@ pub struct Document {
     /// `odf::source::Source`, an address-to-range map here — and a document has at most
     /// one.
     pub projection_source: Option<Box<grind_core::projection::Source>>,
+    /// Whether the file ended in the middle, so that this is only its beginning.
+    pub cut_short: bool,
     /// What has changed since. See [`Edits`].
     pub edits: Edits,
 }
@@ -1680,6 +1682,7 @@ impl Default for Document {
             meta: grind_core::odf::MetaChanges::default(),
             source: None,
             projection_source: None,
+            cut_short: false,
             edits: Edits::default(),
         }
     }

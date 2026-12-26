@@ -647,6 +647,10 @@ impl Ui {
         ui.check_spelling();
         ui.check_grammar();
         ui.check_settings();
+        let shown = ui.path.borrow().clone();
+        if let Some(path) = shown {
+            ui.check_whole(&path);
+        }
         if ui.app.is_read_only() {
             ui.banner.set_title("The user guide is read-only.");
             ui.banner.set_button_label(None);
@@ -1258,10 +1262,22 @@ impl Ui {
     /// Say what is wrong with the person's settings, if anything is, until it is dismissed.
     fn check_settings(&self) {
         if let Some(wrong) = grind_spell::preference::settings().notice() {
-            let said = gtk::Label::builder().label(wrong).wrap(true).build();
-            self.toasts
-                .add_toast(adw::Toast::builder().custom_title(&said).timeout(0).build());
+            self.stay(&wrong);
         }
+    }
+
+    /// Say that the file just opened from `path` ended in the middle, if it did.
+    fn check_whole(&self, path: &Path) {
+        if self.app.is_cut_short() {
+            self.stay(&grind_open::cut_short(&path.display().to_string()));
+        }
+    }
+
+    /// A toast that stays until it is dismissed, however long it is.
+    fn stay(&self, text: &str) {
+        let said = gtk::Label::builder().label(text).wrap(true).build();
+        self.toasts
+            .add_toast(adw::Toast::builder().custom_title(&said).timeout(0).build());
     }
 
     /// Undo, or with `back` false redo, and light up what came back.
@@ -1613,6 +1629,7 @@ impl Ui {
         } else {
             remember_recent(path);
             self.recall_window(path);
+            self.check_whole(path);
             self.offer_recovery();
         }
     }

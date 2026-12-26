@@ -2211,3 +2211,31 @@ fn a_move_past_the_end_is_refused() {
     let refused = app.move_blocks(0..5, 0).unwrap_err();
     assert!(refused.to_string().contains("past the end"), "{refused}");
 }
+
+/// A file that ends in the middle opens with its beginning and says so, wherever the cut is, and
+/// what is saved over it is whole again.
+#[test]
+fn a_file_cut_short_opens_says_so_and_saves_whole() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/numbered-list.fodt");
+    let bytes = std::fs::read(path).unwrap();
+    let app = App::new();
+    app.open_bytes("whole.fodt", &bytes).unwrap();
+    assert!(!app.is_cut_short());
+
+    let find = |what: &[u8], from| {
+        let at = bytes[from..].windows(what.len()).position(|w| w == what);
+        from + at.unwrap()
+    };
+    let body = find(b"</text:p>", find(b"<office:text", 0));
+    let end = bytes.trim_ascii_end().len();
+    for cut in (body..end).step_by(end.div_ceil(200)).chain([end - 1]) {
+        app.open_bytes("cut.fodt", &bytes[..cut])
+            .unwrap_or_else(|e| panic!("cut at {cut}: {e}"));
+        assert!(app.is_cut_short(), "cut at {cut}");
+        app.set_text(0, "typed").unwrap();
+        let saved = app.save_bytes(grind_text::Form::Flat).unwrap();
+        app.open_bytes("saved.fodt", &saved).unwrap();
+        assert!(!app.is_cut_short(), "cut at {cut}");
+        assert_eq!(app.get_viewport(0..1).iter().next().unwrap().text, "typed");
+    }
+}

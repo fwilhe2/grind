@@ -418,6 +418,15 @@ mod mac {
                 {
                     window.setSubtitle(&NSString::from_str(subtitle));
                 }
+                let cut = match self.ivars().content.borrow().as_ref() {
+                    Some(Content::Sheet(app)) => app.is_cut_short(),
+                    Some(Content::Text(app)) => app.is_cut_short(),
+                    None => false,
+                };
+                if cut {
+                    let name = self.displayName().to_string();
+                    window.setSubtitle(&NSString::from_str(&grind_open::cut_short(&name)));
+                }
                 let controller =
                     NSWindowController::initWithWindow(NSWindowController::alloc(mtm), Some(&window));
                 self.addWindowController(&controller);

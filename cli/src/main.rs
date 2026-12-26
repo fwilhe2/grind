@@ -91,11 +91,23 @@ fn as_saved(bytes: Vec<u8>) -> Result<Vec<u8>, Failure> {
     grind_core::odf::scrub(&bytes, &moment).map_err(|e| e.to_string().into())
 }
 
+/// Say that `file` ended in the middle, on standard error so that no output changes: the command
+/// goes on with what is there.
+fn warn_if(cut_short: bool, file: &Path) {
+    if cut_short {
+        eprintln!(
+            "grind: {}",
+            grind_open::cut_short(&file.display().to_string())
+        );
+    }
+}
+
 /// Open a text document, refusing one that is not.
 fn open_text(file: &Path) -> Result<TextApp, Failure> {
     let app = TextApp::new();
     app.open_file(file)
         .map_err(|e| Failure::unreadable(format!("{}: {e}", file.display())))?;
+    warn_if(app.is_cut_short(), file);
     Ok(app)
 }
 
@@ -992,6 +1004,7 @@ fn load(file: &Path, cli: &Cli) -> Result<App, Failure> {
     let app = App::new();
     app.open_file(file)
         .map_err(|e| Failure::unreadable(format!("{}: {e}", file.display())))?;
+    warn_if(app.is_cut_short(), file);
     if let Some(path) = &cli.session
         && path.exists()
     {

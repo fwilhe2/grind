@@ -139,6 +139,16 @@ pub fn save_name(name: &str, kind: DocumentKind, form: Form) -> String {
     format!("{stem}.{}", form.extension(kind))
 }
 
+/// What every shell says over a document whose file ended in the middle (`App::is_cut_short`).
+#[must_use]
+pub fn cut_short(name: &str) -> String {
+    let name = file_name(name);
+    format!(
+        "{name} ends in the middle: it is damaged, and only its beginning could be read. Saving \
+         over it keeps just what is shown here."
+    )
+}
+
 /// The last component of `name`, which is what a warning calls the file.
 fn file_name(name: &str) -> &str {
     name.rsplit(['/', '\\']).next().unwrap_or(name)

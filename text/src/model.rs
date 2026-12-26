@@ -731,6 +731,8 @@ pub struct Document {
     /// The Markdown file this document was read from, when it is a Markdown document: saving
     /// writes Markdown, each untouched block as the file's own bytes (`doc/markdown.md`).
     pub markdown: Option<Box<crate::commonmark::Source>>,
+    /// Whether the file ended in the middle, so that this is only its beginning.
+    pub cut_short: bool,
     /// What has changed since it was read. See `odf::source::Edits`.
     pub edits: crate::odf::source::Edits,
     /// Which blocks changed lately, for a reader that set them before (`changes`).
@@ -788,6 +790,7 @@ impl Document {
             source: None,
             projection_source: None,
             markdown: None,
+            cut_short: false,
             edits: crate::odf::source::Edits::default(),
             changes: crate::changes::Changes::default(),
         }

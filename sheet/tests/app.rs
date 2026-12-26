@@ -3122,3 +3122,33 @@ fn a_constant_is_not_extracted_over_a_formula() {
     extract(p(0, 2)).unwrap_err();
     extract(p(0, 3)).unwrap();
 }
+
+/// A file that ends in the middle opens with its beginning and says so, wherever the cut is, and
+/// what is saved over it is whole again.
+#[test]
+fn a_file_cut_short_opens_says_so_and_saves_whole() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/kb/filter.fods");
+    let bytes = std::fs::read(path).unwrap();
+    let app = App::new();
+    app.open_bytes("whole.fods", &bytes).unwrap();
+    assert!(!app.is_cut_short());
+
+    let body = bytes
+        .windows(17)
+        .position(|w| w == b"<table:table-cell")
+        .unwrap();
+    let end = bytes.trim_ascii_end().len();
+    for cut in (body..end).step_by(end.div_ceil(200)).chain([end - 1]) {
+        app.open_bytes("cut.fods", &bytes[..cut])
+            .unwrap_or_else(|e| panic!("cut at {cut}: {e}"));
+        assert!(app.is_cut_short(), "cut at {cut}");
+        app.enter(0, p(0, 0), "typed", RecalcMode::No).unwrap();
+        let saved = app.save_bytes(grind_sheet::Form::Flat).unwrap();
+        app.open_bytes("saved.fods", &saved).unwrap();
+        assert!(!app.is_cut_short(), "cut at {cut}");
+        assert_eq!(
+            value_at(&app, 0, p(0, 0)).unwrap(),
+            CellValue::from("typed")
+        );
+    }
+}

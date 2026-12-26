@@ -914,6 +914,12 @@ impl App {
         })
     }
 
+    /// Whether the file this document was read from ended in the middle, so that this is only its
+    /// beginning. A shell says so on opening it (`grind_open::cut_short`).
+    pub fn is_cut_short(&self) -> bool {
+        self.state.read().unwrap().doc.cut_short
+    }
+
     pub fn open_file(&self, path: &Path) -> Result<()> {
         self.open_markdown(
             &path.display().to_string(),

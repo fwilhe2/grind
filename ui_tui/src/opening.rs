@@ -198,7 +198,15 @@ fn ready(path: &Path, asked: Option<DocumentKind>) -> Result<Ready, Unopened> {
         Document::Sheet(document) => {
             let core = grind_sheet::App::new();
             load(&core, *document)?;
-            Ready::Sheet(Box::new(crate::sheet_pane(core, path, imported)))
+            let cut = path
+                .as_deref()
+                .filter(|_| core.is_cut_short())
+                .map(cut_short);
+            let mut pane = crate::sheet_pane(core, path, imported);
+            if let Some(cut) = cut {
+                pane.say(cut);
+            }
+            Ready::Sheet(Box::new(pane))
         }
         Document::Text(app) => {
             let pages = Box::new(Prepared::new(&app, false));
@@ -215,6 +223,11 @@ fn ready(path: &Path, asked: Option<DocumentKind>) -> Result<Ready, Unopened> {
 
 /// The path `:w` writes to: none for an import, which must be told where the ODF document goes
 /// and cannot write over the file it came from.
+/// What the status bar says over a document whose file ended in the middle.
+fn cut_short(path: &Path) -> String {
+    grind_open::cut_short(&path.display().to_string())
+}
+
 fn saves_to(path: &Path, imported: Option<&Imported>) -> Option<PathBuf> {
     imported.is_none().then(|| path.to_owned())
 }
@@ -232,13 +245,20 @@ impl Ready {
             } => {
                 let redraw = Arc::new(RedrawFlag::default());
                 redraw.raise();
-                let pane = text::app::App::new(Arc::new(*app), redraw, path)
+                let cut = path
+                    .as_deref()
+                    .filter(|_| app.is_cut_short())
+                    .map(cut_short);
+                let mut pane = text::app::App::new(Arc::new(*app), redraw, path)
                     .spelling()
                     .grammar()
                     .recalling()
                     .noticed(imported)
                     .paged_with(*pages)
                     .warned();
+                if let Some(cut) = cut {
+                    pane.say(cut);
+                }
                 Pane::Text(Box::new(match recovered {
                     Some(recovered) => pane.recovered(*recovered),
                     None => pane,

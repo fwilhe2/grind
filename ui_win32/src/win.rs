@@ -1468,7 +1468,13 @@ fn read<E: std::fmt::Display>(
     Ok(imported)
 }
 
-/// What the notice bar says over a document just opened: what its import lost, and what is wrong
+/// What the notice bar says over the document at `path` when its file ended in the middle.
+fn cut_short(cut: bool, path: Option<&Path>) -> Option<String> {
+    let path = path.filter(|_| cut)?;
+    Some(grind_open::cut_short(&path.display().to_string()))
+}
+
+/// What the notice bar says over a document just opened: what its import lost or its file lacks, and what is wrong
 /// with the person's settings.
 fn opening_notice(import: Option<String>) -> Option<String> {
     let settings = grind_spell::preference::settings().notice();
@@ -1487,8 +1493,8 @@ fn opened_text(path: Option<PathBuf>, theme: Theme) -> Result<Text, String> {
         None => None,
     };
     let path = path.filter(|_| imported.is_none());
+    let mut lost = cut_short(app.is_cut_short(), path.as_deref());
     let mut text = text_pane(app, path, theme);
-    let mut lost = None;
     // A loss on the notice bar, where a state the document is in belongs; a clean import says
     // nothing.
     if let Some(imported) = imported {
@@ -1584,11 +1590,11 @@ fn opened_sheet(path: Option<PathBuf>, theme: Theme) -> Result<Sheet, String> {
         app.open_document(doc).map_err(|e| e.to_string())?;
         None
     };
+    let mut lost = cut_short(app.is_cut_short(), path.as_deref());
     let mut sheet = opened_sheet_on(app, path, theme);
     if grind_sheet::fit::on_open() {
         sheet.show_fit();
     }
-    let mut lost = None;
     // An imported workbook: no path for Save to write over, unsaved, and a loss on the notice
     // bar, where a state the document is in belongs; a clean import says nothing.
     if let Some(imported) = imported {

@@ -236,6 +236,7 @@ stops ratcheting.
   without a filesystem which that is
 - `copy_to_write` — not exposed: a window's recovery copy (`doc/recovery.md`). A command saves
   what it did before it ends.
+- `is_cut_short` — said on standard error by every command that opens such a file.
 - `save_bytes` — not exposed: the `*_bytes` twin of `save_file`, for shells without a
   filesystem. Nothing a user can ask for is missing while `save_file` is here.
 - `set_anonymous` — `--anonymous` on any command that saves, and the setting

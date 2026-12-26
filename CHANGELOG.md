@@ -56,9 +56,13 @@ lands, and the release workflow publishes the section as it stands.
   `--timeout` in seconds and `--memory` in megabytes.
 - One edit can cover a whole column, 1,048,576 cells. Sorting, pasting, clearing, formatting and
   importing or opening a CSV file stopped at 65,536.
+- A document whose file ends in the middle, as after a broken download or on a full disk, opens with
+  its beginning and says so, in every window and on the command line. It opened without a word, or
+  not at all, depending on where it was cut.
 
 ### Fixes
 
+- Saving a text document whose file ended in the middle writes a sound file. It was still broken.
 - Importing a damaged Excel or Word file says that part of it is damaged. A sheet that could not be
   read came in empty, without a word, and `--strict` let it pass. What can be read is still kept.
 - Clearing, pasting over or importing into tens of thousands of cells takes less time, and

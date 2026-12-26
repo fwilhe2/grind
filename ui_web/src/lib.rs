@@ -2058,9 +2058,17 @@ impl Shell {
                 }
                 let backend = backend.for_document(mode, &name, imported.is_some());
                 let message = format!("Opened {name}");
+                let cut = match mode {
+                    Mode::Sheet => self.sheet.app.is_cut_short(),
+                    Mode::Text => self.text.app.is_cut_short(),
+                    Mode::Welcome => false,
+                };
+                let cut = cut.then(|| grind_open::cut_short(&name));
                 self.arrived(mode, name, backend, message);
                 if let Some((warning, report)) = imported {
                     self.adopt_import(warning, report);
+                } else {
+                    self.show_import_notice(cut.as_deref());
                 }
                 Ok(mode)
             }

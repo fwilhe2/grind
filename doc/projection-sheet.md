@@ -160,6 +160,7 @@ thing that grows.
 | `Document::page_styles` | gap: what the file's page styles say (`doc/ods-format.md` §3.8), read to print with and never written. A projection has no page style, so what is made from one prints on the built-in one |
 | `Document::source` | gap: R6's retained bytes of the form the document was *read* from. Not state a document has — a physical form does — and a projection is a third form, which D5 gave a splice of its own |
 | `Document::projection_source` | gap: **that splice** — the projection's own retained text and the byte range of every cell in it. The same argument one row up, and the reason it is a second field rather than a variant of the first is that the two retain different things (`grind_core::projection::source`) |
+| `Document::cut_short` | gap: that the file read ended in the middle, which is a fact about that file; what is projected is the part that was read |
 | `Document::edits` | gap: what has changed since the read, which is a fact about a session rather than about a document |
 | `Sheet::name` | `sheet` |
 | `Sheet::hidden` | `sheet` (its hidden property) |

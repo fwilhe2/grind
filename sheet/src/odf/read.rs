@@ -280,6 +280,7 @@ impl Builder {
                 meta: grind_core::odf::MetaChanges::default(),
                 source: None,
                 projection_source: None,
+                cut_short: false,
                 edits: crate::model::Edits::default(),
             },
             pages: super::pages::Pages::default(),

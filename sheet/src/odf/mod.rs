@@ -26,6 +26,19 @@ use crate::model::Document;
 /// form — sniffed from the content, not from a file name.
 pub fn read(bytes: &[u8]) -> Result<Document> {
     let content = package::content_xml(bytes)?;
+    match read_content(bytes, &content) {
+        // Read again from XML that is whole, so that a save has something sound to splice into.
+        Err(crate::Error::Odf(grind_core::Error::CutShort)) => {
+            let mut doc = read_content(bytes, &context::mend(&content))?;
+            doc.cut_short = true;
+            Ok(doc)
+        }
+        read => read,
+    }
+}
+
+/// [`read`], its body from `content`: the flat document or the package's `content.xml`.
+fn read_content(bytes: &[u8], content: &[u8]) -> Result<Document> {
     let mut builder = read::Builder::new();
     // Kept so a chart's `xlink:href` can be resolved against the archive it came from — a
     // package stores one as its own part rather than inline (`doc/chart-format.md`).
@@ -35,7 +48,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
     // Installed before parsing, because the cell contexts record their spans into it. For a
     // package its bytes are `content.xml`, and the whole archive rides along
     // (`envelope::repackage`).
-    let mut source = source::Source::new(form_of(bytes), content.clone());
+    let mut source = source::Source::new(form_of(bytes), content.to_vec());
     if package::is_package(bytes) {
         source.package = Some(bytes.to_vec());
     }

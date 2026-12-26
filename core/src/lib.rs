@@ -60,6 +60,9 @@ pub enum Error {
     /// The XML would not parse at all. Per doc/ods-format.md §8.2 this is the *structural*
     /// failure case — unrecognised content never reaches here, it is ignored instead.
     Xml(String),
+    /// The XML ends before its elements do, as a file does whose copy broke off. A document's
+    /// reader reads what is there ([`odf::context::mend`]) and says so.
+    CutShort,
     /// The zip container would not open, or holds no `content.xml`.
     Package(String),
     /// Password-protected. The document is fine; we have no key. Distinct from [`Error::Xml`]
@@ -91,6 +94,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Xml(e) => write!(f, "xml: {e}"),
+            Error::CutShort => write!(f, "the file ends in the middle"),
             Error::Package(e) => write!(f, "package: {e}"),
             Error::Encrypted => write!(f, "password-protected document"),
             Error::Projection(e) => write!(f, "projection: {e}"),
