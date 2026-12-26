@@ -6,7 +6,9 @@
 //! Tier 2). Present only when the store's directory is inside a work tree.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{Receiver, sync_channel};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
@@ -14,7 +16,12 @@ pub(crate) struct Git {
     dir: PathBuf,
     /// `-c user.name=…` and `-c user.email=…` for what the repository does not set itself.
     identity: Vec<String>,
+    /// How long one run of git may take.
+    pub(crate) limit: Duration,
 }
+
+/// Longer than any hook somebody waits for at every commit, and short enough to wait for once.
+const LIMIT: Duration = Duration::from_secs(30);
 
 /// One commit that touched a document.
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -36,6 +43,7 @@ impl Git {
         let mut git = Git {
             dir: dir.to_owned(),
             identity: Vec::new(),
+            limit: LIMIT,
         };
         let out = git.run(&["rev-parse", "--is-inside-work-tree"])?;
         if String::from_utf8_lossy(&out).trim() != "true" {
@@ -60,6 +68,7 @@ impl Git {
             let git = Git {
                 dir: dir.to_owned(),
                 identity: Vec::new(),
+                limit: LIMIT,
             };
             git.run(&["init", "-q", "-b", "main"])?;
             Git::find(dir)
@@ -67,23 +76,47 @@ impl Git {
     }
 
     fn run(&self, args: &[&str]) -> Result<Vec<u8>, String> {
+        let verb = args.first().unwrap_or(&"");
         // A document may be named `:(glob)*.fods`; as a pathspec that would be every document.
-        let out = Command::new("git")
-            .arg("--literal-pathspecs")
-            .arg("-C")
-            .arg(&self.dir)
+        let mut command = Command::new("git");
+        (command.arg("--literal-pathspecs").arg("-C").arg(&self.dir))
             .args(&self.identity)
             .args(args)
             .stdin(Stdio::null())
-            .output()
-            .map_err(|e| format!("git: {e}"))?;
-        if out.status.success() {
-            Ok(out.stdout)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        // A group of its own, so that a hook can be stopped with the git that waits for it.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let mut child = command.spawn().map_err(|e| format!("git: {e}"))?;
+        let (out, err) = (
+            read_aside(child.stdout.take()),
+            read_aside(child.stderr.take()),
+        );
+        let started = Instant::now();
+        let too_long = || format!("git {verb}: stopped after {} s", self.limit.as_secs());
+        let status = loop {
+            match child.try_wait().map_err(|e| format!("git {verb}: {e}"))? {
+                Some(status) => break status,
+                None if started.elapsed() > self.limit => {
+                    stop(&mut child);
+                    return Err(too_long());
+                }
+                None => std::thread::sleep(Duration::from_millis(1)),
+            }
+        };
+        // Whatever a hook left running may hold the pipes open.
+        let rest = |pipe: Receiver<Vec<u8>>| {
+            pipe.recv_timeout(self.limit.saturating_sub(started.elapsed()))
+                .map_err(|_| too_long())
+        };
+        if status.success() {
+            rest(out)
         } else {
+            let said = rest(err)?;
             Err(format!(
-                "git {}: {}",
-                args.first().unwrap_or(&""),
-                String::from_utf8_lossy(&out.stderr).trim()
+                "git {verb}: {}",
+                String::from_utf8_lossy(&said).trim()
             ))
         }
     }
@@ -148,4 +181,39 @@ impl Git {
     pub(crate) fn show(&self, rev: &str, path: &str) -> Result<Vec<u8>, String> {
         self.run(&["show", &format!("{rev}:{path}")])
     }
+}
+
+/// All that comes out of `pipe`, read on a thread of its own so that neither pipe fills up.
+fn read_aside(pipe: Option<impl std::io::Read + Send + 'static>) -> Receiver<Vec<u8>> {
+    let (send, receive) = sync_channel(1);
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        let _ = send.send(bytes);
+    });
+    receive
+}
+
+/// End a git that takes too long, and its hooks. Asked to, git takes its lock on the index away,
+/// which one that is killed leaves behind for every later commit to fail on.
+fn stop(child: &mut Child) {
+    #[cfg(unix)]
+    {
+        let ask = r#"kill -s TERM -- "-$1""#;
+        let group = child.id().to_string();
+        let _ = Command::new("sh")
+            .args(["-c", ask, "sh", &group])
+            .stderr(Stdio::null())
+            .status();
+        for _ in 0..200 {
+            if !matches!(child.try_wait(), Ok(None)) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
 }

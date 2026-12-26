@@ -7,10 +7,11 @@
 //! key; a version tag is a hash of the bytes, so a file another program changed is simply a new
 //! version.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use grind_core::DocumentKind;
 use serde::{Deserialize, Serialize};
@@ -28,10 +29,36 @@ const EXTENSIONS: [(&str, DocumentKind, bool); 4] = [
 
 pub(crate) const META: &str = ".grind";
 
+/// The directory, its history, and the two locks that share it out.
+///
+/// A write takes `writes` first and holds it until its commit is made, so that commits are made in
+/// the order of the saves, each of what that save wrote. `docs` is held only while files are read,
+/// compared or written, and never while git runs: a read takes that one alone, and waits for no
+/// commit.
 pub(crate) struct Store {
     root: PathBuf,
-    git: Option<Git>,
+    git: OnceLock<Git>,
+    writes: Mutex<Vec<Owed>>,
+    docs: Mutex<HashMap<String, Known>>,
 }
+
+/// A commit git did not make, which is tried once more before the next.
+struct Owed {
+    paths: Vec<String>,
+    message: String,
+    author: Option<String>,
+}
+
+/// The tag of a file as it was when it had this size and time.
+struct Known {
+    size: u64,
+    modified: SystemTime,
+    etag: String,
+}
+
+/// How long ago a file must have been written for its time to tell it from the next version: some
+/// file systems count in steps of two seconds.
+const SETTLED: Duration = Duration::from_secs(3);
 
 /// A document as the library lists it.
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -44,6 +71,9 @@ pub(crate) struct Entry {
     /// Seconds since the epoch.
     pub modified: u64,
     pub etag: String,
+    /// Why the write that is answered with this is not in the history.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub behind: Option<String>,
 }
 
 /// A document to be read after the store is let go of.
@@ -104,8 +134,16 @@ impl Store {
         if !ignore.exists() {
             std::fs::write(&ignore, "*\n").map_err(|e| format!("{}: {e}", ignore.display()))?;
         }
-        let git = Git::find(&root).ok();
-        Ok(Store { root, git })
+        let git = OnceLock::new();
+        if let Ok(found) = Git::find(&root) {
+            let _ = git.set(found);
+        }
+        Ok(Store {
+            root,
+            git,
+            writes: Mutex::default(),
+            docs: Mutex::default(),
+        })
     }
 
     pub(crate) fn root(&self) -> &Path {
@@ -113,27 +151,330 @@ impl Store {
     }
 
     /// Have a history even where `root` is in no git repository, by making it one.
-    pub(crate) fn keep_history(&mut self) -> Result<(), String> {
-        if self.git.is_none() {
+    pub(crate) fn keep_history(&self) -> Result<(), String> {
+        if self.git.get().is_none() {
             let git = Git::find_or_init(&self.root).map_err(|e| format!("no history: {e}"))?;
-            self.git = Some(git);
+            let _ = self.git.set(git);
         }
         Ok(())
     }
 
     pub(crate) fn has_history(&self) -> bool {
-        self.git.is_some()
+        self.git.get().is_some()
     }
 
-    pub(crate) fn list(&self) -> Result<Vec<Entry>, Refusal> {
+    /// The files, for as long as the answer is held.
+    pub(crate) fn docs(&self) -> Docs<'_> {
+        Docs {
+            root: &self.root,
+            known: self.docs.lock().unwrap_or_else(PoisonError::into_inner),
+        }
+    }
+
+    /// The turn to write, for as long as the answer is held.
+    fn turn(&self) -> MutexGuard<'_, Vec<Owed>> {
+        self.writes.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Replace a document, if `if_match` is still the version on disk (`*` is any). Here as in
+    /// every write, `by` is the commit's author, and `tell` hears of the write while no other can
+    /// happen, before its commit.
+    pub(crate) fn put(
+        &self,
+        id: &str,
+        if_match: &str,
+        bytes: &[u8],
+        by: Option<&User>,
+        tell: impl FnOnce(&Entry),
+    ) -> Result<Entry, Refusal> {
+        self.replace(id, if_match, bytes, by, |name| format!("Save {name}"), tell)
+    }
+
+    fn replace(
+        &self,
+        id: &str,
+        if_match: &str,
+        bytes: &[u8],
+        by: Option<&User>,
+        message: impl FnOnce(&str) -> String,
+        tell: impl FnOnce(&Entry),
+    ) -> Result<Entry, Refusal> {
+        let mut owed = self.turn();
+        let name = {
+            let docs = self.docs();
+            let name = docs.name_of(id)?;
+            docs.check_version(&name, Some(if_match))?;
+            name
+        };
+        check_bytes(&name, bytes)?;
+        self.keep_current(&mut owed, &name);
+        let entry = {
+            let docs = self.docs();
+            // Another program may have written meanwhile, which waits for nobody's turn.
+            docs.check_version(&name, Some(if_match))?;
+            grind_core::atomic::write(self.root.join(&name), bytes)?;
+            let entry = docs.entry(id, &name)?;
+            tell(&entry);
+            entry
+        };
+        Ok(self.committed(&mut owed, entry, &[&name], &message(&name), by))
+    }
+
+    /// A new document at `name`, in a folder made for it when there is none.
+    pub(crate) fn create(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        by: Option<&User>,
+        tell: impl FnOnce(&Entry),
+    ) -> Result<Entry, Refusal> {
+        check_name(name)?;
+        check_bytes(name, bytes)?;
+        let mut owed = self.turn();
+        self.catch_up(&mut owed);
+        let entry = {
+            let docs = self.docs();
+            let path = docs.free_place(name)?;
+            grind_core::atomic::write(&path, bytes)?;
+            let listed = docs.scan()?.docs;
+            let (id, _) = (listed.iter())
+                .find(|(_, listed)| *listed == name)
+                .ok_or(Refusal::NotFound)?;
+            let entry = docs.entry(id, name)?;
+            tell(&entry);
+            entry
+        };
+        Ok(self.committed(&mut owed, entry, &[name], &format!("Add {name}"), by))
+    }
+
+    /// Rename or move to `new`, which is a path as the library lists one. The extension stays:
+    /// the form is in the bytes.
+    pub(crate) fn rename(
+        &self,
+        id: &str,
+        if_match: Option<&str>,
+        new: &str,
+        by: Option<&User>,
+        tell: impl FnOnce(&Entry),
+    ) -> Result<Entry, Refusal> {
+        check_name(new)?;
+        let mut owed = self.turn();
+        let old = {
+            let docs = self.docs();
+            let old = docs.name_of(id)?;
+            docs.check_version(&old, if_match)?;
+            if new == old {
+                let entry = docs.entry(id, &old)?;
+                tell(&entry);
+                return Ok(entry);
+            }
+            if extension(&old).map(|(e, ..)| e) != extension(new).map(|(e, ..)| e) {
+                return Err(Refusal::BadName(format!(
+                    "{new} would change what kind of file {old} is"
+                )));
+            }
+            docs.free_place(new)?;
+            old
+        };
+        self.keep_current(&mut owed, &old);
+        let entry = {
+            let docs = self.docs();
+            docs.check_version(&old, if_match)?;
+            let to = docs.free_place(new)?;
+            std::fs::rename(self.root.join(&old), &to)?;
+            let mut index = docs.scan_from(docs.load_index())?;
+            index.docs.insert(id.to_owned(), new.to_owned());
+            index.docs.retain(|other, name| other == id || *name != new);
+            docs.save_index(&index)?;
+            let entry = docs.entry(id, new)?;
+            tell(&entry);
+            entry
+        };
+        let message = format!("Rename {old} to {new}");
+        Ok(self.committed(&mut owed, entry, &[&old, new], &message, by))
+    }
+
+    /// Move a document into `.grind/trash/`, which keeps it when there is no history to.
+    pub(crate) fn delete(
+        &self,
+        id: &str,
+        if_match: Option<&str>,
+        by: Option<&User>,
+        tell: impl FnOnce(),
+    ) -> Result<(), Refusal> {
+        let mut owed = self.turn();
+        let name = {
+            let docs = self.docs();
+            let name = docs.name_of(id)?;
+            docs.check_version(&name, if_match)?;
+            name
+        };
+        self.keep_current(&mut owed, &name);
+        {
+            let docs = self.docs();
+            docs.check_version(&name, if_match)?;
+            let trash = self.root.join(META).join("trash");
+            std::fs::create_dir_all(&trash)?;
+            let file = name.rsplit('/').next().unwrap_or(&name);
+            std::fs::rename(self.root.join(&name), trash.join(format!("{id}-{file}")))?;
+            let mut index = docs.load_index();
+            index.docs.remove(id);
+            docs.save_index(&index)?;
+            tell();
+        }
+        self.commit(&mut owed, &[&name], &format!("Delete {name}"), by);
+        Ok(())
+    }
+
+    pub(crate) fn history(&self, id: &str) -> Result<Vec<Version>, Refusal> {
+        let git = self.git.get().ok_or(Refusal::NoHistory)?;
+        let name = self.docs().name_of(id)?;
+        git.log(&name).map_err(Refusal::Failed)
+    }
+
+    /// The document's bytes at `rev`, one of its [`Store::history`]'s: nothing else reaches git.
+    pub(crate) fn at(&self, id: &str, rev: &str) -> Result<Vec<u8>, Refusal> {
+        let git = self.git.get().ok_or(Refusal::NoHistory)?;
+        let version = self
+            .history(id)?
+            .into_iter()
+            .find(|v| v.rev == rev)
+            .ok_or(Refusal::NotFound)?;
+        git.show(&version.rev, &version.path)
+            .map_err(Refusal::Failed)
+    }
+
+    /// Put the bytes of `rev` back as the current version — a save like any other.
+    pub(crate) fn restore(
+        &self,
+        id: &str,
+        if_match: &str,
+        rev: &str,
+        by: Option<&User>,
+        tell: impl FnOnce(&Entry),
+    ) -> Result<Entry, Refusal> {
+        let bytes = self.at(id, rev)?;
+        let message = |name: &str| format!("Restore {name} to {}", &rev[..7]);
+        self.replace(id, if_match, &bytes, by, message, tell)
+    }
+
+    // --- the history ---
+
+    /// Commit what is about to be written over or moved, when another program wrote it and
+    /// nobody committed it: the version a save replaces is always in the history. No user is its
+    /// author, since whoever replaces it did not write it. What this server wrote and could not
+    /// commit goes first, under its own author.
+    fn keep_current(&self, owed: &mut Vec<Owed>, name: &str) {
+        self.catch_up(owed);
+        if let Some(git) = self.git.get()
+            && let Err(error) = git.commit(&[name], &format!("{name} as it was found"), None)
+        {
+            eprintln!("grind serve: {error}");
+        }
+    }
+
+    /// Try the commits that are owed, each once: one that fails again is dropped, for its document
+    /// is still committed as it was found by the next save of it.
+    fn catch_up(&self, owed: &mut Vec<Owed>) {
+        let Some(git) = self.git.get() else { return };
+        while !owed.is_empty() {
+            let one = owed.remove(0);
+            let paths: Vec<&str> = one.paths.iter().map(String::as_str).collect();
+            if let Err(error) = git.commit(&paths, &one.message, one.author.as_deref()) {
+                eprintln!("grind serve: {error}");
+                // Whatever is wrong is likely wrong for the next one too.
+                return;
+            }
+        }
+    }
+
+    fn committed(
+        &self,
+        owed: &mut Vec<Owed>,
+        entry: Entry,
+        paths: &[&str],
+        message: &str,
+        by: Option<&User>,
+    ) -> Entry {
+        let behind = self.commit(owed, paths, message, by);
+        Entry { behind, ..entry }
+    }
+
+    /// Commit a write that is done, or say why not. The file is written either way: a history that
+    /// missed one save is not a reason to refuse it.
+    fn commit(
+        &self,
+        owed: &mut Vec<Owed>,
+        paths: &[&str],
+        message: &str,
+        by: Option<&User>,
+    ) -> Option<String> {
+        let author = by.map(User::author);
+        let error = (self.git.get()?)
+            .commit(paths, message, author.as_deref())
+            .err()?;
+        eprintln!("grind serve: {error}");
+        owed.retain(|one| !one.paths.iter().any(|path| paths.contains(&path.as_str())));
+        owed.push(Owed {
+            paths: paths.iter().map(|path| (*path).to_owned()).collect(),
+            message: message.to_owned(),
+            author,
+        });
+        Some(error)
+    }
+}
+
+/// The files of a [`Store`], which nobody else reads or writes through it while this is held.
+pub(crate) struct Docs<'a> {
+    root: &'a Path,
+    known: MutexGuard<'a, HashMap<String, Known>>,
+}
+
+impl Docs<'_> {
+    pub(crate) fn list(&mut self) -> Result<Vec<Entry>, Refusal> {
         let index = self.scan()?;
-        let mut entries: Vec<Entry> = index
-            .docs
-            .iter()
-            .filter_map(|(id, name)| self.entry(id, name).ok())
-            .collect();
+        let mut entries = Vec::new();
+        for (id, name) in &index.docs {
+            // One that went away since the directory was read is not listed.
+            let Ok(meta) = std::fs::metadata(self.root.join(name)) else {
+                continue;
+            };
+            if let Ok(etag) = self.known_tag(name, &meta) {
+                entries.extend(described(id, name, &meta, etag));
+            }
+        }
+        self.known
+            .retain(|name, _| index.docs.values().any(|listed| listed == name));
         entries.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(entries)
+    }
+
+    /// A file's tag, without reading it when its size and time are the ones it was read at. Only
+    /// for the list: what a save is compared with is always the bytes.
+    fn known_tag(&mut self, name: &str, meta: &std::fs::Metadata) -> Result<String, Refusal> {
+        let modified = meta.modified().ok();
+        if let Some(known) = self.known.get(name)
+            && known.size == meta.len()
+            && Some(known.modified) == modified
+        {
+            return Ok(known.etag.clone());
+        }
+        let etag = etag(&std::fs::read(self.root.join(name))?);
+        match modified.filter(|time| time.elapsed().is_ok_and(|age| age > SETTLED)) {
+            Some(modified) => {
+                let (size, etag) = (meta.len(), etag.clone());
+                let known = Known {
+                    size,
+                    modified,
+                    etag,
+                };
+                self.known.insert(name.to_owned(), known);
+            }
+            None => {
+                self.known.remove(name);
+            }
+        }
+        Ok(etag)
     }
 
     /// Every document, by name, with none of them read.
@@ -153,131 +494,6 @@ impl Store {
         let name = self.name_of(id)?;
         let bytes = std::fs::read(self.root.join(&name))?;
         Ok((self.entry(id, &name)?, bytes))
-    }
-
-    /// Replace a document, if `if_match` is still the version on disk (`*` is any). Here as in
-    /// every write, `by` is the commit's author.
-    pub(crate) fn put(
-        &self,
-        id: &str,
-        if_match: &str,
-        bytes: &[u8],
-        by: Option<&User>,
-    ) -> Result<Entry, Refusal> {
-        let name = self.name_of(id)?;
-        self.check_version(&name, Some(if_match))?;
-        check_bytes(&name, bytes)?;
-        self.keep_current(&name);
-        grind_core::atomic::write(self.root.join(&name), bytes)?;
-        self.commit(&[&name], &format!("Save {name}"), by);
-        self.entry(id, &name)
-    }
-
-    /// A new document at `name`, in a folder made for it when there is none.
-    pub(crate) fn create(
-        &self,
-        name: &str,
-        bytes: &[u8],
-        by: Option<&User>,
-    ) -> Result<Entry, Refusal> {
-        check_name(name)?;
-        check_bytes(name, bytes)?;
-        let path = self.free_place(name)?;
-        grind_core::atomic::write(&path, bytes)?;
-        let docs = self.scan()?.docs;
-        let (id, _) = (docs.iter())
-            .find(|(_, listed)| *listed == name)
-            .ok_or(Refusal::NotFound)?;
-        self.commit(&[name], &format!("Add {name}"), by);
-        self.entry(id, name)
-    }
-
-    /// Rename or move to `new`, which is a path as the library lists one. The extension stays:
-    /// the form is in the bytes.
-    pub(crate) fn rename(
-        &self,
-        id: &str,
-        if_match: Option<&str>,
-        new: &str,
-        by: Option<&User>,
-    ) -> Result<Entry, Refusal> {
-        check_name(new)?;
-        let old = self.name_of(id)?;
-        self.check_version(&old, if_match)?;
-        if new == old {
-            return self.entry(id, &old);
-        }
-        if extension(&old).map(|(e, ..)| e) != extension(new).map(|(e, ..)| e) {
-            return Err(Refusal::BadName(format!(
-                "{new} would change what kind of file {old} is"
-            )));
-        }
-        let to = self.free_place(new)?;
-        self.keep_current(&old);
-        std::fs::rename(self.root.join(&old), &to)?;
-        let mut index = self.scan_from(self.load_index())?;
-        index.docs.insert(id.to_owned(), new.to_owned());
-        index.docs.retain(|other, name| other == id || *name != new);
-        self.save_index(&index)?;
-        self.commit(&[&old, new], &format!("Rename {old} to {new}"), by);
-        self.entry(id, new)
-    }
-
-    /// Move a document into `.grind/trash/`, which keeps it when there is no history to.
-    pub(crate) fn delete(
-        &self,
-        id: &str,
-        if_match: Option<&str>,
-        by: Option<&User>,
-    ) -> Result<(), Refusal> {
-        let name = self.name_of(id)?;
-        self.check_version(&name, if_match)?;
-        let trash = self.root.join(META).join("trash");
-        std::fs::create_dir_all(&trash)?;
-        self.keep_current(&name);
-        let file = name.rsplit('/').next().unwrap_or(&name);
-        std::fs::rename(self.root.join(&name), trash.join(format!("{id}-{file}")))?;
-        let mut index = self.load_index();
-        index.docs.remove(id);
-        self.save_index(&index)?;
-        self.commit(&[&name], &format!("Delete {name}"), by);
-        Ok(())
-    }
-
-    pub(crate) fn history(&self, id: &str) -> Result<Vec<Version>, Refusal> {
-        let git = self.git.as_ref().ok_or(Refusal::NoHistory)?;
-        let name = self.name_of(id)?;
-        git.log(&name).map_err(Refusal::Failed)
-    }
-
-    /// The document's bytes at `rev`, one of its [`Store::history`]'s: nothing else reaches git.
-    pub(crate) fn at(&self, id: &str, rev: &str) -> Result<Vec<u8>, Refusal> {
-        let git = self.git.as_ref().ok_or(Refusal::NoHistory)?;
-        let version = self
-            .history(id)?
-            .into_iter()
-            .find(|v| v.rev == rev)
-            .ok_or(Refusal::NotFound)?;
-        git.show(&version.rev, &version.path)
-            .map_err(Refusal::Failed)
-    }
-
-    /// Put the bytes of `rev` back as the current version — a save like any other.
-    pub(crate) fn restore(
-        &self,
-        id: &str,
-        if_match: &str,
-        rev: &str,
-        by: Option<&User>,
-    ) -> Result<Entry, Refusal> {
-        let bytes = self.at(id, rev)?;
-        let name = self.name_of(id)?;
-        self.check_version(&name, Some(if_match))?;
-        check_bytes(&name, &bytes)?;
-        self.keep_current(&name);
-        grind_core::atomic::write(self.root.join(&name), &bytes)?;
-        self.commit(&[&name], &format!("Restore {name} to {}", &rev[..7]), by);
-        self.entry(id, &name)
     }
 
     /// The path of a document that is to be at `name`, its folders made. A folder that is a
@@ -331,7 +547,7 @@ impl Store {
 
     fn scan_from(&self, mut index: Index) -> Result<Index, Refusal> {
         let mut found = BTreeSet::new();
-        walk(&self.root, "", &mut found);
+        walk(self.root, "", &mut found);
         let before = index.docs.len();
         // What is left in `found` is what no id names.
         index.docs.retain(|_, name| found.remove(name));
@@ -350,19 +566,7 @@ impl Store {
         let path = self.root.join(name);
         let meta = std::fs::metadata(&path).map_err(|_| Refusal::NotFound)?;
         let bytes = std::fs::read(&path)?;
-        let kind = extension(name).ok_or(Refusal::NotFound)?.1;
-        Ok(Entry {
-            id: id.to_owned(),
-            name: name.to_owned(),
-            kind: kind_key(kind),
-            size: meta.len(),
-            modified: meta
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map_or(0, |d| d.as_secs()),
-            etag: etag(&bytes),
-        })
+        described(id, name, &meta, etag(&bytes)).ok_or(Refusal::NotFound)
     }
 
     fn check_version(&self, name: &str, if_match: Option<&str>) -> Result<(), Refusal> {
@@ -376,23 +580,20 @@ impl Store {
             Err(Refusal::Stale(now))
         }
     }
+}
 
-    /// Commit what is about to be written over or moved, when another program wrote it and
-    /// nobody committed it: the version a save replaces is always in the history. No user is its
-    /// author, since whoever replaces it did not write it.
-    fn keep_current(&self, name: &str) {
-        self.commit(&[name], &format!("{name} as it was found"), None);
-    }
-
-    fn commit(&self, paths: &[&str], message: &str, by: Option<&User>) {
-        if let Some(git) = &self.git
-            && let Err(error) = git.commit(paths, message, by.map(User::author).as_deref())
-        {
-            // The file is written either way; a history that missed one save is not a reason to
-            // refuse it.
-            eprintln!("grind serve: {error}");
-        }
-    }
+fn described(id: &str, name: &str, meta: &std::fs::Metadata, etag: String) -> Option<Entry> {
+    Some(Entry {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        kind: kind_key(extension(name)?.1),
+        size: meta.len(),
+        modified: (meta.modified().ok())
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_secs()),
+        etag,
+        behind: None,
+    })
 }
 
 fn kind_key(kind: DocumentKind) -> &'static str {
@@ -527,5 +728,70 @@ fn fresh_id(index: &Index) -> String {
         if !index.docs.contains_key(&id) {
             return id;
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    use super::*;
+
+    fn run(dir: &Path, args: &[&str]) -> String {
+        let out = Command::new("git").arg("-C").arg(dir).args(args).output();
+        String::from_utf8(out.unwrap().stdout).unwrap()
+    }
+
+    fn user(name: &str) -> User {
+        let request = crate::http::Request::new("PUT", "/").with_header("Remote-User", name);
+        User::of(&request, "Remote-User").unwrap()
+    }
+
+    /// The save stands and says so, and the commit is made later, as its author's.
+    #[test]
+    fn a_git_that_never_returns_is_stopped_and_its_commit_made_before_the_next() {
+        if Command::new("git").arg("--version").output().is_err() {
+            eprintln!("no git: skipped");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("grind-stuck-git-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        run(&dir, &["init", "-q"]);
+        run(&dir, &["config", "commit.gpgsign", "false"]);
+        let mut store = Store::open(&dir).unwrap();
+        store.git.get_mut().unwrap().limit = Duration::from_secs(1);
+        let data = |path: &str| {
+            std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(path)).unwrap()
+        };
+        let first = data("sheet/tests/data/kb/minimal-with-styles.fods");
+        let second = data("sheet/tests/data/kb/formula.fods");
+        let third = data("sheet/tests/data/kb/fizzbuzz.fods");
+        let heard = |_: &Entry| {};
+        let made = (store.create("a.fods", &first, Some(&user("anna")), heard)).unwrap();
+        assert_eq!(made.behind, None);
+
+        let hook = dir.join(".git/hooks/pre-commit");
+        std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        std::fs::write(&hook, "#!/bin/sh\nsleep 600\n").unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let saved = (store.put(&made.id, &made.etag, &second, Some(&user("ben")), heard)).unwrap();
+        assert_eq!(
+            saved.behind.as_deref(),
+            Some("git commit: stopped after 1 s")
+        );
+        assert_eq!(std::fs::read(dir.join("a.fods")).unwrap(), second);
+        assert!(!dir.join(".git/index.lock").exists());
+
+        std::fs::remove_file(&hook).unwrap();
+        let saved = (store.put(&made.id, &saved.etag, &third, Some(&user("cleo")), heard)).unwrap();
+        assert_eq!(saved.behind, None);
+        let log = run(&dir, &["log", "--format=%an: %s"]);
+        assert_eq!(
+            log.lines().collect::<Vec<_>>(),
+            ["cleo: Save a.fods", "ben: Save a.fods", "anna: Add a.fods"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

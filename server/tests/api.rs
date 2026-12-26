@@ -698,6 +698,75 @@ fn in_a_git_work_tree_every_save_is_a_commit() {
     );
 }
 
+/// A hook may take as long as it likes: everybody else reads on, and the saves keep their order.
+#[cfg(unix)]
+#[test]
+fn nobody_waits_for_somebody_elses_commit() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::{Duration, Instant};
+    let Some((dir, server)) = behind_a_login("slow-hook") else {
+        return;
+    };
+    let sheet = data("sheet/tests/data/kb/minimal-with-styles.fods");
+    let anna = |method: &str, path: &str| send(method, path).with_header("Remote-User", "anna");
+    let make = |name: &str| {
+        let made = anna("POST", &format!("/api/v1/docs?name={name}")).with_body(sheet.clone());
+        let made = json(&server.handle(&made));
+        format!("/api/v1/docs/{}", made["id"].as_str().unwrap())
+    };
+    let (one, other) = (make("one.fods"), make("other.fods"));
+
+    let (running, go) = (dir.0.join(".grind/running"), dir.0.join(".grind/go"));
+    let hook = dir.0.join(".git/hooks/pre-commit");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    let script = "#!/bin/sh\ntouch .grind/running\nwhile [ ! -e .grind/go ]; do sleep 0.02; done\n";
+    std::fs::write(&hook, script).unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let wait_for = |what: &str, done: &dyn Fn() -> bool| {
+        let started = Instant::now();
+        while !done() {
+            assert!(started.elapsed() < Duration::from_secs(20), "{what}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+
+    let save = |path: &str, input: &str| {
+        let put = anna("PUT", path).with_header("If-Match", &grind_server::etag(&sheet));
+        server.handle(&put.with_body(edit_a1(&sheet, input)))
+    };
+    std::thread::scope(|scope| {
+        let first = scope.spawn(|| save(&one, "1"));
+        wait_for("the hook runs", &|| running.exists());
+        let second = scope.spawn(|| save(&other, "2"));
+        // The commit is under way until `go`, so an answer to any of these did not wait for it.
+        let (answers, answered) = std::sync::mpsc::channel();
+        scope.spawn(|| {
+            let answers = answers;
+            for path in [
+                "/api/v1/hello",
+                "/api/v1/docs",
+                one.as_str(),
+                other.as_str(),
+            ] {
+                answers.send(server.handle(&get(path))).unwrap();
+            }
+        });
+        let answered: Vec<_> = (0..4)
+            .map(|_| answered.recv_timeout(Duration::from_secs(20)))
+            .collect();
+        let saving = !first.is_finished() && !second.is_finished();
+        std::fs::write(&go, "").unwrap();
+        let answered: Vec<Response> = answered.into_iter().map(Result::unwrap).collect();
+        assert!(saving, "a save waits for its own commit");
+        assert!(answered.iter().all(|answer| answer.status == 200));
+        assert_eq!(answered[2].body, edit_a1(&sheet, "1"), "written, and read");
+        assert_eq!(first.join().unwrap().status, 200);
+        assert_eq!(second.join().unwrap().status, 200);
+    });
+    let log = git(&dir.0, &["log", "-2", "--format=%s"]);
+    assert_eq!(log, "Save other.fods\nSave one.fods\n");
+}
+
 #[test]
 fn a_kept_history_starts_with_the_documents_as_they_were_found() {
     if Command::new("git").arg("--version").output().is_err() {

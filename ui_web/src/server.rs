@@ -68,6 +68,8 @@ pub struct Doc {
     pub id: String,
     pub name: String,
     pub etag: String,
+    /// Why the write this answers is not in the server's history.
+    pub behind: Option<String>,
 }
 
 /// Places in the library's documents, each opened by a click.
@@ -195,6 +197,7 @@ fn doc(value: &JsValue) -> Option<Doc> {
         id: string(value, "id")?,
         name: string(value, "name")?,
         etag: string(value, "etag")?,
+        behind: string(value, "behind"),
     })
 }
 
@@ -412,10 +415,10 @@ pub fn events(id: String, heard: impl Fn(Happened) + 'static) -> Option<Events> 
 }
 
 /// Save over the version `etag`. The new version on success.
-pub async fn put(id: &str, etag: &str, bytes: &[u8]) -> Result<String, Refused> {
+pub async fn put(id: &str, etag: &str, bytes: &[u8]) -> Result<Doc, Refused> {
     let path = format!("docs/{}", path_segment(id));
     let reply = request("PUT", &path, Some(etag), Some(bytes)).await?;
-    written(reply).map(|doc| doc.etag)
+    written(reply)
 }
 
 fn written(reply: Reply) -> Result<Doc, Refused> {

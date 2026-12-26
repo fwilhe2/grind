@@ -388,19 +388,19 @@ impl Shell {
                 // Another document is open by now, and this one was let go of.
                 self.save_no_more();
                 return self.set_message(match written {
-                    Ok(_) => self.saved_on_server(&name),
+                    Ok(doc) => self.saved_on_server(&name, &doc),
                     Err(refused) => format!("{name} was not saved: {}", refused.why()),
                 });
             }
             match written {
-                Ok(etag) => {
+                Ok(doc) => {
+                    let mut says = self.saved_on_server(&name, &doc);
                     self.lives_in(Backend::Remote {
                         id,
-                        etag,
+                        etag: doc.etag,
                         base: Some(bytes.into()),
                     });
                     self.saved.set(edits);
-                    let mut says = self.saved_on_server(&name);
                     if let Some(brought) = brought.take() {
                         let _ = write!(says, ", together with what {} saved", brought.who);
                         for line in brought.stale {
@@ -443,11 +443,15 @@ impl Shell {
     }
 
     /// What a save to the server says, with the name it went under when the server knows it.
-    fn saved_on_server(&self, name: &str) -> String {
-        match self.offers.borrow().as_ref().map(|offers| &offers.who) {
+    fn saved_on_server(&self, name: &str, doc: &server::Doc) -> String {
+        let mut says = match self.offers.borrow().as_ref().map(|offers| &offers.who) {
             Some(server::Who::Named(who)) => format!("Saved {name} on the server as {who}"),
             _ => format!("Saved {name} on the server"),
+        };
+        if let Some(why) = &doc.behind {
+            let _ = write!(says, ", but not in its history yet ({why})");
         }
+        says
     }
 
     /// Put the open document on the server as a new one, which is then where Save goes.
@@ -461,7 +465,7 @@ impl Shell {
         }
         self.saved.set(edits);
         self.versions.borrow_mut().clear();
-        self.set_message(self.saved_on_server(&doc.name));
+        self.set_message(self.saved_on_server(&doc.name, &doc));
         self.lives_at(doc, Some(bytes.into()));
         self.refresh_library().await;
         Ok(())

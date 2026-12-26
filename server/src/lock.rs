@@ -172,7 +172,7 @@ mod tests {
             let file = dir.join("trip/costs.fods");
             std::fs::write(&file, "").unwrap();
             let store = crate::store::Store::open(&dir).unwrap();
-            let id = store.list().unwrap()[0].id.clone();
+            let id = store.docs().list().unwrap()[0].id.clone();
             (Dir(dir), file, id)
         }
 
@@ -239,7 +239,12 @@ mod tests {
         dir.note(&id, now() + LEASE - 5);
         assert!(open_in_a_page(&file).is_some());
         drop(open);
-        assert_eq!(open_in_a_page(&file), None, "the server is gone");
+        // A process another test is just starting has the lock until it runs its program.
+        let let_go = (0..200).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            open_in_a_page(&file).is_none()
+        });
+        assert!(let_go, "the server is gone");
     }
 
     #[test]

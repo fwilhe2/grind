@@ -355,7 +355,7 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
 | `GET api/v1/hello` | `protocol`, `commit`, `build`, `offers` (`store`, and `history` in a work tree), `source`, and with `--user-header` `user`: the name, or `null` when the request brought none |
 | `GET api/v1/docs` | `{"docs": [{id, name, kind, size, modified, etag}]}`, every `.ods`/`.fods`/`.odt`/`.fodt` below `DIR` |
 | `GET api/v1/docs/{id}` | the bytes, with `ETag` |
-| `PUT api/v1/docs/{id}` | `If-Match` required (428 without; `*` is "replace theirs"); 412 with the current `ETag` when stale |
+| `PUT api/v1/docs/{id}` | `If-Match` required (428 without; `*` is "replace theirs"); 412 with the current `ETag` when stale. The answer is the document's entry in the list; `behind` in it, as in every write's, is why the write is not in the history |
 | `POST api/v1/docs?name=N` | a new document at `N`, a path below `DIR` whose folders are made; 409 when it exists, 400 for another extension, a part that is empty or starts with a dot, or a folder that is a link |
 | `PATCH api/v1/docs/{id}` `{"name"}` | rename or move, `name` being the whole path as the list has it; the extension may not change, since the form is in the bytes |
 | `DELETE api/v1/docs/{id}` | moves the file into `.grind/trash/`, which keeps it when there is no history to |
@@ -369,6 +369,14 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
 - **A version is a hash of the bytes** (FNV-1a), not an mtime, so another program writing the
   file is a new version and the next stale save is a 412 — the "other writers" case needs no
   watcher.
+- **Requests share the store by two locks** (`server/src/store.rs`). A write takes its turn first and
+  keeps it until its commit is made: commits come in the order of the saves, and each holds what its
+  save wrote. The documents are held only while files are read, compared or written, never while git
+  runs, so the page, the list and every document answer while somebody's commit is under way
+  (`nobody_waits_for_somebody_elses_commit`). A save is answered when its commit is made.
+- **Git gets 30 seconds.** A git or a hook that takes longer is stopped, the save stands, and its
+  answer says `behind`. The commit is tried once more before the next write, under its own author.
+- **128 requests are answered at once**, the pages that listen not counted; one more is a 503.
 - **A write is checked, then written as sent.** The bytes must be the kind and form the name says
   and must read; then they are written atomically. The page's bytes already are the core's
   `save_bytes` against the bytes the server served, so R6 and rule 7 are held where the document

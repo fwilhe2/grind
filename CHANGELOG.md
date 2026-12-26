@@ -71,6 +71,11 @@ lands, and the release workflow publishes the section as it stands.
 - A spreadsheet with an array formula over a whole sheet, or over millions of cells, opens and is
   calculated. It used up the computer's memory. Past two million cells, only the first cell of such a
   formula is calculated, and the others keep what the file says.
+- With `grind serve`, nobody waits while somebody else's save is put into the history. A slow git hook,
+  or one that never ended, stopped the page for everybody. A git that takes longer than 30 seconds is
+  stopped: the document is saved, the page says that the history is behind, and the next save catches up.
+- The list of a large library on `grind serve` appears faster: documents that have not changed are not
+  read again.
 
 ## 0.10.0 — 2026-12-25
 

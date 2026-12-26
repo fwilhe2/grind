@@ -37,6 +37,9 @@ pub const PROTOCOL: u32 = 2;
 /// How many places the page is told of, which is more than anybody reads.
 const MOST_HITS: usize = 500;
 
+/// How many requests are answered at once, the pages that listen not counted.
+const MOST_AT_ONCE: usize = 128;
+
 /// The largest document a request may carry.
 const LARGEST: u64 = 64 * 1024 * 1024;
 
@@ -61,7 +64,7 @@ pub struct Options {
 }
 
 pub struct Server {
-    store: Mutex<Store>,
+    store: Store,
     open: Mutex<Open>,
     events: Events,
     /// Where the page is, for whoever is told that it has a document open.
@@ -79,7 +82,7 @@ impl Server {
         let store = Store::open(dir)?;
         Ok(Server {
             open: Mutex::new(Open::new(store.root())),
-            store: Mutex::new(store),
+            store,
             events: Events::default(),
             address: "http://127.0.0.1/".to_owned(),
             page,
@@ -98,13 +101,7 @@ impl Server {
 
     /// Keep every save as a git commit, in a repository made for it when `dir` is in none.
     pub fn keep_history(&self) -> Result<(), String> {
-        self.store().keep_history()
-    }
-
-    fn store(&self) -> std::sync::MutexGuard<'_, Store> {
-        self.store
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.store.keep_history()
     }
 
     fn open(&self) -> std::sync::MutexGuard<'_, Open> {
@@ -159,8 +156,8 @@ impl Server {
             return Err(Response::error(400, "that is not the id of a document"));
         }
         // Held until it listens, so that no save falls between the two.
-        let store = self.store();
-        let first = match store.get(&id) {
+        let docs = self.store.docs();
+        let first = match docs.get(&id) {
             Ok((entry, _)) => happened("now", &entry, None),
             Err(Refusal::NotFound) => serde_json::json!({ "what": "deleted", "id": id }),
             Err(refusal) => return Err(refused(refusal)),
@@ -168,11 +165,10 @@ impl Server {
         Ok((head, self.events.listen(Some(id), Some(&first))))
     }
 
-    /// Tell the pages that listen. Called with the store held, so they hear it in the order it
-    /// happened in.
-    fn wrote(&self, what: &str, entry: store::Entry, by: Option<&User>) -> store::Entry {
-        self.events.tell(&entry.id, &happened(what, &entry, by));
-        entry
+    /// Tells the pages that listen of a write. Called while the documents are held, so they hear it
+    /// in the order it happened in.
+    fn wrote(&self, what: &str, by: Option<&User>) -> impl FnOnce(&store::Entry) {
+        move |entry| self.events.tell(&entry.id, &happened(what, entry, by))
     }
 
     /// The loopback address is still reachable from every page the person's browser opens. A name
@@ -223,10 +219,10 @@ impl Server {
             "HEAD" => "GET",
             method => method,
         };
-        // These two read every document, so the store is let go of first.
+        // These two read every document, so the documents are let go of first.
         if let ("GET", "lint" | "search") = (method, rest) {
             let query = request.param("q").filter(|q| !q.trim().is_empty());
-            let documents = self.store().documents();
+            let documents = self.store.docs().documents();
             return match (documents, rest, query) {
                 (Err(refusal), ..) => refused(refusal),
                 (Ok(documents), "lint", _) => Response::json(200, &library::lint(documents)),
@@ -236,22 +232,21 @@ impl Server {
                 (Ok(_), _, None) => Response::error(400, "a search needs ?q="),
             };
         }
-        let store = self.store();
+        let store = &self.store;
         let segments: Vec<&str> = rest.split('/').collect();
         let if_match = request.header("If-Match");
         let result = match (method, segments.as_slice()) {
-            ("GET", ["hello"]) => return hello(&store, user.is_some().then_some(by)),
-            ("GET", ["docs"]) => store.list().map(|docs| docs_json(&docs)),
+            ("GET", ["hello"]) => return hello(store, user.is_some().then_some(by)),
+            ("GET", ["docs"]) => store.docs().list().map(|docs| docs_json(&docs)),
             ("POST", ["docs"]) => match request.param("name") {
                 Some(name) => self.kept(&request.body).and_then(|body| {
                     store
-                        .create(&name, &body, by)
-                        .map(|entry| self.wrote("created", entry, by))
+                        .create(&name, &body, by, self.wrote("created", by))
                         .map(|entry| Response::json(201, &entry).with("ETag", &entry.etag))
                 }),
                 None => Err(Refusal::BadName("a new document needs ?name=".to_owned())),
             },
-            ("GET", ["docs", id]) => store.get(id).map(|(entry, bytes)| {
+            ("GET", ["docs", id]) => store.docs().get(id).map(|(entry, bytes)| {
                 let kind = match entry.kind {
                     "spreadsheet" => grind_core::DocumentKind::Spreadsheet,
                     _ => grind_core::DocumentKind::Text,
@@ -261,21 +256,18 @@ impl Server {
             ("PUT", ["docs", id]) => match if_match {
                 Some(tag) => self
                     .kept(&request.body)
-                    .and_then(|body| store.put(id, tag, &body, by))
-                    .map(|entry| self.wrote("saved", entry, by))
+                    .and_then(|body| store.put(id, tag, &body, by, self.wrote("saved", by)))
                     .map(saved),
                 None => return Response::error(428, "a save says which version it replaces"),
             },
             ("PATCH", ["docs", id]) => match json_field(&request.body, "name") {
                 Some(name) => store
-                    .rename(id, if_match, &name, by)
-                    .map(|entry| self.wrote("renamed", entry, by))
+                    .rename(id, if_match, &name, by, self.wrote("renamed", by))
                     .map(saved),
                 None => Err(Refusal::BadName("a rename needs {\"name\": …}".to_owned())),
             },
             ("DELETE", ["docs", id]) => store
-                .delete(id, if_match, by)
-                .map(|()| {
+                .delete(id, if_match, by, || {
                     self.open().forget(id);
                     let mut gone = serde_json::json!({ "what": "deleted", "id": id });
                     if let Some(user) = by {
@@ -290,7 +282,8 @@ impl Server {
                     return Response::error(400, "a page says which one it is with ?page=");
                 };
                 let done = if method == "PUT" {
-                    store.name_of(id).and_then(|_| {
+                    let docs = store.docs();
+                    docs.name_of(id).and_then(|_| {
                         (self.open().hold(&page, id, &self.address)).map_err(Refusal::from)
                     })
                 } else {
@@ -308,8 +301,7 @@ impl Server {
             ("POST", ["docs", id, "restore"]) => {
                 match (if_match, json_field(&request.body, "rev")) {
                     (Some(tag), Some(rev)) => store
-                        .restore(id, tag, &rev, by)
-                        .map(|entry| self.wrote("restored", entry, by))
+                        .restore(id, tag, &rev, by, self.wrote("restored", by))
                         .map(saved),
                     (None, _) => {
                         return Response::error(428, "a restore says which version it replaces");
@@ -508,14 +500,23 @@ pub fn serve(options: Options, ready: impl FnOnce(u16)) -> Result<(), String> {
     server.address = format!("http://127.0.0.1:{port}/");
     let server = Arc::new(server);
     ready(port);
+    let answering = Arc::new(());
     for incoming in listener.incoming_requests() {
         let server = server.clone();
-        std::thread::spawn(move || answer(server, incoming));
+        // Held by the threads that answer, by this one, and once more to be handed on.
+        let place = answering.clone();
+        if Arc::strong_count(&place) >= MOST_AT_ONCE + 2 {
+            let busy = tiny_http::Response::from_string("too many requests at once");
+            let _ = incoming.respond(busy.with_status_code(503));
+            continue;
+        }
+        std::thread::spawn(move || answer(server, incoming, place));
     }
     Ok(())
 }
 
-fn answer(server: Arc<Server>, mut incoming: tiny_http::Request) {
+/// `place` is held until the answer is given, and counted by [`serve`].
+fn answer(server: Arc<Server>, mut incoming: tiny_http::Request, place: Arc<()>) {
     let mut request = Request::new(incoming.method().as_str(), incoming.url());
     request.headers = incoming
         .headers()
@@ -537,6 +538,7 @@ fn answer(server: Arc<Server>, mut incoming: tiny_http::Request) {
             Ok((head, listening)) => {
                 // The stream is over when the server is, and so does not hold it.
                 drop(server);
+                drop(place);
                 // An error is the page that closed it.
                 let _ = listening.answer(incoming, &head);
                 return;

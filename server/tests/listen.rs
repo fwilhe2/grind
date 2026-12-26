@@ -93,6 +93,40 @@ fn a_body_past_the_largest_is_not_taken() {
     assert!(!within.starts_with("HTTP/1.1 413"), "{within}");
 }
 
+/// Requests that never finish take up the places there are, and give them back.
+#[test]
+fn more_requests_at_once_than_there_is_place_for_are_told_so() {
+    let server = Running::start("ceiling", false, false);
+    let mut unfinished = Vec::new();
+    for _ in 0..128 {
+        let mut stream = TcpStream::connect(("127.0.0.1", server.port)).unwrap();
+        write!(
+            stream,
+            "POST /api/v1/docs?name=a.fods HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 5000\r\n\r\n"
+        )
+        .unwrap();
+        unfinished.push(stream);
+    }
+    // Each is taken up in its own time, and a connection may be queued behind one of them, so what
+    // is asked for is the answer in the end.
+    let answers = |status: &str| {
+        (0..100).any(|_| {
+            let mut stream = TcpStream::connect(("127.0.0.1", server.port)).unwrap();
+            let patience = std::time::Duration::from_millis(200);
+            stream.set_read_timeout(Some(patience)).unwrap();
+            stream
+                .write_all(b"GET /api/v1/hello HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+                .unwrap();
+            let mut start = [0; 12];
+            stream.read_exact(&mut start).is_ok()
+                && start == *format!("HTTP/1.1 {status}").as_bytes()
+        })
+    };
+    assert!(answers("503"));
+    drop(unfinished);
+    assert!(answers("200"));
+}
+
 /// A body that does not say how long it is is counted as it comes.
 #[test]
 fn a_body_of_unsaid_length_is_counted() {
