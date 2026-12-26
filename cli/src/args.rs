@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The command line as clap parses it: every subcommand, its arguments and their values. Every
 //! `///` here is `--help` text, written for the person running the command.
-#![allow(
+#![expect(
     clippy::doc_markdown,
     reason = "these doc comments are printed by --help, where a backtick is a character"
 )]
-#![allow(
+#![expect(
     clippy::struct_field_names,
     reason = "a field is named as its flag is spelled, whatever its verb is called"
 )]

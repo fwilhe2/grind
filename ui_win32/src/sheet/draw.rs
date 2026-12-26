@@ -1577,7 +1577,7 @@ mod windows_impl {
     /// The assist band's runs, left to right, stopping at the band's edge — measured and drawn
     /// with the same fonts (`gdi::text_width`, `gdi::text_at`), or a run lands elsewhere than it
     /// was placed.
-    #[allow(
+    #[expect(
         clippy::too_many_arguments,
         reason = "a rectangle by its edges, as GDI takes it"
     )]
@@ -1905,7 +1905,7 @@ mod windows_impl {
     /// One string, clipped to a rectangle, vertically centred and elided if it does not fit.
     /// Public to the crate: the text pane's status and notice bars are the same one line in a
     /// rectangle.
-    #[allow(
+    #[expect(
         clippy::too_many_arguments,
         reason = "a rectangle by its edges, as GDI takes it"
     )]

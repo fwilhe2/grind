@@ -129,7 +129,7 @@ impl Welcome {
     }
 
     /// Nothing here takes text.
-    #[allow(
+    #[expect(
         clippy::unused_self,
         reason = "every screen answers the same events (`Screen` in main.rs)"
     )]

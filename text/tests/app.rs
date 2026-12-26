@@ -106,7 +106,7 @@ fn a_viewport_is_clamped_to_the_document_however_much_is_asked() {
     assert_eq!((all.blocks.clone(), all.len()), (0..3, 3));
     assert!(!all.is_empty());
     assert!(app.get_viewport(usize::MAX..usize::MAX).is_empty());
-    #[allow(
+    #[expect(
         clippy::reversed_empty_ranges,
         reason = "an inverted range is what is tested"
     )]
@@ -853,7 +853,7 @@ fn an_empty_span_is_a_span_and_the_end_is_a_place() {
         app.export_markdown(0..3, &pictures).is_err(),
         "past the end"
     );
-    #[allow(clippy::reversed_empty_ranges, reason = "the range under test")]
+    #[expect(clippy::reversed_empty_ranges, reason = "the range under test")]
     let backwards = 1..0;
     assert!(app.export_markdown(backwards, &pictures).is_err());
     assert!(

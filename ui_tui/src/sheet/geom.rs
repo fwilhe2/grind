@@ -403,7 +403,7 @@ mod tests {
     }
 
     #[test]
-    #[allow(
+    #[expect(
         clippy::single_range_in_vec_init,
         reason = "one misspelt word is a slice of one range, which `pad_marked` takes"
     )]

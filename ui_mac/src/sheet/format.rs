@@ -28,7 +28,7 @@ pub struct Active {
 }
 
 /// What a command writes over the selection.
-#[allow(
+#[expect(
     clippy::large_enum_variant,
     reason = "lives for one command and is never stored, so a box would cost an allocation per click"
 )]

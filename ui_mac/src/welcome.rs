@@ -146,7 +146,7 @@ impl Welcome {
         self.focus = (self.focus as i32 + by).rem_euclid(count.max(1)) as usize;
     }
 
-    #[allow(
+    #[expect(
         clippy::unused_self,
         reason = "every rectangle of the layout is asked of the welcome being drawn"
     )]
@@ -177,7 +177,7 @@ impl Welcome {
     }
 
     /// Where the Start from heading is, over the starters.
-    #[allow(
+    #[expect(
         clippy::unused_self,
         reason = "every rectangle of the layout is asked of the welcome being drawn"
     )]

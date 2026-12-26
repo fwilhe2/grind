@@ -5,7 +5,7 @@
 #![no_main]
 
 #[path = "../../text/tests/fuzz/mod.rs"]
-#[allow(dead_code, reason = "each target holds one of the properties")]
+#[expect(dead_code, reason = "each target holds one of the properties")]
 mod property;
 
 libfuzzer_sys::fuzz_target!(|data: &[u8]| {

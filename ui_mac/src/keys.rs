@@ -144,7 +144,7 @@ pub const GRID: &[(&str, GridAction)] = &[
 /// against the system's `StandardKeyBinding.dict`.
 #[cfg_attr(
     not(test),
-    allow(dead_code, reason = "read by the tests, against the system's bindings")
+    expect(dead_code, reason = "read by the tests, against the system's bindings")
 )]
 pub const UNANSWERED: &[(&str, &str)] = &[
     (
@@ -367,7 +367,7 @@ pub const PAGE: &[(&str, PageAction)] = &[
 /// Selectors the standard bindings produce that the page deliberately does not answer, and why.
 #[cfg_attr(
     not(test),
-    allow(dead_code, reason = "read by the tests, against the system's bindings")
+    expect(dead_code, reason = "read by the tests, against the system's bindings")
 )]
 pub const PAGE_UNANSWERED: &[(&str, &str)] = &[
     (

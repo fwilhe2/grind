@@ -2484,7 +2484,7 @@ fn require_session(cli: &Cli, what: &str) -> Result<(), String> {
 /// `shown` decides the text column *and* whether the read asks for `doc/view-modes.md`'s
 /// overlays: deriving a role needs a document-wide analysis, so a plain `view` does not pay
 /// for one and a `--roles` view does.
-#[allow(
+#[expect(
     clippy::too_many_arguments,
     reason = "one caller, which has each of these as a flag of its own"
 )]

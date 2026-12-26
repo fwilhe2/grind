@@ -664,7 +664,7 @@ mod mac {
         app.activate();
         // Deprecated, and still the one call that may take focus from a runner's own session;
         // a window that cannot be key is driven anyway (`send`), and the first line says which.
-        #[allow(
+        #[expect(
             deprecated,
             reason = "the one call that may take focus from a runner's own session"
         )]

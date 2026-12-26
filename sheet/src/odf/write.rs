@@ -1732,7 +1732,7 @@ fn split_row(
 }
 
 /// One row of a row element with its start tag and cells patched.
-#[allow(
+#[expect(
     clippy::too_many_arguments,
     reason = "the file's element, the change to it and the pools the writer names styles from"
 )]
@@ -1935,7 +1935,7 @@ enum Merging {
 /// — plain, covered, or a merge's top-left — each a copy of the file's element under the right
 /// name with its repeat and spans set. A column whose value or look was written this session is
 /// its own run ([`rewrite_cells`], [`restyle`]).
-#[allow(
+#[expect(
     clippy::too_many_arguments,
     reason = "the file's element, the change to it and the pools the writer names styles from"
 )]
@@ -4415,7 +4415,7 @@ fn write_row(
     last + 1
 }
 
-#[allow(
+#[expect(
     clippy::too_many_arguments,
     reason = "everything one cell's element is written from"
 )]

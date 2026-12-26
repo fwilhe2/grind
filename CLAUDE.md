@@ -399,7 +399,8 @@ in the commit message.
   §3 the ones decided against.
 - **Clippy's pedantic group is on** (`Cargo.toml`, `[workspace.lints]`). The lints allowed
   under it are the ones the old code is not clean of: that list only shrinks, one lint per
-  commit, and new code needs none of it. An `#[allow]` carries a `reason`.
+  commit, and new code needs none of it. An exception is an `#[expect]`
+  with a `reason`, or an `#[allow]` where it holds only on some platforms or in some builds.
 - **Every `unsafe` carries its justification next to it**: a `// SAFETY:` comment on each block,
   `unsafe impl` and objc2 `define_class!`, a `# Safety` section on each `unsafe fn`. Only where a
   platform API demands it: the workspace denies `unsafe_code`, and `ui_win32`, `ui_mac` and one

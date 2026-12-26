@@ -5980,7 +5980,7 @@ mod imp {
 
     /// Draw `layout` aligned within `cell`, clipped to `paint` — which is the same
     /// rectangle unless the text is overflowing into its neighbours.
-    #[allow(
+    #[expect(
         clippy::too_many_arguments,
         reason = "a text and all that places it, for one draw call"
     )]
@@ -6027,7 +6027,7 @@ mod imp {
     /// same arguments — the word processor's mark. Placed from the layout's own lines, so wrapped
     /// text is marked on the right line and clipped as the text was; `misspelt` counts characters
     /// of `text`, as the core does.
-    #[allow(
+    #[expect(
         clippy::too_many_arguments,
         reason = "what `draw_text` was given, and the words to mark"
     )]
