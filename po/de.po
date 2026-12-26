@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # grind in German (doc/translation.md). An empty msgstr is said in English.
+# Words: tape = Band.
 msgid ""
 msgstr ""
 "Language: de\n"
@@ -1578,13 +1579,13 @@ msgid "How numbers are written, e.g. de-DE for 1.234,5. Defaults to the setting 
 msgstr "Wie Zahlen geschrieben werden, z. B. de-DE für 1.234,5. Vorgabe ist die Einstellung locale, dann die des Systems (LANG)"
 
 msgid "Write the tape as a spreadsheet: .ods for a package, .grind for its projection, any other name one flat XML file"
-msgstr "Den Streifen als Tabellendokument schreiben: .ods für ein Paket, .grind für seine Projektion, jeder andere Name für eine einzelne XML-Datei"
+msgstr "Das Band als Tabellendokument schreiben: .ods für ein Paket, .grind für seine Projektion, jeder andere Name für eine einzelne XML-Datei"
 
 msgid "Overwrite --save's file if it already exists"
 msgstr "Die Datei von --save überschreiben, falls es sie schon gibt"
 
 msgid "Move a number out of a line into a named line before it: `--extract '#3' 0.19 vat`. Prints the tape afterwards"
-msgstr "Eine Zahl aus einer Zeile in eine benannte Zeile davor verschieben: `--extract '#3' 0.19 vat`. Gibt danach den Streifen aus"
+msgstr "Eine Zahl aus einer Zeile in eine benannte Zeile davor verschieben: `--extract '#3' 0.19 vat`. Gibt danach das Band aus"
 
 msgid "With --extract, which occurrence of the number when the line has it more than once, counting from 1"
 msgstr "Mit --extract: welches Vorkommen der Zahl, ab 1 gezählt, wenn die Zeile sie mehrmals enthält"
@@ -1725,7 +1726,7 @@ msgid "The request header your reverse proxy puts the user in, who is then the a
 msgstr "Die Kopfzeile der Anfrage, in die Ihr Reverse-Proxy den Benutzer schreibt, der dann als Autor der gespeicherten Fassungen gilt. Schreiben ohne sie wird abgelehnt. Nur mit einem Proxy, der ersetzt, was der Browser unter diesem Namen schickt: grind glaubt ihr"
 
 msgid "Start from a tape saved with --save; the lines given are added after it, and its numbers are written the way the spreadsheet's own locale writes them"
-msgstr "Mit einem Streifen beginnen, der mit --save gespeichert wurde; die angegebenen Zeilen kommen dahinter, und Zahlen werden nach dem Gebietsschema des Tabellendokuments geschrieben"
+msgstr "Mit einem Band beginnen, das mit --save gespeichert wurde; die angegebenen Zeilen kommen dahinter, und Zahlen werden nach dem Gebietsschema des Tabellendokuments geschrieben"
 
 msgid "Rewrite only the generated vocabulary files — snippets and grind.d.rhai — when this grind's differ; write and touch nothing else"
 msgstr "Nur die erzeugten Vokabulardateien – Snippets und grind.d.rhai – neu schreiben, wenn sie sich von denen dieses grind unterscheiden; sonst nichts anfassen"
