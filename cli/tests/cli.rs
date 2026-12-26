@@ -1841,9 +1841,9 @@ fn recalc_warns_on_stderr_when_it_turns_a_value_into_an_error() {
         "a spoiled value is a warning, not a failure"
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("became errors"), "got: {stderr}");
+    assert!(stderr.contains("became an error"), "got: {stderr}");
     assert!(
-        !String::from_utf8_lossy(&output.stdout).contains("became errors"),
+        !String::from_utf8_lossy(&output.stdout).contains("became an error"),
         "diagnostics belong on stderr"
     );
 }

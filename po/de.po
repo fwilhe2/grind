@@ -2731,6 +2731,342 @@ msgstr "Alt+"
 msgid "Default"
 msgstr "Standard"
 
+msgid "Settings:"
+msgstr "Einstellungen:"
+
+msgid "; {default} when not set"
+msgstr "; ohne Angabe {default}"
+
+msgid "The languages with a dictionary are {languages}."
+msgstr "Ein Wörterbuch gibt es für {languages}."
+
+msgid "on or off"
+msgstr "on oder off"
+
+msgid "a locale such as de-DE, or none"
+msgstr "ein Gebietsschema wie de-DE, oder none"
+
+msgid "a name"
+msgstr "ein Name"
+
+msgid "auto, off, or a language with a dictionary"
+msgstr "auto, off oder eine Sprache mit Wörterbuch"
+
+msgid "grammar rules, separated by commas"
+msgstr "Grammatikregeln, durch Kommas getrennt"
+
+msgid "flat or package"
+msgstr "flat oder package"
+
+msgid "en or de"
+msgstr "en oder de"
+
+msgid "{key}: {shown} is not {wanted}"
+msgstr "{key}: {shown} ist nicht {wanted}"
+
+msgid "{file} exists; pass --force"
+msgstr "{file} gibt es schon; mit --force überschreiben"
+
+msgid "{address}: get takes one cell, not a range"
+msgstr "{address}: get nimmt eine Zelle, keinen Bereich"
+
+msgid "{key}: expected a column, C or C:desc"
+msgstr "{key}: erwartet wird eine Spalte, C oder C:desc"
+
+msgid "--with {entry}: expected ADDRESS=VALUE"
+msgstr "--with {entry}: erwartet wird ADDRESS=VALUE"
+
+msgid "{cell} left as text"
+msgstr "{cell} bleibt Text"
+
+msgid "{cell} has no comment: give it a text"
+msgstr "{cell} hat keinen Kommentar: geben Sie einen Text an"
+
+msgid "rules are numbered from 1"
+msgstr "Regeln werden ab 1 gezählt"
+
+msgid "a rule has to draw something: give it --background, --color, --bold, --italic, --underline, --strike, --size or --border"
+msgstr "eine Regel muss etwas zeichnen: geben Sie --background, --color, --bold, --italic, --underline, --strike, --size oder --border an"
+
+msgid "{to} is on another sheet than {cell}"
+msgstr "{to} liegt auf einem anderen Blatt als {cell}"
+
+msgid "no such name: {name}"
+msgstr "diesen Namen gibt es nicht: {name}"
+
+msgid "{item}: expected COLUMN=VALUE"
+msgstr "{item}: erwartet wird COLUMN=VALUE"
+
+msgid "{column} is outside {range}"
+msgstr "{column} liegt außerhalb von {range}"
+
+msgid "named \"{settled}\""
+msgstr "benannt als „{settled}“"
+
+msgid "position {position} is not among the {count} sheets"
+msgstr "Position {position} liegt nicht unter den {count} Blättern"
+
+msgid "those ranges are on two sheets; set each sheet's by itself"
+msgstr "diese Bereiche liegen auf zwei Blättern; setzen Sie sie für jedes Blatt einzeln"
+
+msgid "checking in {language}"
+msgstr "geprüft wird: {language}"
+
+msgid "{range} is not on the sheet --sheet names"
+msgstr "{range} liegt nicht auf dem Blatt, das --sheet nennt"
+
+msgid "{address}: correct takes one cell, not a range"
+msgstr "{address}: correct nimmt eine Zelle, keinen Bereich"
+
+msgid "{address} has no word \"{word}\""
+msgstr "{address} enthält kein Wort „{word}“"
+
+msgid "nothing in {range} is a number to chart"
+msgstr "in {range} gibt es keine Zahl für ein Diagramm"
+
+msgid "give the chart a --series, or a table --from"
+msgstr "geben Sie dem Diagramm eine --series oder mit --from eine Tabelle"
+
+msgid "sheet {sheet} has no chart {index}"
+msgstr "Blatt {sheet} hat kein Diagramm {index}"
+
+msgid "there is no chart {index} on that sheet"
+msgstr "auf diesem Blatt gibt es kein Diagramm {index}"
+
+msgid "name a range or a chart"
+msgstr "nennen Sie einen Bereich oder ein Diagramm"
+
+msgid "{entry}: expected SERIES=COLOR"
+msgstr "{entry}: erwartet wird SERIES=COLOR"
+
+msgid "{entry}: expected a series index"
+msgstr "{entry}: erwartet wird die Nummer einer Datenreihe"
+
+msgid "{entry}: the chart has no series {n}"
+msgstr "{entry}: das Diagramm hat keine Datenreihe {n}"
+
+msgid "{entry}: expected SERIES.POINT=COLOR"
+msgstr "{entry}: erwartet wird SERIES.POINT=COLOR"
+
+msgid "{entry}: expected a point index"
+msgstr "{entry}: erwartet wird die Nummer eines Punkts"
+
+msgid "{name} is not a function grind has, so this reads #NAME?; `grind sheet functions` lists the ones it has"
+msgstr "{name} ist keine Funktion, die grind hat, daher steht hier #NAME?; `grind sheet functions` listet die vorhandenen auf"
+
+msgid "{value}: expected a language tag like de-DE"
+msgstr "{value}: erwartet wird eine Sprachkennung wie de-DE"
+
+msgid "{what} needs --session: history is not stored in the document"
+msgstr "{what} braucht --session: der Verlauf wird nicht im Dokument gespeichert"
+
+msgid "{address}: expected one cell, not a range"
+msgstr "{address}: erwartet wird eine Zelle, kein Bereich"
+
+msgid "{value}: expected one character, or one of comma, semicolon, tab, pipe, space"
+msgstr "{value}: erwartet wird ein Zeichen oder comma, semicolon, tab, pipe oder space"
+
+msgid "{value}: not usable as a field separator"
+msgstr "{value}: als Feldtrennzeichen nicht brauchbar"
+
+msgid "\"{name}\" is not a paper grind knows: a0 to a10, e.g. a4 or a5-landscape"
+msgstr "„{name}“ ist kein Papier, das grind kennt: a0 bis a10, z. B. a4 oder a5-landscape"
+
+msgid "headings start at level 1"
+msgstr "Überschriften beginnen bei Ebene 1"
+
+msgid "list items start at depth 1"
+msgstr "Listenpunkte beginnen bei Tiefe 1"
+
+msgid "--remove takes a paragraph, e.g. p3, not a position in one"
+msgstr "--remove nimmt einen Absatz, z. B. p3, keine Stelle darin"
+
+msgid "{value} is not a length, e.g. 2cm or 15mm"
+msgstr "{value} ist keine Länge, z. B. 2cm oder 15mm"
+
+msgid "the margins leave no room on the page"
+msgstr "die Seitenränder lassen keinen Platz auf der Seite"
+
+msgid "{address} is on no page"
+msgstr "{address} steht auf keiner Seite"
+
+msgid "pages are counted from 1"
+msgstr "Seiten werden ab 1 gezählt"
+
+msgid "there is no page {page}: the document has {count}"
+msgstr "es gibt keine Seite {page}: das Dokument hat {count}"
+
+msgid "page {page} has no text"
+msgstr "Seite {page} hat keinen Text"
+
+msgid "--dpi {dpi}: between 1 and 1200"
+msgstr "--dpi {dpi}: zwischen 1 und 1200"
+
+msgid "{address} is not in a table"
+msgstr "{address} steht nicht in einer Tabelle"
+
+msgid "`{width}` is not a length, such as 3cm"
+msgstr "`{width}` ist keine Länge wie 3cm"
+
+msgid "no link at {range}"
+msgstr "kein Link bei {range}"
+
+msgid "no bookmark named {name}"
+msgstr "keine Textmarke namens {name}"
+
+msgid "there is no table of contents: give an address to insert one"
+msgstr "es gibt kein Inhaltsverzeichnis: geben Sie eine Adresse an, um eines einzufügen"
+
+msgid "line {line}: {why}"
+msgstr "Zeile {line}: {why}"
+
+msgid "there is no line {line}"
+msgstr "es gibt keine Zeile {line}"
+
+msgid ":help for commands, :q to quit"
+msgstr ":help für die Befehle, :q zum Beenden"
+
+msgid "the tape was not saved"
+msgstr "das Band wurde nicht gespeichert"
+
+msgid "the tape is not saved: :save <file>, or :q! to quit anyway"
+msgstr "das Band ist nicht gespeichert: :save <Datei>, oder :q! zum Beenden ohne Speichern"
+
+msgid "nothing to undo"
+msgstr "nichts rückgängig zu machen"
+
+msgid "nothing to redo"
+msgstr "nichts zu wiederholen"
+
+msgid ":extract N <number> <name> [K]"
+msgstr ":extract N <Zahl> <Name> [K]"
+
+msgid ":save <file>"
+msgstr ":save <Datei>"
+
+msgid ":open <file>"
+msgstr ":open <Datei>"
+
+msgid "the tape is not saved: :save <file>, or :open {file} ! to drop it"
+msgstr "das Band ist nicht gespeichert: :save <Datei>, oder :open {file} ! zum Verwerfen"
+
+msgid "no command :{verb}; :help lists them"
+msgstr "den Befehl :{verb} gibt es nicht; :help listet sie auf"
+
+msgid "{file} exists; --force (or :save {file} !) overwrites it"
+msgstr "{file} gibt es schon; --force (oder :save {file} !) überschreibt die Datei"
+
+msgid "run the starter's tests — or Ctrl+Shift+B in VS Code to build it"
+msgstr "die Tests der Vorlage ausführen – oder in VS Code mit Strg+Umschalt+B das Dokument erzeugen"
+
+msgid "write every formula's answer into the starter — one line of diff per cell"
+msgstr "das Ergebnis jeder Formel in die Vorlage schreiben – im Vergleich eine Zeile je Zelle"
+
+msgid "read the starter as text"
+msgstr "die Vorlage als Text lesen"
+
+msgid "add \"files.associations\": { \"*.grind\": \"kdl\" } — without it a .grind is plain text"
+msgstr "\"files.associations\": { \"*.grind\": \"kdl\" } ergänzen – ohne das ist eine .grind-Datei reiner Text"
+
+msgid "add `*.ods diff=grind` and `*.odt diff=grind` for diffs that read"
+msgstr "`*.ods diff=grind` und `*.odt diff=grind` ergänzen, damit Vergleiche lesbar sind"
+
+msgid "{file} is a file, not a directory"
+msgstr "{file} ist eine Datei, kein Verzeichnis"
+
+msgid "cannot create {file}: {why}"
+msgstr "{file} kann nicht angelegt werden: {why}"
+
+msgid "once per clone, after `git init`: diffs of .ods and .odt that read"
+msgstr "einmal je Klon, nach `git init`: lesbare Vergleiche von .ods und .odt"
+
+msgid "rewrite the stale vocabulary, and nothing else"
+msgstr "das veraltete Vokabular neu schreiben, sonst nichts"
+
+msgid "written by another grind; `grind init --update` rewrites it"
+msgstr "von einer anderen Fassung von grind geschrieben; `grind init --update` schreibt es neu"
+
+msgid "not written by grind init, so not rewritten; --force replaces it"
+msgstr "nicht von grind init geschrieben, daher nicht neu geschrieben; --force ersetzt es"
+
+msgid "exists and is yours; {advice}"
+msgstr "gibt es schon und gehört Ihnen; {advice}"
+
+msgid "exists and is yours; --force replaces it"
+msgstr "gibt es schon und gehört Ihnen; --force ersetzt es"
+
+msgid "git is not on PATH"
+msgstr "git ist nicht im PATH"
+
+msgid "git could not be run: {why}"
+msgstr "git konnte nicht ausgeführt werden: {why}"
+
+msgid "diff.grind.textconv is already \"{current}\", and is yours"
+msgstr "diff.grind.textconv ist schon \"{current}\" und gehört Ihnen"
+
+msgid "diff.grind.textconv = \"grind project\" — .ods and .odt diff as text"
+msgstr "diff.grind.textconv = \"grind project\" – .ods und .odt werden als Text verglichen"
+
+msgid "git config failed"
+msgstr "git config ist fehlgeschlagen"
+
+msgid "cannot handle signals: {why}"
+msgstr "Signale können nicht behandelt werden: {why}"
+
+msgid "cannot read session {file}: {why}"
+msgstr "die Sitzung {file} kann nicht gelesen werden: {why}"
+
+msgid "cannot parse session {file}: {why}"
+msgstr "die Sitzung {file} ist keine: {why}"
+
+msgid "cannot write session {file}: {why}"
+msgstr "die Sitzung {file} kann nicht geschrieben werden: {why}"
+
+msgid "cannot read stdin: {why}"
+msgstr "die Standardeingabe kann nicht gelesen werden: {why}"
+
+msgid "{name} is set, and still decides instead of the file"
+msgstr "{name} ist gesetzt und entscheidet weiterhin statt der Datei"
+
+msgid "cannot read {file}: {why}"
+msgstr "{file} kann nicht gelesen werden: {why}"
+
+msgid "cannot write {file}: {why}"
+msgstr "{file} kann nicht geschrieben werden: {why}"
+
+msgid "saved {file}"
+msgstr "{file} gespeichert"
+
+msgid "\"{name}\" written into {count} formula and deleted; `grind sheet undo` takes it all back"
+msgid_plural "\"{name}\" written into {count} formulas and deleted; `grind sheet undo` takes it all back"
+msgstr[0] "„{name}“ in {count} Formel eingesetzt und gelöscht; `grind sheet undo` nimmt alles zurück"
+msgstr[1] "„{name}“ in {count} Formeln eingesetzt und gelöscht; `grind sheet undo` nimmt alles zurück"
+
+msgid "{count} reference rewritten to \"{name}\"; `grind sheet undo` takes the whole rename back"
+msgid_plural "{count} references rewritten to \"{name}\"; `grind sheet undo` takes the whole rename back"
+msgstr[0] "{count} Bezug auf „{name}“ umgeschrieben; `grind sheet undo` nimmt die ganze Umbenennung zurück"
+msgstr[1] "{count} Bezüge auf „{name}“ umgeschrieben; `grind sheet undo` nimmt die ganze Umbenennung zurück"
+
+msgid "{count} cell became an error — a function grind does not have; undo to restore, or see `grind sheet functions`"
+msgid_plural "{count} cells became errors — a function grind does not have; undo to restore, or see `grind sheet functions`"
+msgstr[0] "{count} Zelle wurde zu einem Fehler – eine Funktion, die grind nicht hat; Rückgängig stellt sie wieder her, siehe auch `grind sheet functions`"
+msgstr[1] "{count} Zellen wurden zu Fehlern – eine Funktion, die grind nicht hat; Rückgängig stellt sie wieder her, siehe auch `grind sheet functions`"
+
+msgid "A line is a formula without its leading =. #3 reads line 3; `vat = 0.19` names a line.\n  :list                          show the tape\n  :edit N <line>                 replace line N\n  :insert N <line>               put a line before line N\n  :del N                         delete line N\n  :extract N <number> <name> [K] move a number in line N into a named line before it\n  :undo  :redo\n  :save <file> [!]               write the tape as a spreadsheet; ! overwrites\n  :open <file> [!]               read a tape saved so back; ! drops an unsaved one\n  :q                             quit"
+msgstr "Eine Zeile ist eine Formel ohne das führende =. #3 liest Zeile 3; `mwst = 0.19` benennt eine Zeile.\n  :list                          das Band anzeigen\n  :edit N <Zeile>                Zeile N ersetzen\n  :insert N <Zeile>              eine Zeile vor Zeile N einfügen\n  :del N                         Zeile N löschen\n  :extract N <Zahl> <Name> [K]   eine Zahl aus Zeile N in eine benannte Zeile davor auslagern\n  :undo  :redo                   rückgängig machen, wiederholen\n  :save <Datei> [!]              das Band als Tabellendokument schreiben; ! überschreibt\n  :open <Datei> [!]              ein so gespeichertes Band lesen; ! verwirft ein ungespeichertes\n  :q                             beenden"
+
+msgid "  (no change)"
+msgstr "  (keine Änderung)"
+
+msgid "  (not written)"
+msgstr "  (nicht geschrieben)"
+
+msgid "  undo: {step}"
+msgstr "  rückgängig: {step}"
+
+msgid "  redo: {step}"
+msgstr "  wiederholen: {step}"
+
 # The help of the command line.
 
 msgid "Drive the ODF suite from the shell"
@@ -4340,3 +4676,407 @@ msgstr "Mit einem Band beginnen, das mit --save gespeichert wurde; die angegeben
 
 msgid "Rewrite only the generated vocabulary files — snippets and grind.d.rhai — when this grind's differ; write and touch nothing else"
 msgstr "Nur die erzeugten Vokabulardateien – Snippets und grind.d.rhai – neu schreiben, wenn sie sich von denen dieses grind unterscheiden; sonst nichts anfassen"
+
+# The long help, `--help`.
+
+msgid "A scratch calculator whose lines can become a spreadsheet\n\nEach line is a formula without its leading =, as `1200 * 1.19`. `#3` reads line 3, and `vat = 0.19` names a line so others can write `vat`. To compare instead of naming, start the line with =, as in `=vat=0.19`. Numbers are written the way --locale writes them.\n\nWith one line, prints its value; with several, one row per line. With no lines, reads them from standard input, or, at a terminal, starts an interactive tape (`:help` there lists its commands). --save writes the tape as a spreadsheet: one row per line, its name or #n in column A and its number or formula in column B, every name a named range. --open reads such a spreadsheet back as the tape to start from; any other is refused, with the reason."
+msgstr "Ein Rechner für zwischendurch, dessen Zeilen zu einem Tabellendokument werden können\n\nJede Zeile ist eine Formel ohne das führende =, etwa `1200 * 1.19`. `#3` liest Zeile 3, und `mwst = 0.19` benennt eine Zeile, damit andere `mwst` schreiben können. Um zu vergleichen statt zu benennen, beginnt die Zeile mit =, wie in `=mwst=0.19`. Zahlen werden so geschrieben, wie --locale sie schreibt.\n\nBei einer Zeile wird ihr Wert ausgegeben, bei mehreren je Zeile eine Ausgabezeile. Ohne Zeilen werden sie von der Standardeingabe gelesen, oder am Terminal beginnt ein interaktives Band (`:help` listet dort seine Befehle auf). --save schreibt das Band als Tabellendokument: eine Tabellenzeile je Zeile, ihr Name oder #n in Spalte A und ihre Zahl oder Formel in Spalte B, jeder Name ein benannter Bereich. --open liest ein solches Tabellendokument wieder als Band ein, mit dem es weitergeht; jedes andere wird mit Begründung abgelehnt."
+
+msgid "Add a chart — bar, line, pie or area\n\n`sheet chart-add book.ods --from A1:C5` charts a table the way the windows' Insert Chart does: a first row of text names the series, a first column of text, dates or a counting sequence names the categories, and the series run down the columns unless the figures are wider than they are tall. Any flag below overrides what that reading gave.\n\nOr spell it out: `sheet chart-add book.ods --type bar --categories B3:B9 --series C3:C9` adds a bar chart of column C, labelled by column B. Repeat --series for more than one series (a pie draws the first); each may carry its own name as `range=label-range`, e.g. `C3:C9=C2:C2`."
+msgstr "Ein Diagramm einfügen – Balken, Linien, Kreis oder Fläche\n\n`sheet chart-add book.ods --from A1:C5` stellt eine Tabelle so dar wie „Diagramm einfügen“ in den Fenstern: eine erste Zeile aus Text benennt die Datenreihen, eine erste Spalte aus Text, Daten oder einer fortlaufenden Zählung die Kategorien, und die Datenreihen laufen die Spalten hinab, außer wenn die Zahlen breiter als hoch angeordnet sind. Jede Option unten geht dem vor, was daraus gelesen wurde.\n\nOder ausgeschrieben: `sheet chart-add book.ods --type bar --categories B3:B9 --series C3:C9` fügt ein Balkendiagramm der Spalte C hinzu, beschriftet durch Spalte B. --series wiederholen für mehr als eine Datenreihe (ein Kreisdiagramm zeigt die erste); jede kann ihren eigenen Namen als `Bereich=Beschriftungsbereich` tragen, z. B. `C3:C9=C2:C2`."
+
+msgid "Build a document from a script\n\nRuns a Rhai script that returns a document, and writes it. The output's extension picks the file format, as for `convert`; whether it is a spreadsheet or a text document comes from the script.\n\nA script cannot touch the filesystem (beyond reading JSON data, see --data), the network, the clock or randomness, so the same script builds the same file on every machine. One that runs too long stops with an error and a line number."
+msgstr "Ein Dokument aus einem Skript erzeugen\n\nFührt ein Rhai-Skript aus, das ein Dokument zurückgibt, und schreibt es. Die Endung der Ausgabedatei bestimmt das Dateiformat, wie bei `convert`; ob es ein Tabellendokument oder ein Textdokument ist, bestimmt das Skript.\n\nEin Skript hat keinen Zugriff auf Dateien (außer JSON-Daten zu lesen, siehe --data), Netzwerk, Uhr oder Zufall, daher erzeugt dasselbe Skript auf jedem Rechner dieselbe Datei. Eines, das zu lange läuft, endet mit einem Fehler und einer Zeilennummer."
+
+msgid "Change what a chart is: its type, its ranges and its axes\n\nEvery flag left off keeps what the chart already has, so `sheet chart-edit book.ods 0 --type line` changes only the shape. `--series` replaces the whole list when given at all (repeat it, `RANGE[=LABEL]` each, exactly as `chart-add` takes them); a colour picked by hand survives for a series still pointing at the same range. `--categories ''` clears the categories, and the chart keeps its position and size — that is `chart-reshape`'s."
+msgstr "Ändern, was ein Diagramm ist: Art, Bereiche und Achsen\n\nJede weggelassene Option behält, was das Diagramm schon hat; `sheet chart-edit book.ods 0 --type line` ändert also nur die Form. `--series` ersetzt, wenn überhaupt angegeben, die ganze Liste (wiederholbar, jeweils `RANGE[=LABEL]`, genau wie bei `chart-add`); eine von Hand gewählte Farbe bleibt einer Datenreihe erhalten, die noch auf denselben Bereich zeigt. `--categories ''` entfernt die Kategorien, und das Diagramm behält Position und Größe – dafür ist `chart-reshape` da."
+
+msgid "Check a document for problems, whatever kind it is\n\nRuns the spreadsheet or the text document checks, depending on the file. Exits with status 4 when it finds an error."
+msgstr "Ein Dokument auf Probleme prüfen, gleich welcher Art es ist\n\nFührt je nach Datei die Prüfungen für Tabellendokumente oder für Textdokumente aus. Endet mit Status 4, wenn ein Fehler gefunden wird."
+
+msgid "Check the document for problems\n\nA cached value that disagrees with its formula, a formula naming a sheet that is gone or reading a cell that is empty, and anything a `.grind` of the document would leave out, each with its address. Nothing is written. Exits with status 4 when it finds an error; warnings and hints do not."
+msgstr "Das Dokument auf Probleme prüfen\n\nEin gespeicherter Wert, der seiner Formel widerspricht, eine Formel, die ein fehlendes Blatt nennt oder eine leere Zelle liest, und alles, was eine `.grind`-Datei des Dokuments weglassen würde, jeweils mit Adresse. Es wird nichts geschrieben. Endet mit Status 4, wenn ein Fehler gefunden wird, nicht aber bei Warnungen und Hinweisen."
+
+msgid "Check the document for problems\n\nA skipped heading level, a link to a bookmark that does not exist, a style name the document never declares, and anything a `.grind` of it would leave out. Nothing is written. Exits with status 4 when it finds an error."
+msgstr "Das Dokument auf Probleme prüfen\n\nEine übersprungene Überschriftenebene, ein Link auf eine Textmarke, die es nicht gibt, ein Vorlagenname, den das Dokument nirgends erklärt, und alles, was eine `.grind`-Datei weglassen würde. Es wird nichts geschrieben. Endet mit Status 4, wenn ein Fehler gefunden wird."
+
+msgid "Cite a new footnote, or with --endnote an endnote, holding some text\n\nEvery note is numbered again, as LibreOffice numbers them, in the same undo step. The note's text is changed afterwards with type, set, erase, split and format at an address such as p12+40/p1+0, and erasing its number deletes it. Not in a table cell, whose footnotes LibreOffice does not print, nor in a Markdown document."
+msgstr "Eine neue Fußnote setzen, oder mit --endnote eine Endnote, mit einem Text darin\n\nAlle Noten werden im selben Rückgängig-Schritt neu nummeriert, wie LibreOffice sie nummeriert. Der Text der Note wird danach mit type, set, erase, split und format an einer Adresse wie p12+40/p1+0 geändert, und wer ihre Nummer löscht, löscht die Note. Nicht in einer Tabellenzelle, deren Fußnoten LibreOffice nicht druckt, und nicht in einem Markdown-Dokument."
+
+msgid "Convert a Word document into an ODF text document\n\nReads `.docx`; grind does not write Word documents. Nothing is fetched and no macro runs. The result is an ordinary ODF document, which every other command then works on."
+msgstr "Ein Word-Dokument in ein ODF-Textdokument umwandeln\n\nLiest `.docx`; Word-Dokumente schreibt grind nicht. Es wird nichts aus dem Netz geladen und kein Makro ausgeführt. Das Ergebnis ist ein gewöhnliches ODF-Dokument, mit dem dann jeder andere Befehl arbeitet."
+
+msgid "Convert an Excel workbook into an ODF spreadsheet\n\nReads `.xlsx` and `.xlsm`; grind does not write Excel files. Nothing is calculated: Excel's cached values are kept as they are, and `grind sheet recalc` recalculates when you want it to. The result is an ordinary ODF document, which every other command then works on."
+msgstr "Eine Excel-Arbeitsmappe in ein ODF-Tabellendokument umwandeln\n\nLiest `.xlsx` und `.xlsm`; Excel-Dateien schreibt grind nicht. Es wird nichts berechnet: die von Excel gespeicherten Werte bleiben, wie sie sind, und `grind sheet recalc` berechnet neu, wenn Sie es möchten. Das Ergebnis ist ein gewöhnliches ODF-Dokument, mit dem dann jeder andere Befehl arbeitet."
+
+msgid "Convert between file formats — package, flat file and .grind\n\nThe format comes from the output extension: .ods or .odt for the package (a zip), .fods or .fodt for one flat XML file, .grind for the projection. A spreadsheet stays a spreadsheet and a text document a text document.\n\nConverting to a .grind and back gives the same document as far as grind understands it; anything grind does not understand is left out of the .grind, as it is from any conversion. The original bytes are kept only when the format does not change."
+msgstr "Zwischen Dateiformaten umwandeln – Paket, einzelne XML-Datei und .grind\n\nDas Format ergibt sich aus der Endung der Ausgabedatei: .ods oder .odt für das Paket (ein Zip), .fods oder .fodt für eine einzelne XML-Datei, .grind für die Projektion. Ein Tabellendokument bleibt ein Tabellendokument und ein Textdokument ein Textdokument.\n\nEine Umwandlung nach .grind und zurück ergibt dasselbe Dokument, soweit grind es versteht; was grind nicht versteht, fehlt in der .grind-Datei wie nach jeder Umwandlung. Die ursprünglichen Bytes bleiben nur erhalten, wenn sich das Format nicht ändert."
+
+msgid "Copy one range's look onto another: cell style and number format, values untouched\n\n`sheet clone-format book.ods A1:B1 A3:D20` gives A3:D20 the bold, colours, borders, alignment and number formats of A1:B1, the source repeated across a larger target; a one-cell target (D5, Data.D5) takes the source's size from there. What every window's Clone Formatting and Paste Formatting do. One undo step."
+msgstr "Das Aussehen eines Bereichs auf einen anderen übertragen: Zellstil und Zahlenformat, Werte bleiben\n\n`sheet clone-format book.ods A1:B1 A3:D20` gibt A3:D20 Fettschrift, Farben, Rahmen, Ausrichtung und Zahlenformate von A1:B1, über ein größeres Ziel wiederholt; ein Ziel aus einer Zelle (D5, Data.D5) bekommt von dort aus die Größe der Quelle. Dasselbe wie „Formatierung übertragen“ und „Formatierung einfügen“ in den Fenstern. Ein Rückgängig-Schritt."
+
+msgid "Create an empty document\n\nThe file format comes from the extension: .ods writes a zip, .grind the projection, and anything else — including a name with no extension — one flat XML file that git diff can read."
+msgstr "Ein leeres Dokument anlegen\n\nDas Dateiformat ergibt sich aus der Endung: .ods schreibt ein Zip, .grind die Projektion und alles andere – auch ein Name ohne Endung – eine einzelne XML-Datei, die git diff lesen kann."
+
+msgid "Create an empty document\n\nThe file format comes from the extension: .odt writes a zip, .grind the projection, and anything else — including a name with no extension — one flat XML file that git diff can read."
+msgstr "Ein leeres Dokument anlegen\n\nDas Dateiformat ergibt sich aus der Endung: .odt schreibt ein Zip, .grind die Projektion und alles andere – auch ein Name ohne Endung – eine einzelne XML-Datei, die git diff lesen kann."
+
+msgid "Define, redefine, rename, inline or delete a named range or expression\n\nWith no target, prints what the name stands for. `sheet info` lists them all."
+msgstr "Einen benannten Bereich oder Ausdruck festlegen, ändern, umbenennen, auflösen oder löschen\n\nOhne Ziel wird ausgegeben, wofür der Name steht. `sheet info` listet alle auf."
+
+msgid "Delete a sheet and everything on it\n\nThe document's last sheet cannot be deleted. Undo brings the cells back."
+msgstr "Ein Blatt und alles darauf löschen\n\nDas letzte Blatt des Dokuments kann nicht gelöscht werden. Rückgängig bringt die Zellen zurück."
+
+msgid "Delete columns, moving everything right of them left\n\nThe column twin of delete-rows."
+msgstr "Spalten löschen und alles rechts davon nach links schieben\n\nDas Gegenstück zu delete-rows für Spalten."
+
+msgid "Delete rows or columns of a table, and all they hold\n\n`text table-delete report.odt p12 rows` takes out the row the cell p12 is in. A merged cell that goes on past it shrinks and keeps what it says; the table goes with its last row or column. Refused in a document with a table that calculates."
+msgstr "Zeilen oder Spalten einer Tabelle samt Inhalt löschen\n\n`text table-delete report.odt p12 rows` entfernt die Zeile, in der die Zelle p12 steht. Eine verbundene Zelle, die darüber hinausgeht, wird kleiner und behält ihren Inhalt; mit der letzten Zeile oder Spalte verschwindet die Tabelle. Abgelehnt in einem Dokument mit einer Tabelle, die rechnet."
+
+msgid "Delete rows, moving everything below up\n\nA reference to a deleted cell becomes #REF!, and a range losing rows shrinks."
+msgstr "Zeilen löschen und alles darunter nach oben schieben\n\nEin Bezug auf eine gelöschte Zelle wird zu #REF!, und ein Bereich, der Zeilen verliert, wird kleiner."
+
+msgid "Directory the script may read data from, instead of its own\n\nA script reads JSON files from inside this directory only: `..`, absolute paths and symlinks pointing out are refused. By default it is the script's own directory, so `json(\"prices.json\")` reads the file beside it."
+msgstr "Verzeichnis, aus dem das Skript Daten lesen darf, statt seines eigenen\n\nEin Skript liest JSON-Dateien nur aus diesem Verzeichnis: `..`, absolute Pfade und nach außen zeigende symbolische Links werden abgelehnt. Ohne Angabe ist es das Verzeichnis des Skripts, sodass `json(\"prices.json\")` die Datei daneben liest."
+
+msgid "Draw a range differently while a formula is true — a conditional-format rule — or list or take away a sheet's rules\n\n`sheet rule book.ods B5:D9 '[.$E5]=TRUE()' --background green` fills B5:D9's rows green wherever column E is TRUE: the condition is ODF syntax, written from the range's top-left cell, and moved to every other cell the way a fill moves a formula. A new rule goes after every rule the sheet has, and the first that holds at a cell is the one drawn. `--remove 2` takes the sheet's second rule away; `--clear` every rule that touches the range. With no condition, prints every rule, across every sheet, numbered per sheet."
+msgstr "Einen Bereich anders darstellen, solange eine Formel wahr ist – eine Regel zur bedingten Formatierung – oder die Regeln eines Blatts auflisten oder entfernen\n\n`sheet rule book.ods B5:D9 '[.$E5]=TRUE()' --background green` füllt die Zeilen von B5:D9 grün, wo Spalte E TRUE ist: die Bedingung ist ODF-Syntax, von der linken oberen Zelle des Bereichs aus geschrieben, und wird für jede andere Zelle verschoben, wie das Ausfüllen eine Formel verschiebt. Eine neue Regel kommt nach allen Regeln des Blatts, und gezeichnet wird die erste, die an einer Zelle zutrifft. `--remove 2` nimmt die zweite Regel des Blatts weg, `--clear` jede Regel, die den Bereich berührt. Ohne Bedingung werden alle Regeln aller Blätter ausgegeben, je Blatt nummeriert."
+
+msgid "Drive the ODF suite from the shell. New to it, or a program driving it? `grind guide` is one page on how the commands fit together.\n\nCommands are grouped by the kind of document they act on — `grind sheet …` for spreadsheets — with a few verbs at the top level that work on any ODF document and decide what it is by reading it.\n\nEach invocation loads the file, applies one command and writes it back. Pass --session to carry undo history across invocations; without it every command starts with empty history.\n\nNumbers in a new document, format or CSV import follow --locale, else the setting locale (`grind settings`), else the system's (LANG). A script that must write the same file on every machine sets GRIND_LOCALE first: en-US, de-DE, or none."
+msgstr "Die ODF-Suite von der Shell aus bedienen. Neu hier, oder ein Programm, das grind bedient? `grind guide` erklärt auf einer Seite, wie die Befehle zusammenpassen.\n\nDie Befehle sind nach der Art des Dokuments geordnet, mit dem sie arbeiten – `grind sheet …` für Tabellendokumente –, dazu einige auf oberster Ebene, die mit jedem ODF-Dokument arbeiten und seine Art aus der Datei lesen.\n\nJeder Aufruf lädt die Datei, wendet einen Befehl an und schreibt sie zurück. --session bewahrt den Verlauf für Rückgängig zwischen Aufrufen auf; ohne diese Option beginnt jeder Befehl mit leerem Verlauf.\n\nZahlen in einem neuen Dokument, Format oder CSV-Import folgen --locale, sonst der Einstellung locale (`grind settings`), sonst dem System (LANG). Ein Skript, das auf jedem Rechner dieselbe Datei schreiben muss, setzt vorher GRIND_LOCALE: en-US, de-DE oder none."
+
+msgid "Erase a range of characters, leaving the blocks that hold them\n\n`delete` removes blocks; this removes text. A range that crosses a block boundary closes the boundary up, leaving one block that keeps the first one's kind and style — one undo step, however many blocks it spanned."
+msgstr "Zeichen löschen und die Blöcke, in denen sie stehen, behalten\n\n`delete` entfernt Blöcke, dieser Befehl entfernt Text. Ein Bereich über eine Blockgrenze hinweg schließt die Lücke, und es bleibt ein Block mit Art und Vorlage des ersten – ein Rückgängig-Schritt, wie viele Blöcke es auch waren."
+
+msgid "Evaluate a formula against the document without storing anything\n\nThe address is where the formula would sit, which is what its relative references are relative to, and the sheet [.A1] means. Prints the value; a formula `set` would refuse is the same error here."
+msgstr "Eine Formel im Dokument auswerten, ohne etwas zu speichern\n\nDie Adresse sagt, wo die Formel stünde: von dort aus gelten ihre relativen Bezüge, und auf diesem Blatt liegt [.A1]. Gibt den Wert aus; eine Formel, die `set` ablehnen würde, ist hier derselbe Fehler."
+
+msgid "Exit status:\n  0  done\n  1  refused: the input was read and the command cannot do what it asks — a formula that\n     does not parse, a sheet that does not exist; also a script that stopped with an error\n  2  the command line itself: an unknown command or flag, a missing argument\n  3  a file named on the command line cannot be read, or is not a document the command opens\n  4  a check ran and failed: lint found an error, a test failed, a --strict import would lose\n     something\n  diff --exit-code exits 1 when the documents differ, as git diff does, and merge when both\n  versions changed the same thing.\n\n  With --format json, a failure is one JSON object on standard error:\n    {\"error\":{\"kind\":\"refused\",\"message\":\"…\"},\"exit\":1}\n  kind is refused, script, usage or unreadable; a script's failure adds\n  \"at\":{\"file\":…,\"line\":…,\"column\":…}."
+msgstr "Exit-Status:\n  0  erledigt\n  1  abgelehnt: die Eingabe wurde gelesen, und der Befehl kann das Verlangte nicht tun – eine\n     Formel, die ungültig ist, ein Blatt, das es nicht gibt; auch ein Skript, das mit einem\n     Fehler endete\n  2  die Befehlszeile selbst: ein unbekannter Befehl, eine unbekannte Option, ein fehlendes Argument\n  3  eine genannte Datei kann nicht gelesen werden oder ist kein Dokument, das der Befehl öffnet\n  4  eine Prüfung lief und schlug fehl: lint fand einen Fehler, ein Test schlug fehl, ein Import\n     mit --strict würde etwas verlieren\n  diff --exit-code endet mit 1, wenn sich die Dokumente unterscheiden, wie git diff, und merge,\n  wenn beide Fassungen dasselbe geändert haben.\n\n  Mit --format json ist ein Fehler ein JSON-Objekt auf der Standardfehlerausgabe:\n    {\"error\":{\"kind\":\"refused\",\"message\":\"…\"},\"exit\":1}\n  kind ist refused, script, usage oder unreadable; ein Fehler in einem Skript ergänzt\n  \"at\":{\"file\":…,\"line\":…,\"column\":…}."
+
+msgid "Export the document as a PDF, ready to print\n\nA PDF/A-2b file, the archival form every viewer opens. Laid out on the page the document states — or on `--paper` — in the fonts it names, or their metric-compatible twins, or the bundled Liberation faces; the report says which. A character none of them has prints as an empty box. Paper is ISO 216 only: `a4`, `a5`, `a3-landscape`, …. The same document always writes the same bytes."
+msgstr "Das Dokument als druckfertiges PDF exportieren\n\nEine PDF/A-2b-Datei, die Archivform, die jedes Anzeigeprogramm öffnet. Gesetzt auf der Seite, die das Dokument angibt – oder auf `--paper` –, in den genannten Schriften, ihren maßgleichen Entsprechungen oder den mitgelieferten Liberation-Schriften; welche es sind, steht im Bericht. Ein Zeichen, das keine davon hat, wird als leeres Kästchen gedruckt. Papier gibt es nur nach ISO 216: `a4`, `a5`, `a3-landscape`, …. Dasselbe Dokument ergibt immer dieselben Bytes."
+
+msgid "Export the document, or a range of it, as Markdown (CommonMark)\n\nUnderline, colour, size, bookmarks and picture sizes have no Markdown spelling and are left out. A table's first row becomes its header. Prints to stdout unless --out names a file.\n\nEach picture is written as a file beside the Markdown — for `notes.md`, in `notes.images/`, or in --images-dir — named for its content, so an unchanged document exports to unchanged files. --inline-images puts them in the Markdown as `data:` URIs instead, which is what stdout gets unless --images-dir is given."
+msgstr "Das Dokument oder einen Bereich davon als Markdown (CommonMark) exportieren\n\nFür Unterstreichung, Farbe, Größe, Textmarken und Bildgrößen hat Markdown keine Schreibweise; sie fehlen. Die erste Zeile einer Tabelle wird zur Kopfzeile. Ausgegeben wird auf die Standardausgabe, außer --out nennt eine Datei.\n\nJedes Bild wird als Datei neben das Markdown geschrieben – für `notes.md` nach `notes.images/` oder in --images-dir – und nach seinem Inhalt benannt, sodass ein unverändertes Dokument unveränderte Dateien ergibt. --inline-images schreibt sie stattdessen als `data:`-URIs in das Markdown, wie es auf der Standardausgabe geschieht, wenn --images-dir fehlt."
+
+msgid "Export the spreadsheet as a PDF, ready to print\n\nWhat the file says it prints: its print ranges or else every sheet that is not hidden, on the page style of each, with its scale, page breaks, repeated rows and columns, header and footer, and gridlines only where the page style asks for them. A page with nothing on it is left out. Formulas print the values the file holds; `grind sheet recalc` brings them up to date.\n\nA PDF/A-2b file, on A4 unless the file or `--paper` says otherwise. Paper is ISO 216 only: `a4`, `a5`, `a3-landscape`, …. The same document always writes the same bytes."
+msgstr "Das Tabellendokument als druckfertiges PDF exportieren\n\nDas, was laut Datei gedruckt wird: ihre Druckbereiche oder sonst jedes nicht ausgeblendete Blatt, jeweils mit seiner Seitenvorlage, mit Maßstab, Seitenumbrüchen, wiederholten Zeilen und Spalten, Kopf- und Fußzeile, und Gitternetzlinien nur, wo die Seitenvorlage sie verlangt. Eine Seite, auf der nichts steht, entfällt. Formeln drucken die gespeicherten Werte; `grind sheet recalc` bringt sie auf den neuesten Stand.\n\nEine PDF/A-2b-Datei auf A4, sofern die Datei oder `--paper` nichts anderes sagt. Papier gibt es nur nach ISO 216: `a4`, `a5`, `a3-landscape`, …. Dasselbe Dokument ergibt immer dieselben Bytes."
+
+msgid "Extend a range the way dragging its fill handle does, continuing a series\n\nEach row or column of the range goes on as a series where it defines one: 1, 2 becomes 3, 4, 5; one date steps by a day; dates on the same day of each month, or on each month's last day, go on by months. Anything else is repeated, a formula's relative references shifted. New cells take the number format and style of the cells they continue."
+msgstr "Einen Bereich wie mit dem Ausfüllkästchen erweitern und dabei eine Reihe fortsetzen\n\nJede Zeile oder Spalte des Bereichs geht als Reihe weiter, wo sie eine festlegt: auf 1, 2 folgen 3, 4, 5; ein einzelnes Datum geht tageweise weiter; Daten am selben Tag jedes Monats oder am jeweils letzten Tag gehen monatsweise weiter. Alles andere wird wiederholt, die relativen Bezüge einer Formel dabei verschoben. Neue Zellen übernehmen Zahlenformat und Aussehen der Zellen, die sie fortsetzen."
+
+msgid "Fill a rectangle from tab-separated rows\n\nEach cell is read the way `set` reads its value, a formula in OpenFormula syntax (below). \"-\" reads the rows from stdin. With --op the pasted numbers are combined with the cells under them instead, as Paste Special does: `paste book.ods B2:B20 1.05 --op multiply` raises every price by five per cent. A formula becomes =(…)*1.05; text and empty cells are left alone. The rows repeat across a range given as the anchor."
+msgstr "Ein Rechteck aus durch Tabulatoren getrennten Zeilen füllen\n\nJede Zelle wird gelesen, wie `set` seinen Wert liest, eine Formel in OpenFormula-Syntax (unten). „-“ liest die Zeilen von der Standardeingabe. Mit --op werden die eingefügten Zahlen stattdessen mit den Zellen darunter verrechnet, wie bei „Inhalte einfügen“: `paste book.ods B2:B20 1.05 --op multiply` erhöht jeden Preis um fünf Prozent. Eine Formel wird zu =(…)*1.05; Text und leere Zellen bleiben, wie sie sind. Die Zeilen wiederholen sich über einen als Ziel genannten Bereich."
+
+msgid "Filter rows by a set of values per column\n\n`sheet filter book.ods A1:F12 C=Desk C=Lamp` keeps the rows whose column C holds one of those values and hides the rest. A value is matched exactly against what the cell displays; `C=` keeps the empty ones. With no range, prints each sheet's filter and the rows it hides."
+msgstr "Zeilen nach Werten je Spalte filtern\n\n`sheet filter book.ods A1:F12 C=Desk C=Lamp` behält die Zeilen, in deren Spalte C einer dieser Werte steht, und blendet die übrigen aus. Ein Wert muss genau dem entsprechen, was die Zelle anzeigt; `C=` behält die leeren. Ohne Bereich werden der Filter jedes Blatts und die von ihm ausgeblendeten Zeilen ausgegeben."
+
+msgid "Find some text in every document of a directory\n\nLooks in every .ods, .fods, .odt and .fodt in DIR and the directories below it, whatever the case of the letters. One line per place: the document, the address in it and what is there, tab-separated. In a spreadsheet it looks at what was typed, so a formula rather than its result. Directories whose name starts with a dot are left out, and links are not followed."
+msgstr "Einen Text in allen Dokumenten eines Verzeichnisses suchen\n\nDurchsucht jede .ods-, .fods-, .odt- und .fodt-Datei in DIR und den Verzeichnissen darunter, ohne auf Groß- und Kleinschreibung zu achten. Je Fundstelle eine Zeile: das Dokument, die Adresse darin und was dort steht, durch Tabulatoren getrennt. In einem Tabellendokument wird durchsucht, was eingegeben wurde, also eine Formel und nicht ihr Ergebnis. Verzeichnisse, deren Name mit einem Punkt beginnt, werden ausgelassen, und Links wird nicht gefolgt."
+
+msgid "Fit columns to what they hold, and rows to their text\n\n`sheet fit book.ods B:D` makes each column wide enough for what it has to hold: every number, and the labels a cell beside them would cut. A label free to run on into an empty cell asks for nothing; one far longer than the others in its column is cut, or wraps if its cell wraps; the first (its header) is cut only past five default columns. A title running on over cells that share its fill widens them until they hold it. A column that shows nothing keeps its width. `sheet fit book.ods 3:7` removes those rows' fixed heights, so each grows to hold what is in it. With no columns or rows named, fits every sheet whole — every column in use, and every row whose height cuts its wrapped text or leaves two lines spare — like the windows' Fit Content to Cells. One undo step per sheet. Text is measured in the Liberation fonts grind ships, which match the widths of the usual spreadsheet fonts."
+msgstr "Spalten an ihren Inhalt und Zeilen an ihren Text anpassen\n\n`sheet fit book.ods B:D` macht jede Spalte so breit, wie ihr Inhalt es braucht: jede Zahl und die Beschriftungen, die eine Zelle daneben abschneiden würde. Eine Beschriftung, die in eine leere Zelle hineinlaufen kann, braucht nichts; eine, die viel länger ist als die anderen ihrer Spalte, wird abgeschnitten, oder umbrochen, wenn ihre Zelle umbricht; die erste (die Überschrift) wird erst jenseits von fünf Standardspalten abgeschnitten. Ein Titel, der über Zellen mit derselben Füllung läuft, verbreitert sie, bis sie ihn fassen. Eine Spalte, die nichts anzeigt, behält ihre Breite. `sheet fit book.ods 3:7` nimmt diesen Zeilen ihre feste Höhe, sodass jede mit ihrem Inhalt wächst. Ohne Angabe von Spalten oder Zeilen wird jedes Blatt ganz angepasst – jede benutzte Spalte und jede Zeile, deren Höhe umbrochenen Text abschneidet oder zwei Zeilen frei lässt –, wie bei „Zellen an den Inhalt anpassen“ in den Fenstern. Ein Rückgängig-Schritt je Blatt. Gemessen wird in den Liberation-Schriften, die grind mitbringt und die so breit laufen wie die üblichen Schriften in Tabellen."
+
+msgid "Format a range as a table: autofilter, alternating row shading, an optional totals row, and a named range, in one undo step\n\n`sheet format-table book.ods A1:D12` bands the range, adds filter buttons on row 1, and names it `Table1` (or the next unused `TableN`), printing the name. The result is an ordinary filter, styling and name, so there is no un-format: `sheet filter --clear`, `sheet style` and `sheet name --delete` undo the parts, or undo the step."
+msgstr "Einen Bereich als Tabelle formatieren: Autofilter, abwechselnd schattierte Zeilen, auf Wunsch eine Ergebniszeile und ein benannter Bereich, in einem Rückgängig-Schritt\n\n`sheet format-table book.ods A1:D12` schattiert den Bereich in Streifen, setzt Filterknöpfe in Zeile 1 und nennt ihn `Table1` (oder das nächste freie `TableN`); der Name wird ausgegeben. Das Ergebnis sind gewöhnliche Filter, Formatierungen und Namen, daher gibt es kein Gegenstück: `sheet filter --clear`, `sheet style` und `sheet name --delete` nehmen die Teile zurück, oder Rückgängig den ganzen Schritt."
+
+msgid "Formula syntax:\n  A formula is OpenFormula, the formula language of the ODF standard: what an .ods file\n  stores and LibreOffice writes. It is not Excel's syntax, nor what a formula bar shows.\n  grind takes it and prints it verbatim, so four rules matter:\n\n  1. Every reference is in brackets, and every cell address in it starts with a dot.\n       [.A1]              A1 on the formula's own sheet\n       [Data.A1]          A1 on the sheet Data\n       ['Q1 Sales'.A1]    a sheet name with spaces or punctuation, in single quotes\n       [.A1:.B9]          a range: the second end has its own dot\n       [Data.A1:.B9]      a range on another sheet; the second end inherits the sheet\n       [.$A$1]            absolute column and row, which fill leaves alone\n       [.A:.A]  [.2:.5]   whole columns, whole rows\n     Column letters are capitals. A bare A1 is not a reference, and is refused — unless\n     --display says the formula is spelled as a formula bar shows it, =SUM(B2:B4), which\n     set, paste and eval then convert.\n  2. Arguments are separated by ; never by ,     =ROUND([.A1];2)\n  3. A decimal point is a dot, in every locale:  =[.A1]*1.5\n  4. A function Excel has and ODF does not is written with COM.MICROSOFT. in front:\n       =COM.MICROSOFT.MAXIFS([.C2:.C9];[.A2:.A9];\"east\")\n\n  Text is in double quotes, a quote inside it doubled: =\"say \"\"hi\"\"\". TRUE() and FALSE()\n  are written as calls. A criterion (COUNTIF, SUMIFS, ...) is text such as \">=10\", \"<>\" or\n  \"east*\", where * and ? are wildcards. Operators: + - * / ^ & % = <> < <= > >=.\n\n  A formula that does not parse, or one with a bare cell address, is refused with what to\n  write instead, and nothing is stored. A function grind does not have is stored and reads\n  #NAME?; `grind sheet functions` lists the ones it has.\n\nExamples:\n  grind sheet set book.ods C2 '=[.A2]*[.B2]'\n  grind sheet set book.ods Summary.B1 '=SUM([Data.B2:.B100])'\n  grind sheet set book.ods D1 '=SUMIFS([.C2:.C9];[.A2:.A9];\"east\";[.B2:.B9];\">100\")'\n  grind sheet eval book.ods A1 '=AVERAGE([Data.B2:.B100])'   evaluate without storing\n  grind sheet set book.ods C2 --display '=A2*B2'              stores =[.A2]*[.B2]\n  grind sheet fmt --from-display '=SUM(B2:B4)'                prints =SUM([.B2:.B4])\n  grind sheet functions --long --filter IFS                   how to call each function\n\n  In a shell, put a formula in single quotes: $ [ ] ; and \" mean something there."
+msgstr "Formelsyntax:\n  Eine Formel ist OpenFormula, die Formelsprache des ODF-Standards: das, was eine .ods-Datei\n  speichert und LibreOffice schreibt. Es ist weder die Syntax von Excel noch das, was eine\n  Formelleiste zeigt. grind nimmt und gibt sie wörtlich, daher zählen vier Regeln:\n\n  1. Jeder Bezug steht in Klammern, und jede Zelladresse darin beginnt mit einem Punkt.\n       [.A1]              A1 auf dem Blatt der Formel\n       [Data.A1]          A1 auf dem Blatt Data\n       ['Q1 Sales'.A1]    ein Blattname mit Leer- oder Satzzeichen, in einfachen Anführungszeichen\n       [.A1:.B9]          ein Bereich: das zweite Ende hat seinen eigenen Punkt\n       [Data.A1:.B9]      ein Bereich auf einem anderen Blatt; das zweite Ende erbt das Blatt\n       [.$A$1]            absolute Spalte und Zeile, die das Ausfüllen nicht verschiebt\n       [.A:.A]  [.2:.5]   ganze Spalten, ganze Zeilen\n     Spaltenbuchstaben sind Großbuchstaben. Ein bloßes A1 ist kein Bezug und wird abgelehnt –\n     außer --display sagt, dass die Formel so geschrieben ist, wie eine Formelleiste sie zeigt,\n     =SUM(B2:B4); set, paste und eval wandeln sie dann um.\n  2. Argumente werden durch ; getrennt, nie durch ,     =ROUND([.A1];2)\n  3. Das Dezimalzeichen ist in jedem Gebietsschema ein Punkt:  =[.A1]*1.5\n  4. Einer Funktion, die Excel hat und ODF nicht, geht COM.MICROSOFT. voran:\n       =COM.MICROSOFT.MAXIFS([.C2:.C9];[.A2:.A9];\"east\")\n\n  Text steht in doppelten Anführungszeichen, eines darin wird verdoppelt: =\"say \"\"hi\"\"\". TRUE()\n  und FALSE() werden als Aufrufe geschrieben. Ein Kriterium (COUNTIF, SUMIFS, ...) ist Text wie\n  \">=10\", \"<>\" oder \"east*\", wobei * und ? Platzhalter sind. Operatoren:\n  + - * / ^ & % = <> < <= > >=.\n\n  Eine ungültige Formel oder eine mit bloßer Zelladresse wird abgelehnt, mit einem Hinweis, was\n  stattdessen zu schreiben ist, und nichts wird gespeichert. Eine Funktion, die grind nicht hat,\n  wird gespeichert und ergibt #NAME?; `grind sheet functions` listet die vorhandenen auf.\n\nBeispiele:\n  grind sheet set book.ods C2 '=[.A2]*[.B2]'\n  grind sheet set book.ods Summary.B1 '=SUM([Data.B2:.B100])'\n  grind sheet set book.ods D1 '=SUMIFS([.C2:.C9];[.A2:.A9];\"east\";[.B2:.B9];\">100\")'\n  grind sheet eval book.ods A1 '=AVERAGE([Data.B2:.B100])'   auswerten, ohne zu speichern\n  grind sheet set book.ods C2 --display '=A2*B2'              speichert =[.A2]*[.B2]\n  grind sheet fmt --from-display '=SUM(B2:B4)'                gibt =SUM([.B2:.B4]) aus\n  grind sheet functions --long --filter IFS                   wie jede Funktion aufgerufen wird\n\n  In einer Shell gehört eine Formel in einfache Anführungszeichen: $ [ ] ; und \" bedeuten dort\n  etwas."
+
+msgid "Freeze the rows above a cell and the columns left of it, so they stay put while the rest scrolls\n\n`sheet freeze book.ods B2` keeps row 1 and column A in place; `A2` only the first row, `B1` only the first column, and `A1` freezes nothing. `Data.B2` freezes another sheet. With no cell, prints each frozen sheet and the cell it is frozen at."
+msgstr "Die Zeilen über einer Zelle und die Spalten links davon fixieren, sodass sie beim Scrollen stehen bleiben\n\n`sheet freeze book.ods B2` hält Zeile 1 und Spalte A fest, `A2` nur die erste Zeile, `B1` nur die erste Spalte, und `A1` fixiert nichts. `Data.B2` fixiert ein anderes Blatt. Ohne Zelle wird jedes fixierte Blatt mit der Zelle ausgegeben, an der es fixiert ist."
+
+msgid "Give a picture a new size\n\nThe address is the picture's own position, e.g. p4+0. Both lengths are given, e.g. `--width 8cm --height 6cm`; nothing else about the picture changes."
+msgstr "Einem Bild eine neue Größe geben\n\nDie Adresse ist die Position des Bilds selbst, z. B. p4+0. Beide Längen werden angegeben, z. B. `--width 8cm --height 6cm`; sonst ändert sich am Bild nichts."
+
+msgid "Give a picture its alternative text — what a screen reader says and markdown's `![alt]`\n\nThe address is the picture's own position, e.g. p4+0 for a picture at the front of p4. `--description` is the longer text (`svg:desc`); both are replaced, so a picture given no `--description` has none, and an empty title removes the short one."
+msgstr "Einem Bild seinen Alternativtext geben – was ein Screenreader vorliest, `![alt]` in Markdown\n\nDie Adresse ist die Position des Bilds selbst, z. B. p4+0 für ein Bild am Anfang von p4. `--description` ist der längere Text (`svg:desc`); beide werden ersetzt, ohne `--description` hat das Bild also keinen, und ein leerer Titel entfernt den kurzen."
+
+msgid "Hide a sheet, so it has no tab — or with --unhide, show it again\n\nFormulas still use a hidden sheet's cells. The last sheet shown cannot be hidden. With no sheet named, prints the hidden ones."
+msgstr "Ein Blatt ausblenden, sodass es kein Register hat – oder mit --unhide wieder einblenden\n\nFormeln benutzen die Zellen eines ausgeblendeten Blatts weiterhin. Das letzte sichtbare Blatt kann nicht ausgeblendet werden. Ohne Blattnamen werden die ausgeblendeten ausgegeben."
+
+msgid "Hide — or with --unhide, show — a column or a row, or a run of them\n\n`sheet hide book.ods B:D` hides columns B through D; `sheet hide book.ods 3:7` hides rows 3 through 7. With nothing named, prints every column and row hidden by hand, on every sheet."
+msgstr "Eine oder mehrere Spalten oder Zeilen ausblenden – oder mit --unhide einblenden\n\n`sheet hide book.ods B:D` blendet die Spalten B bis D aus, `sheet hide book.ods 3:7` die Zeilen 3 bis 7. Ohne Angabe werden alle von Hand ausgeblendeten Spalten und Zeilen aller Blätter ausgegeben."
+
+msgid "How the commands fit together, on one page — start here\n\nFor a person or a program driving grind from a script: a spreadsheet and a text document from start to finish, the address and formula rules, writing many cells at once, undo, and what an error looks like."
+msgstr "Wie die Befehle zusammengehören, auf einer Seite – hier anfangen\n\nFür Menschen und für Programme, die grind aus einem Skript bedienen: ein Tabellendokument und ein Textdokument von Anfang bis Ende, die Regeln für Adressen und Formeln, viele Zellen auf einmal schreiben, Rückgängig, und wie ein Fehler aussieht."
+
+msgid "Import Markdown (CommonMark) into the document\n\nHeadings, paragraphs, nested lists, bold, italic, strikethrough, `code`, links, fenced code, pipe tables and pictures become what they are in the document. A picture is embedded from a `data:` URI or a relative path beside the Markdown file — never an absolute path or a URL — and becomes its alt text when it cannot be found. Rules and raw HTML are dropped, and an ordered list becomes a bulleted one. One undo step. `-` reads standard input, whose pictures can only be `data:` URIs."
+msgstr "Markdown (CommonMark) in das Dokument importieren\n\nÜberschriften, Absätze, verschachtelte Listen, fett, kursiv, durchgestrichen, `Code`, Links, Codeblöcke, Tabellen mit senkrechten Strichen und Bilder werden zu dem, was sie im Dokument sind. Ein Bild wird aus einer `data:`-URI oder einem relativen Pfad neben der Markdown-Datei eingebettet – nie aus einem absoluten Pfad oder einer URL – und zu seinem Alternativtext, wenn es nicht gefunden wird. Trennlinien und rohes HTML entfallen, und aus einer nummerierten Liste wird eine Aufzählung. Ein Rückgängig-Schritt. `-` liest die Standardeingabe, deren Bilder nur `data:`-URIs sein können."
+
+msgid "Insert a table of contents, or update the ones there are\n\nWith an address, a table of contents goes before that block: a title, then every heading down to --levels, each with the number of the page it is printed on and a link to it. Without one, every table of contents in the document is made again from its headings as they are now. `export-pdf`, `preview` and `pages` bring the page numbers up to date without saving."
+msgstr "Ein Inhaltsverzeichnis einfügen oder die vorhandenen aktualisieren\n\nMit einer Adresse kommt ein Inhaltsverzeichnis vor diesen Block: ein Titel, dann jede Überschrift bis zur Tiefe --levels, jeweils mit der Seitenzahl, auf der sie gedruckt wird, und einem Link dorthin. Ohne Adresse wird jedes Inhaltsverzeichnis des Dokuments aus den jetzigen Überschriften neu erstellt. `export-pdf`, `preview` und `pages` bringen die Seitenzahlen auf den neuesten Stand, ohne zu speichern."
+
+msgid "Insert a table, or print the one at an address\n\nA cell of a table holds blocks — paragraphs, headings, lists — so every other command works inside a table unchanged: `p12` is the twelfth block whether it is in a table or not. A new table has an empty paragraph in every cell, inserted in one undo step.\n\nWith --cells the table arrives filled, the way a table pasted from another program does: tab-separated rows, one per line, or HTML holding a table, as a spreadsheet or a web page puts it on the clipboard.\n\ntable-width sets its column widths, table-merge merges cells and table-header repeats its first rows on every page. Borders cannot be set; ones a document already has are kept."
+msgstr "Eine Tabelle einfügen oder die an einer Adresse ausgeben\n\nEine Tabellenzelle enthält Blöcke – Absätze, Überschriften, Listen –, daher arbeitet jeder andere Befehl in einer Tabelle unverändert: `p12` ist der zwölfte Block, ob er in einer Tabelle steht oder nicht. Eine neue Tabelle hat in jeder Zelle einen leeren Absatz und entsteht in einem Rückgängig-Schritt.\n\nMit --cells kommt die Tabelle gefüllt an, wie eine aus einem anderen Programm eingefügte: durch Tabulatoren getrennte Felder, eine Tabellenzeile je Zeile, oder HTML mit einer Tabelle, wie eine Tabellenkalkulation oder eine Webseite es in die Zwischenablage legt.\n\ntable-width setzt die Spaltenbreiten, table-merge verbindet Zellen, und table-header wiederholt die ersten Zeilen auf jeder Seite. Rahmen lassen sich nicht setzen; vorhandene bleiben erhalten."
+
+msgid "Insert an image at a caret, from a file on disk, or replace the one there\n\nThe image counts as one character position. The MIME type is guessed from the file's extension unless --mime gives it; --width and --height are lengths such as `5cm`, and both are optional. With --replace, the picture at that position gets the new one in its place: as wide as it was, as tall as the new picture's shape makes it, its alternative text kept."
+msgstr "Ein Bild aus einer Datei an einem Cursor einfügen oder das dortige ersetzen\n\nDas Bild zählt als eine Zeichenposition. Der MIME-Typ wird aus der Dateiendung erraten, sofern --mime ihn nicht nennt; --width und --height sind Längen wie `5cm`, beide wahlfrei. Mit --replace tritt das neue Bild an die Stelle dessen, das dort steht: so breit wie dieses, so hoch, wie die Form des neuen es ergibt, und mit dem bisherigen Alternativtext."
+
+msgid "Insert empty columns left of a cell's column, moving everything right of it\n\nThe column twin of insert-rows: every reference, filter field and merge follows."
+msgstr "Leere Spalten links von der Spalte einer Zelle einfügen und alles rechts davon verschieben\n\nDas Gegenstück zu insert-rows für Spalten: jeder Bezug, jedes Filterfeld und jeder Zellverbund wandert mit."
+
+msgid "Insert empty rows above a cell's row, moving everything below down\n\nEvery reference to the rows that move, on any sheet or in a name, follows them, and a range spanning the new rows grows, as do a filter, a merge and a conditional format. A sheet with a checkbox or a chart on it, or read by one on another sheet, is refused for now."
+msgstr "Leere Zeilen über der Zeile einer Zelle einfügen und alles darunter nach unten schieben\n\nJeder Bezug auf die verschobenen Zeilen, auf jedem Blatt oder in einem Namen, wandert mit, und ein Bereich, der die neuen Zeilen umspannt, wächst, ebenso Filter, Zellverbund und bedingtes Format. Ein Blatt mit einem Kontrollkästchen oder Diagramm darauf, oder eines, das von einem auf einem anderen Blatt gelesen wird, wird abgelehnt."
+
+msgid "Insert empty rows or columns into a table\n\n`text table-insert report.odt p12 below` puts a row below the one the cell p12 is in, and a range such as p12:p15 as many as its cells cover. The new ones look like the row or column beside them, a merged cell they go through grows, and the table keeps its width. Refused in a document with a table that calculates."
+msgstr "Leere Zeilen oder Spalten in eine Tabelle einfügen\n\n`text table-insert report.odt p12 below` fügt eine Zeile unter der ein, in der die Zelle p12 steht, und ein Bereich wie p12:p15 so viele, wie seine Zellen abdecken. Die neuen sehen aus wie die Zeile oder Spalte daneben, eine verbundene Zelle, durch die sie gehen, wächst, und die Tabelle behält ihre Breite. Abgelehnt in einem Dokument mit einer Tabelle, die rechnet."
+
+msgid "Insert text at a caret, without disturbing the rest of the block\n\nWhat typing does, where `set` replaces a whole block. The text takes the formatting of the text at the caret.\n\nWith --markdown, the notation is read as it is typed: `**bold**` becomes bold and its markers go, as do `*italic*`, `__underline__`, `~~struck~~` and `` `code` ``; `# ` at the front of a block makes it a heading, `- ` a list item and `1. ` a numbered one, and ``` fences a code paragraph. One undo step for the whole text."
+msgstr "Text an einem Cursor einfügen, ohne den Rest des Blocks zu ändern\n\nWas Tippen tut, während `set` einen ganzen Block ersetzt. Der Text übernimmt die Formatierung des Texts am Cursor.\n\nMit --markdown wird die Schreibweise wie beim Tippen gelesen: `**fett**` wird fett, und die Zeichen verschwinden, ebenso bei `*kursiv*`, `__unterstrichen__`, `~~durchgestrichen~~` und `` `Code` ``; `# ` am Anfang eines Blocks macht ihn zur Überschrift, `- ` zum Listenpunkt, `1. ` zum nummerierten, und ``` beginnt einen Code-Absatz. Ein Rückgängig-Schritt für den ganzen Text."
+
+msgid "Join a block with the one after it\n\nThe Backspace key, seen from the block above it. The first block's kind and style are the ones that survive."
+msgstr "Einen Block mit dem folgenden verbinden\n\nDie Rücktaste, vom Block darüber aus gesehen. Art und Vorlage des ersten Blocks bleiben."
+
+msgid "Link text to a URL or a bookmark, unlink it, or show the link that is there\n\nWith a target, every character in the range links to it — formatting untouched. At a bare caret (`p3+5`) it retargets the whole link the caret touches, or with none there puts the target in as its own linked text. `--remove` unlinks the range, or the whole link at a caret. With neither, prints the link as `<range>\\t<target>` — at a caret the whole link around it, over a range the one target every character agrees on."
+msgstr "Text mit einer URL oder Textmarke verlinken, den Link lösen oder zeigen\n\nMit einem Ziel wird jedes Zeichen des Bereichs dorthin verlinkt, die Formatierung bleibt. An einem bloßen Cursor (`p3+5`) bekommt der ganze Link, den der Cursor berührt, das neue Ziel, oder das Ziel wird, wo keiner ist, als eigener verlinkter Text eingefügt. `--remove` hebt den Link im Bereich auf, oder den ganzen Link am Cursor. Ohne beides wird der Link als `<range>\\t<target>` ausgegeben – am Cursor der ganze Link ringsum, über einem Bereich das eine Ziel, das alle Zeichen gemeinsam haben."
+
+msgid "List every calculated cell in a document — its formula, its result, what it calls\n\nPlain arithmetic counts: =A1/2 calls no function and is still a calculation."
+msgstr "Jede berechnete Zelle eines Dokuments auflisten – Formel, Ergebnis und benutzte Funktionen\n\nAuch einfaches Rechnen zählt: =A1/2 ruft keine Funktion auf und ist trotzdem eine Berechnung."
+
+msgid "List the OpenFormula functions grind implements\n\nOne name per line, spelled as a formula calls it; how many of the standard's core set that is goes to standard error. A name not listed reads #NAME? in a formula.\n\n--long prints five tab-separated fields per function: the call as the standard writes it, the same call with readable parameter names, the category, a one-line summary, and the section of the standard that defines it. --format json gives every function as an object with those fields (name, syntax, call, category, summary, section), --long or not.\n\nReading the syntax: each parameter is a type, then a name. `[ … ]` is optional, `[ … ]...` may repeat, `{ … } +` is one or more; `A|B` takes either. Number, Integer, Text and Logical are values, which may be a cell; Reference is a cell or range and cannot be a constant; NumberSequence and NumberSequenceList take numbers, ranges or both; Criterion is a value or text such as \">=10\"; DateParam is a date. Arguments are separated by `;`, so\n\nSUMIFS( Reference R ; Reference R1 ; Criterion C1 [ ; Reference R2 ; Criterion C2 ]... )\n\nis called as =SUMIFS([.C2:.C9];[.A2:.A9];\"east\";[.B2:.B9];\">100\")."
+msgstr "Die OpenFormula-Funktionen auflisten, die grind beherrscht\n\nEin Name je Zeile, geschrieben, wie eine Formel ihn aufruft; wie viele das von der Grundmenge des Standards sind, geht auf die Standardfehlerausgabe. Ein nicht aufgeführter Name ergibt in einer Formel #NAME?.\n\n--long gibt je Funktion fünf durch Tabulatoren getrennte Felder aus: den Aufruf, wie der Standard ihn schreibt, denselben Aufruf mit lesbaren Parameternamen, die Kategorie, eine einzeilige Zusammenfassung und den Abschnitt des Standards, der sie festlegt. --format json gibt jede Funktion als Objekt mit diesen Feldern aus (name, syntax, call, category, summary, section), mit --long oder ohne.\n\nZur Syntax: jeder Parameter ist ein Typ, dann ein Name. `[ … ]` ist wahlfrei, `[ … ]...` darf sich wiederholen, `{ … } +` heißt einmal oder öfter; `A|B` nimmt beides. Number, Integer, Text und Logical sind Werte, auch aus einer Zelle; Reference ist eine Zelle oder ein Bereich und keine Konstante; NumberSequence und NumberSequenceList nehmen Zahlen, Bereiche oder beides; Criterion ist ein Wert oder Text wie \">=10\"; DateParam ist ein Datum. Argumente werden durch `;` getrennt, daher wird\n\nSUMIFS( Reference R ; Reference R1 ; Criterion C1 [ ; Reference R2 ; Criterion C2 ]... )\n\naufgerufen als =SUMIFS([.C2:.C9];[.A2:.A9];\"east\";[.B2:.B9];\">100\")."
+
+msgid "List the pages the document prints on: where each begins and ends\n\nOne line per page — its number, the first character on it and one past the last, as addresses `grind text get` takes. Typeset exactly as `export-pdf` typesets, so these are the PDF's own page breaks."
+msgstr "Die Druckseiten des Dokuments auflisten: wo jede beginnt und endet\n\nEine Zeile je Seite – ihre Nummer, das erste Zeichen darauf und die Stelle nach dem letzten, als Adressen, die `grind text get` versteht. Genau wie bei `export-pdf` gesetzt, es sind also die Seitenumbrüche des PDFs."
+
+msgid "List what a cell reads and what reads it\n\nTwo trees, each entry with what it shows. A range is one entry, and opens to the formulas in it. A cycle is marked where it closes. The answer says when it may be missing cells: OFFSET and INDIRECT read cells only calculating them knows."
+msgstr "Auflisten, was eine Zelle liest und wer sie liest\n\nZwei Bäume, jeder Eintrag mit dem, was er anzeigt. Ein Bereich ist ein Eintrag und öffnet sich zu den Formeln darin. Ein Kreis ist dort markiert, wo er sich schließt. Die Antwort sagt, wenn Zellen fehlen könnten: was OFFSET und INDIRECT lesen, weiß erst die Berechnung."
+
+msgid "Make a cell's text a link, read where it goes, or make it plain text again\n\n`sheet link book.ods B5 https://example.org/` links the whole text of B5; an empty cell says the address, or what `--text` gives it. `#Data.B2` goes to a cell of the document. Only text can be a link, not a number or a formula. With a cell alone, prints its links; with no cell, every link, across every sheet. Nothing is opened or fetched."
+msgstr "Den Text einer Zelle zu einem Link machen, lesen, wohin er führt, oder ihn wieder zu reinem Text machen\n\n`sheet link book.ods B5 https://example.org/` verlinkt den ganzen Text von B5; eine leere Zelle zeigt die Adresse oder das, was `--text` ihr gibt. `#Data.B2` führt zu einer Zelle des Dokuments. Nur Text kann ein Link sein, keine Zahl und keine Formel. Nur mit einer Zelle werden ihre Links ausgegeben, ohne Zelle alle Links aller Blätter. Es wird nichts geöffnet oder geladen."
+
+msgid "Make a range of blocks a list, bulleted or numbered\n\nA block already in a list switches that whole list between bullets and numbers: every item beside it, but not the lists nested in them."
+msgstr "Aus mehreren Blöcken eine Liste machen, mit Aufzählungszeichen oder Nummern\n\nEin Block, der schon in einer Liste steht, schaltet diese ganze Liste zwischen Aufzählung und Nummerierung um: jeden Punkt neben ihm, nicht aber die darin verschachtelten Listen."
+
+msgid "Make a table's first rows its header rows, which repeat on every page it goes on over\n\n`text table-header report.odt p12` marks the first row of the table `p12` is in, and 0 rows marks none."
+msgstr "Die ersten Zeilen einer Tabelle zu Kopfzeilen machen, die sich auf jeder weiteren Seite wiederholen\n\n`text table-header report.odt p12` macht die erste Zeile der Tabelle, in der `p12` steht, zur Kopfzeile, und 0 Zeilen heben das auf."
+
+msgid "Merge a range into one cell — or with `--unmerge`, take every merge in it away\n\n`sheet merge book.ods B2:D2` draws B2's value across B2 to D2; whatever C2 and D2 held stays, out of sight, and comes back on unmerge. A merge it overlaps is replaced. With no range, prints every merged range, across every sheet."
+msgstr "Einen Bereich zu einer Zelle verbinden – oder mit `--unmerge` jede Verbindung darin aufheben\n\n`sheet merge book.ods B2:D2` zeigt den Wert von B2 über B2 bis D2; was in C2 und D2 stand, bleibt unsichtbar erhalten und kommt beim Aufheben zurück. Ein überschnittener Zellverbund wird ersetzt. Ohne Bereich werden alle verbundenen Bereiche aller Blätter ausgegeben."
+
+msgid "Merge cells of a table into one — or with `--unmerge`, take a merge away\n\n`text table-merge report.odt p12:p15` makes one cell of the rectangle between the cells p12 and p15 are in, and of any merged cell it would cut. What the cells hold follows each other in reading order, empty ones left out. `--unmerge` with a block of a merged cell makes it several again, with everything it holds in the first."
+msgstr "Zellen einer Tabelle zu einer verbinden – oder mit `--unmerge` eine Verbindung aufheben\n\n`text table-merge report.odt p12:p15` macht eine Zelle aus dem Rechteck zwischen den Zellen, in denen p12 und p15 stehen, samt jeder verbundenen Zelle, die es sonst zerschnitte. Der Inhalt der Zellen folgt in Leserichtung aufeinander, leere werden ausgelassen. `--unmerge` mit einem Block einer verbundenen Zelle macht wieder mehrere daraus, mit dem ganzen Inhalt in der ersten."
+
+msgid "Merge two versions of a document that were made from the same one\n\nBrings what MINE changed since BASE into THEIRS and writes the result to OUT, which may be one of the three. In a spreadsheet the versions are merged cell by cell, in a text document paragraph by paragraph. Something only one of them changed is taken from it. What both changed, each its own way, is a clash: it is listed with both versions, nothing is written and the exit status is 1, unless --prefer settles it.\n\nA sheet's rows, columns or sheets inserted, removed or moved in either version make the whole document one clash, and so does something in MINE this program does not understand and could not carry over, such as a comment. A merged spreadsheet is recalculated.\n\nTo have git merge documents this way, add `*.ods merge=grind` — and the same for .fods, .odt and .fodt — to `.gitattributes`, and run:\n\ngit config merge.grind.driver \"grind merge %O %A %B -o %A\"\n\nAfter a clash git leaves your version in place and the file marked as in conflict: settle it with --prefer, or by hand, and `git add` it."
+msgstr "Zwei Fassungen eines Dokuments zusammenführen, die aus derselben entstanden sind\n\nÜbernimmt nach THEIRS, was MINE seit BASE geändert hat, und schreibt das Ergebnis nach OUT, das eine der drei Dateien sein darf. In einem Tabellendokument werden die Fassungen Zelle für Zelle zusammengeführt, in einem Textdokument Absatz für Absatz. Was nur eine geändert hat, wird von ihr übernommen. Was beide verschieden geändert haben, ist ein Konflikt: er wird mit beiden Fassungen aufgeführt, nichts wird geschrieben, und der Exit-Status ist 1, sofern --prefer ihn nicht entscheidet.\n\nSind in einer der Fassungen Zeilen, Spalten oder Blätter eingefügt, entfernt oder verschoben, ist das ganze Dokument ein einziger Konflikt, ebenso, wenn MINE etwas enthält, das dieses Programm nicht versteht und nicht übernehmen könnte, etwa einen Kommentar. Ein zusammengeführtes Tabellendokument wird neu berechnet.\n\nDamit git Dokumente so zusammenführt, `*.ods merge=grind` – und dasselbe für .fods, .odt und .fodt – in `.gitattributes` eintragen und ausführen:\n\ngit config merge.grind.driver \"grind merge %O %A %B -o %A\"\n\nNach einem Konflikt lässt git Ihre Fassung stehen und kennzeichnet die Datei als konfliktbehaftet: lösen Sie ihn mit --prefer oder von Hand, danach `git add`."
+
+msgid "Move a caret by lines, or to the ends of its line, and print where it lands\n\nDown-arrow, Up-arrow, Home and End, from a script. Lines depend on a width, counted here in characters: `--width 40` means forty."
+msgstr "Einen Cursor zeilenweise oder an die Enden seiner Zeile bewegen und ausgeben, wo er landet\n\nPfeil nach unten, Pfeil nach oben, Pos1 und Ende, aus einem Skript. Zeilen hängen von einer Breite ab, hier in Zeichen gezählt: `--width 40` heißt vierzig."
+
+msgid "Move a number out of a formula into a named input cell\n\nThe number goes into --to, which must be empty and on the same sheet; --name names that cell, and the formula reads the name instead of the number. Refused when that would change what the formula computes. One undo step."
+msgstr "Eine Zahl aus einer Formel in eine benannte Eingabezelle verschieben\n\nDie Zahl kommt nach --to, eine leere Zelle auf demselben Blatt; --name benennt diese Zelle, und die Formel liest den Namen statt der Zahl. Abgelehnt, wenn sich dadurch das Ergebnis der Formel ändern würde. Ein Rückgängig-Schritt."
+
+msgid "Move a picture to another place in the text\n\nThe picture at FROM goes to the caret TO, both addresses such as p4+0 and p9+12. A paragraph that held only the picture goes with it."
+msgstr "Ein Bild an eine andere Stelle im Text verschieben\n\nDas Bild bei FROM kommt an den Cursor TO, beides Adressen wie p4+0 und p9+12. Ein Absatz, in dem nur das Bild stand, geht mit."
+
+msgid "Move a range of blocks so that it starts at an address\n\nWith outline addresses this moves whole sections: `grind text move report.fodt §3.2 §1` moves section 3.2, however long, to before section 1."
+msgstr "Mehrere Blöcke so verschieben, dass sie an einer Adresse beginnen\n\nMit Gliederungsadressen verschiebt das ganze Abschnitte: `grind text move report.fodt §3.2 §1` verschiebt Abschnitt 3.2, wie lang er auch ist, vor Abschnitt 1."
+
+msgid "Move a sheet to another place among the tabs\n\n`sheet move book.ods Data 1` makes Data the first sheet. Formulas name sheets, so none changes; a range across sheets covers whichever sheets lie between its ends afterwards."
+msgstr "Ein Blatt an eine andere Stelle unter den Registern verschieben\n\n`sheet move book.ods Data 1` macht Data zum ersten Blatt. Formeln nennen Blätter mit Namen, daher ändert sich keine; ein Bereich über mehrere Blätter umfasst danach die Blätter, die dann zwischen seinen Enden liegen."
+
+msgid "Parse a formula and print it back in normalised form\n\nStored form brackets its references — =SUM([.B2:.B4]) — and display form, what a formula bar shows, does not: =SUM(B2:B4). The two convert losslessly, so --from-display turns a formula written the familiar way into one `set` takes."
+msgstr "Eine Formel einlesen und in einheitlicher Form wieder ausgeben\n\nDie gespeicherte Form setzt Bezüge in Klammern – =SUM([.B2:.B4]) –, die Anzeigeform, wie eine Formelleiste sie zeigt, nicht: =SUM(B2:B4). Beide lassen sich verlustfrei ineinander umwandeln, --from-display macht also aus einer gewohnt geschriebenen Formel eine, die `set` nimmt."
+
+msgid "Print VS Code snippets for writing a .grind file instead\n\nEvery node of the spreadsheet and text projections, with its arguments as tab stops:\n\ngrind definitions --projection > .vscode/grind-projection.code-snippets\n\nAlways snippets, so --snippets beside it changes nothing."
+msgstr "Stattdessen VS-Code-Snippets zum Schreiben einer .grind-Datei ausgeben\n\nJeder Knoten der Projektionen für Tabellen- und Textdokumente, mit seinen Argumenten als Tabulatorstellen:\n\ngrind definitions --projection > .vscode/grind-projection.code-snippets\n\nImmer Snippets, --snippets daneben ändert also nichts."
+
+msgid "Print VS Code snippets instead of a Rhai definition file\n\nThe same functions, as snippets VS Code offers without a language server:\n\ngrind definitions --snippets > .vscode/grind.code-snippets"
+msgstr "VS-Code-Snippets statt einer Rhai-Definitionsdatei ausgeben\n\nDieselben Funktionen, als Snippets, die VS Code ohne Sprachserver anbietet:\n\ngrind definitions --snippets > .vscode/grind.code-snippets"
+
+msgid "Print a rectangle of values, tab-separated\n\n--roles, --names, --formulas and --findings print something else about each cell instead: what kind of cell it is, which name refers to it, the formula that computes it, and what `lint` finds wrong with it. None of them changes the file. `--format json` carries every column at once."
+msgstr "Ein Rechteck von Werten ausgeben, durch Tabulatoren getrennt\n\n--roles, --names, --formulas und --findings geben zu jeder Zelle etwas anderes aus: welche Rolle sie hat, welcher Name sie bezeichnet, welche Formel sie berechnet und was `lint` an ihr bemängelt. Die Datei ändert keine davon. `--format json` enthält alle Spalten auf einmal."
+
+msgid "Print a run of rows or columns again on every page — or with --clear, on the first only\n\n`sheet print-repeat book.ods 1` puts the heading row at the top of every page, and `A:B` the first two columns at its left; `Data.1:2` is another sheet's. A sheet repeats one run of each. With nothing named, prints what every sheet repeats."
+msgstr "Zeilen oder Spalten auf jeder Seite wiederholen – oder mit --clear nur auf der ersten drucken\n\n`sheet print-repeat book.ods 1` setzt die Überschriftenzeile oben auf jede Seite, `A:B` die ersten zwei Spalten an ihren linken Rand; `Data.1:2` gilt für ein anderes Blatt. Ein Blatt wiederholt je eine Folge von beiden. Ohne Angabe wird ausgegeben, was jedes Blatt wiederholt."
+
+msgid "Print any document as its projection, whatever kind it is\n\nThe projection is the document as plain text — what a `.grind` file holds. Useful for `git diff`: with `*.ods diff=grind` in `.gitattributes` and `git config diff.grind.textconv \"grind project\"`, a diff of a changed document shows the cells and blocks that changed."
+msgstr "Ein beliebiges Dokument als seine Projektion ausgeben\n\nDie Projektion ist das Dokument als reiner Text – das, was eine `.grind`-Datei enthält. Nützlich für `git diff`: mit `*.ods diff=grind` in `.gitattributes` und `git config diff.grind.textconv \"grind project\"` zeigt der Vergleich eines geänderten Dokuments die geänderten Zellen und Blöcke."
+
+msgid "Print each cell's formula source rather than its value\n\nWith --names as well, the formula is printed the way a formula bar reads it: display form with every reference that a name stands for spelled as that name."
+msgstr "Die Formel jeder Zelle statt ihres Werts ausgeben\n\nZusammen mit --names wird die Formel so ausgegeben, wie eine Formelleiste sie liest: in Anzeigeform, und jeder Bezug, für den ein Name steht, als dieser Name."
+
+msgid "Print every cell holding some text, with its address\n\nWhat is searched is what a formula bar shows: a formula in display syntax (=SUM(B2:B4)), a date in ISO, a number in the document's own spelling. Case is ignored unless --match-case says otherwise."
+msgstr "Jede Zelle mit einem bestimmten Text ausgeben, mit ihrer Adresse\n\nDurchsucht wird, was eine Formelleiste zeigt: eine Formel in Anzeigesyntax (=SUM(B2:B4)), ein Datum nach ISO, eine Zahl in der Schreibweise des Dokuments. Groß- und Kleinschreibung zählt nur mit --match-case."
+
+msgid "Print every misspelt word in a text cell, with its cell and where in it the word starts\n\nOnly typed text is checked — never a number, a date or a formula's result. A word any of the dictionaries knows is accepted, unless --language names one, which is then the only one checked. Suggestions come from the language the document states, else the one whose dictionary knows most of its words, which is printed to stderr. Words in your personal dictionary ($XDG_CONFIG_HOME/grind/words) are accepted; --add puts one there. Nothing is written to the document."
+msgstr "Jedes falsch geschriebene Wort in Textzellen ausgeben, mit Zelle und Stelle, an der es beginnt\n\nGeprüft wird nur eingegebener Text – nie eine Zahl, ein Datum oder das Ergebnis einer Formel. Ein Wort gilt als richtig, wenn eines der Wörterbücher es kennt, außer --language nennt eines, dann wird nur dieses benutzt. Vorschläge kommen aus der Sprache, die das Dokument angibt, sonst aus der, deren Wörterbuch die meisten Wörter kennt; sie wird auf die Standardfehlerausgabe geschrieben. Wörter in Ihrem persönlichen Wörterbuch ($XDG_CONFIG_HOME/grind/words) gelten als richtig; --add nimmt eines auf. In das Dokument wird nichts geschrieben."
+
+msgid "Print every misspelt word, with its address\n\nFootnotes and endnotes cited in the blocks are checked too, a word in one addressed as p12+40/p1+3: the place of its number, a slash, and the place in the note. A word any of the dictionaries knows is accepted, unless --language names one, which is then the only one checked. Suggestions come from the document's own language — the one it states, else the one whose dictionary knows most of its words — which is printed to stderr. Words in your personal dictionary ($XDG_CONFIG_HOME/grind/words, one per line) are accepted; --add puts one there. Nothing is written to the document."
+msgstr "Jedes falsch geschriebene Wort mit seiner Adresse ausgeben\n\nFuß- und Endnoten, auf die die Blöcke verweisen, werden mitgeprüft, ein Wort darin hat eine Adresse wie p12+40/p1+3: die Stelle ihrer Nummer, ein Schrägstrich und die Stelle in der Note. Ein Wort gilt als richtig, wenn eines der Wörterbücher es kennt, außer --language nennt eines, dann wird nur dieses benutzt. Vorschläge kommen aus der Sprache des Dokuments – der angegebenen, sonst der, deren Wörterbuch die meisten Wörter kennt –; sie wird auf die Standardfehlerausgabe geschrieben. Wörter in Ihrem persönlichen Wörterbuch ($XDG_CONFIG_HOME/grind/words, eines je Zeile) gelten als richtig; --add nimmt eines auf. In das Dokument wird nichts geschrieben."
+
+msgid "Print every occurrence of some text, with the address of each\n\nFootnotes and endnotes are searched too: a hit in one is addressed as the place of its number, a slash and the place in the note (p12+40/p1+3), as `type` and `get` take it."
+msgstr "Jedes Vorkommen eines Texts mit seiner Adresse ausgeben\n\nFuß- und Endnoten werden mitdurchsucht: eine Fundstelle darin hat als Adresse die Stelle ihrer Nummer, einen Schrägstrich und die Stelle in der Note (p12+40/p1+3), wie `type` und `get` sie nehmen."
+
+msgid "Print help (see a summary with '-h')"
+msgstr "Hilfe ausgeben (eine Übersicht mit „-h“)"
+
+msgid "Print one cell\n\nPrints what the cell displays — its number format applied, so a date prints as a date. `--raw` prints the stored value instead."
+msgstr "Eine Zelle ausgeben\n\nAusgegeben wird, was die Zelle anzeigt – mit ihrem Zahlenformat, ein Datum also als Datum. `--raw` gibt stattdessen den gespeicherten Wert aus."
+
+msgid "Print only these ranges of a sheet, each on pages of its own — or with --clear, all of it\n\n`sheet print-range book.ods A1:F40` leaves everything outside it off the paper; `A:F` takes whole columns, however long they grow, and `Data.A1:F40` is another sheet's. Several ranges print one after the other, and replace the ones the sheet had. With no range, prints each sheet's."
+msgstr "Nur diese Bereiche eines Blatts drucken, jeden auf eigenen Seiten – oder mit --clear alles\n\n`sheet print-range book.ods A1:F40` lässt alles außerhalb vom Papier weg; `A:F` nimmt ganze Spalten, wie weit sie auch wachsen, und `Data.A1:F40` gilt für ein anderes Blatt. Mehrere Bereiche werden nacheinander gedruckt und ersetzen die bisherigen des Blatts. Ohne Bereich werden die jedes Blatts ausgegeben."
+
+msgid "Print or set a document's title, subject, description, keywords and author\n\nWith no option, prints what the document says about itself: these and who made it, when, and with what. Each option sets one field and leaves the others as they are; an empty value removes the field. Works on any ODF document, and a PDF exported from it carries the same fields. Nothing else in the file changes."
+msgstr "Titel, Thema, Beschreibung, Stichwörter und Autor eines Dokuments ausgeben oder setzen\n\nOhne Option wird ausgegeben, was das Dokument über sich sagt: diese Angaben und wer es wann womit erstellt hat. Jede Option setzt ein Feld und lässt die anderen, wie sie sind; ein leerer Wert entfernt das Feld. Arbeitet mit jedem ODF-Dokument, und ein daraus exportiertes PDF trägt dieselben Felder. Sonst ändert sich nichts in der Datei."
+
+msgid "Print or set the document's own locale — how it spells its numbers\n\n`sheet locale book.fods de-DE` makes every number with no format, and every format that names no locale of its own, read `1.234,5`; a number typed afterwards is read the same way (`1,5` is one and a half). A format that names its own locale keeps it. `--clear` takes the document's away again, and with neither it prints the one it has, or `none`, and beside it a number spelled that way. A number typed in the other spelling where this one cannot be meant — `1.5` in a German document — is read that way, and `set` says so."
+msgstr "Das Gebietsschema des Dokuments ausgeben oder setzen – wie es Zahlen schreibt\n\n`sheet locale book.fods de-DE` lässt jede Zahl ohne Format und jedes Format ohne eigenes Gebietsschema als `1.234,5` erscheinen; danach eingegebene Zahlen werden ebenso gelesen (`1,5` ist eineinhalb). Ein Format mit eigenem Gebietsschema behält es. `--clear` nimmt das des Dokuments wieder weg, und ohne beides wird das vorhandene oder `none` ausgegeben, daneben eine so geschriebene Zahl. Eine Zahl in der anderen Schreibweise, die in dieser nicht gemeint sein kann – `1.5` in einem deutschen Dokument –, wird so gelesen, und `set` weist darauf hin."
+
+msgid "Print the caret a point on a page means — what a click there would select\n\nThe nearest line's nearest character, so a point in a margin or under the last line still answers. Printed as an address `grind text get` takes."
+msgstr "Den Cursor ausgeben, den ein Punkt auf einer Seite meint – was ein Klick dort auswählen würde\n\nDas nächste Zeichen der nächsten Zeile, sodass auch ein Punkt im Seitenrand oder unter der letzten Zeile eine Antwort gibt. Ausgegeben als Adresse, die `grind text get` versteht."
+
+msgid "Print the document as its projection — the plain-text form\n\nThe same text a `.grind` file holds, and what each window's source view shows. Every command here also reads a `.grind` file directly."
+msgstr "Das Dokument als seine Projektion ausgeben – die Form als reiner Text\n\nDerselbe Text, den eine `.grind`-Datei enthält und die Quelltextansicht jedes Fensters zeigt. Jeder Befehl hier liest eine `.grind`-Datei auch unmittelbar."
+
+msgid "Print the lint rules each cell breaks, comma-separated, where it breaks any\n\nEvery cell a finding is about, where `lint` reports a group once: each number in a column of numbers stored as text."
+msgstr "Die Prüfregeln ausgeben, die jede Zelle verletzt, durch Kommas getrennt\n\nJede Zelle, um die es bei einem Befund geht, wo `lint` eine Gruppe einmal meldet: jede Zahl in einer Spalte von als Text gespeicherten Zahlen."
+
+msgid "Print the third-party components grind is built from, and their licences\n\nEvery library compiled into grind's programs, the fonts it ships and the Rust standard library, each with its licence text — the same list every window's About shows."
+msgstr "Die Fremdbestandteile ausgeben, aus denen grind gebaut ist, mit ihren Lizenzen\n\nJede Bibliothek in den Programmen von grind, die mitgelieferten Schriften und die Standardbibliothek von Rust, jeweils mit ihrem Lizenztext – dieselbe Liste, die jedes Fenster unter „Info“ zeigt."
+
+msgid "Print what an editor needs to help you write a script or a projection\n\nEvery function a script can call, with its parameters, types and documentation, as a Rhai definition file. Save it beside your scripts and an editor that understands Rhai offers completion and hover:\n\ngrind definitions > grind.d.rhai\n\nRhai's own standard library is left out; editors already know it."
+msgstr "Ausgeben, was ein Editor braucht, um beim Schreiben eines Skripts oder einer Projektion zu helfen\n\nJede Funktion, die ein Skript aufrufen kann, mit Parametern, Typen und Dokumentation, als Rhai-Definitionsdatei. Neben Ihren Skripten gespeichert, bietet ein Editor, der Rhai versteht, damit Vervollständigung und Erklärungen:\n\ngrind definitions > grind.d.rhai\n\nDie Standardbibliothek von Rhai ist nicht dabei; Editoren kennen sie schon."
+
+msgid "Print what each stretch of the text is instead: one `kind<TAB>start<TAB>end` line per token\n\nWhat an editor would colour the text by."
+msgstr "Stattdessen ausgeben, was jedes Textstück ist: je Token eine Zeile `kind<TAB>start<TAB>end`\n\nWonach ein Editor den Text einfärben würde."
+
+msgid "Print what the grammar checker finds, one finding a line\n\nEach line is where the finding starts, its rule, its kind (grammar, punctuation, typography or style), the text it covers, what is wrong, and what it might be instead. `grind text correct` takes the address, the covered text and a replacement. Footnotes and endnotes cited in the blocks are checked too, a finding in one addressed as p12+40/p1+3. Each paragraph is checked in the language the document states, else the one its common words suggest. Nothing is written to the document."
+msgstr "Ausgeben, was die Grammatikprüfung findet, ein Fund je Zeile\n\nJede Zeile nennt, wo der Befund beginnt, seine Regel, seine Art (Grammatik, Zeichensetzung, Typografie oder Stil), den betroffenen Text, was daran falsch ist und was stattdessen stehen könnte. `grind text correct` nimmt die Adresse, den betroffenen Text und einen Ersatz. Fuß- und Endnoten, auf die die Blöcke verweisen, werden mitgeprüft, ein Befund darin hat eine Adresse wie p12+40/p1+3. Jeder Absatz wird in der Sprache geprüft, die das Dokument angibt, sonst in der, auf die seine häufigen Wörter hindeuten. In das Dokument wird nichts geschrieben."
+
+msgid "Print where each block is instead: one `address<TAB>line<TAB>start<TAB>end` line per address\n\nA block appears once for every way it can be addressed, so one line may be several rows: p12, #bookmark and §2.1.3 can all name the same paragraph."
+msgstr "Stattdessen ausgeben, wo jeder Block steht: je Adresse eine Zeile `address<TAB>line<TAB>start<TAB>end`\n\nEin Block erscheint einmal für jede Art, ihn anzusprechen, sodass eine Textzeile mehrere Ausgabezeilen haben kann: p12, #textmarke und §2.1.3 können denselben Absatz bezeichnen."
+
+msgid "Print where on its page a caret is\n\nThe page, from 1, then the caret's x, the top of its line and the line's height, in points from the page's top-left corner. Typeset exactly as `export-pdf` typesets."
+msgstr "Ausgeben, wo auf seiner Seite ein Cursor steht\n\nDie Seite, ab 1, dann das x des Cursors, der obere Rand seiner Zeile und deren Höhe, in Punkt ab der linken oberen Ecke der Seite. Genau wie bei `export-pdf` gesetzt."
+
+msgid "Print your personal dictionary, or add a word to it or remove one\n\nThe words every spelling check accepts, in every document and language, one per line in $XDG_CONFIG_HOME/grind/words. They are yours and never written into a document; every window's Personal Dictionary shows the same list."
+msgstr "Ihr persönliches Wörterbuch ausgeben, ein Wort aufnehmen oder entfernen\n\nDie Wörter, die jede Rechtschreibprüfung in jedem Dokument und jeder Sprache gelten lässt, eines je Zeile in $XDG_CONFIG_HOME/grind/words. Es sind Ihre eigenen, und sie werden nie in ein Dokument geschrieben; „Persönliches Wörterbuch“ zeigt in jedem Fenster dieselbe Liste."
+
+msgid "Print your settings, or change one\n\nYour settings hold for every document and every window, and are never written into a document. They are in one text file, $XDG_CONFIG_HOME/grind/settings.kdl, which may be edited by hand. Each has a variable too, which outranks the file: GRIND_LOCALE for locale.\n\nWith nothing given, prints each setting, its value and where that comes from: the variable, the file, the system or the default. A setting that cannot be read is named on standard error, with status 4; any other command refuses to run until it is put right."
+msgstr "Ihre Einstellungen ausgeben oder eine ändern\n\nIhre Einstellungen gelten für jedes Dokument und jedes Fenster und werden nie in ein Dokument geschrieben. Sie stehen in einer Textdatei, $XDG_CONFIG_HOME/grind/settings.kdl, die von Hand bearbeitet werden darf. Zu jeder gibt es auch eine Variable, die der Datei vorgeht: GRIND_LOCALE für locale.\n\nOhne Angabe wird jede Einstellung mit ihrem Wert und dessen Herkunft ausgegeben: Variable, Datei, System oder Vorgabe. Eine Einstellung, die nicht gelesen werden kann, wird auf der Standardfehlerausgabe genannt, mit Status 4; jeder andere Befehl verweigert die Arbeit, bis sie berichtigt ist."
+
+msgid "Put a bookmark on a block, list them, or delete one\n\nA bookmark moves with the text, so #intro keeps meaning the same place after an edit above it."
+msgstr "Eine Textmarke an einen Block setzen, alle auflisten oder eine löschen\n\nEine Textmarke wandert mit dem Text, sodass #intro nach einer Änderung darüber dieselbe Stelle meint."
+
+msgid "Put a checkbox in a cell, linked to the cell whose TRUE or FALSE it shows and sets — or tick it, or take it away\n\n`sheet checkbox book.ods B5 --link E5` draws a checkbox in B5 that is ticked while E5 is TRUE; `--toggle` ticks or unticks it, which writes E5. With no cell, prints every checkbox, across every sheet."
+msgstr "Ein Kontrollkästchen in eine Zelle setzen, verknüpft mit der Zelle, deren TRUE oder FALSE es zeigt und setzt – oder es ankreuzen oder entfernen\n\n`sheet checkbox book.ods B5 --link E5` zeichnet in B5 ein Kontrollkästchen, das angehakt ist, solange E5 TRUE ist; `--toggle` schaltet es um und schreibt dabei E5. Ohne Zelle werden alle Kontrollkästchen aller Blätter ausgegeben."
+
+msgid "Put a comment on a cell, read it, or take it away\n\n`sheet comment book.ods B5 \"Check with Ana\"` puts one on B5, or gives the one there another text and keeps its author and date. An author or a date is only written when `--author` or `--date` says it. With a cell alone, prints its comment; with no cell, every comment, across every sheet."
+msgstr "Einen Kommentar an eine Zelle setzen, ihn lesen oder entfernen\n\n`sheet comment book.ods B5 \"Check with Ana\"` setzt einen Kommentar an B5 oder gibt dem vorhandenen einen anderen Text und behält Autor und Datum. Autor oder Datum werden nur geschrieben, wenn `--author` oder `--date` sie nennt. Nur mit einer Zelle wird ihr Kommentar ausgegeben, ohne Zelle alle Kommentare aller Blätter."
+
+msgid "Read a CSV or TSV file into the sheet\n\nThe delimiter is sniffed from the file unless you name one, so a comma file, a semicolon file and a tab file all just open. Quoted fields, doubled quotes, embedded newlines, CRLF and a byte-order mark are all read; ragged rows land where they fall.\n\nEach field arrives through the same typing rule as `set`, with four exceptions that keep a file's own data: `007` stays text rather than becoming 7, `NaN` and `inf` stay text, a leading `=` stays text unless you pass --formulas, and numbers are read in --locale's convention, else the document's own, else the setting locale's, else the system's.\n\n--dates reads ISO dates and times (2026-03-15, 10:30) as dates and times, and formats the cells they land in. Only ISO: 15/03/2026 and 03/15/2026 are the same characters meaning two different days, and guessing which is how a date column gets corrupted."
+msgstr "Eine CSV- oder TSV-Datei in das Blatt einlesen\n\nDas Trennzeichen wird aus der Datei erkannt, sofern Sie keines nennen, sodass eine Datei mit Kommas, Semikolons oder Tabulatoren gleichermaßen aufgeht. Felder in Anführung, verdoppelte Anführungszeichen, Zeilenumbrüche in Feldern, CRLF und eine Bytereihenfolge-Marke werden gelesen; ungleich lange Zeilen landen, wie sie kommen.\n\nJedes Feld wird nach derselben Regel gelesen wie bei `set`, mit vier Ausnahmen, die die Daten der Datei bewahren: `007` bleibt Text und wird nicht zu 7, `NaN` und `inf` bleiben Text, ein führendes `=` bleibt ohne --formulas Text, und Zahlen werden in der Schreibweise von --locale gelesen, sonst in der des Dokuments, sonst in der der Einstellung locale, sonst in der des Systems.\n\n--dates liest ISO-Daten und -Zeiten (2026-03-15, 10:30) als Datum und Uhrzeit und formatiert die Zellen entsprechend. Nur ISO: 15/03/2026 und 03/15/2026 sind dieselben Zeichen für zwei verschiedene Tage, und wer das errät, verdirbt eine Datumsspalte."
+
+msgid "Rename a sheet\n\nEvery formula, named expression and chart range naming the old sheet follows it, in one undo step. `sheet info` lists the sheets."
+msgstr "Ein Blatt umbenennen\n\nJede Formel, jeder benannte Ausdruck und jeder Diagrammbereich mit dem alten Blattnamen wird angepasst, in einem Rückgängig-Schritt. `sheet info` listet die Blätter auf."
+
+msgid "Replace a block's text, keeping its kind and its style\n\nBookmarks on the block are kept."
+msgstr "Den Text eines Blocks ersetzen, Art und Vorlage bleiben\n\nTextmarken am Block bleiben erhalten."
+
+msgid "Replace one misspelt word in a text cell — what picking a suggestion does\n\nThe word is named as well as placed, so a correction aimed at a cell that has since changed is refused rather than overwriting whatever is there now. The cell stays text and keeps its look; one undo step."
+msgstr "Ein falsch geschriebenes Wort in einer Textzelle ersetzen – wie beim Auswählen eines Vorschlags\n\nDas Wort wird genannt und nicht nur seine Stelle, sodass eine Korrektur an einer inzwischen geänderten Zelle abgelehnt wird, statt zu überschreiben, was jetzt dort steht. Die Zelle bleibt Text und behält ihr Aussehen; ein Rückgängig-Schritt."
+
+msgid "Replace one misspelt word — what picking a suggestion does\n\nThe word is named as well as placed, so a correction aimed at text that has since changed is refused rather than overwriting whatever is there now. Keeps the word's formatting; one undo step."
+msgstr "Ein falsch geschriebenes Wort ersetzen – wie beim Auswählen eines Vorschlags\n\nDas Wort wird genannt und nicht nur seine Stelle, sodass eine Korrektur an inzwischen geändertem Text abgelehnt wird, statt zu überschreiben, was jetzt dort steht. Die Formatierung des Worts bleibt; ein Rückgängig-Schritt."
+
+msgid "Replace some text in every cell holding it, as one undo step\n\nEach changed cell is re-read as if the replaced text had been typed into it, so a formula stays a formula and a number stays a number. A formula the replace would break is left alone and named on stderr; the rest is still replaced."
+msgstr "Text in jeder Zelle ersetzen, die ihn enthält, in einem Rückgängig-Schritt\n\nJede geänderte Zelle wird neu gelesen, als wäre der ersetzte Text eingegeben worden, sodass eine Formel eine Formel und eine Zahl eine Zahl bleibt. Eine Formel, die dadurch ungültig würde, bleibt unverändert und wird auf der Standardfehlerausgabe genannt; der Rest wird trotzdem ersetzt."
+
+msgid "Replicate one cell across a rectangle — extend a calculation the way a drag handle or Ctrl+D/Ctrl+R does\n\nA formula's relative references shift by each target's offset from `source`; its absolute ones (`$`) do not move. A plain value is copied as is."
+msgstr "Eine Zelle über ein Rechteck vervielfältigen – eine Berechnung fortsetzen wie mit dem Ausfüllkästchen oder Strg+D/Strg+R\n\nDie relativen Bezüge einer Formel verschieben sich um den Abstand jedes Ziels von `source`, die absoluten (`$`) nicht. Ein einfacher Wert wird unverändert kopiert."
+
+msgid "Run the language server, for an editor, over stdin and stdout\n\nFor .grind files: problems on the right line, hover over a cell for its formula and what it shows, the value each formula computes shown beside it (never written into the file), go to a name's definition, and completion of nodes, functions and names. For .rhai scripts: completion and hover for every function, and syntax errors as you type; the script is checked, never run. Point your editor's language client at `grind lsp`."
+msgstr "Den Sprachserver für einen Editor über Standardein- und -ausgabe betreiben\n\nFür .grind-Dateien: Probleme an der richtigen Zeile, beim Zeigen auf eine Zelle ihre Formel und was sie anzeigt, der Wert jeder Formel daneben (nie in die Datei geschrieben), Sprung zur Definition eines Namens und Vervollständigung von Knoten, Funktionen und Namen. Für .rhai-Skripte: Vervollständigung und Erklärung jeder Funktion und Syntaxfehler beim Tippen; das Skript wird geprüft, nie ausgeführt. Richten Sie den Sprachclient Ihres Editors auf `grind lsp`."
+
+msgid "Run the tests in a script\n\nBuilds the document exactly as `grind build` does, recalculates it, and calls every function in the script whose name starts with `test_` with the document it built — `fn test_total(d) { assert_eq(d.cell(\"B6\").value, 15400); }`. Each failure is reported with the line of the assertion that failed. The command exits with status 4 if any test failed, and fails if the script defines none. Nothing is written."
+msgstr "Die Tests in einem Skript ausführen\n\nErzeugt das Dokument genau wie `grind build`, berechnet es neu und ruft jede Funktion des Skripts, deren Name mit `test_` beginnt, mit dem erzeugten Dokument auf – `fn test_total(d) { assert_eq(d.cell(\"B6\").value, 15400); }`. Jeder Fehlschlag wird mit der Zeile der fehlgeschlagenen Zusicherung gemeldet. Der Befehl endet mit Status 4, wenn ein Test fehlschlug, und mit einem Fehler, wenn das Skript keinen enthält. Es wird nichts geschrieben."
+
+msgid "Save a chart as a picture, SVG or PNG\n\nThe ending of OUT says which: `chart.svg` keeps the text as text, `chart.png` is twice the chart's size on the sheet. Always on white, in the bundled fonts."
+msgstr "Ein Diagramm als Bild speichern, SVG oder PNG\n\nDie Endung von OUT bestimmt das Format: `chart.svg` behält Text als Text, `chart.png` ist doppelt so groß wie das Diagramm auf dem Blatt. Immer auf Weiß und in den mitgelieferten Schriften."
+
+msgid "Say what a caret or a range is, and what can be done with it\n\nThe kind of block it starts in, how many words and characters a range holds and how many blocks it spans, the table cell and the link it is in, a picture's description, which of bold, italic, underline, strikethrough and code are on, off or mixed, and the verbs that apply, most likely first."
+msgstr "Sagen, was ein Cursor oder Bereich ist und was man damit tun kann\n\nDie Art des Blocks, in dem es beginnt, wie viele Wörter und Zeichen ein Bereich enthält und über wie viele Blöcke er geht, die Tabellenzelle und der Link, in denen es steht, die Beschreibung eines Bilds, was von fett, kursiv, unterstrichen, durchgestrichen und Code an, aus oder gemischt ist, und die passenden Befehle, der wahrscheinlichste zuerst."
+
+msgid "Say what a range or a chart is, what is true of it and what can be done with it\n\nWhat a window's details pane or inspector shows for a selection: its size, what its numbers add up to, how many formulas it holds, which of bold, italic, underline, strikethrough, wrap and the alignments are on, off or mixed, and the verbs that apply, most likely first. A range of whole columns is A:C, of whole rows 3:5."
+msgstr "Sagen, was ein Bereich oder Diagramm ist, was dafür gilt und was man damit tun kann\n\nWas der Detailbereich eines Fensters zu einer Auswahl zeigt: ihre Größe, die Summe ihrer Zahlen, wie viele Formeln sie enthält, was von fett, kursiv, unterstrichen, durchgestrichen, Umbruch und den Ausrichtungen an, aus oder gemischt ist, und die passenden Befehle, der wahrscheinlichste zuerst. Ein Bereich aus ganzen Spalten ist A:C, aus ganzen Zeilen 3:5."
+
+msgid "Say what may be typed into cells, or list or take away what was said\n\n`sheet validate book.ods B2:B20 --list red green` offers a list and refuses anything else; `--from D1:D9` takes the list from cells or a name. `--whole 1..100`, `--date '>=2026-01-01'` and the others take a test: `1..5`, `not 1..5`, `>=18`, `<0`, `!=7`, each value a number, a date, a time or a formula in ODF syntax written from the range's top-left cell. What the cells hold already stays, and only what is typed is asked: a paste goes in as it is. A range takes its cells from the rules they had. With a range alone, prints the rules on it; with none, every rule, across every sheet."
+msgstr "Festlegen, was in Zellen eingegeben werden darf, oder das Festgelegte auflisten oder entfernen\n\n`sheet validate book.ods B2:B20 --list red green` bietet eine Liste an und lehnt alles andere ab; `--from D1:D9` nimmt die Liste aus Zellen oder einem Namen. `--whole 1..100`, `--date '>=2026-01-01'` und die anderen nehmen eine Prüfung: `1..5`, `not 1..5`, `>=18`, `<0`, `!=7`, wobei jeder Wert eine Zahl, ein Datum, eine Uhrzeit oder eine Formel in ODF-Syntax ist, von der linken oberen Zelle des Bereichs aus geschrieben. Was schon in den Zellen steht, bleibt, und nur Eingegebenes wird geprüft: Eingefügtes kommt hinein, wie es ist. Ein Bereich nimmt seine Zellen aus den bisherigen Regeln heraus. Nur mit einem Bereich werden dessen Regeln ausgegeben, ohne Bereich alle Regeln aller Blätter."
+
+msgid "Serve a directory of documents to the browser version of grind, on this computer only\n\nServes the browser version at http://127.0.0.1:8080/ (or --port). It lists the documents in DIR, opens them, and saves them back in place. Any .ods, .fods, .odt or .fodt below DIR is listed; any other program editing those files sees the same documents. When DIR is in a git repository, every save is a commit, and the page shows a document's history and can restore an earlier version. It listens on 127.0.0.1 only: no other computer can reach it unless you put a reverse proxy in front of it yourself, and then --host names it."
+msgstr "Ein Verzeichnis mit Dokumenten für die Browserversion von grind bereitstellen, nur auf diesem Rechner\n\nStellt die Browserfassung unter http://127.0.0.1:8080/ (oder --port) bereit. Sie listet die Dokumente in DIR auf, öffnet sie und speichert sie an ihrem Ort. Aufgeführt wird jede .ods-, .fods-, .odt- oder .fodt-Datei unterhalb von DIR; andere Programme, die diese Dateien bearbeiten, sehen dieselben Dokumente. Liegt DIR in einem git-Repository, ist jedes Speichern ein Commit, und die Seite zeigt den Verlauf eines Dokuments und kann eine frühere Fassung wiederherstellen. Der Server lauscht nur auf 127.0.0.1: kein anderer Rechner erreicht ihn, außer Sie setzen selbst einen Reverse-Proxy davor, den dann --host nennt."
+
+msgid "Set a cell's value or formula\n\nA leading '=' makes it a formula, in OpenFormula syntax (below), and a leading apostrophe forces text; otherwise the value is taken as a number, TRUE or FALSE, or text. \"-\" reads the value from stdin. `get --formula` prints a formula back as stored.\n\nEach call reads and rewrites the whole file. For many cells, `paste` writes a rectangle of tab-separated rows in one call and one undo step — hundreds of times faster than a loop of `set` — and `grind build` writes a whole document from a script."
+msgstr "Wert oder Formel einer Zelle setzen\n\nEin führendes „=“ macht den Wert zur Formel in OpenFormula-Syntax (unten), und ein führender Apostroph erzwingt Text; sonst gilt der Wert als Zahl, als TRUE oder FALSE oder als Text. „-“ liest den Wert von der Standardeingabe. `get --formula` gibt eine Formel aus, wie sie gespeichert ist.\n\nJeder Aufruf liest und schreibt die ganze Datei. Für viele Zellen schreibt `paste` ein Rechteck aus durch Tabulatoren getrennten Zeilen in einem Aufruf und einem Rückgängig-Schritt – hundertfach schneller als eine Schleife aus `set` –, und `grind build` schreibt ein ganzes Dokument aus einem Skript."
+
+msgid "Set a chart's axes or a mark's colour\n\n`sheet chart-style book.ods 0 --x-axis-label Party --y-axis-label Votes` titles a chart's axes, and `--y-gridlines true` rules gridlines across it. `--series-color 0=navy` sets a whole bar or line series' colour, and `--point-color 0.2=red` one bar of it or one slice of a pie — the third of series 0. Either repeatable flag with nothing after `=` — `--series-color 0=` — goes back to the default cycle."
+msgstr "Die Achsen eines Diagramms oder die Farbe eines Elements setzen\n\n`sheet chart-style book.ods 0 --x-axis-label Party --y-axis-label Votes` beschriftet die Achsen eines Diagramms, und `--y-gridlines true` zieht waagerechte Gitternetzlinien hindurch. `--series-color 0=navy` setzt die Farbe einer ganzen Balken- oder Liniendatenreihe, `--point-color 0.2=red` die eines Balkens darin oder eines Kreissegments – des dritten der Datenreihe 0. Beide lassen sich wiederholen, und mit nichts hinter dem `=` – `--series-color 0=` – gilt wieder die Standardfarbe."
+
+msgid "Set how a cell or range is displayed\n\nThe value never changes — a number format is display only. `general` removes the format, leaving the plain spelling of the value."
+msgstr "Festlegen, wie eine Zelle oder ein Bereich angezeigt wird\n\nDer Wert ändert sich nie – ein Zahlenformat ist reine Anzeige. `general` entfernt das Format, übrig bleibt die einfache Schreibweise des Werts."
+
+msgid "Set how a cell or range looks\n\nReplaces the cell's styling rather than adding to it, so `sheet style A1` with no options makes A1 plain again; use --show first to read the current styling. The font family cannot be set."
+msgstr "Festlegen, wie eine Zelle oder ein Bereich aussieht\n\nErsetzt die Formatierung der Zelle, statt sie zu ergänzen, sodass `sheet style A1` ohne Optionen A1 wieder schlicht macht; mit --show lässt sich die jetzige Formatierung vorher lesen. Die Schriftart lässt sich nicht setzen."
+
+msgid "Set how a span of characters looks — bold, italic, a font, a size\n\nDirect formatting, as a toolbar's B and I buttons apply it. It replaces rather than adds, so `grind text format p3` with no options makes that paragraph plain again; use --show first to read the current formatting. Named character styles are left alone (see `grind text style`)."
+msgstr "Festlegen, wie Zeichen aussehen – fett, kursiv, Schrift, Größe\n\nDirekte Formatierung, wie die Schaltflächen für fett und kursiv sie anwenden. Sie ersetzt, statt zu ergänzen, sodass `grind text format p3` ohne Optionen diesen Absatz wieder schlicht macht; mit --show lässt sich die jetzige Formatierung vorher lesen. Benannte Zeichenvorlagen bleiben unberührt (siehe `grind text style`)."
+
+msgid "Set how wide a table's column is, or make its columns equally wide\n\n`text table-width report.odt p12 1 3cm` makes the first column of the table `p12` is in 3 cm wide. The table keeps its width: the next column gives or takes the difference, and the one before the last does for the last. `--equal` makes every column as wide as the others, and with neither the widths are listed."
+msgstr "Festlegen, wie breit eine Tabellenspalte ist, oder alle Spalten gleich breit machen\n\n`text table-width report.odt p12 1 3cm` macht die erste Spalte der Tabelle, in der `p12` steht, 3 cm breit. Die Tabelle behält ihre Breite: die nächste Spalte gibt oder nimmt den Unterschied, bei der letzten die vorletzte. `--equal` macht alle Spalten gleich breit, und ohne beides werden die Breiten aufgelistet."
+
+msgid "Set the height of a row or a run of rows\n\nLike `width`, addressed by row number: 3, 3:7, or Data.3:7."
+msgstr "Die Höhe einer Zeile oder mehrerer aufeinanderfolgender Zeilen setzen\n\nWie `width`, mit Zeilennummern: 3, 3:7 oder Data.3:7."
+
+msgid "Set the page the document is set on: paper, orientation and margins\n\nWith nothing to set, prints the page as it is. The paper's size replaces the page's and keeps its margins; lengths take a unit, e.g. 2cm or 15mm. Written where LibreOffice keeps the page, changing nothing else there."
+msgstr "Die Seite des Dokuments festlegen: Papier, Ausrichtung und Ränder\n\nOhne Angabe wird die Seite ausgegeben, wie sie ist. Die Papiergröße ersetzt die der Seite und behält deren Ränder; Längen brauchen eine Einheit, z. B. 2cm oder 15mm. Geschrieben, wo LibreOffice die Seite ablegt, und ohne dort sonst etwas zu ändern."
+
+msgid "Set the width of a column or a run of columns\n\nWith no length, prints the width of every column in the range that has one of its own — nothing when all are at the default."
+msgstr "Die Breite einer Spalte oder mehrerer aufeinanderfolgender Spalten setzen\n\nOhne Länge wird die Breite jeder Spalte des Bereichs ausgegeben, die eine eigene hat – nichts, wenn alle die Standardbreite haben."
+
+msgid "Set up a directory for writing scripts and projections in an editor\n\nWrites a starter — by default a script that builds a spreadsheet (model.rhai, with its data.json and its tests); --template picks a hand-written spreadsheet or text document instead — and around it what an editor and git need: VS Code's recommended extensions, settings and tasks, the vocabulary as snippets and a Rhai definition file, and an .editorconfig, .gitignore and .gitattributes. In a git repository's root it also points `diff=grind` at `grind project`, so `git diff` reads an .ods as the cells that changed.\n\nNothing that exists is overwritten: a file with other content is kept and the report says what it is missing, and --force replaces it. Running it twice writes nothing the second time. No editor is touched — extensions are recommended, never installed — and nothing written here is read back by grind, so any of it can be deleted.\n\nThe vocabulary files it writes are this grind's, so a newer grind finds them `stale`; `grind init --update` rewrites those and touches nothing else."
+msgstr "Ein Verzeichnis einrichten, um in einem Editor Skripte und Projektionen zu schreiben\n\nSchreibt eine Vorlage zum Anfangen – ohne Angabe ein Skript, das ein Tabellendokument erzeugt (model.rhai, mit data.json und Tests); --template wählt stattdessen ein von Hand geschriebenes Tabellen- oder Textdokument – und dazu, was ein Editor und git brauchen: empfohlene Erweiterungen, Einstellungen und Aufgaben für VS Code, das Vokabular als Snippets und als Rhai-Definitionsdatei, dazu .editorconfig, .gitignore und .gitattributes. Im Wurzelverzeichnis eines git-Repositorys wird außerdem `diff=grind` auf `grind project` gerichtet, sodass `git diff` eine .ods-Datei als die geänderten Zellen liest.\n\nNichts Vorhandenes wird überschrieben: eine Datei mit anderem Inhalt bleibt, und der Bericht sagt, was ihr fehlt; --force ersetzt sie. Ein zweiter Aufruf schreibt nichts mehr. Kein Editor wird angetastet – Erweiterungen werden empfohlen, nie installiert –, und nichts davon liest grind wieder ein, alles lässt sich also löschen.\n\nDie Vokabulardateien gehören zu dieser Fassung von grind, eine neuere nennt sie daher `stale`; `grind init --update` schreibt diese neu und rührt sonst nichts an."
+
+msgid "Show what changed between two versions of a document\n\nCompares what the documents say rather than how their files spell it. For a spreadsheet: the cells whose formula or value was edited, apart from the cells that only compute something else as a result, sheets added, removed or renamed, restyled cells and names. For a text document: blocks added (+), removed (-), changed (~, word by word, with [-removed-] and {+added+} words), moved (>) and reformatted (*). A removed block is numbered as it was in the earlier version, every other one as it is in the later. Both files must be the same kind.\n\nTo have git use it, add `*.ods diff=grind` — and the same for .fods, .odt and .fodt — to `.gitattributes`, and run:\n\ngit config diff.grind.command \"grind diff --git\""
+msgstr "Zeigen, was sich zwischen zwei Fassungen eines Dokuments geändert hat\n\nVergleicht, was die Dokumente sagen, und nicht, wie ihre Dateien es schreiben. Bei einem Tabellendokument: die Zellen, deren Formel oder Wert bearbeitet wurde, getrennt von denen, die nur deshalb etwas anderes ergeben, hinzugefügte, entfernte oder umbenannte Blätter, umformatierte Zellen und Namen. Bei einem Textdokument: hinzugefügte (+), entfernte (-), geänderte (~, Wort für Wort, mit [-entfernten-] und {+hinzugefügten+} Wörtern), verschobene (>) und umformatierte Blöcke (*). Ein entfernter Block hat seine Nummer aus der früheren Fassung, jeder andere die aus der späteren. Beide Dateien müssen von derselben Art sein.\n\nDamit git ihn benutzt, `*.ods diff=grind` – und dasselbe für .fods, .odt und .fodt – in `.gitattributes` eintragen und ausführen:\n\ngit config diff.grind.command \"grind diff --git\""
+
+msgid "Show where each bookmark sits, inline\n\nA bookmark adds no characters, so nothing in the text shows it otherwise. Cannot be combined with --width."
+msgstr "Im Text zeigen, wo jede Textmarke sitzt\n\nEine Textmarke fügt keine Zeichen hinzu, im Text ist sie also sonst nicht zu sehen. Nicht zusammen mit --width."
+
+msgid "Skip the recalculation at the end\n\nEach formula is calculated where it is written, so this matters only for a formula that reads a cell the script fills later: it keeps the value it had then and is reported as stale."
+msgstr "Die Neuberechnung am Ende auslassen\n\nJede Formel wird dort berechnet, wo sie geschrieben wird; wichtig ist das also nur für eine Formel, die eine Zelle liest, die das Skript erst später füllt: sie behält ihren damaligen Wert und wird als veraltet gemeldet."
+
+msgid "Sort a range's rows by one or more of its columns\n\n`sheet sort book.ods A1:D20 C B:desc` orders the rows by column C, rows with the same C by column B from the largest down. Numbers come before text and text before errors; empty cells come last either way. Text is ordered the way the document's locale orders it, ignoring case unless --case is given. One cell sorts the block of filled cells around it. A first row of text over rows holding numbers is taken as a heading and stays put, unless --header or --no-header says otherwise. A moved formula keeps pointing at the same places relative to its row; formulas outside the range are left as they are. A range with merged cells or a checkbox in it is refused."
+msgstr "Die Zeilen eines Bereichs nach einer oder mehreren Spalten sortieren\n\n`sheet sort book.ods A1:D20 C B:desc` ordnet die Zeilen nach Spalte C und Zeilen mit gleichem C nach Spalte B, die größten zuerst. Zahlen kommen vor Text und Text vor Fehlern; leere Zellen stehen immer am Ende. Text wird nach dem Gebietsschema des Dokuments geordnet, ohne Rücksicht auf Groß- und Kleinschreibung, außer mit --case. Eine einzelne Zelle sortiert den Block gefüllter Zellen um sie herum. Eine erste Zeile aus Text über Zeilen mit Zahlen gilt als Überschrift und bleibt stehen, sofern --header oder --no-header nichts anderes sagt. Eine verschobene Formel zeigt, von ihrer Zeile aus gesehen, weiter auf dieselben Stellen; Formeln außerhalb des Bereichs bleiben, wie sie sind. Ein Bereich mit verbundenen Zellen oder einem Kontrollkästchen wird abgelehnt."
+
+msgid "Spell every number one way: formats in another locale, and numbers stored as text\n\nMakes every number format whose own locale spells numbers differently follow the document's (--to sets the document's first), and turns into numbers the text cells `grind lint` reports as number-as-text — 1,5 in a document that writes 1.5, or 12.5 typed as text among numbers. Text such as 1.234 is a thousand times different one way or the other, so it is left as it is and listed. One undo step; --dry-run shows what it would do."
+msgstr "Alle Zahlen einheitlich schreiben: Formate mit anderem Gebietsschema und als Text gespeicherte Zahlen\n\nLässt jedes Zahlenformat, dessen eigenes Gebietsschema Zahlen anders schreibt, dem des Dokuments folgen (--to setzt dieses vorher) und macht die Textzellen zu Zahlen, die `grind lint` als number-as-text meldet – 1,5 in einem Dokument, das 1.5 schreibt, oder 12.5 als Text zwischen Zahlen. Text wie 1.234 unterscheidet sich je nach Lesart um das Tausendfache, er bleibt daher, wie er ist, und wird aufgelistet. Ein Rückgängig-Schritt; --dry-run zeigt, was geschähe."
+
+msgid "Split a block in two at a caret\n\nThe Return key. The second half keeps the first's kind and style, except that a heading split at its very end leaves a body paragraph behind it. On an empty list item it ends the list instead, as a second Return after the last item does."
+msgstr "Einen Block an einem Cursor in zwei teilen\n\nDie Eingabetaste. Die zweite Hälfte behält Art und Vorlage der ersten, nur eine ganz am Ende geteilte Überschrift lässt einen Textabsatz folgen. An einem leeren Listenpunkt endet stattdessen die Liste, wie bei einem zweiten Druck auf die Eingabetaste nach dem letzten Punkt."
+
+msgid "Spreadsheets — cells, formulas, sheets, number formats\n\nA cell is addressed as A1, a cell on another sheet as Data.A1, a range as B2:D40 or Data.B2:D40, whole columns as C:C. Those addresses are arguments; inside a formula, references are written in OpenFormula's brackets instead, as below.\n\nEvery command reads the file and writes it back. To fill many cells, `paste` takes tab-separated rows in one call; `view` and `get` read, with --format json for a script."
+msgstr "Tabellendokumente – Zellen, Formeln, Blätter, Zahlenformate\n\nEine Zelle heißt A1, eine auf einem anderen Blatt Data.A1, ein Bereich B2:D40 oder Data.B2:D40, ganze Spalten C:C. So lauten die Adressen als Argumente; in einer Formel stehen Bezüge stattdessen in den Klammern von OpenFormula, siehe unten.\n\nJeder Befehl liest die Datei und schreibt sie zurück. Um viele Zellen zu füllen, nimmt `paste` durch Tabulatoren getrennte Zeilen in einem Aufruf; `view` und `get` lesen, mit --format json für ein Skript."
+
+msgid "Start a page: split a paragraph there, or begin one at a paragraph\n\nThe Ctrl+Enter key. At a position inside a paragraph (p3+12) the paragraph is split and the second part starts a page; at a whole paragraph (p3) that paragraph starts one. Written as LibreOffice writes it, so the break is the same one there."
+msgstr "Eine Seite beginnen: einen Absatz dort teilen oder bei einem Absatz anfangen\n\nStrg+Eingabetaste. An einer Stelle im Absatz (p3+12) wird der Absatz geteilt, und der zweite Teil beginnt eine Seite; bei einem ganzen Absatz (p3) beginnt dieser eine. Geschrieben, wie LibreOffice es schreibt, sodass der Umbruch dort derselbe ist."
+
+msgid "Text documents — paragraphs, headings, lists, outlines\n\nBlocks are addressed by position (p12), by an offset within one (p12+40), by a range (p12:p20), by a bookmark (#intro) or by outline path (§2.1.3, or s2.1.3). Bookmarks and outline paths keep pointing at the same place after edits elsewhere in the document; p12 does not. A place in a footnote or endnote is its mark's place, a slash and the place in the note: p12+40/p1+3 is the third character of the first paragraph of the note marked at p12+40, which get, set, type, erase, split and format take."
+msgstr "Textdokumente – Absätze, Überschriften, Listen, Gliederungen\n\nBlöcke werden angesprochen durch ihre Position (p12), eine Stelle darin (p12+40), einen Bereich (p12:p20), eine Textmarke (#intro) oder den Gliederungspfad (§2.1.3 oder s2.1.3). Textmarken und Gliederungspfade zeigen nach Änderungen anderswo im Dokument auf dieselbe Stelle, p12 nicht. Eine Stelle in einer Fuß- oder Endnote ist die Stelle ihres Zeichens, ein Schrägstrich und die Stelle in der Note: p12+40/p1+3 ist das dritte Zeichen des ersten Absatzes der Note, deren Zeichen bei p12+40 steht; get, set, type, erase, split und format nehmen sie."
+
+msgid "What a document is, and what is in it\n\nWorks on any ODF document; the kind is read from the file, not guessed from its name."
+msgstr "Was ein Dokument ist und was darin steckt\n\nArbeitet mit jedem ODF-Dokument; die Art wird aus der Datei gelesen, nicht aus ihrem Namen erraten."
+
+msgid "With --anchors, for a .grind file: positions in the file as written\n\nA .grind somebody wrote has its own comments and alignment, so its lines are not the ones `project` prints. This gives each address's place in the file itself."
+msgstr "Mit --anchors bei einer .grind-Datei: Positionen in der Datei, wie sie geschrieben ist\n\nEine von Hand geschriebene .grind-Datei hat eigene Kommentare und Einrückungen, ihre Zeilen sind also nicht die, die `project` ausgibt. Dies gibt die Stelle jeder Adresse in der Datei selbst an."
+
+msgid "Write a range out as CSV or TSV\n\nWhat each cell *shows*, so a date leaves as a date and a percentage as a percentage; --formulas writes the formula instead, in the spelling a formula bar shows. With no range, everything the sheet uses. Writes to standard output unless --out names a file.\n\nA field is quoted only when leaving it bare would change what a reader sees — it holds the delimiter, a quote, a line break, or padding whitespace."
+msgstr "Einen Bereich als CSV oder TSV ausgeben\n\nDas, was jede Zelle *zeigt*, ein Datum also als Datum und ein Prozentwert als Prozentwert; --formulas schreibt stattdessen die Formel, wie eine Formelleiste sie zeigt. Ohne Bereich alles, was das Blatt benutzt. Geschrieben wird auf die Standardausgabe, außer --out nennt eine Datei.\n\nEin Feld steht nur dann in Anführung, wenn sich ohne sie ändern würde, was ein Leser sieht – es enthält das Trennzeichen, ein Anführungszeichen, einen Zeilenumbruch oder Leerraum am Rand."
+
+msgid "Write the user guide to a file\n\nThe guide every window's Help menu opens, as the flat text document it is. Read it with `grind text view`, or turn it into a PDF with `grind text export-pdf`."
+msgstr "Das Benutzerhandbuch in eine Datei schreiben\n\nDas Benutzerhandbuch, das das Hilfemenü jedes Fensters öffnet, als das flache Textdokument, das es ist. Lesen Sie es mit `grind text view`, oder machen Sie mit `grind text export-pdf` ein PDF daraus."
+
+msgid "Writing a script:\n  A script is Rhai, and its last expression is the document it built. A spreadsheet:\n\n    let s = sheet(\"Sales\");\n    s.push(row([\"Region\", \"Q1\", \"Q2\"]).bold());\n    s.push([\"North\", 4200, 4800]);\n    s.push([\"South\", 3100, 3300]);\n    s.push(row([\"Total\", sum_above(), sum_above()]).bold());\n    s\n\n  A text document:\n\n    let d = text();\n    d.heading(1, \"Quarterly report\");\n    d.para(\"Revenue rose **12%** on the year.\");\n    d\n\n  In a row, a number is a number, a string is text, and a string starting with = is a\n  formula in OpenFormula syntax (`grind sheet set --help` has it), checked as `set` checks\n  one: \"=[.B2]*2\". formula(\"B2*2\") takes the spelling a formula bar shows instead, and\n  () leaves a cell empty. A mistake fails the build with the script's line and column.\n\n  `grind definitions` prints every function a script can call, with its parameters and what\n  it does; calling one that does not exist names the nearest. `grind init` writes a starter\n  script with its tests, and `grind test` runs a script's test_ functions."
+msgstr "Ein Skript schreiben:\n  Ein Skript ist Rhai, und sein letzter Ausdruck ist das erzeugte Dokument. Ein Tabellendokument:\n\n    let s = sheet(\"Sales\");\n    s.push(row([\"Region\", \"Q1\", \"Q2\"]).bold());\n    s.push([\"North\", 4200, 4800]);\n    s.push([\"South\", 3100, 3300]);\n    s.push(row([\"Total\", sum_above(), sum_above()]).bold());\n    s\n\n  Ein Textdokument:\n\n    let d = text();\n    d.heading(1, \"Quarterly report\");\n    d.para(\"Revenue rose **12%** on the year.\");\n    d\n\n  In einer Zeile ist eine Zahl eine Zahl, eine Zeichenkette Text und eine Zeichenkette mit\n  führendem = eine Formel in OpenFormula-Syntax (siehe `grind sheet set --help`), geprüft, wie\n  `set` prüft: \"=[.B2]*2\". formula(\"B2*2\") nimmt stattdessen die Schreibweise einer Formelleiste,\n  und () lässt eine Zelle leer. Ein Fehler bricht mit Zeile und Spalte im Skript ab.\n\n  `grind definitions` gibt jede Funktion aus, die ein Skript aufrufen kann, mit Parametern und\n  Wirkung; wer eine aufruft, die es nicht gibt, bekommt die ähnlichste genannt. `grind init`\n  schreibt ein Skript zum Anfangen samt Tests, und `grind test` führt die test_-Funktionen aus."

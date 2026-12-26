@@ -5,13 +5,43 @@
 //! `grind settings`: what holds for every document, and where each value comes from
 //! (`doc/settings.md`).
 
-use grind_core::Settings;
+use std::fmt::Write as _;
+
+use grind_core::{Settings, said, tr};
 use grind_spell::preference;
 
 use crate::args::SettingsCommand;
 use crate::env;
 use crate::failure::Failure;
 use crate::report::{Report, SettingReport, SettingsReport};
+
+/// Every setting, under `grind settings --help`.
+pub(crate) fn help() -> String {
+    let mut out = format!("{}\n", tr!("Settings:"));
+    for setting in &grind_core::SETTINGS {
+        let default = match setting.default {
+            "" => String::new(),
+            default => tr!("; {default} when not set", default = default),
+        };
+        let _ = write!(
+            out,
+            "  {}\n      {}\n      {}{default}\n",
+            setting.key,
+            said(setting.about),
+            setting.takes.says()
+        );
+    }
+    let languages: Vec<&str> = grind_spell::Language::ALL
+        .iter()
+        .map(|language| language.tag())
+        .collect();
+    out.push('\n');
+    out.push_str(&tr!(
+        "The languages with a dictionary are {languages}.",
+        languages = languages.join(", ")
+    ));
+    out
+}
 
 pub(crate) fn run(command: Option<&SettingsCommand>, dry_run: bool) -> Result<Report, Failure> {
     match command {
@@ -59,7 +89,13 @@ fn change(key: &str, values: Option<Vec<String>>, dry_run: bool) -> Result<Repor
     let wanted = [(key, values)];
     let settings = Settings::change(env, &wanted, preference::has_dictionary, dry_run)?;
     if let Some(name) = Settings::outranked(env, key) {
-        eprintln!("grind: {name} is set, and still decides instead of the file");
+        eprintln!(
+            "grind: {}",
+            tr!(
+                "{name} is set, and still decides instead of the file",
+                name = name
+            )
+        );
     }
     Ok(Report::Setting(SettingReport::from(settings.answer(key))))
 }

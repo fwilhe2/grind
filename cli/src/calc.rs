@@ -4,6 +4,7 @@
 
 //! `grind calc`: the tape (`doc/calc.md`) from the command line, one-shot or interactive.
 
+use grind_core::{said, tr, tr_later};
 use std::fmt::Write as _;
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -53,13 +54,19 @@ pub(crate) fn run(options: &Options) -> u8 {
     let before = tape.len();
     for (i, line) in lines.iter().enumerate() {
         if let Err(e) = tape.push(line) {
-            eprintln!("grind calc: line {}: {e}", before + i + 1);
+            eprintln!(
+                "grind calc: {}",
+                tr!("line {line}: {why}", line = before + i + 1, why = e)
+            );
             return USAGE;
         }
     }
     if let Some([line, number, name]) = options.extract {
         let Some(at) = handle(line, tape.len()) else {
-            eprintln!("grind calc: --extract: there is no line {line}");
+            eprintln!(
+                "grind calc: --extract: {}",
+                tr!("there is no line {line}", line = line)
+            );
             return USAGE;
         };
         if let Err(e) = tape.extract(at, number, options.nth, name) {
@@ -86,7 +93,8 @@ pub(crate) fn run(options: &Options) -> u8 {
     DONE
 }
 
-const HELP: &str = "\
+const HELP: &str = tr_later!(
+    "\
 A line is a formula without its leading =. #3 reads line 3; `vat = 0.19` names a line.
   :list                          show the tape
   :edit N <line>                 replace line N
@@ -96,10 +104,11 @@ A line is a formula without its leading =. #3 reads line 3; `vat = 0.19` names a
   :undo  :redo
   :save <file> [!]               write the tape as a spreadsheet; ! overwrites
   :open <file> [!]               read a tape saved so back; ! drops an unsaved one
-  :q                             quit";
+  :q                             quit"
+);
 
 fn interactive(tape: &mut Tape, input: impl BufRead) -> u8 {
-    eprintln!("grind calc — :help for commands, :q to quit");
+    eprintln!("grind calc — {}", tr!(":help for commands, :q to quit"));
     let prompt = || {
         print!("> ");
         let _ = std::io::stdout().flush();
@@ -116,7 +125,7 @@ fn interactive(tape: &mut Tape, input: impl BufRead) -> u8 {
         prompt();
     }
     if !saved && !tape.is_empty() {
-        eprintln!("the tape was not saved");
+        eprintln!("{}", tr!("the tape was not saved"));
     }
     DONE
 }
@@ -153,28 +162,28 @@ fn command(tape: &mut Tape, line: &str, saved: &mut bool) -> Step {
     };
     match verb {
         "q" | "quit" if !*saved && len > 0 => {
-            Step::Refused("the tape is not saved: :save <file>, or :q! to quit anyway".into())
+            Step::Refused(tr!("the tape is not saved: :save <file>, or :q! to quit anyway").into())
         }
         "q" | "quit" | "q!" => Step::Quit,
-        "help" | "h" => Step::Show(format!("{HELP}\n")),
+        "help" | "h" => Step::Show(format!("{}\n", said(HELP))),
         "list" | "l" => Step::Show(rows(tape)),
         "undo" | "u" => edited(
             tape.undo()
                 .then_some(())
-                .ok_or(grind_sheet::Error::Formula("nothing to undo".into())),
+                .ok_or(grind_sheet::Error::Formula(tr!("nothing to undo").into())),
             tape,
             saved,
         ),
         "redo" => edited(
             tape.redo()
                 .then_some(())
-                .ok_or(grind_sheet::Error::Formula("nothing to redo".into())),
+                .ok_or(grind_sheet::Error::Formula(tr!("nothing to redo").into())),
             tape,
             saved,
         ),
         "del" | "d" => match handle(args, len) {
             Some(at) => edited(tape.delete(at), tape, saved),
-            None => Step::Refused(format!("there is no line {args}")),
+            None => Step::Refused(tr!("there is no line {line}", line = args)),
         },
         "edit" | "e" | "insert" | "i" => {
             let (n, text) = args.split_once(' ').unwrap_or((args, ""));
@@ -182,7 +191,7 @@ fn command(tape: &mut Tape, line: &str, saved: &mut bool) -> Step {
             match handle(n, limit) {
                 Some(at) if verb.starts_with('i') => edited(tape.insert(at, text), tape, saved),
                 Some(at) => edited(tape.edit(at, text), tape, saved),
-                None => Step::Refused(format!("there is no line {n}")),
+                None => Step::Refused(tr!("there is no line {line}", line = n)),
             }
         }
         "extract" | "x" => {
@@ -190,11 +199,11 @@ fn command(tape: &mut Tape, line: &str, saved: &mut bool) -> Step {
             let (n, number, name, nth) = match words.as_slice() {
                 [n, number, name] => (n, number, name, None),
                 [n, number, name, k] => (n, number, name, k.parse().ok()),
-                _ => return Step::Refused(":extract N <number> <name> [K]".into()),
+                _ => return Step::Refused(tr!(":extract N <number> <name> [K]").into()),
             };
             match handle(n, len) {
                 Some(at) => edited(tape.extract(at, number, nth, name), tape, saved),
-                None => Step::Refused(format!("there is no line {n}")),
+                None => Step::Refused(tr!("there is no line {line}", line = n)),
             }
         }
         "save" | "w" | "promote" => {
@@ -203,12 +212,12 @@ fn command(tape: &mut Tape, line: &str, saved: &mut bool) -> Step {
                 None => (args, false),
             };
             if file.is_empty() {
-                return Step::Refused(":save <file>".into());
+                return Step::Refused(tr!(":save <file>").into());
             }
             match save(tape, &PathBuf::from(file), force) {
                 Ok(()) => {
                     *saved = true;
-                    Step::Show(format!("saved {file}\n"))
+                    Step::Show(format!("{}\n", tr!("saved {file}", file = file)))
                 }
                 Err(message) => Step::Refused(message),
             }
@@ -219,11 +228,12 @@ fn command(tape: &mut Tape, line: &str, saved: &mut bool) -> Step {
                 None => (args, false),
             };
             if file.is_empty() {
-                return Step::Refused(":open <file>".into());
+                return Step::Refused(tr!(":open <file>").into());
             }
             if !*saved && len > 0 && !force {
-                return Step::Refused(format!(
-                    "the tape is not saved: :save <file>, or :open {file} ! to drop it"
+                return Step::Refused(tr!(
+                    "the tape is not saved: :save <file>, or :open {file} ! to drop it",
+                    file = file
                 ));
             }
             match Tape::open_file(Path::new(file)) {
@@ -235,7 +245,7 @@ fn command(tape: &mut Tape, line: &str, saved: &mut bool) -> Step {
                 Err(e) => Step::Refused(format!("{file}: {e}")),
             }
         }
-        _ => Step::Refused(format!("no command :{verb}; :help lists them")),
+        _ => Step::Refused(tr!("no command :{verb}; :help lists them", verb = verb)),
     }
 }
 
@@ -247,10 +257,9 @@ fn handle(text: &str, limit: usize) -> Option<usize> {
 
 fn save(tape: &Tape, path: &Path, force: bool) -> Result<(), String> {
     if path.exists() && !force {
-        return Err(format!(
-            "{} exists; --force (or :save {} !) overwrites it",
-            path.display(),
-            path.display()
+        return Err(tr!(
+            "{file} exists; --force (or :save {file} !) overwrites it",
+            file = path.display()
         ));
     }
     crate::write::nobody_has_open(path)?;

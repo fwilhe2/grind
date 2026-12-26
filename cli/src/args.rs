@@ -13,7 +13,6 @@
 )]
 
 use super::{App, Format, Parser, PathBuf, Say, Subcommand, ValueEnum, a1, init};
-use std::fmt::Write as _;
 
 pub(crate) mod sheet;
 pub(crate) mod text;
@@ -608,7 +607,7 @@ pub(crate) enum Top {
     /// With nothing given, prints each setting, its value and where that comes from: the
     /// variable, the file, the system or the default. A setting that cannot be read is named on
     /// standard error, with status 4; any other command refuses to run until it is put right.
-    #[command(after_long_help = settings_help())]
+    #[command(after_long_help = crate::settings::help())]
     Settings {
         #[command(subcommand)]
         command: Option<SettingsCommand>,
@@ -642,34 +641,6 @@ pub(crate) enum SettingsCommand {
     },
     /// Take one setting out of the file, so that the system or the default answers again
     Unset { key: String },
-}
-
-/// Every setting, under `grind settings --help`.
-fn settings_help() -> String {
-    let mut out = "Settings:\n".to_owned();
-    for setting in &grind_core::SETTINGS {
-        let default = match setting.default {
-            "" => String::new(),
-            default => format!("; {default} when not set"),
-        };
-        let _ = write!(
-            out,
-            "  {}\n      {}\n      {}{default}\n",
-            setting.key,
-            setting.about,
-            setting.takes.says()
-        );
-    }
-    let languages: Vec<&str> = grind_spell::Language::ALL
-        .iter()
-        .map(|language| language.tag())
-        .collect();
-    let _ = write!(
-        out,
-        "\nThe languages with a dictionary are {}.",
-        languages.join(", ")
-    );
-    out
 }
 
 /// The formats `sheet format` offers: `numfmt::preset`'s vocabulary, plus `general` for no format,
@@ -838,7 +809,10 @@ impl SearchArgs {
             // An unqualified range is on every sheet searched; a qualified one names its own.
             if reference.start.sheet.is_some() {
                 if sheet.is_some_and(|sheet| sheet != on) {
-                    return Err(format!("{within} is not on the sheet --sheet names"));
+                    return Err(grind_core::tr!(
+                        "{range} is not on the sheet --sheet names",
+                        range = within
+                    ));
                 }
                 sheet = Some(on);
             }

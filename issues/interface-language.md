@@ -36,8 +36,8 @@ a `.po` file, the core looks it up, and one client after another is moved over.
 - [x] The mechanism in `grind-core`: the macros, the `.po` reader, the plural rule, the language chosen;
       the setting `language` and `GRIND_LANGUAGE`.
 - [x] The CLI's short help (`-h`) and `po/de.po`, with the tests that hold the catalogue.
-- [ ] The CLI's long help: `HELP_LEFT` in `cli/src/words.rs`, 135 texts.
-- [ ] The CLI's own sentences: `SENTENCES_LEFT` there, 192, some of which are what a script reads and stay.
+- [x] The CLI's long help.
+- [x] The CLI's own sentences. `SENTENCES_LEFT` in `cli/src/words.rs` counts what a script reads, which stays.
 - [ ] Someone who works in German reads `po/de.po` through.
 - [ ] The language Windows and macOS are set to, for a window and for the CLI there.
 - [ ] The sentences the core crates hand to clients.

@@ -81,10 +81,11 @@ mod tests {
 
     const GERMAN: &str = include_str!("../../po/de.po");
 
-    /// Texts still said in English only: of the help, of the rest of this crate, and of the GNOME
+    /// Texts said in English only: of the help, where the settings are looked up one by one; of the
+    /// rest of this crate, where they are what a script reads or a file holds; and of the GNOME
     /// windows. They only go down.
-    const HELP_LEFT: usize = 135;
-    const SENTENCES_LEFT: usize = 192;
+    const HELP_LEFT: usize = 1;
+    const SENTENCES_LEFT: usize = 92;
     const WINDOWS_LEFT: usize = 54;
 
     /// The crates of the GNOME windows, and the ones under them that say something.
@@ -264,8 +265,9 @@ mod tests {
             }
         }
         // The second of a pair is found by its first.
-        let plurals: BTreeSet<&str> = (GERMAN.lines())
+        let plurals: BTreeSet<String> = (GERMAN.lines())
             .filter_map(|line| line.strip_prefix("msgid_plural \"")?.strip_suffix('"'))
+            .map(|text| text.replace("\\\"", "\""))
             .collect();
         let missing: Vec<&&str> = (wrapped.iter())
             .filter(|text| german.of(text).is_none() && !plurals.contains(**text))

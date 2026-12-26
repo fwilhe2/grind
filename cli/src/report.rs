@@ -10,6 +10,7 @@
 //! exists. `changed` means the command did something; `written` means the disk was touched,
 //! and it is false under `--dry-run` and false for a no-op. **A no-op is a success.**
 
+use grind_core::tr;
 use std::fmt;
 
 use clap::ValueEnum;
@@ -936,14 +937,22 @@ impl Report {
                 println!(
                     "{}{}{}{}{}",
                     doc.path,
-                    if doc.changed { "" } else { "  (no change)" },
-                    if doc.written { "" } else { "  (not written)" },
+                    if doc.changed {
+                        ""
+                    } else {
+                        tr!("  (no change)")
+                    },
+                    if doc.written {
+                        ""
+                    } else {
+                        tr!("  (not written)")
+                    },
                     doc.undo
                         .as_ref()
-                        .map_or(String::new(), |name| format!("  undo: {name}")),
+                        .map_or(String::new(), |name| tr!("  undo: {step}", step = name)),
                     doc.redo
                         .as_ref()
-                        .map_or(String::new(), |name| format!("  redo: {name}")),
+                        .map_or(String::new(), |name| tr!("  redo: {step}", step = name)),
                 );
             }
             Report::CellStyle(cell) => {
@@ -1153,14 +1162,22 @@ impl Report {
                 println!(
                     "{}{}{}{}{}",
                     doc.path,
-                    if doc.changed { "" } else { "  (no change)" },
-                    if doc.written { "" } else { "  (not written)" },
+                    if doc.changed {
+                        ""
+                    } else {
+                        tr!("  (no change)")
+                    },
+                    if doc.written {
+                        ""
+                    } else {
+                        tr!("  (not written)")
+                    },
                     doc.undo
                         .as_ref()
-                        .map_or(String::new(), |name| format!("  undo: {name}")),
+                        .map_or(String::new(), |name| tr!("  undo: {step}", step = name)),
                     doc.redo
                         .as_ref()
-                        .map_or(String::new(), |name| format!("  redo: {name}")),
+                        .map_or(String::new(), |name| tr!("  redo: {step}", step = name)),
                 );
             }
         }

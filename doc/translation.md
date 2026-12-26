@@ -6,8 +6,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # An interface in more than one language
 
-**Status:** the mechanism, the command line's short help and first messages, and both GNOME windows are
-built, with German.
+**Status:** the mechanism, the command line with its help, and both GNOME windows are built, with German.
 What is left is `issues/interface-language.md`.
 
 By 1.0 the interface can be translated, and German is the first translation. This is about what
@@ -67,7 +66,8 @@ the English.
 
 ## 4. What stays English
 
-- `--format json`, rule ids, verbs, flags and exit statuses: what a script reads.
+- With `--format json`, everything, the message of a failure too. Rule ids, verbs, flags, exit statuses, and
+  the columns and reports on standard output: what a script reads.
 - Function names in formulas, and month and weekday names in number formats (`doc/not-doing.md` §3).
 - What is written into a document, apart from what a person asked for by name.
 - The user guide, the release notes and `doc/`. A translated guide is a decision of its own.

@@ -312,6 +312,11 @@ fn the_command_line_speaks_the_language_asked_for() {
     for english in ["Usage:", "Arguments:", "Options:", "Print help"] {
         assert!(!help.contains(english), "{english}: {help}");
     }
+    let settings = home.ok(&["settings", "--help"], &german);
+    assert!(
+        settings.contains("on oder off; ohne Angabe off"),
+        "{settings}"
+    );
     home.ok(&["settings", "set", "language", "de"], &[]);
     assert!(missing(&[], false).contains("kann nicht"));
     // Every verb and flag is the same in both.

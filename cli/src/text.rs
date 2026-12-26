@@ -9,6 +9,7 @@ use super::{
     pdf_properties, project_report, read_stdin_if_dash, read_text_file_or_stdin, report, rule_list,
     show_path, spell_language, text_document, text_lines,
 };
+use grind_core::tr;
 
 use super::args::text as verb;
 use super::args::{Lines, Side};
@@ -17,7 +18,10 @@ use grind_text::table_look::Axis;
 /// `--paper`: the ISO 216 A series and nothing else (`doc/pdf-export.md`, decision 7).
 pub(super) fn paper(name: &str) -> Result<grind_core::page::PageGeometry, String> {
     grind_core::page::PageGeometry::paper(name).ok_or_else(|| {
-        format!("{name:?} is not a paper this build knows: a0 to a10, e.g. a4 or a5-landscape")
+        tr!(
+            "\"{name}\" is not a paper grind knows: a0 to a10, e.g. a4 or a5-landscape",
+            name = name
+        )
     })
 }
 
@@ -135,9 +139,9 @@ fn kind_of(
     numbered: bool,
 ) -> Result<grind_text::BlockKind, String> {
     match (heading, list) {
-        (Some(0), _) => Err("headings start at level 1".to_owned()),
+        (Some(0), _) => Err(tr!("headings start at level 1").to_owned()),
         (Some(level), _) => Ok(grind_text::BlockKind::Heading { level }),
-        (_, Some(0)) => Err("list items start at depth 1".to_owned()),
+        (_, Some(0)) => Err(tr!("list items start at depth 1").to_owned()),
         (_, Some(depth)) => Ok(grind_text::BlockKind::ListItem { depth, numbered }),
         (None, None) => Ok(grind_text::BlockKind::Paragraph),
     }
@@ -208,7 +212,7 @@ fn run_import(args: &verb::Import, cli: &Cli) -> Result<Report, Failure> {
         strict,
     } = args;
     if output.exists() && !force {
-        return Err(format!("{} exists; pass --force", output.display()).into());
+        return Err(tr!("{file} exists; pass --force", file = output.display()).into());
     }
     let (document, report) = grind_docx::import_file(input).map_err(|e| e.to_string())?;
     let refused = *strict && !report.lossless();
@@ -234,7 +238,7 @@ fn run_import(args: &verb::Import, cli: &Cli) -> Result<Report, Failure> {
 fn run_new(args: &verb::New, cli: &Cli) -> Result<Report, Failure> {
     let verb::New { file, force, from } = args;
     if file.exists() && !force {
-        return Err(format!("{} exists; pass --force", file.display()).into());
+        return Err(tr!("{file} exists; pass --force", file = file.display()).into());
     }
     let app = TextApp::new();
     if let Some(starter) = from {
@@ -424,7 +428,7 @@ fn run_break(args: &verb::Break, cli: &Cli) -> Result<Report, Failure> {
         (false, Some(_)) => app.break_page(caret),
         (on, None) => app.set_page_break(caret.block, !on),
         (true, Some(_)) => {
-            return Err("--remove takes a paragraph, e.g. p3, not a position in one".into());
+            return Err(tr!("--remove takes a paragraph, e.g. p3, not a position in one").into());
         }
     };
     done.map_err(|e| e.to_string())?;
@@ -455,7 +459,7 @@ fn run_page_setup(args: &verb::PageSetup, cli: &Cli) -> Result<Report, Failure> 
     let length = |value: &str| {
         grind_core::style::length_mm(value)
             .filter(|mm| *mm >= 0.0)
-            .ok_or_else(|| format!("{value} is not a length, e.g. 2cm or 15mm"))
+            .ok_or_else(|| tr!("{value} is not a length, e.g. 2cm or 15mm", value = value))
     };
     if let Some(all) = margins {
         page = page.with_margins(length(all)?);
@@ -471,7 +475,7 @@ fn run_page_setup(args: &verb::PageSetup, cli: &Cli) -> Result<Report, Failure> 
         }
     }
     if !page.has_room() {
-        return Err("the margins leave no room on the page".into());
+        return Err(tr!("the margins leave no room on the page").into());
     }
     let asked = paper.is_some()
         || *landscape
@@ -650,7 +654,7 @@ fn run_locate(args: &verb::Locate) -> Result<Report, Failure> {
     grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
     let (doc, _) = grind_print::typeset(&app, fonts(&app, *bundled_fonts), &options);
     let spot = grind_print::place::locate(&doc, caret)
-        .ok_or_else(|| format!("{address} is on no page"))?;
+        .ok_or_else(|| tr!("{address} is on no page", address = address))?;
     text_lines(vec![format!(
         "{}\t{:.2}\t{:.2}\t{:.2}",
         spot.page + 1,
@@ -677,13 +681,18 @@ fn run_hit(args: &verb::Hit) -> Result<Report, Failure> {
     };
     grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
     let (doc, _) = grind_print::typeset(&app, fonts(&app, *bundled_fonts), &options);
-    let index = page.checked_sub(1).ok_or("pages are counted from 1")?;
+    let index = page.checked_sub(1).ok_or(tr!("pages are counted from 1"))?;
     let count = doc.pages.len();
     if index >= count {
-        return Err(format!("there is no page {page}: the document has {count}").into());
+        return Err(tr!(
+            "there is no page {page}: the document has {count}",
+            page = page,
+            count = count
+        )
+        .into());
     }
     let caret = grind_print::place::hit(&doc, index, *x, *y)
-        .ok_or_else(|| format!("page {page} has no text"))?;
+        .ok_or_else(|| tr!("page {page} has no text", page = page))?;
     text_lines(vec![grind_text::loc::format_offset(
         caret.block,
         caret.offset,
@@ -707,9 +716,9 @@ fn run_preview(args: &verb::Preview) -> Result<Report, Failure> {
     };
     grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
     if !(1.0..=1200.0).contains(dpi) {
-        return Err(format!("--dpi {dpi}: between 1 and 1200").into());
+        return Err(tr!("--dpi {dpi}: between 1 and 1200", dpi = dpi).into());
     }
-    let index = page.checked_sub(1).ok_or("pages are counted from 1")?;
+    let index = page.checked_sub(1).ok_or(tr!("pages are counted from 1"))?;
     let raster = grind_print::preview(
         &app,
         fonts(&app, *bundled_fonts),
@@ -790,9 +799,12 @@ fn run_table(args: &verb::Table, cli: &Cli) -> Result<Report, Failure> {
     let app = open_text(file)?;
     if *show {
         let index = at(&app, address.as_deref().unwrap_or("p1"))?;
-        let table = app
-            .table(index)
-            .ok_or_else(|| format!("{} is not in a table", grind_text::loc::format(index)))?;
+        let table = app.table(index).ok_or_else(|| {
+            tr!(
+                "{address} is not in a table",
+                address = grind_text::loc::format(index)
+            )
+        })?;
         return text_lines(vec![format!(
             "{}\t{} rows\t{} columns\t{}:{}\t{} header rows",
             table.name,
@@ -850,14 +862,17 @@ fn run_table_width(args: &verb::TableWidth, cli: &Cli) -> Result<Report, Failure
     match (column, width) {
         (Some(column), Some(width)) => {
             let width = grind_core::style::length_mm(width)
-                .ok_or_else(|| format!("`{width}` is not a length, such as 3cm"))?;
+                .ok_or_else(|| tr!("`{width}` is not a length, such as 3cm", width = width))?;
             app.set_column_width(index, column - 1, width)
         }
         _ if *equal => app.equal_columns(index),
         _ => {
-            let widths = app
-                .column_widths(index)
-                .ok_or_else(|| format!("{} is not in a table", grind_text::loc::format(index)))?;
+            let widths = app.column_widths(index).ok_or_else(|| {
+                tr!(
+                    "{address} is not in a table",
+                    address = grind_text::loc::format(index)
+                )
+            })?;
             return text_lines(
                 widths
                     .iter()
@@ -1121,7 +1136,7 @@ fn run_link(args: &verb::Link, cli: &Cli) -> Result<Report, Failure> {
     let link_at = |at| app.link_at(at).map_err(|e| e.to_string());
     if *remove {
         let Some((from, to)) = app.link_span(from, to).map_err(|e| e.to_string())? else {
-            return Err(format!("no link at {range}").into());
+            return Err(tr!("no link at {range}", range = range).into());
         };
         let changed = app.set_link(from, to, None).map_err(|e| e.to_string())?;
         return finish_text(&app, cli, file, changed > 0);
@@ -1226,7 +1241,10 @@ fn run_spell(args: &verb::Spell) -> Result<Report, Failure> {
         },
     };
     let (choice, _) = grind_spell::attach(&app, named).map_err(|e| e.to_string())?;
-    eprintln!("grind: checking in {}", choice.describe());
+    eprintln!(
+        "grind: {}",
+        tr!("checking in {language}", language = choice.describe())
+    );
     let blocks = match range {
         Some(range) => span(&app, range)?,
         None => 0..app.block_count(),
@@ -1344,7 +1362,7 @@ fn run_name(args: &verb::Name, cli: &Cli) -> Result<Report, Failure> {
                 .into_iter()
                 .find(|(n, _)| n == name)
                 .map(|(_, index)| index)
-                .ok_or_else(|| format!("no bookmark named {name}"))?;
+                .ok_or_else(|| tr!("no bookmark named {name}", name = name))?;
             return text_lines(vec![format!("#{name}\t{}", grind_text::loc::format(index))]);
         }
     };
@@ -1366,7 +1384,7 @@ fn run_contents(args: &verb::Contents, cli: &Cli) -> Result<Report, Failure> {
         app.insert_contents(index, *levels, title)
             .map_err(|e| e.to_string())?;
     } else if !app.has_contents() {
-        return Err("there is no table of contents: give an address to insert one".into());
+        return Err(tr!("there is no table of contents: give an address to insert one").into());
     }
     let options = grind_print::Options::default();
     let changed = grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;

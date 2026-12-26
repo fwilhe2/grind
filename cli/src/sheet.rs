@@ -10,12 +10,23 @@ use super::{
     lint_options, lint_report, load, numfmt, pdf_properties, project_report, read_stdin_if_dash,
     read_text_file_or_stdin, report, rule_list, show_path, spell_language, style, text_lines,
 };
+use grind_core::{tr, tr_n};
 use std::fmt::Write as _;
 
 use crate::args::sheet as verb;
 use crate::args::{ScaleEnd, ValidateAccepts};
 use grind_sheet::clip::Operation;
 use grind_sheet::validation::{self, Accepts, Measure, Test};
+
+/// What a rename did besides the renaming, for a name and for a sheet.
+fn renamed(count: usize, name: &str) -> String {
+    tr_n!(
+        "{count} reference rewritten to \"{name}\"; `grind sheet undo` takes the whole rename back",
+        "{count} references rewritten to \"{name}\"; `grind sheet undo` takes the whole rename back",
+        count,
+        name = name
+    )
+}
 
 /// [`load`], with spelling checked the way the person has said spreadsheets should be
 /// — what `lint` opens with, so its `misspelt` rule has something to ask,
@@ -105,7 +116,7 @@ fn run_import(args: &verb::Import, cli: &Cli) -> Result<Report, Failure> {
         strict,
     } = args;
     if output.exists() && !force {
-        return Err(format!("{} exists; pass --force", output.display()).into());
+        return Err(tr!("{file} exists; pass --force", file = output.display()).into());
     }
     let (document, report) = grind_xlsx::import_file(input).map_err(|e| e.to_string())?;
     // A strict import that lost something writes nothing: a pipeline told to fail on a
@@ -138,7 +149,7 @@ fn run_new(args: &verb::New, cli: &Cli) -> Result<Report, Failure> {
         from,
     } = args;
     if file.exists() && !force {
-        return Err(format!("{} exists; pass --force", file.display()).into());
+        return Err(tr!("{file} exists; pass --force", file = file.display()).into());
     }
     let app = App::new();
     // Born with its locale rather than given one, so a new document opens with nothing
@@ -192,7 +203,11 @@ fn run_get(args: &verb::Get, cli: &Cli) -> Result<Report, Failure> {
     let app = load(file, cli)?;
     let reference = a1::parse(address).say()?;
     if !a1::is_single(&reference) {
-        return Err(format!("{address}: get takes one cell, not a range").into());
+        return Err(tr!(
+            "{address}: get takes one cell, not a range",
+            address = address
+        )
+        .into());
     }
     let (sheet, pos, _) = a1::resolve(&app, &reference).say()?;
     if *formula {
@@ -497,11 +512,11 @@ fn run_sort(args: &verb::Sort, cli: &Cli) -> Result<Report, Failure> {
             let (column, descending) = match key.rsplit_once(':') {
                 Some((column, "desc")) => (column, true),
                 Some((column, "asc")) => (column, false),
-                Some(_) => return Err(format!("{key}: expected a column, C or C:desc")),
+                Some(_) => return Err(tr!("{key}: expected a column, C or C:desc", key = key)),
                 None => (key.as_str(), false),
             };
             let (_, at, _) = single(&app, &format!("{column}1"))
-                .map_err(|_| format!("{key}: expected a column, C or C:desc"))?;
+                .map_err(|_| tr!("{key}: expected a column, C or C:desc", key = key))?;
             Ok(grind_sheet::SortKey {
                 col: at.col,
                 descending,
@@ -585,7 +600,7 @@ fn run_eval(args: &verb::Eval, cli: &Cli) -> Result<Report, Failure> {
     for entry in with {
         let (cell, value) = entry
             .split_once('=')
-            .ok_or_else(|| format!("--with {entry}: expected ADDRESS=VALUE"))?;
+            .ok_or_else(|| tr!("--with {entry}: expected ADDRESS=VALUE", entry = entry))?;
         let (sheet, pos, _) = single(&app, cell)?;
         entries.push((sheet, pos, value));
     }
@@ -803,7 +818,7 @@ fn run_normalize_locale(args: &verb::NormalizeLocale, cli: &Cli) -> Result<Repor
     let done = app.normalize_locale(to, mode(*recalc)).say()?;
     eprintln!("grind: {}", done.sentence(app.locale().as_ref()));
     for cell in &done.ambiguous {
-        eprintln!("grind: {cell} left as text");
+        eprintln!("grind: {}", tr!("{cell} left as text", cell = cell));
     }
     finish(&app, cli, file, done.changed)
 }
@@ -988,7 +1003,7 @@ fn run_comment(args: &verb::Comment, cli: &Cli) -> Result<Report, Failure> {
         return Ok(lines(held.into_iter()));
     }
     if was.is_none() && text.is_none() {
-        return Err(format!("{cell} has no comment: give it a text").into());
+        return Err(tr!("{cell} has no comment: give it a text", cell = cell).into());
     }
     let mut comment = was.clone().unwrap_or_default();
     if let Some(text) = text {
@@ -1071,7 +1086,7 @@ fn run_rule(args: &verb::Rule, cli: &Cli) -> Result<Report, Failure> {
             None => 0,
         };
         if *number == 0 {
-            return Err("rules are numbered from 1".to_owned().into());
+            return Err(tr!("rules are numbered from 1").to_owned().into());
         }
         app.remove_rule(sheet, number - 1).say()?;
         return finish(&app, cli, file, true);
@@ -1131,8 +1146,7 @@ fn run_rule(args: &verb::Rule, cli: &Cli) -> Result<Report, Failure> {
     look.set_border(border.clone());
     if look.is_plain() {
         return Err(
-            "a rule has to draw something: give it --background, --color, \
-                    --bold, --italic, --underline, --strike, --size or --border"
+            tr!("a rule has to draw something: give it --background, --color, --bold, --italic, --underline, --strike, --size or --border")
                 .to_owned()
                 .into(),
         );
@@ -1224,7 +1238,7 @@ fn run_extract(args: &verb::Extract, cli: &Cli) -> Result<Report, Failure> {
     let (sheet, pos, _) = single(&app, cell)?;
     let (target_sheet, target, _) = single(&app, to)?;
     if target_sheet != sheet {
-        return Err(format!("{to} is on another sheet than {cell}").into());
+        return Err(tr!("{to} is on another sheet than {cell}", to = to, cell = cell).into());
     }
     app.extract_constant(sheet, pos, number, *nth, target, name)
         .say()?;
@@ -1244,8 +1258,13 @@ fn run_name(args: &verb::Name, cli: &Cli) -> Result<Report, Failure> {
     if *inline {
         let rewritten = app.inline_name(name).say()?;
         eprintln!(
-            "grind: {name:?} written into {rewritten} use(s) and deleted; \
-             `grind sheet undo` undoes the whole inline"
+            "grind: {}",
+            tr_n!(
+                "\"{name}\" written into {count} formula and deleted; `grind sheet undo` takes it all back",
+                "\"{name}\" written into {count} formulas and deleted; `grind sheet undo` takes it all back",
+                rewritten,
+                name = name
+            )
         );
         return finish(&app, cli, file, true);
     }
@@ -1253,17 +1272,14 @@ fn run_name(args: &verb::Name, cli: &Cli) -> Result<Report, Failure> {
         // The count goes to stderr, as `sheet rename`'s does: stdout is the report.
         let rewritten = app.rename_name(name, to).say()?;
         if rewritten > 0 {
-            eprintln!(
-                "grind: {rewritten} use(s) rewritten to name {to:?}; \
-                 `grind sheet undo` undoes the whole rename"
-            );
+            eprintln!("grind: {}", renamed(rewritten, to));
         }
         return finish(&app, cli, file, true);
     }
     if *delete {
         let removed = app.clear_name(name);
         if !removed {
-            return Err(format!("no such name: {name}").into());
+            return Err(tr!("no such name: {name}", name = name).into());
         }
         return finish(&app, cli, file, true);
     }
@@ -1273,7 +1289,7 @@ fn run_name(args: &verb::Name, cli: &Cli) -> Result<Report, Failure> {
             .names()
             .into_iter()
             .find(|(n, _)| n.eq_ignore_ascii_case(name))
-            .ok_or_else(|| format!("no such name: {name}"))?;
+            .ok_or_else(|| tr!("no such name: {name}", name = name))?;
         return Ok(Report::Text(TextReport {
             lines: vec![expression],
         }));
@@ -1332,10 +1348,15 @@ fn run_filter(args: &verb::Filter, cli: &Cli) -> Result<Report, Failure> {
     for item in keep {
         let (column, value) = item
             .split_once('=')
-            .ok_or_else(|| format!("{item}: expected COLUMN=VALUE"))?;
+            .ok_or_else(|| tr!("{item}: expected COLUMN=VALUE", item = item))?;
         let (_, at, _) = single(&app, &format!("{column}1"))?;
         if at.col < start.col || at.col > end.col {
-            return Err(format!("{column} is outside {range}").into());
+            return Err(tr!(
+                "{column} is outside {range}",
+                column = column,
+                range = range
+            )
+            .into());
         }
         filter
             .keep
@@ -1365,7 +1386,7 @@ fn run_format_table(args: &verb::FormatTable, cli: &Cli) -> Result<Report, Failu
         name: name.clone(),
     };
     let settled = app.format_table(sheet, start, end, options).say()?;
-    eprintln!("grind: named {settled:?}");
+    eprintln!("grind: {}", tr!("named \"{settled}\"", settled = settled));
     finish(&app, cli, file, true)
 }
 
@@ -1386,9 +1407,10 @@ fn run_move(args: &verb::Move, cli: &Cli) -> Result<Report, Failure> {
     let app = load(file, cli)?;
     let index = a1::sheet(&app, sheet).say()?;
     let Some(to) = position.checked_sub(1).filter(|&to| to < app.sheet_count()) else {
-        return Err(format!(
-            "position {position} is not among the {} sheets",
-            app.sheet_count()
+        return Err(tr!(
+            "position {position} is not among the {count} sheets",
+            position = position,
+            count = app.sheet_count()
         )
         .into());
     };
@@ -1405,10 +1427,7 @@ fn run_rename(args: &verb::Rename, cli: &Cli) -> Result<Report, Failure> {
     // report a script parses.
     let rewritten = app.rename_sheet(index, name).say()?;
     if rewritten > 0 {
-        eprintln!(
-            "grind: {rewritten} reference(s) rewritten to name {name:?}; \
-             `grind sheet undo` undoes the whole rename"
-        );
+        eprintln!("grind: {}", renamed(rewritten, name));
     }
     finish(&app, cli, file, true)
 }
@@ -1456,7 +1475,7 @@ fn run_print_range(args: &verb::PrintRange, cli: &Cli) -> Result<Report, Failure
         }));
     };
     if asked.iter().any(|&(other, ..)| other != sheet) {
-        return Err("those ranges are on two sheets; set each sheet's by itself".into());
+        return Err(tr!("those ranges are on two sheets; set each sheet's by itself").into());
     }
     let ranges = asked.into_iter().map(|(_, start, end)| (start, end));
     let changed = app.set_print_ranges(sheet, ranges.collect()).say()?;
@@ -1532,9 +1551,12 @@ fn run_recalc(args: &verb::Recalc, cli: &Cli) -> Result<Report, Failure> {
     // undo` is the way back.
     if recalc.spoiled > 0 {
         eprintln!(
-            "sheet: {} cell(s) became errors — a function this build does not \
-             implement; undo to restore, or see `grind sheet functions`",
-            recalc.spoiled
+            "grind: {}",
+            tr_n!(
+                "{count} cell became an error — a function grind does not have; undo to restore, or see `grind sheet functions`",
+                "{count} cells became errors — a function grind does not have; undo to restore, or see `grind sheet functions`",
+                recalc.spoiled
+            )
         );
     }
     finish(&app, cli, file, recalc.changed > 0)
@@ -1598,7 +1620,10 @@ fn run_spell(args: &verb::Spell, cli: &Cli) -> Result<Report, Failure> {
         },
     };
     let (choice, _) = grind_spell::attach(&app, named).map_err(|e| e.to_string())?;
-    eprintln!("grind: checking in {}", choice.describe());
+    eprintln!(
+        "grind: {}",
+        tr!("checking in {language}", language = choice.describe())
+    );
     let mut only = match sheet {
         Some(name) => Some(a1::sheet(&app, name).say()?),
         None => None,
@@ -1610,7 +1635,7 @@ fn run_spell(args: &verb::Spell, cli: &Cli) -> Result<Report, Failure> {
         // A qualified range names its own sheet; an unqualified one is on each checked.
         if reference.start.sheet.is_some() {
             if only.is_some_and(|only| only != on) {
-                return Err(format!("{range} is not on the sheet --sheet names").into());
+                return Err(tr!("{range} is not on the sheet --sheet names", range = range).into());
             }
             only = Some(on);
         }
@@ -1640,7 +1665,11 @@ fn run_correct(args: &verb::Correct, cli: &Cli) -> Result<Report, Failure> {
     let app = load(file, cli)?;
     let reference = a1::parse(address).say()?;
     if !a1::is_single(&reference) {
-        return Err(format!("{address}: correct takes one cell, not a range").into());
+        return Err(tr!(
+            "{address}: correct takes one cell, not a range",
+            address = address
+        )
+        .into());
     }
     let (sheet, pos, _) = a1::resolve(&app, &reference).say()?;
     let offset = if let Some(offset) = at {
@@ -1653,7 +1682,13 @@ fn run_correct(args: &verb::Correct, cli: &Cli) -> Result<Report, Failure> {
             .into_iter()
             .find(|range| chars[range.clone()].iter().collect::<String>() == *word)
             .map(|range| range.start)
-            .ok_or_else(|| format!("{address} has no word {word:?}"))?
+            .ok_or_else(|| {
+                tr!(
+                    "{address} has no word \"{word}\"",
+                    address = address,
+                    word = word
+                )
+            })?
     };
     app.correct(sheet, pos, offset, word, with).say()?;
     finish(&app, cli, file, word != with)
@@ -1689,8 +1724,12 @@ fn run_replace(args: &verb::Replace, cli: &Cli) -> Result<Report, Failure> {
     let done = app.replace(&search, replacement, mode(*recalc)).say()?;
     for (hit, reason) in &done.refused {
         eprintln!(
-            "grind: {} left as it was — the replaced formula would not parse: {reason}",
-            hit.address()
+            "grind: {}",
+            tr!(
+                "{cell} left as it was — the formula would not parse: {reason}",
+                cell = hit.address(),
+                reason = reason
+            )
         );
     }
     finish(&app, cli, file, done.cells > 0)
@@ -1823,12 +1862,12 @@ fn run_chart_add(args: &verb::ChartAdd, cli: &Cli) -> Result<Report, Failure> {
         let (on, start, end) = grind_sheet::chart::resolve_range(&app, &qualified).say()?;
         let guessed = app.suggest_chart(on, start, end, None).say()?;
         if guessed.spec.series.is_empty() && series.is_empty() {
-            return Err(format!("nothing in {range} is a number to chart").into());
+            return Err(tr!("nothing in {range} is a number to chart", range = range).into());
         }
         guessed.spec
     } else {
         if series.is_empty() {
-            return Err("give the chart a --series, or a table --from"
+            return Err(tr!("give the chart a --series, or a table --from")
                 .to_owned()
                 .into());
         }
@@ -1905,9 +1944,13 @@ fn run_chart_edit(args: &verb::ChartEdit, cli: &Cli) -> Result<Report, Failure> 
     let app = load(file, cli)?;
     let sheet_index = chart_sheet(&app, sheet.as_deref())?;
     let charts = app.charts(sheet_index).say()?;
-    let chart = charts
-        .get(*index)
-        .ok_or_else(|| format!("sheet {sheet_index} has no chart {index}"))?;
+    let chart = charts.get(*index).ok_or_else(|| {
+        tr!(
+            "sheet {sheet} has no chart {index}",
+            sheet = sheet_index,
+            index = index
+        )
+    })?;
     // Nothing given keeps what is there — including the series, which are handed back
     // as the resolved addresses they already are and re-resolve to themselves.
     let mut spec = grind_sheet::ChartSpec::of(chart);
@@ -1995,7 +2038,7 @@ fn run_inspect(args: &verb::Inspect, cli: &Cli) -> Result<Report, Failure> {
         (_, Some(index)) => {
             let sheet = chart_sheet(&app, sheet.as_deref())?;
             grind_sheet::inspect::chart(&app, sheet, *index)
-                .ok_or_else(|| format!("there is no chart {index} on that sheet"))?
+                .ok_or_else(|| tr!("there is no chart {index} on that sheet", index = index))?
         }
         (Some(range), None) => {
             let reference = a1::parse(range).say()?;
@@ -2015,7 +2058,7 @@ fn run_inspect(args: &verb::Inspect, cli: &Cli) -> Result<Report, Failure> {
             };
             grind_sheet::inspect::cells(&app, sheet, selection)
         }
-        (None, None) => return Err("name a range or a chart".to_owned().into()),
+        (None, None) => return Err(tr!("name a range or a chart").to_owned().into()),
     };
     Ok(lines(inspection(&app, &seen).into_iter()))
 }
@@ -2123,20 +2166,24 @@ fn run_chart_style(args: &verb::ChartStyle, cli: &Cli) -> Result<Report, Failure
     let app = load(file, cli)?;
     let sheet_index = chart_sheet(&app, sheet.as_deref())?;
     let charts = app.charts(sheet_index).say()?;
-    let chart = charts
-        .get(*index)
-        .ok_or_else(|| format!("sheet {sheet_index} has no chart {index}"))?;
+    let chart = charts.get(*index).ok_or_else(|| {
+        tr!(
+            "sheet {sheet} has no chart {index}",
+            sheet = sheet_index,
+            index = index
+        )
+    })?;
     let mut series = chart.series.clone();
     for entry in series_color {
         let (n, hex) = entry
             .split_once('=')
-            .ok_or_else(|| format!("{entry}: expected SERIES=COLOR"))?;
+            .ok_or_else(|| tr!("{entry}: expected SERIES=COLOR", entry = entry))?;
         let n: usize = n
             .parse()
-            .map_err(|_| format!("{entry}: expected a series index"))?;
+            .map_err(|_| tr!("{entry}: expected a series index", entry = entry))?;
         let s = series
             .get_mut(n)
-            .ok_or_else(|| format!("{entry}: chart has no series {n}"))?;
+            .ok_or_else(|| tr!("{entry}: the chart has no series {n}", entry = entry, n = n))?;
         s.color = if hex.is_empty() {
             None
         } else {
@@ -2146,19 +2193,19 @@ fn run_chart_style(args: &verb::ChartStyle, cli: &Cli) -> Result<Report, Failure
     for entry in point_color {
         let (pos, hex) = entry
             .split_once('=')
-            .ok_or_else(|| format!("{entry}: expected SERIES.POINT=COLOR"))?;
+            .ok_or_else(|| tr!("{entry}: expected SERIES.POINT=COLOR", entry = entry))?;
         let (n, p) = pos
             .split_once('.')
-            .ok_or_else(|| format!("{entry}: expected SERIES.POINT=COLOR"))?;
+            .ok_or_else(|| tr!("{entry}: expected SERIES.POINT=COLOR", entry = entry))?;
         let n: usize = n
             .parse()
-            .map_err(|_| format!("{entry}: expected a series index"))?;
+            .map_err(|_| tr!("{entry}: expected a series index", entry = entry))?;
         let p: usize = p
             .parse()
-            .map_err(|_| format!("{entry}: expected a point index"))?;
+            .map_err(|_| tr!("{entry}: expected a point index", entry = entry))?;
         let s = series
             .get_mut(n)
-            .ok_or_else(|| format!("{entry}: chart has no series {n}"))?;
+            .ok_or_else(|| tr!("{entry}: the chart has no series {n}", entry = entry, n = n))?;
         if hex.is_empty() {
             if p < s.point_colors.len() {
                 s.point_colors[p] = None;
@@ -2410,8 +2457,11 @@ fn unknown_functions(input: &str) {
     for name in grind_sheet::formula::funcs::used(input).unwrap_or_default() {
         if !implemented.contains(&name.as_str()) {
             eprintln!(
-                "grind: {name} is not a function grind has, so this reads #NAME?; \
-                 `grind sheet functions` lists the ones it has"
+                "grind: {}",
+                tr!(
+                    "{name} is not a function grind has, so this reads #NAME?; `grind sheet functions` lists the ones it has",
+                    name = name
+                )
             );
         }
     }
@@ -2466,14 +2516,15 @@ fn traced(
 /// A locale tag as a person types one — `de-DE`, or a bare `de`.
 pub(super) fn locale(value: &str) -> Result<grind_sheet::locale::Locale, String> {
     grind_sheet::locale::Locale::parse(value)
-        .ok_or_else(|| format!("{value}: expected a language tag like de-DE"))
+        .ok_or_else(|| tr!("{value}: expected a language tag like de-DE", value = value))
 }
 
 /// Undo history lives in the session file, never in the document.
 fn require_session(cli: &Cli, what: &str) -> Result<(), String> {
     if cli.session.is_none() {
-        return Err(format!(
-            "{what} needs --session: history is not stored in the document"
+        return Err(tr!(
+            "{what} needs --session: history is not stored in the document",
+            what = what
         ));
     }
     Ok(())
@@ -2636,7 +2687,10 @@ fn rule_look(style: &CellStyle) -> String {
 fn single(app: &App, address: &str) -> Result<(usize, Pos, Pos), String> {
     let reference = a1::parse(address).say()?;
     if !a1::is_single(&reference) {
-        return Err(format!("{address}: expected one cell, not a range"));
+        return Err(tr!(
+            "{address}: expected one cell, not a range",
+            address = address
+        ));
     }
     a1::resolve(app, &reference).say()
 }
@@ -2779,15 +2833,19 @@ pub(super) fn delimiter(value: &str) -> Result<char, String> {
         (Some(named), ..) => named,
         (None, Some(one), None) => one,
         _ => {
-            return Err(format!(
-                "{value}: expected one character, or one of comma, semicolon, tab, pipe, space"
+            return Err(tr!(
+                "{value}: expected one character, or one of comma, semicolon, tab, pipe, space",
+                value = value
             ));
         }
     };
     match delimiter {
         // A quote is how a field escapes the delimiter; the two cannot be the same character
         // and still describe a readable file.
-        '"' | '\'' | '\n' | '\r' => Err(format!("{value}: not usable as a field separator")),
+        '"' | '\'' | '\n' | '\r' => Err(tr!(
+            "{value}: not usable as a field separator",
+            value = value
+        )),
         _ => Ok(delimiter),
     }
 }

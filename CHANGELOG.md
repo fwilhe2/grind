@@ -23,8 +23,8 @@ lands, and the release workflow publishes the section as it stands.
   computer's memory, also while you typed a range in an editor. Split a line that covers more into
   several. Files that grind writes keep to this by themselves.
 - On a system set to German, the command line answers in German: its help, and messages such as the one
-  about a file it cannot read. A script that reads those sentences sets `GRIND_LANGUAGE=en`. `--format json`,
-  exit statuses, commands and options are the same in every language.
+  about a file it cannot read. A script that reads those sentences sets `GRIND_LANGUAGE=en`. What
+  `--format json` prints, exit statuses, commands and options are the same in every language.
 
 ### Changes
 
@@ -67,7 +67,7 @@ lands, and the release workflow publishes the section as it stands.
   `:format currency` takes any currency code, such as `chf`. A currency brings its own decimals: an
   amount in yen has none.
 - The command line and the GNOME windows speak German. They follow the system's language; Preferences, or
-  `grind settings set language de` or `en`, chooses one. The longer explanations under `--help` and many
+  `grind settings set language de` or `en`, chooses one. Many
   error messages are still in English, and so are the names and descriptions of functions.
 
 ### Fixes

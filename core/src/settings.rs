@@ -8,6 +8,7 @@
 //! [`LIST`] is the one place a setting is declared. Everything asks [`Settings`], which holds an
 //! answer for each of them and what was wrong with the places it looked.
 
+use crate::tr;
 use crate::tr_later;
 use std::ffi::OsString;
 use std::fmt;
@@ -42,13 +43,13 @@ impl Takes {
     #[must_use]
     pub fn says(self) -> &'static str {
         match self {
-            Takes::OnOff => "on or off",
-            Takes::Locale => "a locale such as de-DE, or none",
-            Takes::Name => "a name",
-            Takes::Spelling => "auto, off, or a language with a dictionary",
-            Takes::Rules => "grammar rules, separated by commas",
-            Takes::Form => "flat or package",
-            Takes::Language => "en or de",
+            Takes::OnOff => tr!("on or off"),
+            Takes::Locale => tr!("a locale such as de-DE, or none"),
+            Takes::Name => tr!("a name"),
+            Takes::Spelling => tr!("auto, off, or a language with a dictionary"),
+            Takes::Rules => tr!("grammar rules, separated by commas"),
+            Takes::Form => tr!("flat or package"),
+            Takes::Language => tr!("en or de"),
         }
     }
 
@@ -126,7 +127,12 @@ impl Setting {
 
     fn wrong(&self, words: &[String]) -> String {
         let shown = words.join(" ");
-        format!("{}: {shown:?} is not {}", self.key, self.takes.says())
+        tr!(
+            "{key}: {shown} is not {wanted}",
+            key = self.key,
+            shown = format!("{shown:?}"),
+            wanted = self.takes.says()
+        )
     }
 }
 

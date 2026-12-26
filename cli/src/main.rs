@@ -572,7 +572,7 @@ fn serve(
 fn stop_on_signal() -> Result<(), String> {
     use signal_hook::consts::{SIGINT, SIGTERM};
     let mut signals = signal_hook::iterator::Signals::new([SIGTERM, SIGINT])
-        .map_err(|e| format!("cannot handle signals: {e}"))?;
+        .map_err(|e| tr!("cannot handle signals: {why}", why = e))?;
     std::thread::spawn(move || {
         if signals.forever().next().is_some() {
             std::process::exit(0);
@@ -1041,10 +1041,20 @@ fn load(file: &Path, cli: &Cli) -> Result<App, Failure> {
     if let Some(path) = &cli.session
         && path.exists()
     {
-        let raw = std::fs::read_to_string(path)
-            .map_err(|e| format!("cannot read session {}: {e}", path.display()))?;
-        let session: Session = serde_json::from_str(&raw)
-            .map_err(|e| format!("cannot parse session {}: {e}", path.display()))?;
+        let raw = std::fs::read_to_string(path).map_err(|e| {
+            tr!(
+                "cannot read session {file}: {why}",
+                file = path.display(),
+                why = e
+            )
+        })?;
+        let session: Session = serde_json::from_str(&raw).map_err(|e| {
+            tr!(
+                "cannot parse session {file}: {why}",
+                file = path.display(),
+                why = e
+            )
+        })?;
         app.restore_session(session);
     }
     Ok(app)
@@ -1115,8 +1125,13 @@ fn save_session(app: &App, cli: &Cli) -> Result<(), String> {
         return Ok(());
     };
     let session = serde_json::to_string(&app.session()).expect("session is serializable");
-    grind_core::atomic::write(path, session)
-        .map_err(|e| format!("cannot write session {}: {e}", path.display()))
+    grind_core::atomic::write(path, session).map_err(|e| {
+        tr!(
+            "cannot write session {file}: {why}",
+            file = path.display(),
+            why = e
+        )
+    })
 }
 
 fn document(app: &App, file: &Path, changed: bool, written: bool, stale: usize) -> DocumentReport {
@@ -1187,7 +1202,7 @@ fn read_text_file_or_stdin(source: &str) -> Result<String, String> {
             let mut bytes = Vec::new();
             std::io::stdin()
                 .read_to_end(&mut bytes)
-                .map_err(|e| format!("cannot read stdin: {e}"))?;
+                .map_err(|e| tr!("cannot read stdin: {why}", why = e))?;
             bytes
         }
         path => std::fs::read(path).map_err(|e| format!("{path}: {e}"))?,
@@ -1202,7 +1217,7 @@ fn read_stdin_if_dash(value: &str) -> Result<String, String> {
     let mut buffer = String::new();
     std::io::stdin()
         .read_to_string(&mut buffer)
-        .map_err(|e| format!("cannot read stdin: {e}"))?;
+        .map_err(|e| tr!("cannot read stdin: {why}", why = e))?;
     Ok(buffer.trim_end_matches('\n').to_owned())
 }
 

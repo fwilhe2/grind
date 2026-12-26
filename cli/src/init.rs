@@ -27,6 +27,7 @@
 //! that registered no function has made nobody's completion wrong. So the body is compared with
 //! what this binary would write.
 
+use grind_core::tr;
 use std::path::Path;
 use std::process::Command;
 
@@ -112,16 +113,16 @@ impl Template {
         match self {
             Template::Generator => Some((
                 format!("grind test {}", at("model.rhai")),
-                "run the starter's tests — or Ctrl+Shift+B in VS Code to build it".to_owned(),
+                tr!("run the starter's tests — or Ctrl+Shift+B in VS Code to build it").to_owned(),
             )),
             Template::Sheet => Some((
                 format!("grind sheet recalc {}", at("book.grind")),
-                "write every formula's answer into the starter — one line of diff per cell"
+                tr!("write every formula's answer into the starter — one line of diff per cell")
                     .to_owned(),
             )),
             Template::Text => Some((
                 format!("grind text view {}", at("notes.grind")),
-                "read the starter as text".to_owned(),
+                tr!("read the starter as text").to_owned(),
             )),
             Template::None => None,
         }
@@ -288,7 +289,7 @@ fn seeded(template: Template, readme: bool) -> Vec<Plan> {
         SETTINGS,
         Some(|text| {
             (!text.contains("*.grind")).then_some(
-                "add \"files.associations\": { \"*.grind\": \"kdl\" } — without it a .grind is plain text",
+                tr!("add \"files.associations\": { \"*.grind\": \"kdl\" } — without it a .grind is plain text"),
             )
         }),
     ));
@@ -301,8 +302,9 @@ fn seeded(template: Template, readme: bool) -> Vec<Plan> {
         ".gitattributes",
         GITATTRIBUTES,
         Some(|text| {
-            (!text.contains("diff=grind"))
-                .then_some("add `*.ods diff=grind` and `*.odt diff=grind` for diffs that read")
+            (!text.contains("diff=grind")).then_some(tr!(
+                "add `*.ods diff=grind` and `*.odt diff=grind` for diffs that read"
+            ))
         }),
     ));
     files
@@ -327,9 +329,13 @@ fn body(text: &str) -> &str {
 /// Set up `dir` — created if missing — and report what was done to each file.
 pub fn init(dir: &Path, options: Options, projection_snippets: &str) -> Result<InitReport, String> {
     if dir.exists() && !dir.is_dir() {
-        return Err(format!("{} is a file, not a directory", dir.display()));
+        return Err(tr!(
+            "{file} is a file, not a directory",
+            file = dir.display()
+        ));
     }
-    std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    std::fs::create_dir_all(dir)
+        .map_err(|e| tr!("cannot create {file}: {why}", file = dir.display(), why = e))?;
 
     // Set up before when one of grind's generated files is there under its header.
     let set_up = generated(projection_snippets).iter().any(|file| {
@@ -367,14 +373,15 @@ pub fn init(dir: &Path, options: Options, projection_snippets: &str) -> Result<I
         if !repository {
             next.push((
                 format!("git config diff.grind.textconv \"{TEXTCONV}\""),
-                "once per clone, after `git init`: diffs of .ods and .odt that read".to_owned(),
+                tr!("once per clone, after `git init`: diffs of .ods and .odt that read")
+                    .to_owned(),
             ));
         }
     }
     if entries.iter().any(|e| e.action == Action::Stale) {
         next.push((
             format!("grind init --update {}", shown(dir)),
-            "rewrite the stale vocabulary, and nothing else".to_owned(),
+            tr!("rewrite the stale vocabulary, and nothing else").to_owned(),
         ));
     }
     Ok(InitReport {
@@ -390,7 +397,13 @@ fn place(dir: &Path, file: Plan, options: Options) -> Result<Entry, String> {
     let existing = match std::fs::read(&target) {
         Ok(bytes) => Some(String::from_utf8_lossy_owned(bytes)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-        Err(e) => return Err(format!("cannot read {}: {e}", target.display())),
+        Err(e) => {
+            return Err(tr!(
+                "cannot read {file}: {why}",
+                file = target.display(),
+                why = e
+            ));
+        }
     };
     let entry = |action, note: Option<String>| Entry {
         path: file.path.to_owned(),
@@ -410,7 +423,10 @@ fn place(dir: &Path, file: Plan, options: Options) -> Result<Entry, String> {
             if !(options.update || options.force) {
                 return Ok(entry(
                     Action::Stale,
-                    Some("written by another grind; `grind init --update` rewrites it".to_owned()),
+                    Some(
+                        tr!("written by another grind; `grind init --update` rewrites it")
+                            .to_owned(),
+                    ),
                 ));
             }
             Action::Updated
@@ -418,22 +434,35 @@ fn place(dir: &Path, file: Plan, options: Options) -> Result<Entry, String> {
         (Some(text), kind) if !options.force => {
             let note = match (kind, file.missing.and_then(|missing| missing(text))) {
                 (Kind::Generated, _) => {
-                    "not written by grind init, so not rewritten; --force replaces it".to_owned()
+                    tr!("not written by grind init, so not rewritten; --force replaces it")
+                        .to_owned()
                 }
-                (Kind::Seeded, Some(advice)) => format!("exists and is yours; {advice}"),
-                (Kind::Seeded, None) => "exists and is yours; --force replaces it".to_owned(),
+                (Kind::Seeded, Some(advice)) => {
+                    tr!("exists and is yours; {advice}", advice = advice)
+                }
+                (Kind::Seeded, None) => tr!("exists and is yours; --force replaces it").to_owned(),
             };
             return Ok(entry(Action::Kept, Some(note)));
         }
         (Some(_), _) => Action::Replaced,
     };
     if let Some(parent) = target.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+        std::fs::create_dir_all(parent).map_err(|e| {
+            tr!(
+                "cannot create {file}: {why}",
+                file = parent.display(),
+                why = e
+            )
+        })?;
     }
     crate::write::nobody_has_open(&target)?;
-    std::fs::write(&target, &file.content)
-        .map_err(|e| format!("cannot write {}: {e}", target.display()))?;
+    std::fs::write(&target, &file.content).map_err(|e| {
+        tr!(
+            "cannot write {file}: {why}",
+            file = target.display(),
+            why = e
+        )
+    })?;
     Ok(entry(action, None))
 }
 
@@ -450,9 +479,12 @@ fn textconv(dir: &Path) -> Entry {
     let git = |args: &[&str]| Command::new("git").arg("-C").arg(dir).args(args).output();
     match git(&["config", "--local", "--get", "diff.grind.textconv"]) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            entry(Action::Skipped, "git is not on PATH")
+            entry(Action::Skipped, tr!("git is not on PATH"))
         }
-        Err(e) => entry(Action::Skipped, &format!("git could not be run: {e}")),
+        Err(e) => entry(
+            Action::Skipped,
+            &tr!("git could not be run: {why}", why = e),
+        ),
         Ok(out) if out.status.success() => {
             let current = String::from_utf8_lossy(&out.stdout).trim().to_owned();
             if current == TEXTCONV {
@@ -460,16 +492,19 @@ fn textconv(dir: &Path) -> Entry {
             } else {
                 entry(
                     Action::Kept,
-                    &format!("diff.grind.textconv is already \"{current}\", and is yours"),
+                    &tr!(
+                        "diff.grind.textconv is already \"{current}\", and is yours",
+                        current = current
+                    ),
                 )
             }
         }
         Ok(_) => match git(&["config", "--local", "diff.grind.textconv", TEXTCONV]) {
             Ok(out) if out.status.success() => entry(
                 Action::Set,
-                "diff.grind.textconv = \"grind project\" — .ods and .odt diff as text",
+                tr!("diff.grind.textconv = \"grind project\" — .ods and .odt diff as text"),
             ),
-            _ => entry(Action::Skipped, "git config failed"),
+            _ => entry(Action::Skipped, tr!("git config failed")),
         },
     }
 }
