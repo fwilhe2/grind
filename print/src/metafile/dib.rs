@@ -86,7 +86,8 @@ pub(super) fn masked(pixels: &mut tiny_skia::Pixmap, mask: &tiny_skia::Pixmap) {
 }
 
 /// A PNG drawn into `rect` made transparent outside every path of `chain` (path data in the
-/// picture's units), or `None` when it does not decode.
+/// picture's units), or `None` when it does not decode or a path is out of the rasteriser's reach.
+/// An even-odd path is the holes in the whole.
 pub(super) fn clipped(png: &[u8], rect: [f64; 4], chain: &[(&str, bool)]) -> Option<Vec<u8>> {
     let mut pixels = tiny_skia::Pixmap::decode_png(png).ok()?;
     let (width, height) = (pixels.width(), pixels.height());
@@ -96,7 +97,14 @@ pub(super) fn clipped(png: &[u8], rect: [f64; 4], chain: &[(&str, bool)]) -> Opt
             height as f32 / rect[3] as f32,
         );
     for (d, evenodd) in chain {
-        let path = path_of(d)?;
+        let path = if *evenodd {
+            path_of(&(super::around(rect) + d))?
+        } else {
+            path_of(d)?
+        };
+        if crate::raster::too_far(path.bounds(), to_pixels) {
+            return None;
+        }
         let mut mask = tiny_skia::Mask::new(width, height)?;
         let rule = if *evenodd {
             tiny_skia::FillRule::EvenOdd

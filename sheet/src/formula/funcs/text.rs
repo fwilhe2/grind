@@ -8,7 +8,7 @@
 
 use super::super::value::{FormulaError, Value};
 use super::super::wildcard;
-use super::Args;
+use super::{Args, LONGEST};
 
 type Answer = Result<Value, FormulaError>;
 
@@ -207,8 +207,7 @@ fn rept(args: &mut Args) -> Answer {
     if count < 0 {
         return Err(FormulaError::Value);
     }
-    // A repeat count is a number a user can typo into gigabytes; refuse rather than swap.
-    if text.len().saturating_mul(count as usize) > 1 << 20 {
+    if text.len().saturating_mul(count as usize) > LONGEST {
         return Err(FormulaError::Num);
     }
     Ok(Value::Text(text.repeat(count as usize)))

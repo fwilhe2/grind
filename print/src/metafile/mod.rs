@@ -388,9 +388,8 @@ impl<'f> Canvas<'f> {
     /// `RestoreDC`: `-n` goes back `n` saves.
     fn restore(&mut self, relative: i32) {
         let back = relative.unsigned_abs().max(1) as usize;
-        for _ in 1..back {
-            self.saved.pop();
-        }
+        self.saved
+            .truncate((self.saved.len() + 1).saturating_sub(back));
         if let Some(state) = self.saved.pop() {
             self.state = state;
         }
@@ -723,7 +722,7 @@ impl<'f> Canvas<'f> {
     }
 
     /// `ExcludeClipRect`: cut a logical rectangle out of the clip. Cuts in a row share one clip,
-    /// everything with the rectangles as holes.
+    /// the rectangles alone: they are holes in whatever is clipped ([`around`]).
     fn exclude(&mut self, (left, top): (f64, f64), (right, bottom): (f64, f64)) {
         let hole = self.data(
             &[(left, top), (right, top), (right, bottom), (left, bottom)],
@@ -738,10 +737,7 @@ impl<'f> Canvas<'f> {
         if self.clips.len() >= 4096 {
             return;
         }
-        let everything =
-            "M-10000000 -10000000 L10000000 -10000000 L10000000 10000000 L-10000000 10000000 Z";
-        self.clips
-            .push((format!("{everything} {hole}"), self.state.clip, true));
+        self.clips.push((hole, self.state.clip, true));
         self.state.clip = Some(self.clips.len() - 1);
     }
 
@@ -864,16 +860,17 @@ impl<'f> Canvas<'f> {
         }
         // Each SVG layer a document of its own, every clip declared in each.
         let mut defs = String::new();
+        let whole = around([0.0, 0.0, width, height]);
         for (index, (d, parent, evenodd)) in self.clips.iter().enumerate() {
             let within = parent.map_or_else(String::new, |p| format!(" clip-path=\"url(#c{p})\""));
-            let rule = if *evenodd {
-                " clip-rule=\"evenodd\""
+            let (whole, rule) = if *evenodd {
+                (whole.as_str(), " clip-rule=\"evenodd\"")
             } else {
-                ""
+                ("", "")
             };
             let _ = writeln!(
                 defs,
-                "<clipPath id=\"c{index}\"{within}><path d=\"{d}\"{rule}/></clipPath>"
+                "<clipPath id=\"c{index}\"{within}><path d=\"{whole}{d}\"{rule}/></clipPath>"
             );
         }
         let layers = self
@@ -942,8 +939,23 @@ fn escape(text: &str) -> String {
     out
 }
 
+/// The path data of a rectangle well around `rect` — its corner and its size — for holes to be
+/// cut in.
+fn around([x, y, width, height]: [f64; 4]) -> String {
+    let [left, right] = [x - width, x + 2.0 * width].map(num);
+    let [top, bottom] = [y - height, y + 2.0 * height].map(num);
+    format!("M{left} {top} L{right} {top} L{right} {bottom} L{left} {bottom} Z ")
+}
+
 fn num(value: f64) -> String {
-    let value = if value.is_finite() { value } else { 0.0 };
+    /// Further out than any picture shows, and drawn at four pixels a unit still within the
+    /// rasteriser's reach.
+    const FAR: f64 = 250_000.0;
+    let value = if value.is_finite() {
+        value.clamp(-FAR, FAR)
+    } else {
+        0.0
+    };
     let text = format!("{value:.3}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     if text == "-0" {

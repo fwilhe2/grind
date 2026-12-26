@@ -644,7 +644,7 @@ impl<'a> Engine<'a> {
         let mut number = |i: usize| -> Result<Option<i64>, FormulaError> {
             match args.get(i) {
                 None | Some(Expr::Empty) => Ok(None),
-                Some(arg) => Ok(Some(self.value_of(arg, at).to_number()?.trunc() as i64)),
+                Some(arg) => Ok(Some(funcs::whole(self.value_of(arg, at).to_number()?))),
             }
         };
         let moved = (|| {
@@ -1211,7 +1211,7 @@ fn r1c1(text: &str, at: Pos) -> Option<Reference> {
     };
     let axis = |part: &str, from: u32| -> Option<super::lex::Axis> {
         if let Some(relative) = part.strip_prefix('[').and_then(|p| p.strip_suffix(']')) {
-            let index = i64::from(from) + relative.parse::<i64>().ok()?;
+            let index = i64::from(from).checked_add(relative.parse().ok()?)?;
             return Some(super::lex::Axis {
                 index: u32::try_from(index).ok()?,
                 absolute: false,

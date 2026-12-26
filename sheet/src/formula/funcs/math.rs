@@ -90,6 +90,9 @@ fn choose(args: &mut Args, sets: bool) -> Answer {
         if sets {
             result /= i as f64 + 1.0;
         }
+        if result == f64::INFINITY {
+            break;
+        }
     }
     Ok(Value::number(result.round()))
 }
@@ -375,11 +378,15 @@ fn fact(args: &mut Args) -> Answer {
     if n < 0.0 {
         return Err(FormulaError::Num);
     }
-    // 171! overflows to infinity, which `Value::number` reports as #NUM! — the same answer
-    // as a domain check, without a magic constant.
-    Ok(Value::number(
-        (1..=(n as u64)).fold(1.0, |a, b| a * b as f64),
-    ))
+    // 171! overflows to infinity, which `Value::number` reports as #NUM!, and ends the product.
+    let mut product = 1.0;
+    for factor in 1..=n as u64 {
+        product *= factor as f64;
+        if product == f64::INFINITY {
+            break;
+        }
+    }
+    Ok(Value::number(product))
 }
 
 /// §6.17.5 `ROUND` and §6.17.8 `TRUNC`, which differ only in what they do to the scaled

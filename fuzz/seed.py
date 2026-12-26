@@ -13,6 +13,7 @@ per run is slow to mutate and slower to read.
 import hashlib
 import html
 import re
+import struct
 import subprocess
 import sys
 import zipfile
@@ -90,6 +91,77 @@ TAPE = [
 ]
 
 
+# A table as a browser and an office suite put one on the clipboard.
+HTML = [
+    "<table><tr><th>Name</th><th>Amount</th></tr><tr><td>M&uuml;ller<br>AG</td>"
+    "<td>1.234,50&nbsp;&euro;</td></tr></table>",
+    '<html><body><!--StartFragment--><table border="1"><tbody><tr><td colspan="2" rowspan="2">'
+    "<p>a</p><p>b &#8364; &#x20AC;</p></td><td>c</td></tr><tr><td/></tr></tbody></table>"
+    "<!--EndFragment--></body></html>",
+]
+
+
+def words(line, wide, kept):
+    """A line of `drawn.txt` as bytes, in the notation `bytes` in print/src/metafile/mod.rs reads."""
+    out = b""
+    for word in line.split():
+
+        def whole(text, size):
+            n = int(text[1:], 16) if text[0] == "#" else int(text)
+            return (n & (1 << 64) - 1).to_bytes(8, "little")[:size]
+
+        first, rest = word[0], word[1:]
+        if first in "wd":
+            out += whole(rest, 2 if first == "w" else 4)
+        elif first == "f":
+            out += struct.pack("<f", float(rest))
+        elif first == "x":
+            out += bytes.fromhex(rest)
+        elif first == "'":
+            out += rest.rstrip("'").replace("_", " ").encode("latin-1")
+        elif first == '"':
+            out += rest.rstrip('"').replace("_", " ").encode("utf-16-le")
+        elif first == "@":
+            out = out[: int(rest)].ljust(int(rest), b"\0")
+        elif first == "$":
+            out += kept[rest]
+        else:
+            out += whole(word, wide)
+    return out
+
+
+def metafiles(text):
+    """The metafiles print/tests/data/metafile/drawn.txt describes, a record to a line."""
+    kept, files, title = {}, [], ""
+    for line in map(str.strip, text.splitlines()):
+        word, _, rest = line.partition(" ")
+        if not word or word.startswith("//"):
+            continue
+        if word == "###":
+            title = rest
+            files.append(b"")
+        elif word == "let":
+            name, _, value = rest.partition(" = ")
+            kept[name] = words(value, 4, kept)
+        elif word == "bytes":
+            files[-1] += words(rest, 4, kept)
+        else:
+            times = 1
+            if word[0] == "*":
+                times = int(word[1:])
+                word, _, rest = rest.partition(" ")
+            kind = word.split(":")[0]
+            if title.startswith("emf"):
+                body = words(f"{kind} 0 {rest}", 4, kept)
+                record = body[:4] + struct.pack("<I", len(body)) + body[8:]
+            else:
+                body = words(rest, 2, kept)
+                body += b"\0" * (len(body) % 2)
+                record = struct.pack("<IH", 3 + len(body) // 2, int(kind, 16)) + body
+            files[-1] += record * times
+    return files
+
+
 def parts(path, names):
     if not zipfile.is_zipfile(path):
         return b""
@@ -111,6 +183,11 @@ def main():
             "csv",
             "markdown",
             "tape",
+            "sheet_projection",
+            "text_projection",
+            "evaluate",
+            "html",
+            "metafile",
         ],
         0,
     )
@@ -122,13 +199,19 @@ def main():
         added["sheet_document"] += add("sheet_document", path.read_bytes())
         added["sheet_content"] += add("sheet_content", content(path))
         for formula in re.findall(rb'table:formula="([^"]*)"', path.read_bytes()):
-            added["formula"] += add("formula", html.unescape(formula.decode()).encode())
+            for target in ["formula", "evaluate"]:
+                added[target] += add(target, html.unescape(formula.decode()).encode())
     for path in texts:
         added["text_document"] += add("text_document", path.read_bytes())
         added["text_content"] += add("text_content", content(path))
     for path in projections:
         for target in ["sheet_document", "text_document"]:
             added[target] += add(target, path.read_bytes())
+        # The projection targets write the line that says which kind it is themselves.
+        for target, kind in [("sheet_projection", b"grind spreadsheet"), ("text_projection", b"grind text")]:
+            _, found, body = path.read_bytes().partition(kind)
+            if found:
+                added[target] += add(target, body)
 
     for path in tracked("*.xlsx"):
         added["xlsx"] += add("xlsx", parts(path, WORKBOOK))
@@ -146,6 +229,13 @@ def main():
 
     for written in TAPE:
         added["tape"] += add("tape", written.encode())
+
+    for written in HTML:
+        added["html"] += add("html", written.encode())
+
+    drawn = ROOT / "print/tests/data/metafile/drawn.txt"
+    for data in metafiles(drawn.read_text(encoding="utf-8")):
+        added["metafile"] += add("metafile", data)
 
     for target, count in added.items():
         print(f"{target}: {count} added", file=sys.stderr)

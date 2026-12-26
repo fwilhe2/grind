@@ -57,6 +57,27 @@ fn content() {
 }
 
 #[test]
+fn projection() {
+    for (name, bytes) in findings("projection") {
+        fuzz::projection(&text(&name, bytes));
+    }
+}
+
+#[test]
+fn evaluate() {
+    for (name, bytes) in findings("evaluate") {
+        fuzz::evaluate(&text(&name, bytes));
+    }
+}
+
+#[test]
+fn html() {
+    for (name, bytes) in findings("html") {
+        fuzz::html(&text(&name, bytes));
+    }
+}
+
+#[test]
 fn tape() {
     for (name, bytes) in findings("tape") {
         fuzz::tape(&text(&name, bytes));

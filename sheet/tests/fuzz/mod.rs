@@ -8,7 +8,7 @@
 use grind_sheet::formula::display::{from_display, pretty, to_display};
 use grind_sheet::formula::lex::lex;
 use grind_sheet::formula::parse::parse;
-use grind_sheet::{Form, Tape, read_bytes, write_bytes};
+use grind_sheet::{App, Form, Pos, RecalcMode, Tape, projection, read_bytes, write_bytes};
 
 /// Any text: no panic, and what parses reads back as the same tree, in the canonical form, in
 /// the display form and laid out over lines.
@@ -78,6 +78,53 @@ pub fn content(xml: &str) {
     )
     .expect("packaging writes to memory");
     document(&package);
+}
+
+/// Any text as a projection's lines: no panic, and what reads is written in one spelling, which
+/// reads as the same document.
+pub fn projection(text: &str) {
+    let Ok(doc) = projection::read(&format!("grind spreadsheet\n{text}")) else {
+        return;
+    };
+    let written = projection::project(&doc).into_text();
+    let again = projection::read(&written)
+        .unwrap_or_else(|e| panic!("written as {written:?}, which does not read: {e}"));
+    assert_eq!(projection::project(&again).into_text(), written);
+}
+
+/// Any formula, in a cell beside numbers, texts, dates and an error: it is computed, or refused,
+/// without a panic. What it comes to is the loops' to say.
+pub fn evaluate(formula: &str) {
+    let app = App::new();
+    let cells = [
+        "1",
+        "-2.5",
+        "0",
+        "1e300",
+        "text",
+        "TRUE",
+        "2026-02-28",
+        "a*",
+        "",
+        "=1/0",
+        "12",
+        "0.1",
+    ];
+    for (n, cell) in (0..).zip(cells) {
+        app.enter(0, Pos::new(n % 4, n / 4), cell, RecalcMode::No)
+            .expect("a cell of the sheet");
+    }
+    if app.set_formula(0, Pos::new(1, 4), formula).is_ok() {
+        let _ = app.recalc();
+    }
+}
+
+/// Any text as HTML from a clipboard: no panic, and the table in it is typed into the sheet or
+/// refused.
+pub fn html(text: &str) {
+    if let Some(rows) = grind_core::table_from_html(text) {
+        let _ = App::new().enter_range(0, Pos::new(0, 0), &rows, RecalcMode::Document);
+    }
 }
 
 /// Any text typed into a tape, a line at a time: no panic, and a tape that saves opens again with

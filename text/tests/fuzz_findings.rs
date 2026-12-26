@@ -48,3 +48,10 @@ fn content() {
         fuzz::content(&text(&name, bytes));
     }
 }
+
+#[test]
+fn projection() {
+    for (name, bytes) in findings("projection") {
+        fuzz::projection(&text(&name, bytes));
+    }
+}

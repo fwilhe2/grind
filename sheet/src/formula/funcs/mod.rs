@@ -563,6 +563,17 @@ pub struct Args<'a, 'd> {
     at: Address,
 }
 
+/// The longest text a function makes of a count it is given, which somebody can mistype into
+/// gigabytes: refused rather than swapped out for.
+pub(super) const LONGEST: usize = 1 << 20;
+
+/// `n` without its fraction, and short of what an `i64` holds, so that a function may negate it or
+/// add to it. No function tells numbers this large apart.
+pub(super) fn whole(n: f64) -> i64 {
+    const FAR: f64 = (1u64 << 60) as f64;
+    n.clamp(-FAR, FAR) as i64
+}
+
 impl Args<'_, '_> {
     #[must_use]
     pub fn len(&self) -> usize {
@@ -614,7 +625,7 @@ impl Args<'_, '_> {
     /// §6.3.6 Conversion to Integer, truncating toward zero: most integer parameters (`LEFT`'s
     /// length, `ROUND`'s digits, `CHOOSE`'s index) are counts, where truncation cannot overshoot.
     pub fn integer(&mut self, i: usize) -> Result<i64, FormulaError> {
-        Ok(self.number(i)?.trunc() as i64)
+        self.number(i).map(whole)
     }
 
     /// [`Args::integer`], and `default` for an argument that is not there. One written but left
@@ -682,6 +693,13 @@ impl Args<'_, '_> {
                 .map_or_else(|| Value::Text(s).to_number(), Ok),
             other => other.to_number(),
         }
+    }
+
+    /// The day [`Args::serial`] falls in, for a function that counts them: `#NUM!` outside the
+    /// calendar.
+    pub fn day(&mut self, i: usize) -> Result<i64, FormulaError> {
+        let serial = self.serial(i)?;
+        super::date::whole_day(serial, self.null_date()).ok_or(FormulaError::Num)
     }
 
     /// §6.3.14 Conversion to Text.

@@ -19,6 +19,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 grind-core = { path = "../core" }
 grind-open = { path = "../open" }
+grind-print = { path = "../print" }
 grind-sheet = { path = "../sheet" }
 grind-text = { path = "../text" }
 zip = { version = "9", default-features = false, features = ["deflate", "unreserved"] }
@@ -95,6 +96,41 @@ bench = false
 [[bin]]
 name = "tape"
 path = "fuzz_targets/tape.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sheet_projection"
+path = "fuzz_targets/sheet_projection.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text_projection"
+path = "fuzz_targets/text_projection.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "evaluate"
+path = "fuzz_targets/evaluate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "html"
+path = "fuzz_targets/html.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metafile"
+path = "fuzz_targets/metafile.rs"
 test = false
 doc = false
 bench = false

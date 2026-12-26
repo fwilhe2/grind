@@ -15,7 +15,8 @@ seconds="${1:-600}"
 shift || true
 targets=("$@")
 if [ ${#targets[@]} -eq 0 ]; then
-    targets=(formula sheet_document sheet_content text_document text_content xlsx docx csv markdown tape)
+    targets=(formula sheet_document sheet_content text_document text_content xlsx docx csv markdown tape
+        sheet_projection text_projection evaluate html metafile)
 fi
 
 python3 -I seed.py

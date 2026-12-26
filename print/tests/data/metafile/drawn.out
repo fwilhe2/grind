@@ -17,7 +17,7 @@ nothing
 ### emf: a frame from end to end of a number
 42949672.95 x 42949672.95
 svg
-<path d="M21474886.48 21474856.48 L21474896.48 21474866.48 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M250000 250000 L250000 250000 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
 ### emf: nothing drawn
 nothing
 ### emf: records after the end are not read
@@ -217,9 +217,9 @@ svg
 ### emf: rectangles cut out of a clip
 1000 x 1000
 svg
-<clipPath id="c0"><path d="M-10000000 -10000000 L10000000 -10000000 L10000000 10000000 L-10000000 10000000 Z M10 20 L30 20 L30 40 L10 40 ZM50 60 L70 60 L70 80 L50 80 Z" clip-rule="evenodd"/></clipPath>
+<clipPath id="c0"><path d="M-1000 -1000 L2000 -1000 L2000 2000 L-1000 2000 Z M10 20 L30 20 L30 40 L10 40 ZM50 60 L70 60 L70 80 L50 80 Z" clip-rule="evenodd"/></clipPath>
 <clipPath id="c1" clip-path="url(#c0)"><path d="M0 0 L90 0 L90 90 L0 90 Z"/></clipPath>
-<clipPath id="c2" clip-path="url(#c1)"><path d="M-10000000 -10000000 L10000000 -10000000 L10000000 10000000 L-10000000 10000000 Z M11 21 L31 21 L31 41 L11 41 Z" clip-rule="evenodd"/></clipPath>
+<clipPath id="c2" clip-path="url(#c1)"><path d="M-1000 -1000 L2000 -1000 L2000 2000 L-1000 2000 Z M11 21 L31 21 L31 41 L11 41 Z" clip-rule="evenodd"/></clipPath>
 <g clip-path="url(#c0)"><path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
 <g clip-path="url(#c2)"><path d="M9 9 L8 8 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
 ### emf: clip regions
@@ -660,7 +660,7 @@ svg
 1000 x 1000
 svg
 <clipPath id="c0"><path d="M10 20 L30 20 L30 40 L10 40 Z"/></clipPath>
-<clipPath id="c1" clip-path="url(#c0)"><path d="M-10000000 -10000000 L10000000 -10000000 L10000000 10000000 L-10000000 10000000 Z M11 21 L31 21 L31 41 L11 41 Z" clip-rule="evenodd"/></clipPath>
+<clipPath id="c1" clip-path="url(#c0)"><path d="M-1000 -1000 L2000 -1000 L2000 2000 L-1000 2000 Z M11 21 L31 21 L31 41 L11 41 Z" clip-rule="evenodd"/></clipPath>
 <g clip-path="url(#c0)"><path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
 <g clip-path="url(#c1)"><path d="M9 9 L8 8 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
 <path d="M8 8 L7 7 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>

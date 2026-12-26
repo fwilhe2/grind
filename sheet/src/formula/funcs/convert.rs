@@ -7,7 +7,7 @@
 //! ten digits.
 
 use super::super::value::{FormulaError, Value};
-use super::Args;
+use super::{Args, LONGEST};
 
 type Answer = Result<Value, FormulaError>;
 
@@ -104,6 +104,9 @@ fn base(args: &mut Args) -> Answer {
     let radix = args.integer(1)?;
     let length = if args.omitted(2) { 0 } else { args.integer(2)? };
     if x < 0.0 || x >= 2f64.powi(53) || !(2..=36).contains(&radix) || length < 0 {
+        return Err(FormulaError::Num);
+    }
+    if length as usize > LONGEST {
         return Err(FormulaError::Num);
     }
     Ok(Value::Text(pad(

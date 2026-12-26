@@ -74,6 +74,13 @@ lands, and the release workflow publishes the section as it stands.
 - With `grind serve`, nobody waits while somebody else's save is put into the history. A slow git hook,
   or one that never ended, stopped the page for everybody. A git that takes longer than 30 seconds is
   stopped: the document is saved, the page says that the history is behind, and the next save catches up.
+- A formula with an absurdly large number in it, such as `=FACT(2147483648)`, answers at once. Some
+  counted for minutes, and `=BASE(2;2;1E18)` ended the program. Dates far outside the calendar are
+  `#NUM!` in `WORKDAY`, `NETWORKDAYS`, `DAYS360`, `DATEDIF` and `YEARFRAC`.
+- A damaged picture in a document no longer freezes or ends the program: a WMF or EMF whose records make
+  no sense, or a picture with a part drawn very far outside it. Such a picture is a grey box.
+- A text document with a table column narrower than a hundredth of a percent of the table can be written
+  as a plain-text `.grind` file that opens again.
 - The list of a large library on `grind serve` appears faster: documents that have not changed are not
   read again.
 

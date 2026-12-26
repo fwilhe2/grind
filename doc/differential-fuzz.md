@@ -271,6 +271,10 @@ finding.
 | `xlsx`, `docx` | a workbook's or a Word document's main parts, NUL between them, zipped by the target | an import through `grind-open` is flat ODF that reads |
 | `csv` | any bytes, named `.csv` | the same |
 | `markdown` | any bytes, named `.md` | what opens is written flat and reads back |
+| `sheet_projection`, `text_projection` | a projection's lines, after the one naming its kind | what reads is written in one spelling, which reads and is written the same |
+| `evaluate` | a formula, in a cell beside a dozen others | it is computed or refused; no panic, and no answer that never comes |
+| `html` | HTML from a clipboard | the table in it is entered into a sheet, or refused |
+| `metafile` | a WMF or EMF, as a picture in a document | its page is drawn |
 | `tape` | lines typed into a tape | a tape that saves opens again with as many lines |
 
 The document targets also reach the projection (`.grind`), which `read_bytes` sniffs, seeded
@@ -282,7 +286,8 @@ nightly of the past week that builds every target and commits it to main, and a 
 leaves the pin and fuzzes on it. By hand, the same script does it.
 
 **The properties live with the tests**, not with the fuzzer: `sheet/tests/fuzz/mod.rs`,
-`text/tests/fuzz/mod.rs` and `open/tests/fuzz/mod.rs`, which the targets include by path. A finding is minimised
+`text/tests/fuzz/mod.rs`, `open/tests/fuzz/mod.rs` and `print/tests/fuzz/mod.rs`, which the
+targets include by path. A finding is minimised
 (`cargo fuzz tmin`) and kept as a file in `<crate>/tests/data/fuzz/<target>/`, and
 `fuzz_findings.rs` holds every one of them to its target's property on stable, so the fix is kept
 without nightly. A tolerant reader can hide a bug as an empty document; "no panic" does not show a
@@ -325,6 +330,20 @@ readable file was read, which is the loops' work, not this.
 - KDL also ends a quoted string at the newlines other than `\n` and `\r` — U+0085, U+2028,
   U+2029, a vertical tab, a form feed — which the projection wrote raw; found by the first run in CI.
 
+**What the readers added on 2026-12-26 found**, before their first run in CI, by mutating the same
+seeds on stable for a few minutes each. HTML had nothing in three million inputs.
+
+- **Evaluation**: a number past `i64` overflowed in a dozen functions (`INDIRECT`, `OFFSET`, `FIXED`,
+  `VLOOKUP`, `WORKDAY`, `DAYS360`, …), and a count of billions was counted out: `FACT(2147483648)`
+  took 46 s, `BASE(2;2;1E18)` ended the program asking for memory. An argument read as a whole
+  number is now kept to ±2^60 and a day to the calendar's years (`YEARS`), a product stops once it
+  is infinite, and a text `BASE` or `REPT` makes is at most a million characters.
+- **The text projection** wrote a column narrower than a hundredth of a percent as `0`, which does
+  not read.
+- **Metafiles**: `RestoreDC` counted down two billion saves one at a time, and a coordinate a
+  billion units out panicked in tiny-skia. The second is any SVG's, so what is too far out is found
+  before it is drawn (`doc/pdf-export.md`).
+
 **What is slow and not ours**: the `kdl` crate reads a `.grind` at about 0.6 MB/s, linearly
 (6.7.1, the newest: nine tenths of a read are its parser). A 47 KB file of garbage took 10 s under
 the sanitizer, and a valid 943 KB projection of 20,000 rows takes 1.6 s. The document targets
@@ -334,9 +353,10 @@ report such a file as a slow unit; it is not kept as a finding.
 fuzz/run.sh 600                        # seed, build once, every target for ten minutes, side by side
 fuzz/run.sh 60 formula                 # one target
 cd fuzz && cargo fuzz tmin formula artifacts/formula/crash-…   # minimise a finding
-cargo test -p grind-sheet -p grind-text --test fuzz_findings     # the findings, on stable
+cargo test -p grind-sheet -p grind-text -p grind-print --test fuzz_findings     # the findings, on stable
 ```
 
 `fuzz/seed.py` adds to each corpus what the repository vendors — its documents, every
 `table:formula` in them, the workbooks' and Word documents' parts, its Markdown and CSV — and never
-removes a file, so a grown corpus keeps what it found. The tape's seeds are written into it.
+removes a file, so a grown corpus keeps what it found. The tape's and the HTML's seeds are written
+into it, and the metafiles are those `print/tests/data/metafile/drawn.txt` describes.

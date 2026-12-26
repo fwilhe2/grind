@@ -166,7 +166,10 @@ There are two executors over the same list:
 
 * `pdf.rs` → krilla → bytes.
 * `raster.rs` → tiny-skia → an RGBA buffer, using glyph outlines from skrifa. This is the
-  **preview**, and also the assertable output for tests.
+  **preview**, and also the assertable output for tests. A picture with anything in it more than
+  a million pixels away is drawn as the grey box of a picture nothing reads: up to there 6,000
+  random shapes were drawn without trouble, from ten million a wide stroke takes minutes, and
+  further out tiny-skia 0.12 panics (measured 2026-12-26).
 
 Because both read one list, **the preview is the PDF** by construction rather than by
 agreement. A test confirms it anyway: rasterise our PDF with `hayro` and compare it with

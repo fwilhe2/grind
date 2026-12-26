@@ -343,6 +343,9 @@ fn db(args: &mut Args) -> Answer {
             value * (1.0 - rate)
         };
         allowance = value - next;
+        if allowance == 0.0 {
+            break;
+        }
         value = next;
     }
     Ok(Value::number(allowance))

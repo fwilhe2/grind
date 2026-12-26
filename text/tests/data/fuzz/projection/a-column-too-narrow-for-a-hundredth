@@ -1,0 +1,1 @@
+table "T" columns="100000 1" { row { cell { p "a" }; cell { p "b" } } }

@@ -331,10 +331,7 @@ fn networkdays(args: &mut Args) -> Answer {
 }
 
 fn count_workdays(args: &mut Args, off: [bool; 7], holidays: BTreeSet<i64>) -> Answer {
-    let (a, b) = (
-        args.serial(0)?.floor() as i64,
-        args.serial(1)?.floor() as i64,
-    );
+    let (a, b) = (args.day(0)?, args.day(1)?);
     let calendar = Calendar {
         holidays,
         off,
@@ -359,8 +356,9 @@ fn workday(args: &mut Args) -> Answer {
 }
 
 fn walk_workdays(args: &mut Args, off: [bool; 7], holidays: BTreeSet<i64>) -> Answer {
-    let start = args.serial(0)?.floor() as i64;
-    let offset = args.number(1)?.trunc() as i64;
+    let start = args.day(0)?;
+    // Past this many days every answer is outside the calendar.
+    let offset = args.integer(1)?.clamp(-(1 << 40), 1 << 40);
     let calendar = Calendar {
         holidays,
         off,
@@ -428,7 +426,7 @@ fn thirty(start: (i64, i64, i64), end: (i64, i64, i64)) -> i64 {
 fn days360(args: &mut Args) -> Answer {
     args.arity(2..=3)?;
     let null_date = args.null_date();
-    let (start, end) = (args.serial(0)?, args.serial(1)?);
+    let (start, end) = (args.day(0)? as f64, args.day(1)? as f64);
     let european = !args.omitted(2) && args.logical(2)?;
     let (mut a, mut b) = (civil(start, null_date), civil(end, null_date));
     if european {
@@ -454,7 +452,7 @@ fn days360(args: &mut Args) -> Answer {
 fn datedif(args: &mut Args) -> Answer {
     args.arity(3..=3)?;
     let null_date = args.null_date();
-    let (start, end) = (args.serial(0)?.floor(), args.serial(1)?.floor());
+    let (start, end) = (args.day(0)? as f64, args.day(1)? as f64);
     let format = args.text(2)?.to_ascii_lowercase();
     if start > end {
         return Err(FormulaError::Num);
@@ -487,7 +485,7 @@ fn datedif(args: &mut Args) -> Answer {
 fn yearfrac(args: &mut Args) -> Answer {
     args.arity(2..=3)?;
     let null_date = args.null_date();
-    let (one, other) = (args.serial(0)?.floor(), args.serial(1)?.floor());
+    let (one, other) = (args.day(0)? as f64, args.day(1)? as f64);
     let (start, end) = (one.min(other), one.max(other));
     let basis = if args.omitted(2) { 0 } else { args.integer(2)? };
     if !(0..=4).contains(&basis) {

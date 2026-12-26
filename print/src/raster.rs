@@ -197,6 +197,36 @@ pub(crate) fn svg_png(svg: &[u8], size: (f64, f64), scale: f64, fonts: &Fonts) -
     out.encode_png().unwrap_or_default()
 }
 
+/// Whether `bounds`, drawn through `at`, reach further than the rasteriser can follow. Up to a
+/// million pixels nothing goes wrong; from ten million a wide stroke takes it minutes, and
+/// further out still it panics (`doc/pdf-export.md`).
+pub(crate) fn too_far(bounds: tiny_skia::Rect, at: Transform) -> bool {
+    const FARTHEST: f32 = 1e6;
+    !bounds.transform(at).is_some_and(|b| {
+        [b.left(), b.top(), b.right(), b.bottom()]
+            .iter()
+            .all(|edge| edge.abs() <= FARTHEST)
+    })
+}
+
+/// [`too_far`] for anything in `group`, what it is clipped to and masked by included.
+fn out_of_reach(group: &usvg::Group, at: Transform) -> bool {
+    if too_far(group.abs_stroke_bounding_box(), at) {
+        return true;
+    }
+    let here = at.pre_concat(group.abs_transform());
+    let clips = std::iter::successors(group.clip_path(), |clip| clip.clip_path());
+    let masks = std::iter::successors(group.mask(), |mask| mask.mask());
+    clips
+        .map(|clip| (clip.root(), here.pre_concat(clip.transform())))
+        .chain(masks.map(|mask| (mask.root(), here)))
+        .any(|(root, at)| out_of_reach(root, at))
+        || group.children().iter().any(|node| match node {
+            usvg::Node::Group(group) => out_of_reach(group, at),
+            _ => false,
+        })
+}
+
 /// Draw a picture over all of `out`, which is transparent, less what `crop` cuts ([`Op::Image`]).
 fn draw_picture(out: &mut Pixmap, data: &[u8], mime: &str, crop: [f32; 4], fonts: &Fonts) {
     use crate::metafile::{self, Layer};
@@ -209,8 +239,13 @@ fn draw_picture(out: &mut Pixmap, data: &[u8], mime: &str, crop: [f32; 4], fonts
     let vectors = |out: &mut Pixmap, svg: &[u8]| {
         if let Some(tree) = crate::svg::tree(svg, fonts) {
             let size = tree.size();
-            let fit = Transform::from_scale(w / size.width(), h / size.height());
-            resvg::render(&tree, fit.post_translate(dx, dy), &mut out.as_mut());
+            let fit =
+                Transform::from_scale(w / size.width(), h / size.height()).post_translate(dx, dy);
+            if out_of_reach(tree.root(), fit) {
+                out.fill(placeholder());
+            } else {
+                resvg::render(&tree, fit, &mut out.as_mut());
+            }
         }
     };
     if mime == "image/svg+xml" {
@@ -1581,5 +1616,37 @@ mod tests {
         // Measured at none apart on the day this was written; one in a hundred leaves room for
         // either rasteriser's antialiasing to change, and none for a glyph in the wrong place.
         assert!(apart * 100 < inked, "{apart} pixels apart of {inked} inked");
+    }
+
+    /// A shape, or what one is clipped to or masked by, further out than the rasteriser can
+    /// follow: the picture is the box of one nothing reads.
+    #[test]
+    fn a_picture_past_the_rasterisers_reach_is_its_box() {
+        let is_box = |body: &str| {
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9">{body}</svg>"#
+            );
+            let mut out = Pixmap::new(9, 9).unwrap();
+            let fonts = Fonts::default();
+            draw_picture(&mut out, svg.as_bytes(), "image/svg+xml", [0.0; 4], &fonts);
+            let mut boxed = Pixmap::new(9, 9).unwrap();
+            boxed.fill(placeholder());
+            out == boxed
+        };
+        let shape = |far: &str| format!(r#"<path d="M0 0L{far} 0L0 9Z"/>"#);
+        assert!(!is_box(&shape("900000")));
+        assert!(is_box(&shape("1100000")));
+        let larger = format!("<g transform=\"scale(99)\">{}</g>", shape("90000"));
+        assert!(is_box(&larger));
+        for (tag, by) in [("clipPath", "clip-path"), ("mask", "mask")] {
+            let within = |far: &str| {
+                let shape = shape(far);
+                format!(
+                    r#"<{tag} id="c">{shape}</{tag}><g {by}="url(#c)"><path d="M0 0L9 9L0 9Z"/></g>"#
+                )
+            };
+            assert!(!is_box(&within("900000")), "{tag}");
+            assert!(is_box(&within("1100000")), "{tag}");
+        }
     }
 }

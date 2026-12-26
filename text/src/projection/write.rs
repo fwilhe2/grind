@@ -36,12 +36,23 @@ pub(crate) fn project(doc: &Document) -> Projection {
     out.finish()
 }
 
-/// A table's column shares in percent, to a hundredth: `30 70`.
+/// A table's column shares in percent, to a hundredth and never none, which would not read back:
+/// `30 70`. Shares that come to a hundred but for that rounding are percents already.
 fn percent(shares: &[f64]) -> String {
-    let total: f64 = shares.iter().sum();
+    let sum: f64 = shares.iter().sum();
+    let rounding = 0.01 * shares.len() as f64;
+    let total = if (sum - 100.0).abs() <= rounding {
+        100.0
+    } else {
+        sum
+    };
     let each: Vec<String> = shares
         .iter()
-        .map(|share| ((share / total * 10_000.0).round() / 100.0).to_string())
+        .map(|share| {
+            ((share / total * 10_000.0).round() / 100.0)
+                .max(0.01)
+                .to_string()
+        })
         .collect();
     each.join(" ")
 }

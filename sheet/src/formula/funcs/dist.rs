@@ -130,10 +130,17 @@ fn inverse_normal(p: f64) -> f64 {
 }
 
 /// P(a, x), the regularized lower incomplete gamma function: its series below `a + 1`, and one
-/// minus the continued fraction for Q above, where each converges fast.
+/// minus the continued fraction for Q above, where each converges fast. NaN for an `a` in the
+/// billions, where neither does and the prefix has few correct digits left.
 fn lower_regularized_gamma(a: f64, x: f64) -> f64 {
     if x == 0.0 {
         return 0.0;
+    }
+    if x == f64::INFINITY {
+        return 1.0;
+    }
+    if a > 1e9 {
+        return f64::NAN;
     }
     let prefix = (a * x.ln() - x - libm::lgamma(a)).exp();
     if x < a + 1.0 {

@@ -96,8 +96,21 @@ pub fn serial(y: i64, m: i64, d: i64, null_date: i64) -> Option<f64> {
         return None;
     }
     let day = days_from_civil(y, months.rem_euclid(12) + 1, 1).checked_add(d.checked_sub(1)?)?;
-    let within = days_from_civil(*YEARS.start(), 1, 1)..=days_from_civil(*YEARS.end(), 12, 31);
-    within.contains(&day).then(|| (day - null_date) as f64)
+    in_calendar(day).then(|| (day - null_date) as f64)
+}
+
+/// Whether a day counted from 1970-01-01 falls in [`YEARS`].
+fn in_calendar(day: i64) -> bool {
+    let first = days_from_civil(*YEARS.start(), 1, 1);
+    let last = days_from_civil(*YEARS.end(), 12, 31);
+    (first..=last).contains(&day)
+}
+
+/// The day a serial number falls in, as a serial number; `None` for one outside [`YEARS`].
+#[must_use]
+pub(crate) fn whole_day(serial: f64, null_date: i64) -> Option<i64> {
+    let day = serial.floor() as i64;
+    in_calendar(day.saturating_add(null_date)).then_some(day)
 }
 
 /// The clock time a serial number names, as whole seconds since midnight (0..86400). Rounded once,
@@ -113,7 +126,9 @@ pub(crate) fn seconds_of_day(serial: f64) -> i64 {
 #[must_use]
 pub fn weekday(serial: f64, null_date: i64) -> i64 {
     // 1970-01-01 was a Thursday, which is index 4 when Sunday is 0.
-    (serial.floor() as i64 + null_date + 4).rem_euclid(7)
+    (serial.floor() as i64)
+        .saturating_add(null_date + 4)
+        .rem_euclid(7)
 }
 
 /// ISO 8601 date or dateTime text → a serial number (§6.3.15). Accepts `YYYY-MM-DD`, a full

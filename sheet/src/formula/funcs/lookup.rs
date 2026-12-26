@@ -325,11 +325,17 @@ fn lookup(args: &mut Args, vertical: bool) -> Answer {
     let values = args.values_in(&first);
     let hit = search(&key, &values, mode)? as u32;
 
-    let offset = offset as u32 - 1;
+    let offset = u32::try_from(offset - 1).map_err(|_| FormulaError::Ref)?;
     let (row, col) = if vertical {
-        (source.rows.start + hit, source.cols.start + offset)
+        (
+            source.rows.start + hit,
+            source.cols.start.saturating_add(offset),
+        )
     } else {
-        (source.rows.start + offset, source.cols.start + hit)
+        (
+            source.rows.start.saturating_add(offset),
+            source.cols.start + hit,
+        )
     };
     if !source.rows.contains(&row) || !source.cols.contains(&col) {
         return Err(FormulaError::Ref);
