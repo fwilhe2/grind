@@ -56,7 +56,8 @@ lands, and the release workflow publishes the section as it stands.
 - In the Linux window, an imported Word document goes by its own name until you save it, and Save
   offers that name. It was called Untitled.
 - `grind-wasi`, which runs grind in a sandbox, can stop a run that takes too long or too much memory:
-  `--timeout` in seconds and `--memory` in megabytes.
+  `--timeout` in seconds and `--memory` in megabytes. Samples to copy use it for documents from
+  strangers: a folder of them, uploads to a small service, and pull requests on GitHub.
 - One edit can cover a whole column, 1,048,576 cells. Sorting, pasting, clearing, formatting and
   importing or opening a CSV file stopped at 65,536.
 - A document whose file ends in the middle, as after a broken download or on a full disk, opens with

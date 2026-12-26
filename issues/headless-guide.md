@@ -69,21 +69,22 @@ Decisions:
 - [x] `scripts/grind-wasi`: `--timeout` and `--memory`, with their help text and cases in
       `scripts/grind-wasi-test.py`. Add both to the option table in `doc/wasi.md`.
 - [x] `examples/headless/batch.sh`.
-- [ ] `examples/headless/service.py`, with a limit on the size of an upload.
+- [x] `examples/headless/service.py`, with a limit on the size of an upload.
 - [x] `examples/headless/pull-request.yml`. It runs Wasmtime itself rather than `grind-wasi`, whose limits
       no release has yet.
-- [ ] `.github/scripts/wasi-smoke.sh` runs `batch.sh` (done) and `service.py` against the component
+- [x] `.github/scripts/wasi-smoke.sh` runs `batch.sh` and `service.py` against the component
       just built. The inbox holds a damaged file and the limits stop at least one run; both must be
       reported and the other documents converted.
 - [x] CI runs the steps of `pull-request.yml`: a workflow in `examples/` never starts by itself.
       `wasi-smoke.sh`, in the job that builds the component, takes the checking step out of the
       sample and runs it over a made-up pull request, so there is no second copy to keep equal.
-- [ ] Measure the comparison with LibreOffice.
-- [ ] `doc/headless.md`: the choice, the samples explained, the comparison. Link to it from
+- [ ] Measure the comparison with LibreOffice, and add it to `doc/headless.md`. It wants a computer that
+      runs the oracle image.
+- [x] `doc/headless.md`: the choice and the samples explained. Link to it from
       `doc/wasi.md` and `doc/github-action.md`, and add it to the table in `CLAUDE.md`.
-- [ ] User guide: a short pointer in sections 9.6 and 9.7 of `doc/user-guide.fodt` through
+- [x] User guide: a short pointer in sections 9.6 and 9.7 of `doc/user-guide.fodt` through
       `grind text`, then the table of contents and the Markdown export.
-- [ ] `CHANGELOG.md`, *Changes*: there are samples for processing documents from strangers.
+- [x] `CHANGELOG.md`, *Changes*: there are samples for processing documents from strangers.
 
 ## Caveats
 

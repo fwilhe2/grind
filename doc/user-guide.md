@@ -1225,6 +1225,8 @@ grind-wasi text export-pdf report.fodt report.pdf
 
 A document outside that folder cannot be read or written, but the others inside it can, so give a document you do not trust a folder of its own. `grind serve` and `grind lsp` do not run this way. The first command takes up to a minute, and the ones after it start quickly. To stop a document that keeps grind busy, give the script `--timeout 60` (seconds) and `--memory 1024` (megabytes) before the command.
 
+For many documents at once there are samples to copy: one converts a folder of them, one answers uploads and one checks pull requests. [Running grind unattended](https://github.com/fwilhe2/grind/blob/main/doc/headless.md) explains them.
+
 # **10. Troubleshooting**
 
 **A file does not open.** Check what the file is with `grind info` followed by the file name. Password-protected files cannot be opened. A flat file is plain text, so a damaged one can be read in a text editor. A file that ends in the middle, as after a broken download, opens with its beginning, and a message says so. Look for a whole copy before you save over it.

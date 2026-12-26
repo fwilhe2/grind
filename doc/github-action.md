@@ -17,6 +17,9 @@ It downloads the release's static command-line archive for the runner (Linux, ma
 x64 or Arm), checks it against the release's `.sha256` file, and adds it to the `PATH`. It
 compiles nothing, and it needs no token or permissions.
 
+For documents other people send you, a pull request from a fork included, run the sandboxed component
+instead: [`headless.md`](headless.md).
+
 ## Inputs and outputs
 
 | Input | Default | |

@@ -130,6 +130,32 @@ GRIND_WASI=$work/grind-wasi MEMORY=100 "$repo/examples/headless/batch.sh" "$inbo
     bad "examples/headless/batch.sh: exit $status, not 1 with one document converted and two listed"
 }
 
+# The same documents, uploaded one after another to the service, and what it refuses before it starts
+# grind. Port 0 is any free one, and the service prints which.
+GRIND_WASI=$work/grind-wasi MEMORY=100 MAX_UPLOAD=30 "$repo/examples/headless/service.py" 0 \
+    > "$work/service.log" 2>&1 &
+service=$!
+trap 'kill "$service" 2> /dev/null || true; rm -rf "${work:?}"' EXIT
+for _ in $(seq 50); do
+    address=$(grep -m 1 -o 'http://[0-9.:]*/' "$work/service.log") && break
+    sleep 0.2
+done
+# upload <status> <file> [name]
+upload() {
+    local status
+    status=$(curl -s -o "$work/answer" -w '%{http_code}' --data-binary "@$2" "$address${3:-${2##*/}}") || true
+    [ "$status" = "$1" ] || bad "examples/headless/service.py: $status, not $1, for ${3:-$2}: $(head -c 200 "$work/answer")"
+}
+upload 200 "$inbox/letter.docx"
+[ "$(head -c5 "$work/answer")" = '%PDF-' ] || bad 'examples/headless/service.py: the answer is not a PDF'
+upload 422 "$inbox/damaged.docx"
+upload 422 "$inbox/large.xlsx"
+upload 415 "$inbox/letter.docx" letter.exe
+head -c 31457281 /dev/zero > "$work/huge.docx"
+upload 413 "$work/huge.docx"
+upload 200 "$repo/text/tests/data/numbered-list.fodt"
+kill "$service"
+
 # The pull request workflow's own last step, taken out of the sample, over a pull request that adds a
 # good document, a damaged one, a link and a file that is no document.
 sample=$repo/examples/headless/pull-request.yml

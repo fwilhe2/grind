@@ -12,7 +12,8 @@ not the network, no other program. It is for opening a document you do not trust
 `grind` in a service over files other people upload.
 
 It is not a program by itself, and it is slower than one. To use `grind` on your own documents,
-install it for your system instead.
+install it for your system instead. Samples that process many documents from strangers, and which
+build to use when, are in [`headless.md`](headless.md).
 
 | | Native `grind` | Container image | WASI component |
 |---|---|---|---|

@@ -83,7 +83,7 @@ semantics never are.
 | Projection and generator | `doc/dsl.md`, `doc/projection-sheet.md`, `doc/projection-text.md`, `doc/generator-spec.md`, `doc/projection-guide.md`, `doc/generator-guide.md`, `doc/editor-setup.md`, `doc/init.md` |
 | Import filters | `doc/xlsx-import.md`, `doc/docx-import.md`, `doc/craft-corpus.md` (the compatibility matrix and import timings) |
 | Shells | `doc/sheet-shell.md` (its "Four surfaces" governs the GTK chrome; `doc/native-chrome.md` is what replaces it, milestone by milestone), `doc/text-shell.md`, `doc/tui-shell.md`, `doc/web-shell.md`, `doc/windows-shell.md`, `doc/macos-shell.md`, `doc/flatpak.md` |
-| The sandboxed CLI | `doc/wasi.md` (`grind` as a WASI component: what it can reach, what it cannot do) |
+| The sandboxed CLI | `doc/wasi.md` (`grind` as a WASI component: what it can reach, what it cannot do), `doc/headless.md` (running unattended: which build for whose documents, and the samples) |
 | Parity and licences | `doc/cli-parity-sheet.md`, `doc/cli-parity-text.md`, `doc/cli-parity-calc.md`, `doc/feature-matrix.md`, `doc/third-party.md` |
 | Releases | `doc/releasing.md` (which version comes out, how to make a release, going to 1.0) |
 | The language | `doc/rust-idioms.md` (which spelling, what CI's lints hold, what to do when a toolchain arrives) |
