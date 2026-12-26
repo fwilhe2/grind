@@ -1,0 +1,79 @@
+<!--
+SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# An interface in more than one language
+
+**Status: a design. None of it is built.** The work is `issues/interface-language.md`.
+
+By 1.0 the interface can be translated, and German is the first translation. This is about what
+grind says: menus, notices, errors, help. How numbers and dates are written follows the locale
+(`doc/settings.md`), the language text is checked in follows the document (`doc/spelling.md`), and
+neither changes.
+
+## 1. How much there is
+
+A rough count on 2026-12-26 of string literals with two words in a row, tests left out: 3,200 in the
+clients (874 browser, 503 terminal, 473 Mac, 367 Windows, 363 and 252 GNOME, 351 CLI) and 3,300 in
+the core crates, where many are never shown. The CLI's help is on top, since it is written as doc
+comments. So the way in must be gradual: one client at a time, with what is not translated yet
+shown in English.
+
+## 2. The English stays in the code
+
+`tr!("Could not open {name}")`: the English sentence is the key, as in gettext, and a language is one
+`.po` file. A sentence with no translation is shown in English.
+
+| | gettext's way | Fluent (Apache-2.0 or MIT) |
+|---|---|---|
+| Moving a string | wrap it where it stands | invent an id, move the sentence to a file |
+| Reading the code | the sentence is there | an id is there |
+| A changed sentence | loses its translation until someone looks | keeps one that may be wrong |
+| Plurals | one form per count, by the language's rule | the same, and any other case split |
+| Translators' tools | nearly all of them | few |
+
+Fluent's extra power is for sentences that vary by gender or case, which an office suite's short
+labels hardly have. Its cost is an id for each of several thousand strings.
+
+grind reads the `.po` file itself, at build time: the part it needs (a sentence, its context, its
+plural forms) is small, and no crate is added.
+
+## 3. The parts
+
+- **`grind-core` holds the mechanism**: the macro, the lookup and the choice of language. It holds no
+  sentence of a document type (R8), so the catalogue is given to it once, when a program starts.
+- **`po/de.po` is one catalogue** for everything. Where platforms use different words for one thing,
+  the shells already write different English, so they have different keys. A word that means two
+  things carries a context: `tr!("Sheet", "a page of a workbook")`.
+- **The language** is the setting `language`, over it `GRIND_LANGUAGE`, and else the system's:
+  `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`, or what Windows, macOS or the browser says. It is
+  separate from `locale`: German numbers in an English window stay possible.
+- **The CLI's help** is translated as the command tree is built, by looking up each text clap was
+  given. No doc comment changes.
+
+## 4. What stays English
+
+- `--format json`, rule ids, verbs, flags and exit statuses: what a script reads.
+- Function names in formulas, and month and weekday names in number formats (`doc/not-doing.md` §3).
+- What is written into a document, apart from what a person asked for by name.
+- The user guide, the release notes and `doc/`. A translated guide is a decision of its own.
+
+A script that reads the CLI's plain messages sets `GRIND_LANGUAGE=en`. The tests do.
+
+## 5. What holds it
+
+- **A test per crate counts the sentences not yet wrapped**, a number that only goes down.
+- **A test per catalogue**: each key is a sentence the code still has, and a translation names the
+  same `{placeholders}`.
+- **A sentence is wrapped whole.** One put together from pieces cannot be translated, so wrapping it
+  rewrites it, plural forms included.
+
+## 6. The order
+
+1. The mechanism, the setting and the CLI's errors and help, with German. It proves every part, and
+   its output is easy to test.
+2. The sentences the core crates hand to every client.
+3. The GNOME windows, then Windows, the Mac, the browser and the terminal. Layouts are looked at in
+   German, whose words are longer.
