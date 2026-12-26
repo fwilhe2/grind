@@ -30,6 +30,8 @@ mod palette;
 #[path = "../../ui_sheet_gtk/src/preferences.rs"]
 mod preferences;
 mod print;
+#[path = "../../ui_sheet_gtk/src/recovery.rs"]
+mod recovery;
 #[path = "../../ui_sheet_gtk/src/report.rs"]
 mod report;
 #[path = "../../ui_sheet_gtk/src/sibling.rs"]
@@ -230,8 +232,11 @@ fn main() -> ExitCode {
                         let ui = Ui::build(&application, &app, named, Some(opened.pages));
                         if let Some(imported) = opened.imported {
                             ui.adopt_import(imported);
+                            ui.window.present();
+                        } else {
+                            ui.window.present();
+                            ui.offer_recovery();
                         }
-                        ui.window.present();
                     }
                     Err(error) => eprintln!("grind-text-gtk: {}: {error}", path.display()),
                 }
@@ -260,7 +265,9 @@ fn main() -> ExitCode {
         if !first.replace(false) {
             let app = Arc::new(App::new());
             let _ = app.insert(0, BlockKind::Paragraph, "");
-            Ui::build(application, &app, None, None).window.present();
+            let ui = Ui::build(application, &app, None, None);
+            ui.window.present();
+            ui.offer_recovery();
             return;
         }
         let ui = Ui::build(application, &app, path.clone(), pages.take());
@@ -294,6 +301,8 @@ fn main() -> ExitCode {
                 Some(window) => render_once(window.upcast_ref(), target, &ui.window),
                 None => render_once(ui.window.upcast_ref(), target, &ui.window),
             }
+        } else if notice.is_none() && !guide {
+            ui.offer_recovery();
         }
     });
 
@@ -358,6 +367,9 @@ struct Ui {
     /// The document a banner is offering to hand to the spreadsheet.
     handoff: RefCell<Option<PathBuf>>,
     dirty: Cell<bool>,
+    recovery: recovery::Recovery,
+    /// The name an imported or recovered document goes by until it is saved.
+    imported: RefCell<Option<String>>,
     /// Set by a load and consumed by the change it causes: opening notifies like any other
     /// change and must not leave the new document marked as modified.
     loading: Cell<bool>,
@@ -616,6 +628,8 @@ impl Ui {
             import_report: RefCell::new(None),
             handoff: RefCell::new(None),
             dirty: Cell::new(false),
+            recovery: recovery::Recovery::new(grind_open::copy_text(app.clone())),
+            imported: RefCell::new(None),
             loading: Cell::new(false),
             opening: Cell::new(false),
             parked: RefCell::default(),
@@ -656,7 +670,11 @@ impl Ui {
                     // Drain: N changes are one repaint, which is what keeps a replace-all
                     // over a long document from queueing a frame per paragraph.
                     while receiver.try_recv().is_ok() {}
-                    ui.dirty.set(!ui.loading.replace(false));
+                    let edited = !ui.loading.replace(false);
+                    ui.dirty.set(edited);
+                    if edited {
+                        ui.recovery.edited(&ui.name(), ui.path.borrow().as_deref());
+                    }
                     ui.doc.invalidate();
                     ui.refresh();
                 }
@@ -1046,12 +1064,20 @@ impl Ui {
         }
     }
 
+    /// What the document is called: its file's name, or the one an import goes by until it is saved.
+    fn name(&self) -> String {
+        match (&*self.path.borrow(), &*self.imported.borrow()) {
+            (None, Some(name)) => name.clone(),
+            (path, _) => document_name(path.as_deref()),
+        }
+    }
+
     /// Everything derived from the document, in one place, run after every change.
     fn refresh(self: &Rc<Self>) {
         self.title.set_title(&if self.app.is_read_only() {
             "User Guide".to_owned()
         } else {
-            document_name(self.path.borrow().as_deref())
+            self.name()
         });
         self.title.set_subtitle(if self.dirty.get() {
             "Unsaved changes"
@@ -1253,7 +1279,10 @@ impl Ui {
     /// An imported document's report kept for *Import Report*, and a loss as a toast that stays
     /// until it is dismissed; a clean import says nothing.
     fn adopt_import(&self, imported: Imported) {
+        let name = Path::new(&imported.name).file_name().unwrap_or_default();
+        *self.imported.borrow_mut() = Some(name.to_string_lossy().into_owned());
         *self.import_report.borrow_mut() = Some(imported.report);
+        self.title.set_title(&self.name());
         if let Some(warning) = imported.warning {
             let toast = adw::Toast::builder()
                 .title(&warning)
@@ -1292,7 +1321,9 @@ impl Ui {
         {
             Ok(()) => {
                 *self.path.borrow_mut() = Some(path.to_owned());
+                *self.imported.borrow_mut() = None;
                 self.dirty.set(false);
+                self.recovery.let_go();
                 // No "Saved" toast: the subtitle clearing is the confirmation, and routine
                 // success asking to be noticed is noise. A save that *fails* still says so.
                 self.refresh();
@@ -1319,7 +1350,11 @@ impl Ui {
         let dialog = gtk::FileDialog::builder()
             .title("Save As")
             .filters(&text_save_filters(form))
-            .initial_name(save_name(self.path.borrow().as_deref(), form))
+            .initial_name(save_name(
+                self.path.borrow().as_deref(),
+                self.imported.borrow().as_deref(),
+                form,
+            ))
             .build();
         dialog.save(
             Some(&self.window),
@@ -1487,6 +1522,76 @@ impl Ui {
         });
     }
 
+    /// Say what an earlier session left unsaved, when it left anything.
+    fn offer_recovery(self: &Rc<Self>) {
+        let path = self.path.borrow().clone();
+        recovery::offer(
+            &self.window,
+            &self.toasts,
+            KIND,
+            path.as_deref(),
+            glib::clone!(
+                #[weak(rename_to = ui)]
+                self,
+                move |left| ui.confirm_discard(glib::clone!(
+                    #[strong]
+                    ui,
+                    move || ui.recover(left.clone())
+                ))
+            ),
+        );
+    }
+
+    /// Show what `left` holds: unsaved, and going on with its copy.
+    fn recover(self: &Rc<Self>, left: grind_open::Left) {
+        if self.opening.replace(true) {
+            return self.toast(STILL_OPENING);
+        }
+        self.set_busy(true);
+        let ui = self.clone();
+        glib::spawn_future_local(async move {
+            let work = left.clone();
+            let opened = gio::spawn_blocking(move || {
+                let (document, taken) = work.open()?;
+                let grind_open::Document::Text(app) = document else {
+                    return Err(Unopened::Other(work.kind));
+                };
+                let pages = Prepared::new(&app, false);
+                Ok((*app, pages, taken))
+            })
+            .await;
+            ui.set_busy(false);
+            ui.opening.set(false);
+            match opened {
+                Ok(Ok(opened)) => ui.show_recovered(&left, opened),
+                Ok(Err(error)) => ui.toast(&format!("Could not recover: {error}")),
+                Err(_) => ui.toast("Could not recover: the work was too much for the reader"),
+            }
+            ui.refresh();
+        });
+    }
+
+    fn show_recovered(
+        self: &Rc<Self>,
+        left: &grind_open::Left,
+        (app, pages, taken): (App, Prepared, grind_open::Taken),
+    ) {
+        if let Err(error) = self.app.take_over(app) {
+            return self.toast(&format!("Could not recover: {error}"));
+        }
+        let copier = grind_open::copy_text(self.app.clone());
+        self.recovery.resume(taken, copier);
+        self.doc.adopt(pages);
+        *self.path.borrow_mut() = left.saves_to().map(Path::to_owned);
+        *self.imported.borrow_mut() = Some(left.title());
+        *self.import_report.borrow_mut() = None;
+        self.banner.set_revealed(false);
+        self.doc.reset();
+        self.check_spelling();
+        self.dirty.set(true);
+        self.toast(recovery::said(left));
+    }
+
     fn show_opened(self: &Rc<Self>, path: &Path, opened: Opened) {
         self.remember_window();
         // An open is no edit, but an import has never been saved: it leaves the window dirty.
@@ -1495,7 +1600,9 @@ impl Ui {
             self.loading.set(false);
             return self.toast(&format!("Could not open: {error}"));
         }
+        self.recovery.let_go();
         self.doc.adopt(opened.pages);
+        *self.imported.borrow_mut() = None;
         *self.path.borrow_mut() = opened.imported.is_none().then(|| path.to_owned());
         self.banner.set_revealed(false);
         *self.import_report.borrow_mut() = None;
@@ -1506,6 +1613,7 @@ impl Ui {
         } else {
             remember_recent(path);
             self.recall_window(path);
+            self.offer_recovery();
         }
     }
 
@@ -1757,6 +1865,8 @@ impl Ui {
             move || {
                 ui.loading.set(true);
                 if ui.app.open_bytes(name, &bytes).is_ok() {
+                    ui.recovery.let_go();
+                    *ui.imported.borrow_mut() = None;
                     *ui.path.borrow_mut() = None;
                     ui.banner.set_revealed(false);
                     if ui.app.block_count() == 0 {
@@ -2352,6 +2462,7 @@ impl Ui {
 
     fn confirm_close(self: &Rc<Self>) -> glib::Propagation {
         if !self.dirty.get() || self.closing.get() {
+            self.recovery.close();
             return glib::Propagation::Proceed;
         }
         // The latch: the close is resumed by whichever of these finishes, and a failed save
@@ -3133,11 +3244,11 @@ fn move_bar(bar: &gtk::ScrolledWindow, from: &gtk::Box, to: &gtk::Box) {
 }
 
 /// What Save As puts in its name field: a document's own name, so nothing converts it behind
-/// somebody's back, and for a new one the extension of `form`.
-fn save_name(path: Option<&Path>, form: Form) -> String {
+/// somebody's back, and for a new one, untitled or `imported`, the extension of `form`.
+fn save_name(path: Option<&Path>, imported: Option<&str>, form: Form) -> String {
     match path {
         Some(_) => document_name(path),
-        None => grind_open::save_name("Untitled", KIND, form),
+        None => grind_open::save_name(imported.unwrap_or("Untitled"), KIND, form),
     }
 }
 
@@ -3183,6 +3294,57 @@ fn render_once(window: &gtk::Window, target: PathBuf, main: &adw::ApplicationWin
         window.destroy();
         main.destroy();
     });
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+
+    /// A window over an empty document, in an application of its own, handed to `then`.
+    fn with_window(then: impl Fn(Rc<Ui>) + 'static) {
+        let application = adw::Application::builder()
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        application.connect_activate(move |application| {
+            let app = Arc::new(App::new());
+            let _ = app.insert(0, BlockKind::Paragraph, "");
+            let ui = Ui::build(application, &app, None, None);
+            ui.window.present();
+            then(ui);
+        });
+        application.run_with_args::<&str>(&[]);
+    }
+
+    #[test]
+    fn a_window_killed_after_an_edit_finds_the_work_again() {
+        recovery::tests::killed_and_recovered(
+            "recovery_tests::a_window_killed_after_an_edit_finds_the_work_again",
+            || with_window(|ui| ui.app.set_text(0, "4711").unwrap()),
+            || {
+                let recovered = Rc::new(Cell::new(false));
+                let seen = recovered.clone();
+                with_window(move |ui| {
+                    let folder = grind_open::recovery_folder().unwrap();
+                    ui.recover(grind_open::left_behind(&folder).remove(0));
+                    let seen = seen.clone();
+                    let wait = std::time::Duration::from_millis(20);
+                    glib::timeout_add_local(wait, move || {
+                        if ui.app.input_text(0).unwrap() != "4711" {
+                            return glib::ControlFlow::Continue;
+                        }
+                        assert!(ui.dirty.get());
+                        assert_eq!(recovery::tests::copies(), 1);
+                        ui.write(&folder.join("kept.fodt"));
+                        assert_eq!(recovery::tests::copies(), 0);
+                        seen.set(true);
+                        ui.window.destroy();
+                        glib::ControlFlow::Break
+                    });
+                });
+                assert!(recovered.get());
+            },
+        );
+    }
 }
 
 #[cfg(test)]
@@ -3623,12 +3785,12 @@ mod tests {
     /// so nothing is ever converted behind somebody's back.
     #[test]
     fn an_unnamed_document_is_offered_the_extension_of_the_form_chosen() {
-        assert_eq!(save_name(None, Form::Flat), "Untitled.fodt");
-        assert_eq!(save_name(None, Form::Package), "Untitled.odt");
+        assert_eq!(save_name(None, None, Form::Flat), "Untitled.fodt");
+        assert_eq!(save_name(None, None, Form::Package), "Untitled.odt");
         let named = Some(Path::new("/tmp/report.fodt"));
-        assert_eq!(save_name(named, Form::Package), "report.fodt");
+        assert_eq!(save_name(named, None, Form::Package), "report.fodt");
         assert_eq!(
-            save_name(Some(Path::new("/tmp/report.odt")), Form::Flat),
+            save_name(Some(Path::new("/tmp/report.odt")), None, Form::Flat),
             "report.odt"
         );
     }

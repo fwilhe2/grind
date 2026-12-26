@@ -1238,6 +1238,8 @@ A document outside that folder cannot be read or written, but the others inside 
 
 **Grammar marks something that is right.** Right-click it and choose **Ignore Rule**. To have the rule reported again, run `grind settings` to see the rules you ignored, and `grind settings set grammar.ignore` with the ones to keep ignoring, or `grind settings unset grammar.ignore` for none. Style suggestions can be turned off on their own (section 5.4).
 
+**grind crashed, or the computer lost power, before you saved.** On Linux and in the terminal, start grind again without a file. It offers the work you had not saved, to go on with or to discard, and opening the file itself says so too. The browser offers it on its start page under Not saved, and the Mac saves as you go. On Windows there is no such copy, so save often. The copy is kept on this computer only and goes when you save the document or close it without saving.
+
 **A window says that a setting was not used, or a command refuses to run because of one.** The message names the file and line, or the variable. Correct it there, or set the value again with `grind settings set`. Until then your documents are saved anonymously if the setting for that is the one that cannot be read (section 8.8).
 
 **A document looks different in another program.** Programs can draw the same ODF slightly differently, and a font that is not installed is replaced. To share exactly how a page looks, export a PDF.

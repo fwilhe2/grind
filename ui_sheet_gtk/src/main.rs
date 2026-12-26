@@ -33,6 +33,7 @@ mod preferences;
 // The word processor's file: the same three commands over another `Ui`.
 #[path = "../../ui_text_gtk/src/print.rs"]
 mod print;
+mod recovery;
 mod report;
 mod rules;
 mod settings;
@@ -196,7 +197,9 @@ fn main() -> ExitCode {
         if !first.replace(false) {
             let app = Arc::new(App::new());
             let _ = app.open_bytes("untitled.fods", &fresh_document());
-            Ui::build(application, &app, None).window.present();
+            let ui = Ui::build(application, &app, None);
+            ui.window.present();
+            ui.offer_recovery();
             return;
         }
         let ui = Ui::build(application, &app, path.clone());
@@ -241,6 +244,8 @@ fn main() -> ExitCode {
             open_tape(&ui);
             if let Some(target) = render_to.clone() {
                 render_once(ui.window.upcast_ref(), None, target);
+            } else if !tape {
+                ui.offer_recovery();
             }
         }
     });
@@ -302,6 +307,7 @@ struct Ui {
     /// The full report of the import the open document came from; `None` for one that was not.
     import_report: RefCell<Option<String>>,
     dirty: Cell<bool>,
+    recovery: recovery::Recovery,
     /// Set by a load, and consumed by the change it is about to cause — opening a document
     /// notifies like any other change, and it must not leave the new one marked as modified.
     loading: Cell<bool>,
@@ -509,6 +515,7 @@ impl Ui {
             path: RefCell::new(path),
             tape: RefCell::new(None),
             dirty: Cell::new(false),
+            recovery: recovery::Recovery::new(grind_open::copy_sheet(app.clone())),
             loading: Cell::new(false),
             opening: Cell::new(false),
             recalculating: Cell::new(false),
@@ -607,6 +614,9 @@ impl Ui {
                     while receiver.try_recv().is_ok() {}
                     let opened = ui.loading.get();
                     ui.dirty.set(!ui.loading.replace(false));
+                    if !opened {
+                        ui.recovery.edited(&ui.name(), ui.path.borrow().as_deref());
+                    }
                     ui.refresh();
                     ui.grid.invalidate();
                     // A document just opened is checked in its own language; one being edited
@@ -931,13 +941,17 @@ impl Ui {
         code::mark(&self.source, line);
     }
 
-    /// Everything derived from the document, in one place, run after every change.
-    fn refresh(self: &Rc<Self>) {
-        let title = match (&*self.path.borrow(), &*self.imported.borrow()) {
+    /// What the document is called: its file's name, or the one an import goes by until it is saved.
+    fn name(&self) -> String {
+        match (&*self.path.borrow(), &*self.imported.borrow()) {
             (None, Some(name)) => name.clone(),
             (path, _) => document_name(path.as_deref()),
-        };
-        self.title.set_title(&title);
+        }
+    }
+
+    /// Everything derived from the document, in one place, run after every change.
+    fn refresh(self: &Rc<Self>) {
+        self.title.set_title(&self.name());
         self.title.set_subtitle(if self.dirty.get() {
             "Unsaved changes"
         } else {
@@ -1448,6 +1462,7 @@ impl Ui {
                 *self.path.borrow_mut() = Some(path.to_owned());
                 *self.imported.borrow_mut() = None;
                 self.dirty.set(false);
+                self.recovery.let_go();
                 // No "Saved" toast: the subtitle's "Unsaved changes" clearing is the
                 // confirmation, and routine success asking to be noticed is noise. A save
                 // that *fails* still says so below.
@@ -1624,6 +1639,7 @@ impl Ui {
                     ui.remember_window();
                     match ui.app.open_document(*document) {
                         Ok(()) => {
+                            ui.recovery.let_go();
                             // An import has never been saved: Save asks where the ODF goes.
                             *ui.path.borrow_mut() = imported.is_none().then(|| path.clone());
                             *ui.imported.borrow_mut() = None;
@@ -1638,6 +1654,7 @@ impl Ui {
                             } else {
                                 remember_recent(&path);
                                 ui.recall_window(&path);
+                                ui.offer_recovery();
                             }
                         }
                         Err(error) => {
@@ -1651,6 +1668,69 @@ impl Ui {
             }
             done(&ui);
         });
+    }
+
+    /// Say what an earlier session left unsaved, when it left anything.
+    fn offer_recovery(self: &Rc<Self>) {
+        let path = self.path.borrow().clone();
+        recovery::offer(
+            &self.window,
+            &self.toasts,
+            KIND,
+            path.as_deref(),
+            glib::clone!(
+                #[weak(rename_to = ui)]
+                self,
+                move |left| ui.confirm_discard(glib::clone!(
+                    #[strong]
+                    ui,
+                    move || ui.recover(left.clone())
+                ))
+            ),
+        );
+    }
+
+    /// Show what `left` holds: unsaved, and going on with its copy.
+    fn recover(self: &Rc<Self>, left: grind_open::Left) {
+        if self.opening.replace(true) {
+            return self.toast("Still opening another file");
+        }
+        self.set_busy(true);
+        let ui = self.clone();
+        glib::spawn_future_local(async move {
+            let work = left.clone();
+            let opened = gio::spawn_blocking(move || work.open()).await;
+            ui.set_busy(false);
+            ui.opening.set(false);
+            match opened {
+                Ok(Ok(opened)) => ui.show_recovered(&left, opened),
+                Ok(Err(error)) => ui.toast(&format!("Could not recover: {error}")),
+                Err(_) => ui.toast("Could not recover: the work was too much for the reader"),
+            }
+            ui.refresh();
+        });
+    }
+
+    fn show_recovered(
+        self: &Rc<Self>,
+        left: &grind_open::Left,
+        (document, taken): (grind_open::Document, grind_open::Taken),
+    ) {
+        let grind_open::Document::Sheet(document) = document else {
+            return;
+        };
+        if let Err(error) = self.app.open_document(*document) {
+            return self.toast(&format!("Could not recover: {error}"));
+        }
+        let copier = grind_open::copy_sheet(self.app.clone());
+        self.recovery.resume(taken, copier);
+        *self.path.borrow_mut() = left.saves_to().map(Path::to_owned);
+        *self.imported.borrow_mut() = Some(left.title());
+        *self.import_report.borrow_mut() = None;
+        self.freeze_offered.borrow_mut().clear();
+        self.grid.set_sheet(self.app.first_shown_sheet());
+        self.dirty.set(true);
+        self.toast(recovery::said(left));
     }
 
     /// The banner that says "this is a text document", with the button that opens it in the
@@ -1906,6 +1986,7 @@ impl Ui {
             move || {
                 ui.loading.set(true);
                 if ui.app.open_bytes(name, &bytes).is_ok() {
+                    ui.recovery.let_go();
                     *ui.path.borrow_mut() = None;
                     *ui.import_report.borrow_mut() = None;
                     ui.freeze_offered.borrow_mut().clear();
@@ -1955,6 +2036,7 @@ impl Ui {
                 if let Err(error) = ui.app.open_document(doc.clone()) {
                     return ui.toast(&error.to_string());
                 }
+                ui.recovery.let_go();
                 *ui.path.borrow_mut() = None;
                 *ui.imported.borrow_mut() = Some("tape.fods".to_owned());
                 ui.freeze_offered.borrow_mut().clear();
@@ -2868,6 +2950,7 @@ impl Ui {
 
     fn confirm_close(self: &Rc<Self>) -> glib::Propagation {
         if !self.dirty.get() || self.closing.get() {
+            self.recovery.close();
             return glib::Propagation::Proceed;
         }
         // The latch: the close is resumed by whichever of these finishes, and a failed save
@@ -4223,6 +4306,57 @@ fn gtk_for_test() -> bool {
         )
     });
     ready && thread == std::thread::current().id()
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+
+    /// A window over an empty document, in an application of its own, handed to `then`.
+    fn with_window(then: impl Fn(Rc<Ui>) + 'static) {
+        let application = adw::Application::builder()
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        application.connect_activate(move |application| {
+            let app = Arc::new(App::new());
+            let _ = app.open_bytes("untitled.fods", &fresh_document());
+            let ui = Ui::build(application, &app, None);
+            ui.window.present();
+            then(ui);
+        });
+        application.run_with_args::<&str>(&[]);
+    }
+
+    #[test]
+    fn a_window_killed_after_an_edit_finds_the_work_again() {
+        recovery::tests::killed_and_recovered(
+            "recovery_tests::a_window_killed_after_an_edit_finds_the_work_again",
+            || with_window(|ui| ui.app.set_cell(0, Pos::new(1, 1), 4711.0).unwrap()),
+            || {
+                let recovered = Rc::new(Cell::new(false));
+                let seen = recovered.clone();
+                with_window(move |ui| {
+                    let folder = grind_open::recovery_folder().unwrap();
+                    ui.recover(grind_open::left_behind(&folder).remove(0));
+                    let seen = seen.clone();
+                    let wait = std::time::Duration::from_millis(20);
+                    glib::timeout_add_local(wait, move || {
+                        if ui.app.input_text(0, Pos::new(1, 1)).unwrap() != "4711" {
+                            return glib::ControlFlow::Continue;
+                        }
+                        assert!(ui.dirty.get());
+                        assert_eq!(recovery::tests::copies(), 1);
+                        ui.write(&folder.join("kept.fods"));
+                        assert_eq!(recovery::tests::copies(), 0);
+                        seen.set(true);
+                        ui.window.destroy();
+                        glib::ControlFlow::Break
+                    });
+                });
+                assert!(recovered.get());
+            },
+        );
+    }
 }
 
 #[cfg(test)]

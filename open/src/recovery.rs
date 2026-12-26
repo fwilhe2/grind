@@ -225,6 +225,17 @@ impl Left {
         &self.about.name
     }
 
+    /// What to call the document once it is recovered: over a file written since, a name of its own,
+    /// or saving would offer that file's.
+    #[must_use]
+    pub fn title(&self) -> String {
+        if self.is_overtaken() {
+            format!("Recovered {}", self.name())
+        } else {
+            self.name().to_owned()
+        }
+    }
+
     /// Whether it is of the document at `path`.
     #[must_use]
     pub fn is_of(&self, path: &Path) -> bool {

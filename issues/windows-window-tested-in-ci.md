@@ -52,6 +52,9 @@ Decisions:
 - [ ] Count re-entered messages, and look for a way to drop an edit with one. Fix it if there is one.
 - [ ] `win.rs` split: one pane or dialog per commit.
 - [ ] `doc/windows-shell.md`; `CHANGELOG.md` if a fault was fixed.
+- [ ] Then the recovery copy, which waited for this (decided 2026-12-26): `grind_open::Keeper`, wired as
+      in the GNOME windows (`doc/recovery.md`), and its rows in `doc/feature-matrix.md` and the user
+      guide.
 
 ## Caveats
 

@@ -47,8 +47,11 @@ twenty to thirty seconds while it is edited.
 | Client | Offers it |
 |---|---|
 | Terminal | First on the welcome pane: Enter recovers, `x` discards. Opening the file itself says that there is newer work |
+| GNOME, both windows | A dialog when a window starts empty: a row recovers, its button discards. A window on the file itself offers it in a toast. Each window offers its own kind |
 | Browser | The start page, under *Not saved* |
 | Mac | Saves in place as it goes, as its platform does |
 | Windows | Nothing, until its window is tested in CI (`issues/windows-window-tested-in-ci.md`) |
 
-`ui_tui/tests/recovery.rs` kills the terminal client after an edit and finds the work again.
+`ui_tui/tests/recovery.rs` kills the terminal client after an edit and finds the work again, and
+`recovery_tests` in each GNOME window's `main.rs` does it with a window. The windows skip it without a
+display.

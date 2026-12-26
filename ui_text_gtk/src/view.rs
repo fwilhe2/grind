@@ -2540,8 +2540,7 @@ mod tests {
     /// a thread of its own, even at `--test-threads=1`. So the cases are plain functions with this
     /// one entry point, each naming itself as it starts.
     ///
-    /// **With no display it skips**, as in CI (`gtk.yml` installs GTK but no compositor).
-    /// Everything decidable without one is in `strip.rs`, `grind_text::caret` and
+    /// **With no display it skips**; `gtk.yml` gives it one. Everything decidable without one is in `strip.rs`, `grind_text::caret` and
     /// `grind_print::place`.
     #[test]
     fn the_widget() {

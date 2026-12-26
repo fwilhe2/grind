@@ -164,15 +164,13 @@ fn load(core: &grind_sheet::App, document: grind_sheet::Document) -> Result<(), 
 fn recovered(left: &Left) -> Result<Ready, Unopened> {
     let (document, taken) = left.open()?;
     let path = left.saves_to().map(Path::to_owned);
-    // Over a file written since, it goes by a name of its own, or `:w` would offer that file's.
-    let (name, said) = if left.is_overtaken() {
-        let said = "recovered \u{2014} its file was changed since: :w a new name to save it";
-        (format!("Recovered {}", left.name()), said)
+    let said = if left.is_overtaken() {
+        "recovered \u{2014} its file was changed since: :w a new name to save it"
     } else {
-        (left.name().to_owned(), "recovered \u{2014} :w to save it")
+        "recovered \u{2014} :w to save it"
     };
     let recovered = Recovered {
-        name,
+        name: left.title(),
         taken,
         said: said.to_owned(),
     };
