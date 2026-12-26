@@ -59,6 +59,9 @@ lands, and the release workflow publishes the section as it stands.
 - A document whose file ends in the middle, as after a broken download or on a full disk, opens with
   its beginning and says so, in every window and on the command line. It opened without a word, or
   not at all, depending on where it was cut.
+- Every window offers 39 currencies by name, the euro, dollar and pound first, and the terminal's
+  `:format currency` takes any currency code, such as `chf`. A currency brings its own decimals: an
+  amount in yen has none.
 
 ### Fixes
 

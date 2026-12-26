@@ -251,6 +251,11 @@ select {
   padding: 0.15rem 0.3rem;
 }
 
+/* As wide as its presets: a long currency name is cut here and whole in the open list. */
+#s-format {
+  max-width: 9.5rem;
+}
+
 input[type="text"] {
   font: inherit;
   color: inherit;

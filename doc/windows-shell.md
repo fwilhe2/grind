@@ -885,7 +885,7 @@ draws both — borders through `grind_sheet::look::border_strokes`, wrapped text
 `grind_sheet::autoheight` — and Format has *Wrap Text*, *All Borders* and *Remove Borders*
 (menu verbs, not strip buttons; the strip keeps its admission test). `dashed` and `dotted` borders
 draw solid. A decimal count
-beyond one step at a time, a grouping toggle and a currency other than `numfmt::CURRENCIES`' three
+beyond one step at a time, a grouping toggle and a currency outside `numfmt::CURRENCIES`
 are `grind sheet format`'s; this strip's number picker is one click per kind.
 
 **A colour picker with no colours in it.** Both panes' *Text Colour*, *Highlight* and *Cell

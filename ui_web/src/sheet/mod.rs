@@ -4235,8 +4235,7 @@ fn replaced(what: &str, done: &find::Replaced) -> String {
     said
 }
 
-/// What `format.currency` spells: the suite's default currency, the euro, so a cell formatted
-/// here looks the way the same command formats it everywhere else.
+/// The symbol a preset without one is built with.
 const CURRENCY: &str = grind_sheet::numfmt::DEFAULT_CURRENCY;
 
 /// The format a `format.*` preset command writes: `Some(None)` is *General*, `None` is not a
@@ -4252,15 +4251,25 @@ fn preset_of(id: &str) -> Option<Option<grind_sheet::numfmt::Format>> {
         "format.integer" => preset(Kind::Number, 0, CURRENCY),
         "format.number" => preset(Kind::Number, 2, CURRENCY),
         "format.percent" => preset(Kind::Percentage, 0, CURRENCY),
-        "format.currency" => preset(Kind::Currency, 2, numfmt::DEFAULT_CURRENCY),
-        "format.currency-usd" => preset(Kind::Currency, 2, "$"),
-        "format.currency-gbp" => preset(Kind::Currency, 2, "£"),
         "format.date" => preset(Kind::Date, 0, CURRENCY),
         "format.time" => preset(Kind::Time, 0, CURRENCY),
         "format.datetime" => Some(Some(numfmt::datetime_preset())),
         "format.duration" => Some(Some(numfmt::duration_preset())),
         "format.fraction" => Some(Some(numfmt::fraction_preset())),
-        _ => None,
+        id => {
+            let (symbol, _) = numfmt::CURRENCIES
+                .iter()
+                .find(|(symbol, _)| currency_id(symbol) == id)?;
+            Some(Some(grind_sheet::format::currency(None, symbol, None)))
+        }
+    }
+}
+
+/// The command that formats a cell in the currency `symbol`.
+pub(crate) fn currency_id(symbol: &str) -> String {
+    match symbol {
+        numfmt::DEFAULT_CURRENCY => "format.currency".to_owned(),
+        symbol => format!("format.currency-{symbol}"),
     }
 }
 
@@ -4276,9 +4285,10 @@ fn named_format(format: Option<&numfmt::Format>) -> String {
         Some(Preset::Number) if decimals == 0 => "format.integer",
         Some(Preset::Number) => "format.number",
         Some(Preset::Percent) => "format.percent",
-        Some(Preset::Currency) if symbol == "$" => "format.currency-usd",
-        Some(Preset::Currency) if symbol == "£" => "format.currency-gbp",
-        Some(Preset::Currency) => "format.currency",
+        // A currency the list lacks is shown as it is and has no name here.
+        Some(Preset::Currency) if grind_sheet::format::currency_chosen(Some(format)).is_some() => {
+            return currency_id(&symbol);
+        }
         Some(Preset::DateTime) => "format.datetime",
         Some(Preset::Date) => "format.date",
         Some(Preset::Time) => "format.time",
@@ -5117,5 +5127,18 @@ mod tests {
         let viewport = app.get_viewport_with(0, 0..5, 0..5, overlays).unwrap();
         let names: Vec<_> = viewport.names().iter().collect();
         assert_eq!(anchor_edges(&names, 3, 3), "");
+    }
+
+    #[test]
+    fn every_currency_is_a_command_that_writes_it_and_reads_back() {
+        for (symbol, name) in numfmt::CURRENCIES {
+            let id = currency_id(symbol);
+            let row = crate::command::SHEET.iter().find(|c| c.id == id).unwrap();
+            let title = format!("Number: currency, {name} ({symbol})");
+            assert_eq!(row.title.to_lowercase(), title.to_lowercase());
+            assert_eq!(named_format(preset_of(&id).unwrap().as_ref()), id);
+        }
+        let own = numfmt::preset(Kind::Currency, 2, true, "Fr.");
+        assert_eq!(named_format(Some(&own)), "format.general");
     }
 }

@@ -275,6 +275,8 @@ pub enum Command {
     CurrencyEuro,
     CurrencyDollar,
     CurrencyPound,
+    /// Any of `numfmt::CURRENCIES`, asked with `dialog::choose`.
+    CurrencyMore,
     /// The thousands separator turned on over the selection, or off when the active cell has it
     /// (`grind_sheet::format::grouped`) — checked by the cell.
     GroupThousands,
@@ -585,6 +587,7 @@ impl Command {
         Command::CurrencyEuro,
         Command::CurrencyDollar,
         Command::CurrencyPound,
+        Command::CurrencyMore,
         Command::GroupThousands,
         Command::AlignLeft,
         Command::AlignCenter,
@@ -693,7 +696,7 @@ impl Command {
         Self::STARTERS.iter().position(|c| *c == self)
     }
 
-    /// The three currency verbs, in `numfmt::CURRENCIES`' order.
+    /// The three currency verbs, `numfmt::CURRENCIES`' first.
     pub const CURRENCIES: [Command; 3] = [
         Command::CurrencyEuro,
         Command::CurrencyDollar,
@@ -754,7 +757,7 @@ impl Command {
             | Command::ShowColumns
             | Command::ColumnWidth
             | Command::FitColumns => 2,
-            _ if command.currency().is_some() => 3,
+            _ if command.currency().is_some() || command == Command::CurrencyMore => 3,
             _ => 0,
         };
         before.is_some_and(|before| group(before) != group(self))
@@ -1316,6 +1319,10 @@ pub const MENUS: &[Menu] = &[
                     Item::Verb {
                         command: Command::CurrencyPound,
                         label: "Currency: &Pound Sterling (£)",
+                    },
+                    Item::Verb {
+                        command: Command::CurrencyMore,
+                        label: "&More Currencies…",
                     },
                 ],
             },
@@ -1974,6 +1981,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::CurrencyEuro
         | Command::CurrencyDollar
         | Command::CurrencyPound
+        | Command::CurrencyMore
         | Command::GroupThousands
         // A cell's alignment, fill and number format are `CellStyle` and `numfmt::Format` — the
         // grid's format strip (`sheet/format.rs`); a run of text has none of the three.
@@ -2572,6 +2580,7 @@ mod tests {
             Command::CurrencyEuro,
             Command::CurrencyDollar,
             Command::CurrencyPound,
+            Command::CurrencyMore,
         ] {
             assert!(applies_to(command, Spreadsheet), "{command:?}");
             assert!(!applies_to(command, Text), "{command:?}");
@@ -2801,10 +2810,6 @@ mod tests {
             assert!(label.contains(&format!("({symbol})")), "{label}");
         }
         assert_eq!(Command::Bold.currency(), None);
-        assert_eq!(
-            grind_sheet::numfmt::CURRENCIES.len(),
-            Command::CURRENCIES.len()
-        );
     }
 
     /// `Edit` mixes universal verbs with `Outline`, which is the text pane's alone — so the

@@ -431,12 +431,8 @@ impl Command {
             Command::Grammar(Grammar::Ignore),
         ]);
         all.extend((0..REPLACEMENTS).map(|i| Command::Grammar(Grammar::Correct(i))));
-        all.extend([
-            Command::Currency(0),
-            Command::Currency(1),
-            Command::Currency(2),
-            Command::Group,
-        ]);
+        all.extend([Command::Group]);
+        all.extend((0..grind_sheet::numfmt::CURRENCIES.len() as u8).map(Command::Currency));
         let palette = || std::iter::once(None).chain((0..PALETTE.len() as u8).map(Some));
         all.extend(palette().map(Command::TextColor));
         all.extend(palette().map(Command::Background));
@@ -1094,6 +1090,50 @@ static BACKGROUND: Menu = Menu {
     ],
 };
 
+/// `numfmt::CURRENCIES` after the three the Number menu lists itself.
+static CURRENCIES: Menu = Menu {
+    title: "More Currencies",
+    role: Role::Plain,
+    items: &[
+        command("Australian Dollar (AUD)", None, Command::Currency(3)),
+        command("Brazilian Real (BRL)", None, Command::Currency(4)),
+        command("Canadian Dollar (CAD)", None, Command::Currency(5)),
+        command("Chilean Peso (CLP)", None, Command::Currency(6)),
+        command("Chinese Yuan (CNY)", None, Command::Currency(7)),
+        command("Colombian Peso (COP)", None, Command::Currency(8)),
+        command("Czech Koruna (CZK)", None, Command::Currency(9)),
+        command("Danish Krone (DKK)", None, Command::Currency(10)),
+        command("Egyptian Pound (EGP)", None, Command::Currency(11)),
+        command("Hong Kong Dollar (HKD)", None, Command::Currency(12)),
+        command("Hungarian Forint (HUF)", None, Command::Currency(13)),
+        command("Icelandic Króna (ISK)", None, Command::Currency(14)),
+        command("Indian Rupee (INR)", None, Command::Currency(15)),
+        command("Indonesian Rupiah (IDR)", None, Command::Currency(16)),
+        command("Israeli New Shekel (ILS)", None, Command::Currency(17)),
+        command("Japanese Yen (¥)", None, Command::Currency(18)),
+        command("Malaysian Ringgit (MYR)", None, Command::Currency(19)),
+        command("Mexican Peso (MXN)", None, Command::Currency(20)),
+        command("New Zealand Dollar (NZD)", None, Command::Currency(21)),
+        command("Nigerian Naira (NGN)", None, Command::Currency(22)),
+        command("Norwegian Krone (NOK)", None, Command::Currency(23)),
+        command("Philippine Peso (PHP)", None, Command::Currency(24)),
+        command("Polish Złoty (PLN)", None, Command::Currency(25)),
+        command("Romanian Leu (RON)", None, Command::Currency(26)),
+        command("Saudi Riyal (SAR)", None, Command::Currency(27)),
+        command("Singapore Dollar (SGD)", None, Command::Currency(28)),
+        command("South African Rand (ZAR)", None, Command::Currency(29)),
+        command("South Korean Won (KRW)", None, Command::Currency(30)),
+        command("Swedish Krona (SEK)", None, Command::Currency(31)),
+        command("Swiss Franc (CHF)", None, Command::Currency(32)),
+        command("Taiwan Dollar (TWD)", None, Command::Currency(33)),
+        command("Thai Baht (THB)", None, Command::Currency(34)),
+        command("Turkish Lira (TRY)", None, Command::Currency(35)),
+        command("UAE Dirham (AED)", None, Command::Currency(36)),
+        command("Ukrainian Hryvnia (UAH)", None, Command::Currency(37)),
+        command("Vietnamese Dong (VND)", None, Command::Currency(38)),
+    ],
+};
+
 static NUMBER: Menu = Menu {
     title: "Number",
     role: Role::Plain,
@@ -1117,6 +1157,10 @@ static NUMBER: Menu = Menu {
         command("Euro (€)", None, Command::Currency(0)),
         command("US Dollar ($)", None, Command::Currency(1)),
         command("Pound Sterling (£)", None, Command::Currency(2)),
+        Item::Submenu {
+            title: "More Currencies",
+            menu: &CURRENCIES,
+        },
         Item::Separator,
         command("Document Locale…", None, Command::DocumentLocale),
         command("Normalize Number Locale", None, Command::NormalizeLocale),
@@ -2154,5 +2198,28 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn every_currency_item_names_the_currency_it_writes() {
+        let items = NUMBER.items.iter().chain(CURRENCIES.items);
+        let mut listed = 0;
+        for item in items {
+            if let Item::Entry {
+                title,
+                action: Action::Command(Command::Currency(index)),
+                ..
+            } = item
+            {
+                let (symbol, name) = grind_sheet::numfmt::CURRENCIES[usize::from(*index)];
+                assert_eq!(
+                    title.to_lowercase(),
+                    format!("{name} ({symbol})").to_lowercase()
+                );
+                assert_eq!(usize::from(*index), listed);
+                listed += 1;
+            }
+        }
+        assert_eq!(listed, grind_sheet::numfmt::CURRENCIES.len());
     }
 }

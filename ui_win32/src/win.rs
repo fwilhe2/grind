@@ -2602,6 +2602,7 @@ fn grid_context(hwnd: HWND, lparam: LPARAM) -> &'static [Command] {
             Command::CurrencyEuro,
             Command::CurrencyDollar,
             Command::CurrencyPound,
+            Command::CurrencyMore,
         ],
     }
 }
@@ -4916,6 +4917,7 @@ fn do_command(hwnd: HWND, command: Command) {
                 set_currency(hwnd, index);
             }
         }
+        Command::CurrencyMore => choose_currency(hwnd),
         Command::SheetAdd => sheet_add(hwnd),
         Command::SheetRename => sheet_rename(hwnd),
         Command::SheetDelete => sheet_delete(hwnd),
@@ -6802,6 +6804,26 @@ fn format_table(hwnd: HWND, totals: Option<grind_sheet::TotalsFunction>) {
         }
     });
     refresh(hwnd);
+}
+
+/// Format ▸ Number ▸ More Currencies… — the whole list, on the active cell's own.
+fn choose_currency(hwnd: HWND) {
+    let rows: Vec<String> = grind_sheet::numfmt::CURRENCIES
+        .iter()
+        .map(|(symbol, name)| format!("{name}\t{symbol}"))
+        .collect();
+    let now = with_sheet(hwnd, |state| {
+        let format = state
+            .app
+            .format_at(state.current, state.selection.active)
+            .ok()
+            .flatten();
+        currency::chosen(format.as_ref())
+    });
+    let picked = dialog::choose(hwnd, "Currency", &rows, now.flatten().unwrap_or(0));
+    if let Some(index) = picked {
+        set_currency(hwnd, index);
+    }
 }
 
 /// Format the selection as `numfmt::CURRENCIES[index]` — the Format menu's three items and the
@@ -8795,6 +8817,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::CurrencyEuro
         | Command::CurrencyDollar
         | Command::CurrencyPound
+        | Command::CurrencyMore
         | Command::GroupThousands
         | Command::AlignLeft
         | Command::AlignCenter
@@ -10033,6 +10056,7 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::CurrencyEuro
         | Command::CurrencyDollar
         | Command::CurrencyPound
+        | Command::CurrencyMore
         | Command::GroupThousands
         // A cell's alignment, fill and number format: a run of text has none of the three.
         | Command::AlignLeft

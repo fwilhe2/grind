@@ -15,8 +15,8 @@ use crate::numfmt::{self, Format, Kind as Family};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Currency {
     pub code: &'static str,
-    symbol: &'static str,
-    decimals: u8,
+    pub symbol: &'static str,
+    pub decimals: u8,
 }
 
 /// Every active ISO 4217 code. A currency with no symbol of its own is shown by its code.

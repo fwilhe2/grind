@@ -4529,10 +4529,10 @@ fn parse_format(what: &str) -> Result<Option<numfmt::Format>, String> {
             let symbol = match what.split_whitespace().nth(1) {
                 None => CURRENCY,
                 Some(word) => numfmt::currency_named(word).ok_or_else(|| {
-                    format!("not a currency: {word} — eur, usd or gbp (or € $ £)")
+                    format!("not a currency: {word} — a code such as eur, usd, gbp or chf")
                 })?,
             };
-            Some(numfmt::preset(Kind::Currency, 2, true, symbol))
+            Some(grind_sheet::format::currency(None, symbol, None))
         }
         "date" => Some(numfmt::preset(Kind::Date, 0, false, "")),
         "time" => Some(numfmt::preset(Kind::Time, 0, false, "")),
@@ -4541,7 +4541,7 @@ fn parse_format(what: &str) -> Result<Option<numfmt::Format>, String> {
         "fraction" => Some(numfmt::fraction_preset()),
         other => {
             return Err(format!(
-                "not a format: {other} — general int number percent currency [eur|usd|gbp] \
+                "not a format: {other} — general int number percent currency [code] \
                  date time datetime duration fraction"
             ));
         }

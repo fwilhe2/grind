@@ -21,6 +21,7 @@ use std::fmt::Write as _;
 
 use crate::formula::date;
 use crate::formula::value::format_number;
+use crate::kinds::Currency;
 use crate::locale::{self, Locale};
 use crate::model::CellValue;
 
@@ -969,20 +970,59 @@ fn scientific(
 /// constant for the CLI, every shell's currency button and the generator.
 pub const DEFAULT_CURRENCY: &str = "€";
 
-/// The currencies a shell offers one click away, most common first, as (symbol, name). Quick
-/// choices, not a limit.
-pub const CURRENCIES: [(&str, &str); 3] =
-    [("€", "Euro"), ("$", "US dollar"), ("£", "Pound sterling")];
+/// The currencies a window lists, as (symbol, name): the three most common first, the others by
+/// name. A cell may have any other.
+pub const CURRENCIES: [(&str, &str); 39] = [
+    ("€", "Euro"),
+    ("$", "US dollar"),
+    ("£", "Pound sterling"),
+    ("AUD", "Australian dollar"),
+    ("BRL", "Brazilian real"),
+    ("CAD", "Canadian dollar"),
+    ("CLP", "Chilean peso"),
+    ("CNY", "Chinese yuan"),
+    ("COP", "Colombian peso"),
+    ("CZK", "Czech koruna"),
+    ("DKK", "Danish krone"),
+    ("EGP", "Egyptian pound"),
+    ("HKD", "Hong Kong dollar"),
+    ("HUF", "Hungarian forint"),
+    ("ISK", "Icelandic króna"),
+    ("INR", "Indian rupee"),
+    ("IDR", "Indonesian rupiah"),
+    ("ILS", "Israeli new shekel"),
+    ("¥", "Japanese yen"),
+    ("MYR", "Malaysian ringgit"),
+    ("MXN", "Mexican peso"),
+    ("NZD", "New Zealand dollar"),
+    ("NGN", "Nigerian naira"),
+    ("NOK", "Norwegian krone"),
+    ("PHP", "Philippine peso"),
+    ("PLN", "Polish złoty"),
+    ("RON", "Romanian leu"),
+    ("SAR", "Saudi riyal"),
+    ("SGD", "Singapore dollar"),
+    ("ZAR", "South African rand"),
+    ("KRW", "South Korean won"),
+    ("SEK", "Swedish krona"),
+    ("CHF", "Swiss franc"),
+    ("TWD", "Taiwan dollar"),
+    ("THB", "Thai baht"),
+    ("TRY", "Turkish lira"),
+    ("AED", "UAE dirham"),
+    ("UAH", "Ukrainian hryvnia"),
+    ("VND", "Vietnamese dong"),
+];
 
-/// The currency a word names — `eur`/`euro`, `usd`/`dollar`, `gbp`/`pound`, or a symbol — ignoring
-/// case; anything else is `None`.
+/// The symbol of the currency a word names — any ISO 4217 code, `euro`, `dollar`, `pound`, or one
+/// of `€ $ £ ¥` — ignoring case; anything else is `None`.
 #[must_use]
 pub fn currency_named(word: &str) -> Option<&'static str> {
     match word.to_lowercase().as_str() {
-        "€" | "eur" | "euro" | "euros" => Some("€"),
-        "$" | "usd" | "dollar" | "dollars" => Some("$"),
-        "£" | "gbp" | "pound" | "pounds" => Some("£"),
-        _ => None,
+        "euro" | "euros" => Some("€"),
+        "dollar" | "dollars" => Some("$"),
+        "pound" | "pounds" => Some("£"),
+        code => Currency::named(code).map(|currency| currency.symbol),
     }
 }
 
@@ -1815,7 +1855,13 @@ mod tests {
         assert_eq!(currency_named("USD"), Some("$"));
         assert_eq!(currency_named("euro"), Some("€"));
         assert_eq!(currency_named("£"), Some("£"));
-        assert_eq!(currency_named("chf"), None);
+        assert_eq!(currency_named("chf"), Some("CHF"));
+        assert_eq!(currency_named("jpy"), Some("¥"));
+        assert_eq!(currency_named("franc"), None);
+        for (symbol, name) in CURRENCIES {
+            assert_eq!(currency_named(symbol), Some(symbol), "{name}");
+        }
+        assert!(CURRENCIES[3..].is_sorted_by_key(|(_, name)| name.to_lowercase()));
         assert_eq!(CURRENCIES[0].0, DEFAULT_CURRENCY);
         // A dollar written after the amount is still one of ours.
         let mut old = preset(Kind::Currency, 2, true, "$");

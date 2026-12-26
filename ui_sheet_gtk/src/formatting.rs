@@ -491,23 +491,31 @@ fn capitalised(name: &str) -> String {
     }
 }
 
+/// How many of [`numfmt::CURRENCIES`] have a button of their own.
+const QUICK: usize = 3;
+
 /// The number-format menu: exactly [`numfmt::preset`]'s parameters, and an Apply — on a button,
 /// since four widgets describe one format and applying midway would write formats nobody asked
 /// for.
 ///
-/// **The currency is picked, never typed**: [`numfmt::CURRENCIES`] are a row of buttons, the euro
-/// first and default ([`numfmt::DEFAULT_CURRENCY`]), and one click is the whole request. A cell in
-/// another currency shows it on a fourth button, so a document's `CHF` is not offered as a euro.
+/// **The currency is picked, never typed**: the first of [`numfmt::CURRENCIES`] are a row of
+/// buttons, the euro first and default ([`numfmt::DEFAULT_CURRENCY`]), the others a list under it,
+/// and one click is the whole request. A cell in another currency shows it on a fourth button, so a
+/// document's `CHF` is not offered as a euro.
 #[derive(Clone)]
 struct Picker {
     popover: gtk::Popover,
     kind: gtk::DropDown,
     decimals: gtk::SpinButton,
     grouping: gtk::CheckButton,
-    /// One per [`numfmt::CURRENCIES`] entry, in that order, grouped so exactly one is down.
+    /// The first [`QUICK`] of [`numfmt::CURRENCIES`], grouped so exactly one is down.
     currencies: Vec<gtk::ToggleButton>,
-    /// A document's own symbol when it is none of the three; hidden otherwise.
+    /// The cell's own symbol when it is none of those; hidden otherwise.
     other: gtk::ToggleButton,
+    /// The other currencies by name, under a row that says so and is what it goes back to.
+    more: gtk::DropDown,
+    /// The currency the settings are in, whose decimals another one's may replace.
+    symbol: std::cell::RefCell<String>,
     /// Which locale the format speaks: the document's own first, then every
     /// [`grind_sheet::locale::KNOWN`] one by name — `locales` is what each row means.
     locale: gtk::DropDown,
@@ -535,7 +543,7 @@ impl Picker {
         let grouping = gtk::CheckButton::with_label("Group thousands");
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         row.add_css_class("linked");
-        let currencies: Vec<gtk::ToggleButton> = numfmt::CURRENCIES
+        let currencies: Vec<gtk::ToggleButton> = numfmt::CURRENCIES[..QUICK]
             .iter()
             .map(|(symbol, name)| {
                 let button = gtk::ToggleButton::builder()
@@ -557,13 +565,16 @@ impl Picker {
             button.set_group(Some(&currencies[0]));
         }
         currencies[0].set_active(true);
-        let locale = gtk::DropDown::from_strings(&[]);
-        locale.set_enable_search(true);
-        locale.set_expression(Some(gtk::PropertyExpression::new(
-            gtk::StringObject::static_type(),
-            gtk::Expression::NONE,
-            "string",
-        )));
+        let names: Vec<String> = std::iter::once("More currencies".to_owned())
+            .chain(
+                numfmt::CURRENCIES[QUICK..]
+                    .iter()
+                    .map(|(symbol, name)| format!("{name} ({symbol})")),
+            )
+            .collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let more = searchable(&names);
+        let locale = searchable(&[]);
         let sample = gtk::Label::builder()
             .xalign(0.5)
             .margin_bottom(6)
@@ -606,10 +617,11 @@ impl Picker {
         grid.attach(&grouping, 1, 4, 1, 1);
         grid.attach(&label("Currency"), 0, 5, 1, 1);
         grid.attach(&row, 1, 5, 1, 1);
-        grid.attach(&locale_label, 0, 6, 1, 1);
-        grid.attach(&locale, 1, 6, 1, 1);
-        grid.attach(&note, 0, 7, 2, 1);
-        grid.attach(&apply, 0, 8, 2, 1);
+        grid.attach(&more, 1, 6, 1, 1);
+        grid.attach(&locale_label, 0, 7, 1, 1);
+        grid.attach(&locale, 1, 7, 1, 1);
+        grid.attach(&note, 0, 8, 2, 1);
+        grid.attach(&apply, 0, 9, 2, 1);
         let numeric_rows = vec![
             decimals_label.upcast(),
             decimals.clone().upcast(),
@@ -624,6 +636,8 @@ impl Picker {
             grouping,
             currencies,
             other,
+            more,
+            symbol: std::cell::RefCell::new(numfmt::DEFAULT_CURRENCY.to_owned()),
             locale,
             locales: std::cell::RefCell::new(Vec::new()),
             sample,
@@ -782,14 +796,16 @@ impl Picker {
             .set_label(if shown.is_empty() { "—" } else { &shown });
     }
 
-    /// Press the button for `symbol` — one of the three, the fourth carrying a document's own,
+    /// Press the button for `symbol` — one of the three, the fourth carrying any other,
     /// or the euro when the cell has no currency at all.
     fn show_currency(&self, symbol: &str) {
         let symbol = match symbol {
             "" => numfmt::DEFAULT_CURRENCY,
             symbol => symbol,
         };
-        if let Some(index) = numfmt::CURRENCIES.iter().position(|(s, _)| *s == symbol) {
+        symbol.clone_into(&mut self.symbol.borrow_mut());
+        let quick = &numfmt::CURRENCIES[..QUICK];
+        if let Some(index) = quick.iter().position(|(s, _)| *s == symbol) {
             self.other.set_visible(false);
             self.currencies[index].set_active(true);
         } else {
@@ -857,12 +873,42 @@ impl Picker {
                 grid,
                 #[strong]
                 app,
-                move |_| {
-                    picker.kind.set_selected(CURRENCY);
-                    picker.write(&grid, &app);
-                }
+                move |_| picker.choose(&picker.symbol(), &grid, &app)
             ));
         }
+        self.more.connect_selected_notify(glib::clone!(
+            #[strong(rename_to = picker)]
+            self,
+            #[weak]
+            grid,
+            #[strong]
+            app,
+            move |more| {
+                let row = more.selected() as usize;
+                if let Some(at) = row.checked_sub(1)
+                    && let Some((symbol, _)) = numfmt::CURRENCIES[QUICK..].get(at)
+                {
+                    more.set_selected(0);
+                    picker.choose(symbol, &grid, &app);
+                }
+            }
+        ));
+    }
+
+    /// Format the selection in the currency `symbol`, with its own decimals unless some were set.
+    fn choose(&self, symbol: &str, grid: &Grid, app: &Arc<App>) {
+        let now = numfmt::preset(
+            Kind::Currency,
+            self.decimals.value() as u8,
+            self.grouping.is_active(),
+            &self.symbol.borrow(),
+        );
+        let (_, decimals, _, _) =
+            grind_sheet::format::currency(Some(&now), symbol, None).preset_params();
+        self.decimals.set_value(f64::from(decimals));
+        self.kind.set_selected(CURRENCY);
+        self.show_currency(symbol);
+        self.write(grid, app);
     }
 
     fn write(&self, grid: &Grid, app: &Arc<App>) {
@@ -911,6 +957,18 @@ fn linked(buttons: &[&gtk::ToggleButton]) -> gtk::Box {
         box_.append(*button);
     }
     box_
+}
+
+/// A list of `rows` with a search over them.
+fn searchable(rows: &[&str]) -> gtk::DropDown {
+    let list = gtk::DropDown::from_strings(rows);
+    list.set_enable_search(true);
+    list.set_expression(Some(gtk::PropertyExpression::new(
+        gtk::StringObject::static_type(),
+        gtk::Expression::NONE,
+        "string",
+    )));
+    list
 }
 
 fn label(text: &str) -> gtk::Label {

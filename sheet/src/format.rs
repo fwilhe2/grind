@@ -14,6 +14,7 @@
 //! * A style that sets nothing is no style, so un-bolding the only bold cell leaves no empty
 //!   `style:style`.
 
+use crate::kinds::Currency;
 use crate::locale::Locale;
 use crate::numfmt::{self, Format, Kind};
 use crate::style::CellStyle;
@@ -257,18 +258,24 @@ pub fn is_grouped(current: Option<&Format>) -> bool {
         .is_some_and(|format| format.preset_params().2)
 }
 
-/// The format a currency choice ([`numfmt::CURRENCIES`]) writes over a cell formatted `current`. A
-/// currency keeps its decimals, grouping and locale and changes only its symbol; anything else
-/// gets two decimals, grouped, in `locale`.
+/// The format a currency choice ([`numfmt::CURRENCIES`]) writes over a cell formatted `current`:
+/// as many decimals as the currency has (two for a franc, none for a yen), grouped, in `locale`. A
+/// currency keeps its grouping, its locale and the decimals someone chose for it.
 #[must_use]
 pub fn currency(current: Option<&Format>, symbol: &str, locale: Option<Locale>) -> Format {
+    let minor = |symbol: &str| Currency::named(symbol).map_or(2, |currency| currency.decimals);
     match current.filter(|f| f.is_preset()) {
         Some(format) if format.preset_params().0 == Kind::Currency => {
-            let (_, decimals, grouping, _) = format.preset_params();
+            let (_, decimals, grouping, old) = format.preset_params();
+            let decimals = if decimals == minor(&old) {
+                minor(symbol)
+            } else {
+                decimals
+            };
             numfmt::preset(Kind::Currency, decimals, grouping, symbol)
                 .in_locale(format.locale.clone())
         }
-        _ => numfmt::preset(Kind::Currency, 2, true, symbol).in_locale(locale),
+        _ => numfmt::preset(Kind::Currency, minor(symbol), true, symbol).in_locale(locale),
     }
 }
 
@@ -582,12 +589,26 @@ mod tests {
     }
 
     #[test]
+    fn a_currency_brings_its_own_decimals_unless_some_were_chosen() {
+        assert_eq!(currency(None, "¥", None), currency_of("¥", 0, true));
+        let euro = currency_of("€", 2, true);
+        assert_eq!(currency(Some(&euro), "¥", None), currency_of("¥", 0, true));
+        let exact = currency_of("€", 4, true);
+        assert_eq!(currency(Some(&exact), "¥", None), currency_of("¥", 4, true));
+        let yen = currency_of("¥", 0, true);
+        assert_eq!(
+            currency(Some(&yen), "CHF", None),
+            currency_of("CHF", 2, true)
+        );
+    }
+
+    #[test]
     fn the_currency_check_follows_the_cell() {
         assert_eq!(currency_chosen(None), None);
         assert_eq!(currency_chosen(Some(&currency_of("€", 2, true))), Some(0));
         assert_eq!(currency_chosen(Some(&currency_of("$", 0, false))), Some(1));
         assert_eq!(currency_chosen(Some(&currency_of("£", 2, true))), Some(2));
-        assert_eq!(currency_chosen(Some(&currency_of("CHF", 2, true))), None);
+        assert_eq!(currency_chosen(Some(&currency_of("Fr.", 2, true))), None);
         let number = numfmt::preset(Kind::Number, 2, true, "");
         assert_eq!(currency_chosen(Some(&number)), None);
         for (index, (symbol, _)) in numfmt::CURRENCIES.iter().enumerate() {

@@ -300,7 +300,7 @@ The number format decides how a number is shown. Choose from the list:
 | Boolean | TRUE or FALSE |
 | Text | the value as it was typed |
 
-Two more are for lengths of time and for measures. **Duration** shows how long something took, counting past a day: a day and a half is `36:00:00`, where Time would show the clock reading `12:00:00`. **Fraction** shows a number as a whole and a fraction, `3.75` as `3 3/4`, in up to two digits. In a cell formatted that way you can type `3 1/2`; in any other cell, `1/2` stays text.
+The euro, the dollar and the pound come first; the other currencies are in a longer list, by name. In the terminal, `:format currency chf` takes any currency code. For a symbol of your own, use `grind sheet format --symbo`l. Two more are for lengths of time and for measures. **Duration** shows how long something took, counting past a day: a day and a half is `36:00:00`, where Time would show the clock reading `12:00:00`. **Fraction** shows a number as a whole and a fraction, `3.75` as `3 3/4`, in up to two digits. In a cell formatted that way you can type `3 1/2`; in any other cell, `1/2` stays text.
 
 **Note:** The separators depend on the document's locale (section 3.10). Formatting never changes the value itself: a cell showing 1,235 may hold 1234.5, and calculations use 1234.5.
 

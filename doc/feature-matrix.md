@@ -303,12 +303,12 @@ on ⌘= — Excel for Mac's key — and the banner's Recalculate Anyway.
 ˢᵖ Left-aligned text only, rightwards: a row is drawn cell by cell from the left, so centred or right-aligned text that would run leftwards is cut with `…`.
 ᵗⁿ Segoe UI's digits are one width already, and GDI has no OpenType features to ask with; a Wine render checked it.
 ᵃ A *Borders* toggle in the format bar writes `format::bordered` — a hairline on every edge, or none — over the selection, the same call the terminal, the browser and the Mac make; a per-edge width or colour is still `grind sheet style --border`'s.
-ᵇ `:format number [n]` takes a decimal count, `:format currency [eur|usd|gbp]` one of the three
-currencies `numfmt::CURRENCIES` offers and `:group` the thousands separator; any other symbol and the locale are `grind sheet format`'s.
-ᶜ More / fewer decimals, the three currencies of `numfmt::CURRENCIES` as three menu entries, and *Group thousands*. No other symbol.
+ᵇ `:format number [n]` takes a decimal count, `:format currency [code]` any ISO 4217
+code and `:group` the thousands separator; the locale is `grind sheet format`'s.
+ᶜ More / fewer decimals, the currencies of `numfmt::CURRENCIES` in the format list and the palette, and *Group thousands*. No symbol outside that list.
 ʷ One decimal more or fewer at a time (the strip's `-.0`/`+.0`, and Format ▸ Increase/Decrease
-Decimals), and the three currencies of `numfmt::CURRENCIES` — Format ▸ Currency and the cells'
-context menu, a currency cell keeping its own decimals and grouping (`grind_sheet::format::currency`,
+Decimals), and the currencies of `numfmt::CURRENCIES` — the first three in Format ▸ Number and the cells'
+context menu, the others behind *More Currencies…* there, a currency cell keeping its own decimals and grouping (`grind_sheet::format::currency`,
 hoisted from `ui_win32/src/sheet/currency.rs`), and Format ▸ Number ▸ Use 1000 Separator, checked by the cell
 (`format::grouped`). No other symbol.
 ˡⁿ A wrapped text cell is broken at its column's width by `grind_core::layout::wrap` in terminal cells, and its row is as many lines as its tallest cell, up to eight; the rows drawn are those whose lines fit (`TestBackend`-checked).
@@ -347,7 +347,7 @@ fits, which is what LibreOffice shows (`154.719066107646` in a narrow column is 
 `###`; `doc/ods-format.md` §5.2). A number whose format states its decimals still hashes.
 
 **Mac.** ¹ Broken at the column's width and drawn as lines, and a row with no height of its own
-grown to hold them, as the GNOME window grows one. ² The toolbar's two steps and Format ▸ Number's, and Format ▸ Number ▸ Group Thousands and the three currencies of `numfmt::CURRENCIES`, each ticked by the cell (`format::grouped`, `format::currency`). No other symbol. ³ Each edge its own width and colour, `double` as two lines, `dashed` and `dotted` as runs of fills. Format ▸ Borders sets a hairline round every selected cell or takes them all away.
+grown to hold them, as the GNOME window grows one. ² The toolbar's two steps and Format ▸ Number's, and Format ▸ Number ▸ Group Thousands and the currencies of `numfmt::CURRENCIES`, the first three there and the others under *More Currencies*, each ticked by the cell (`format::grouped`, `format::currency`). No symbol outside that list. ³ Each edge its own width and colour, `double` as two lines, `dashed` and `dotted` as runs of fills. Format ▸ Borders sets a hairline round every selected cell or takes them all away.
 
 ## 6. Spreadsheet — structure, charts and interchange
 
@@ -745,14 +745,12 @@ Read off the ○ and ◐ cells above, largest first.
    ticks one.
 4. **Who wrote a comment on a cell, when, and whether it stays open** are set only from the CLI
    (§6 ᶜᵐ); every client reads, adds, changes and removes the comment.
-5. **Another currency**: every client but the CLI offers the three of `numfmt::CURRENCIES`, and
-   no other symbol; the GNOME spreadsheet window keeps one the cell already has (§5).
-6. **Blocks by address** — insert, delete, move — are the CLI's and the terminal's; the windows
+5. **Blocks by address** — insert, delete, move — are the CLI's and the terminal's; the windows
    move and delete the block at the caret (§7 ᵍᵖ).
-7. **The two GNOME windows have no welcome screen and do not start the other kind in place**, by
+6. **The two GNOME windows have no welcome screen and do not start the other kind in place**, by
    decision: one binary per document type (`doc/suite.md`).
-8. **The browser zooms a text document only by its own zoom**, which scales the pages (§7 ᵖᵐ).
-9. **The terminal**, by construction: no zoom, no dragging, no pictures, one font at one size, and
+7. **The browser zooms a text document only by its own zoom**, which scales the pages (§7 ᵖᵐ).
+8. **The terminal**, by construction: no zoom, no dragging, no pictures, one font at one size, and
    colours, borders and charts as near as character cells come (§§3–7).
 
 ## 9. Absent from every client

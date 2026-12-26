@@ -783,12 +783,16 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("a number format changes what is shown", shown(), "700%");
   check("and the picker reports it", byId("s-format").value, "format.percent");
+  await command("Number: currency, Swiss franc");
+  await frame();
+  check("a currency is found by its name", shown(), "7.00\u00a0CHF");
+  check("and the picker reports that one", byId("s-format").value, "format.currency-CHF");
   await command("Number: general");
   await frame();
   check("General puts it back", shown(), "7");
   palette("k", { ctrlKey: true });
   check("the palette offers what it ran last first", paletteRows()[0].startsWith("Number: general"), true);
-  check("then the one before", paletteRows()[1].startsWith("Number: per cent"), true);
+  check("then the one before", paletteRows()[1].startsWith("Number: currency, Swiss franc"), true);
   palette("Escape");
 
   // --- the clipboard --------------------------------------------------------

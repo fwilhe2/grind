@@ -3134,6 +3134,14 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
         exporting.pdf_options_closed();
     })?;
 
+    let currencies: HtmlElement = element(&shell.dom.document, "s-currencies")?;
+    for (symbol, name) in grind_sheet::numfmt::CURRENCIES {
+        let option = shell.dom.document.create_element("option")?;
+        option.set_attribute("value", &sheet::currency_id(symbol))?;
+        option.set_text_content(Some(&format!("{name} ({symbol})")));
+        currencies.append_child(&option)?;
+    }
+
     // The two `<select>`s are the same thing with more than two states, so they run the
     // command their chosen option names.
     for id in ["s-format", "t-block"] {
