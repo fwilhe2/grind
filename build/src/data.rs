@@ -10,7 +10,7 @@
 //! 2. **One directory.** `..` and absolute paths are refused before the filesystem is touched, and
 //!    the canonical result must lie inside the root, which is what stops a symlink. `grind build`
 //!    roots it at the script's directory unless `--data` says otherwise.
-//! 3. **Bounded**: [`MAX_BYTES`] per file, [`MAX_FILES`] per script.
+//! 3. **Bounded**: [`MAX_BYTES`] per file, `MAX_FILES` per script.
 //! 4. **Read only, and cached**, so a `json(…)` inside a loop is one read.
 //!
 //! Determinism becomes: the same source *and the same data* produce the same bytes. The crate
@@ -29,7 +29,7 @@ pub const MAX_BYTES: usize = 8 * 1024 * 1024;
 
 /// How many distinct files one script may read. Reading the same one again is free (it is
 /// cached) and does not count twice.
-pub const MAX_FILES: usize = 64;
+pub(crate) const MAX_FILES: usize = 64;
 
 /// Where a script's data comes from: a [`Directory`] from `grind-cli`, a map in memory from a
 /// test, [`NoData`] from a host with no filesystem.

@@ -35,7 +35,7 @@ pub fn hint<A, const N: usize, const X: bool, R, const F: bool, S, D>(
 
 /// The same for a *property* — `s.rows` beside `s.rows()` — so a getter is documented like any
 /// other function.
-pub fn hint_get<A, const N: usize, const X: bool, R, const F: bool, D>(
+pub(crate) fn hint_get<A, const N: usize, const X: bool, R, const F: bool, D>(
     engine: &mut Engine,
     property: &str,
     doc: impl IntoIterator<Item = D>,

@@ -118,7 +118,7 @@ pub fn bordered(style: &CellStyle, on: bool) -> Option<CellStyle> {
 
 /// One indent level in millimetres: ten pixels at 96 dpi, what the oracle writes for Excel's
 /// `indent="1"` (`doc/xlsx-format.md` §4.14), so indents match an imported workbook's.
-pub const INDENT_STEP_MM: f64 = 2.645_83;
+pub(crate) const INDENT_STEP_MM: f64 = 2.645_83;
 
 /// `steps` indent levels as a stored length — `0.265cm`, `0.529cm`, … — as the oracle spells it.
 #[must_use]
@@ -204,7 +204,7 @@ pub fn restyled(style: &CellStyle, change: impl FnOnce(&mut CellStyle)) -> Optio
 }
 
 /// The most decimals the steps go to; beyond it General already prints the float's precision.
-pub const MAX_DECIMALS: u8 = 10;
+pub(crate) const MAX_DECIMALS: u8 = 10;
 
 /// One decimal more (`step > 0`) or fewer over a cell formatted `current` — Increase and Decrease
 /// Decimal. A number keeps its kind, grouping, symbol and locale, its decimals clamped to

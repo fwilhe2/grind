@@ -29,9 +29,9 @@ pub enum DocumentKind {
 /// The media type, byte for byte (`doc/ods-format.md` §10), as it appears inside a document. Not
 /// the `-flat-xml` spellings, which are LibreOffice's type-detection labels and belong only in a
 /// `.desktop` file (§1.2).
-pub const SPREADSHEET: &str = "application/vnd.oasis.opendocument.spreadsheet";
+pub(crate) const SPREADSHEET: &str = "application/vnd.oasis.opendocument.spreadsheet";
 pub const TEXT: &str = "application/vnd.oasis.opendocument.text";
-pub const PRESENTATION: &str = "application/vnd.oasis.opendocument.presentation";
+pub(crate) const PRESENTATION: &str = "application/vnd.oasis.opendocument.presentation";
 
 impl DocumentKind {
     /// The media type a document of this kind carries.

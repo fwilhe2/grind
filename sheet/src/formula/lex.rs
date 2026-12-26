@@ -159,7 +159,7 @@ pub(crate) fn lex_spans(src: &str) -> Result<(Vec<Token>, Vec<usize>), SyntaxErr
 }
 
 /// Tokens, the `char` offset each starts at, and the one each ends at.
-pub type Extents = (Vec<Token>, Vec<usize>, Vec<usize>);
+pub(crate) type Extents = (Vec<Token>, Vec<usize>, Vec<usize>);
 
 /// The tokens with the `char` range each one covers — [`lex_spans`] plus where each token
 /// *ends*, which is what a node's span needs and a diagnostic does not (`parse_spanned`).

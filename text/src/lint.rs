@@ -19,7 +19,7 @@ use crate::style::CharStyle;
 
 /// A heading more than one level past the heading before it (1 → 3). Only after a first heading: a
 /// document starting at level 2 is as often a chapter file as a mistake.
-pub const HEADING_SKIP: Rule = Rule {
+pub(crate) const HEADING_SKIP: Rule = Rule {
     id: "heading-skip",
     severity: Severity::Warning,
     what: "a heading level skipped — 1 followed by 3",
@@ -27,7 +27,7 @@ pub const HEADING_SKIP: Rule = Rule {
 
 /// A link to `#name` where no `text:bookmark` of that name exists. An error: the link does
 /// nothing.
-pub const UNKNOWN_BOOKMARK: Rule = Rule {
+pub(crate) const UNKNOWN_BOOKMARK: Rule = Rule {
     id: "unknown-bookmark",
     severity: Severity::Error,
     what: "a bookmark referenced and never declared",
@@ -36,7 +36,7 @@ pub const UNKNOWN_BOOKMARK: Rule = Rule {
 /// A `text:style-name` naming a style the document does not declare. A document this build created
 /// declares no styles, so every name in it is reported — the file does refer to something it does
 /// not define.
-pub const UNDECLARED_STYLE: Rule = Rule {
+pub(crate) const UNDECLARED_STYLE: Rule = Rule {
     id: "undeclared-style",
     severity: Severity::Warning,
     what: "a style name used and never declared",
@@ -83,14 +83,14 @@ pub const STYLE: Rule = Rule {
 
 /// A paragraph made to look like a heading by hand: the outline, a table of contents and a
 /// template never see it. A hint, as a letter may well mean it.
-pub const DIRECT_HEADING: Rule = Rule {
+pub(crate) const DIRECT_HEADING: Rule = Rule {
     id: "direct-heading",
     severity: Severity::Hint,
     what: "a paragraph formatted to look like a heading, and not one",
 };
 
 /// A paragraph whose direct formatting covers all of it, which a named style would say once.
-pub const DIRECT_FORMATTING: Rule = Rule {
+pub(crate) const DIRECT_FORMATTING: Rule = Rule {
     id: "direct-formatting",
     severity: Severity::Hint,
     what: "a whole paragraph formatted by hand rather than by a named style",

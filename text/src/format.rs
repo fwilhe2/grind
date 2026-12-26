@@ -164,7 +164,7 @@ pub fn apply_all(
 
 /// The sizes a picker offers, in points — a default, not a limit: `grind text format --size 13pt`
 /// is kept verbatim, and [`sizes`] lists it while selected.
-pub const SIZES: [u32; 12] = [8, 9, 10, 11, 12, 14, 16, 18, 24, 32, 48, 72];
+pub(crate) const SIZES: [u32; 12] = [8, 9, 10, 11, 12, 14, 16, 18, 24, 32, 48, 72];
 
 /// What no value at all is called in a picker: the attribute absent and the block's own face
 /// deciding.

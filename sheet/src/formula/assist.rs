@@ -280,7 +280,7 @@ impl Assist {
     }
 
     /// [`refresh`](Self::refresh) over a formula's body with no `=`, as a tape's line is typed.
-    pub fn refresh_bare(&mut self, text: &str, caret: usize, names: &[String]) {
+    pub(crate) fn refresh_bare(&mut self, text: &str, caret: usize, names: &[String]) {
         let on = |r: Range<usize>| r.start + 1..r.end + 1;
         let off = |r: Range<usize>| r.start.saturating_sub(1)..r.end.saturating_sub(1);
         self.dismissed = self.dismissed.take().map(on);

@@ -151,7 +151,7 @@ impl Value {
     }
 
     /// §6.3.14 Conversion to Text.
-    pub fn to_text(&self) -> Result<String, FormulaError> {
+    pub(crate) fn to_text(&self) -> Result<String, FormulaError> {
         match self {
             Value::Text(s) => Ok(s.clone()),
             Value::Number(n) => Ok(format_number(*n)),

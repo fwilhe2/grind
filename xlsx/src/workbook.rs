@@ -246,7 +246,7 @@ pub struct Names {
 
 impl Names {
     #[must_use]
-    pub fn is_local(&self, sheet: usize, name: &str) -> bool {
+    pub(crate) fn is_local(&self, sheet: usize, name: &str) -> bool {
         self.local
             .get(sheet)
             .is_some_and(|names| names.contains(&name.to_lowercase()))

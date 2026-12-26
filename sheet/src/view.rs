@@ -161,7 +161,7 @@ pub const COMMENT_HUE: Hue = Hue::Palette("purple");
 
 /// The ink of a link's text, where the cell has no colour of its own. A shell draws it as any
 /// document's ink, so it is readable on a dark page too.
-pub const LINK_INK: &str = "#1a5fb4";
+pub(crate) const LINK_INK: &str = "#1a5fb4";
 
 /// Where a named expression lives: a name and the rectangle it denotes. Only a plain reference has
 /// one; `[.A1]*2` denotes no place (§3.1).
@@ -207,7 +207,7 @@ impl Analysis {
 
     /// [`Analysis::build`] over an index already built from `doc`.
     #[must_use]
-    pub fn with_refs(doc: &Document, refs: std::sync::Arc<RefIndex>) -> Self {
+    pub(crate) fn with_refs(doc: &Document, refs: std::sync::Arc<RefIndex>) -> Self {
         let names = Names::build(doc);
         let mut formulas = std::collections::BTreeMap::new();
         let mut engine = Engine::new(doc);

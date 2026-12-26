@@ -87,7 +87,7 @@ fn builtin_code(id: u32) -> Option<&'static str> {
 /// The format a built-in id carries. Id 0 is `General`, which is the *absence* of a format
 /// and not a loss.
 #[must_use]
-pub fn of_builtin(id: u32) -> Translation {
+pub(crate) fn of_builtin(id: u32) -> Translation {
     match id {
         0 => Translation::default(),
         5..=8 | 41..=44 => Translation::refused(None, once(Unspellable::LocaleCurrency)),

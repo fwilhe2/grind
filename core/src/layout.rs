@@ -504,7 +504,7 @@ impl std::hash::Hash for Setting {
 }
 
 /// U+00AD: where a word may break, shown as a hyphen only when it does.
-pub const SOFT_HYPHEN: char = '\u{AD}';
+pub(crate) const SOFT_HYPHEN: char = '\u{AD}';
 
 /// U+200B: where a line may break, with no width whatever a face gives it — a face without the
 /// character would measure its missing-glyph box.

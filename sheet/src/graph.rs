@@ -31,7 +31,7 @@ const MAX_NAME_DEPTH: usize = 64;
 /// How many `(cell, formula reading it)` pairs the reverse index holds. `=SUM([.A:.A])` in a
 /// thousand columns is a million pairs alone; past this the index stops and says so
 /// ([`RefIndex::truncated`]).
-pub const MAX_EDGES: usize = 1 << 20;
+pub(crate) const MAX_EDGES: usize = 1 << 20;
 
 /// How many cells a formula's area may cover and still be indexed cell by cell. A wider one, as
 /// `=SUM([.B2:.B1048576])`, is kept whole and asked whether it holds a cell: indexing a million
@@ -289,7 +289,7 @@ impl RefIndex {
         self.reads.keys().copied()
     }
 
-    /// Whether the reverse index hit [`MAX_EDGES`] and stopped; past it
+    /// Whether the reverse index hit `MAX_EDGES` and stopped; past it
     /// [`RefIndex::is_referenced`] can be false for a cell that is read.
     #[must_use]
     pub fn truncated(&self) -> bool {
@@ -327,7 +327,7 @@ impl RefIndex {
 }
 
 /// How many entries one answer holds before it stops and says so ([`Incomplete::Cut`]).
-pub const MAX_ENTRIES: usize = 10_000;
+pub(crate) const MAX_ENTRIES: usize = 10_000;
 
 /// What one cell reads and what reads it, as two trees.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -374,9 +374,9 @@ pub enum Incomplete {
     Evaluated(Address),
     /// So many formulas in the document do, and any of them may read the cell.
     EvaluatedElsewhere(usize),
-    /// The index stopped at [`MAX_EDGES`].
+    /// The index stopped at `MAX_EDGES`.
     IndexFull,
-    /// The answer stopped at [`MAX_ENTRIES`].
+    /// The answer stopped at `MAX_ENTRIES`.
     Cut,
 }
 

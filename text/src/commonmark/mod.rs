@@ -879,7 +879,7 @@ fn column(src: &str, at: usize, quotes: u32) -> usize {
 /// refuses rather than drops on save. Bold, italic, struck and code are said; `None` when that
 /// is all there is.
 #[must_use]
-pub fn unsayable(style: &CharStyle) -> Option<&'static str> {
+pub(crate) fn unsayable(style: &CharStyle) -> Option<&'static str> {
     let code = style
         .font_family
         .as_deref()

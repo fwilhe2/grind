@@ -37,7 +37,7 @@ pub struct Tables {
 }
 
 /// Where a formula stands: what `[#This Row]` and an unqualified reference are relative to.
-pub struct Scope<'a> {
+pub(crate) struct Scope<'a> {
     pub tables: &'a Tables,
     /// The sheet the formula is on, and every sheet's name by index.
     pub sheet: usize,
@@ -102,7 +102,7 @@ impl Scope<'_> {
     /// The range a structured reference to `table` with this bracketed `body` (the text
     /// between its outermost `[` and `]`) names.
     #[must_use]
-    pub fn resolve(&self, table: &str, body: &str) -> Option<Reference> {
+    pub(crate) fn resolve(&self, table: &str, body: &str) -> Option<Reference> {
         let table = self
             .tables
             .list

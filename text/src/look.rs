@@ -14,12 +14,12 @@ use crate::BlockKind;
 
 /// How much bigger than the body each heading level is, from level 1: six levels, where authoring
 /// stops (`doc/text-core.md`), flattening past level four.
-pub const HEADING_SCALE: [f64; 6] = [1.8, 1.5, 1.3, 1.15, 1.05, 1.0];
+pub(crate) const HEADING_SCALE: [f64; 6] = [1.8, 1.5, 1.3, 1.15, 1.05, 1.0];
 
 /// `Title` and `Subtitle`, LibreOffice's blank document's two display styles and the only named
 /// styles with a face of their own: larger than any heading, since a title sits above the outline.
 pub const TITLE_SCALE: f64 = 2.4;
-pub const SUBTITLE_SCALE: f64 = 1.3;
+pub(crate) const SUBTITLE_SCALE: f64 = 1.3;
 
 /// Which of the faces a page is set in a block takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

@@ -37,7 +37,7 @@ pub struct Imported {
 
 /// Whether these bytes are a workbook.
 #[must_use]
-pub fn is_workbook(bytes: &[u8]) -> bool {
+pub(crate) fn is_workbook(bytes: &[u8]) -> bool {
     grind_xlsx::sniff(bytes)
 }
 
@@ -50,7 +50,7 @@ pub fn is_word(bytes: &[u8]) -> bool {
 /// Whether `name` is a CSV or TSV to import: bytes that are neither ODF nor a workbook, under a
 /// delimited name (`grind_sheet::csv::is_delimited_name`).
 #[must_use]
-pub fn is_delimited(name: &str, bytes: &[u8]) -> bool {
+pub(crate) fn is_delimited(name: &str, bytes: &[u8]) -> bool {
     !is_workbook(bytes)
         && grind_core::kind(bytes).is_none()
         && grind_sheet::csv::is_delimited_name(name)

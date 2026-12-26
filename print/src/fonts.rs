@@ -231,7 +231,7 @@ const KIND: [(&str, &str); 63] = [
 /// ponytail: a variable face is drawn at its default instance, which for Noto Sans CJK's is
 /// Thin. Upgrade: set the `wght` axis to the run's weight when shaping, rasterising and
 /// embedding (`doc/page-model.md`).
-pub const FALLBACK: [&str; 14] = [
+pub(crate) const FALLBACK: [&str; 14] = [
     "DejaVu Sans",
     "Noto Sans",
     "Noto Sans Symbols",

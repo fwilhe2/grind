@@ -333,7 +333,7 @@ impl<'a> Reader<'a> {
 
 /// Record what a URI says about the file's flavour. Public because a relationship type in
 /// `package.rs` votes the same way.
-pub fn note_flavour(seen: &mut Seen, uri: &str) {
+pub(crate) fn note_flavour(seen: &mut Seen, uri: &str) {
     match names::family(uri) {
         Some(names::Flavour::Transitional) => seen.transitional = true,
         Some(names::Flavour::Strict) => seen.strict = true,

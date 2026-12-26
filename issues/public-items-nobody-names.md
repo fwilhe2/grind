@@ -22,8 +22,9 @@ Go through the two lists, make each item `pub(crate)`, and delete what the compi
 
 ## To do
 
-- [ ] The items in `sheet`, checked against `../clerk`, which uses these crates, before one is
+- [x] The items in `sheet`, checked against `../clerk`, which uses these crates, before one is
       changed.
-- [ ] The items in `text`, the same.
+- [x] The items in `text`, the same, and in the other libraries. What is left public and unnamed is
+      a type that a public function takes or returns.
 - [ ] Decide on clippy's `allow_attributes`, which asks for `expect` in place of `allow` and so
       reports an exception that is no longer needed. On 2026-12-26 three of 27 were not.

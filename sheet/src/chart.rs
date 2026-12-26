@@ -682,7 +682,7 @@ fn series_own_color(chart: &Chart, series: usize) -> String {
 /// how a translucent band is carried (`doc/chart-format.md`, Area). `None` for a colour that is
 /// not `#rrggbb`.
 #[must_use]
-pub fn over_white(color: &str, opacity: f64) -> Option<String> {
+pub(crate) fn over_white(color: &str, opacity: f64) -> Option<String> {
     let (r, g, b) =
         grind_core::color::mix((255, 255, 255), grind_core::color::parse(color)?, opacity);
     Some(format!("#{r:02x}{g:02x}{b:02x}"))
@@ -767,7 +767,7 @@ fn respelled(
 /// The colours a regenerated chart assigns: one per series for a bar or line, one per slice for a
 /// pie. [`grind_core::style::PALETTE`] without its neutrals, which read as "no data". A chart that
 /// was only read keeps its file's colours.
-pub const SERIES_COLORS: [&str; 12] = [
+pub(crate) const SERIES_COLORS: [&str; 12] = [
     "blue", "green", "orange", "red", "purple", "teal", "maroon", "olive", "fuchsia", "navy",
     "aqua", "yellow",
 ];

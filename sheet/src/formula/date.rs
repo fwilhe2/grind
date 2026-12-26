@@ -19,11 +19,11 @@
 /// The years a date can fall in: LibreOffice's, whose `DATE` refuses a year past 32767 and whose
 /// `YEAR` names none outside these (`doc/ods-format.md` §4.1). The arithmetic under them stays
 /// far from `i64`'s limits, which a formula's argument would otherwise reach.
-pub const YEARS: std::ops::RangeInclusive<i64> = -32768..=32767;
+pub(crate) const YEARS: std::ops::RangeInclusive<i64> = -32768..=32767;
 
 /// Days from 1970-01-01 in the proleptic Gregorian calendar — Howard Hinnant's `days_from_civil`
 /// (public domain), exact for every year §4.3.3 asks for and for the corpus's negative ones
-/// (`-0001-11-25`). `y` within [`YEARS`]; anything a formula or a file hands over goes through
+/// (`-0001-11-25`). `y` within `YEARS`; anything a formula or a file hands over goes through
 /// [`serial`], which checks.
 #[must_use]
 pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
@@ -57,12 +57,12 @@ pub const DEFAULT_NULL_DATE: i64 = -25569;
 /// `HOST-NULL-YEAR`'s default (§3.4 item 7), which is LibreOffice's: a two-digit year means
 /// the year at or after 1930 ending in those digits, so 30..=99 are 1930..=1999 and 0..=29
 /// are 2000..=2029.
-pub const DEFAULT_NULL_YEAR: i64 = 1930;
+pub(crate) const DEFAULT_NULL_YEAR: i64 = 1930;
 
 /// The first year §7.4 "Year 1583" requires an evaluator to get right. Earlier years are
 /// implementation-defined; LibreOffice returns `#VALUE!` (the corpus's `DATE(100;1;1)`). This
 /// bounds `DATE`, not [`days_from_civil`], since the reader must still load `-0001-11-25`.
-pub const MIN_YEAR: i64 = 1583;
+pub(crate) const MIN_YEAR: i64 = 1583;
 
 /// Seconds in a day — the denominator of every Time (§4.3.2).
 const DAY: f64 = 86_400.0;
@@ -87,7 +87,7 @@ pub fn ymd(serial: f64, null_date: i64) -> (i64, i64, i64) {
 
 /// The serial number of a calendar date. Out-of-range months and days roll over, as §6.10.2
 /// requires of `DATE`: month 0 is the previous December, day 0 the last of the previous month.
-/// `None` for a date outside [`YEARS`], however it was reached.
+/// `None` for a date outside `YEARS`, however it was reached.
 #[must_use]
 pub fn serial(y: i64, m: i64, d: i64, null_date: i64) -> Option<f64> {
     let months = m.checked_sub(1)?;
@@ -124,7 +124,7 @@ pub(crate) fn seconds_of_day(serial: f64) -> i64 {
 
 /// Day of the week, 0 = Sunday — the raw axis §6.10.21's Table 6 is a relabelling of.
 #[must_use]
-pub fn weekday(serial: f64, null_date: i64) -> i64 {
+pub(crate) fn weekday(serial: f64, null_date: i64) -> i64 {
     // 1970-01-01 was a Thursday, which is index 4 when Sunday is 0.
     (serial.floor() as i64)
         .saturating_add(null_date + 4)

@@ -243,15 +243,6 @@ impl Speller {
         }
     }
 
-    /// Whether a word any dictionary knows is accepted, rather than only [`Speller::language_of`]'s.
-    pub fn is_every(&self) -> bool {
-        self.every
-    }
-
-    pub fn language_of(&self) -> Language {
-        self.language
-    }
-
     /// Accept `word` from now on, for as long as this speller lives.
     pub fn accept(&self, word: &str) {
         self.words.write().unwrap().insert(normalise(word));
@@ -1473,7 +1464,7 @@ mod tests {
         .unwrap();
         let (choice, speller) = attach(&app, None).unwrap();
         assert_eq!(choice.language, Language::English);
-        assert!(choice.every() && speller.is_every());
+        assert!(choice.every() && speller.every);
         assert_eq!(choice.name(), "All languages");
         assert_eq!(app.spelling_language().as_deref(), Some("en-US"));
         let words = |app: &App| -> Vec<String> {
@@ -1483,7 +1474,7 @@ mod tests {
         // Suggestions are the first language's.
         assert!(app.suggest("wrod").contains(&"word".to_owned()));
         let (choice, speller) = attach(&app, Some(Language::English)).unwrap();
-        assert!(!choice.every() && !speller.is_every());
+        assert!(!choice.every() && !speller.every);
         assert_eq!(choice.name(), "English (US)");
         assert_eq!(words(&app), ["Straße", "mañana", "cześć", "wrod"]);
         let (choice, _) = Setting::In(Language::English).apply(&app).unwrap().unwrap();

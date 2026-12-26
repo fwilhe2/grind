@@ -630,7 +630,7 @@ impl Args<'_, '_> {
 
     /// [`Args::integer`], and `default` for an argument that is not there. One written but left
     /// empty is a zero, as everywhere a number is wanted: `MATCH(x;range;)` searches unsorted.
-    pub fn integer_or(&mut self, i: usize, default: i64) -> Result<i64, FormulaError> {
+    pub(crate) fn integer_or(&mut self, i: usize, default: i64) -> Result<i64, FormulaError> {
         if i < self.len() {
             self.integer(i)
         } else {
@@ -639,7 +639,7 @@ impl Args<'_, '_> {
     }
 
     /// [`Args::number`] as [`Args::integer_or`] is to [`Args::integer`].
-    pub fn number_or(&mut self, i: usize, default: f64) -> Result<f64, FormulaError> {
+    pub(crate) fn number_or(&mut self, i: usize, default: f64) -> Result<f64, FormulaError> {
         if i < self.len() {
             self.number(i)
         } else {
@@ -655,7 +655,7 @@ impl Args<'_, '_> {
 
     /// The formula the cell at `at` holds, as stored.
     #[must_use]
-    pub fn formula_at(&self, at: Address) -> Option<&str> {
+    pub(crate) fn formula_at(&self, at: Address) -> Option<&str> {
         self.engine.formula_at(at)
     }
 
@@ -667,7 +667,7 @@ impl Args<'_, '_> {
 
     /// The index of the sheet named `name`.
     #[must_use]
-    pub fn sheet_named(&self, name: &str) -> Option<usize> {
+    pub(crate) fn sheet_named(&self, name: &str) -> Option<usize> {
         self.engine.sheet_named(name)
     }
 
@@ -713,7 +713,7 @@ impl Args<'_, '_> {
     }
 
     /// [`Args::logical`] as [`Args::integer_or`] is to [`Args::integer`].
-    pub fn logical_or(&mut self, i: usize, default: bool) -> Result<bool, FormulaError> {
+    pub(crate) fn logical_or(&mut self, i: usize, default: bool) -> Result<bool, FormulaError> {
         if i < self.len() {
             self.logical(i)
         } else {

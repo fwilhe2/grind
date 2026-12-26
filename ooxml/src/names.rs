@@ -108,9 +108,9 @@ pub const DRAWING_T: &str = "http://schemas.openxmlformats.org/drawingml/2006/ma
 pub const REL_T: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 /// Measured from LibreOffice's own `.docx` output and Word's, 2026-10-05.
 pub const WORD_T: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-pub const WORD_DRAWING_T: &str =
+pub(crate) const WORD_DRAWING_T: &str =
     "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
-pub const PICTURE_T: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
+pub(crate) const PICTURE_T: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
 /// The two below measured from a spreadsheet service's export, 2026-11-22 (`doc/xlsx-format.md`
 /// §4.15); their Strict spellings are not.
 pub const SPREADSHEET_DRAWING_T: &str =
@@ -120,13 +120,14 @@ pub const CHART_T: &str = "http://schemas.openxmlformats.org/drawingml/2006/char
 // ---- Part 1, Strict (ISO/IEC 29500 Strict) ----
 
 pub const MAIN_S: &str = "http://purl.oclc.org/ooxml/spreadsheetml/main";
-pub const REL_S: &str = "http://purl.oclc.org/ooxml/officeDocument/relationships";
+pub(crate) const REL_S: &str = "http://purl.oclc.org/ooxml/officeDocument/relationships";
 /// The four below measured from `sw/qa/extras/ooxmlexport/data/strict.docx` and its
 /// neighbours, 2026-10-05 (`doc/docx-format.md` §1.2).
-pub const WORD_S: &str = "http://purl.oclc.org/ooxml/wordprocessingml/main";
-pub const WORD_DRAWING_S: &str = "http://purl.oclc.org/ooxml/drawingml/wordprocessingDrawing";
-pub const PICTURE_S: &str = "http://purl.oclc.org/ooxml/drawingml/picture";
-pub const DRAWING_S: &str = "http://purl.oclc.org/ooxml/drawingml/main";
+pub(crate) const WORD_S: &str = "http://purl.oclc.org/ooxml/wordprocessingml/main";
+pub(crate) const WORD_DRAWING_S: &str =
+    "http://purl.oclc.org/ooxml/drawingml/wordprocessingDrawing";
+pub(crate) const PICTURE_S: &str = "http://purl.oclc.org/ooxml/drawingml/picture";
+pub(crate) const DRAWING_S: &str = "http://purl.oclc.org/ooxml/drawingml/main";
 
 // ---- Parts 2 and 3: one spelling each, in both flavours ----
 

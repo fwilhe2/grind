@@ -100,7 +100,7 @@ pub fn translate(src: &str) -> Result<Expr, Refusal> {
 
 /// [`translate`], with the workbook's tables to hand: a structured reference then becomes the
 /// range it names, where without a scope it is refused.
-pub fn translate_in(src: &str, scope: Option<&Scope<'_>>) -> Result<Expr, Refusal> {
+pub(crate) fn translate_in(src: &str, scope: Option<&Scope<'_>>) -> Result<Expr, Refusal> {
     let chars: Vec<char> = src.trim().trim_prefix('=').chars().collect();
     if chars.is_empty() {
         return Err(Refusal::Syntax);

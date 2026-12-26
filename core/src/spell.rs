@@ -9,7 +9,7 @@
 //!
 //! A word is skipped when it is plainly not prose: it has a digit, is all capitals, has a capital
 //! inside it (`OpenDocument`, `iPhone`), is one letter long, or sits in a chunk containing `://`,
-//! `@`, `/`, `\`, `_` or `=`. Each rule is in [`checkable`] or [`prose_chunk`], with a test.
+//! `@`, `/`, `\`, `_` or `=`. Each rule is in [`checkable`] or `prose_chunk`, with a test.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -143,7 +143,7 @@ pub fn known(lexicon: &dyn Lexicon, word: &str) -> bool {
 /// Whether the whitespace-delimited chunk around a word is prose: not a URL, an e-mail address, a
 /// path or a piece of code. `e.g.` and `lib.rs` are caught by an inner `.` with a letter after it.
 #[must_use]
-pub fn prose_chunk(chunk: &str) -> bool {
+pub(crate) fn prose_chunk(chunk: &str) -> bool {
     let chars: Vec<char> = chunk.chars().collect();
     let inner_dot = chars
         .array_windows()
@@ -156,7 +156,7 @@ pub fn prose_chunk(chunk: &str) -> bool {
 }
 
 /// Every word of `text` that should be checked, as `(range, word)` in characters — [`words`],
-/// less what [`checkable`] and [`prose_chunk`] rule out, and less any word overlapping one of the
+/// less what [`checkable`] and `prose_chunk` rule out, and less any word overlapping one of the
 /// `skip` ranges (what an application knows is not prose: a link, a run of code).
 #[must_use]
 pub fn candidates(text: &str, skip: &[Range<usize>]) -> Vec<(Range<usize>, String)> {

@@ -365,7 +365,7 @@ fn quote_family(value: &str) -> String {
 /// spelled `_xx_` in hex — *Text body* is `Text_20_body`. The inverse of [`readable_name`]; a
 /// name that is one already comes back as it was.
 #[must_use]
-pub fn xml_name(name: &str) -> String {
+pub(crate) fn xml_name(name: &str) -> String {
     use std::fmt::Write;
     let mut out = String::with_capacity(name.len());
     for c in name.chars() {

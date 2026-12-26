@@ -106,7 +106,7 @@ mod pairs {
 /// from the model); under-reporting is not. Every `Provenance` is equal to every other, so sheet
 /// equality is about content alone.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
-pub struct Provenance {
+pub(crate) struct Provenance {
     /// Which `table:table` of the file the sheet was read from.
     pub table: Option<usize>,
     /// Cells whose value, formula, format or style has been written since.
@@ -1616,7 +1616,7 @@ pub struct Document {
     pub edits: Edits,
 }
 
-/// What has changed since the document was read (R6); [`Provenance`] says more of each sheet.
+/// What has changed since the document was read (R6); `Provenance` says more of each sheet.
 /// Filled in by [`Document::apply`], the only way a document changes.
 ///
 /// ponytail: an undone edit stays in `cells`, so saving rewrites that cell in our spelling:

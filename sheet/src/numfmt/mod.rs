@@ -195,7 +195,7 @@ impl Map {
 impl Op {
     /// The spelling in a projection and in an Excel code. Two characters before one, or `<`
     /// would swallow `<=` and `<>`.
-    pub const SPELLINGS: [(&'static str, Op); 6] = [
+    pub(crate) const SPELLINGS: [(&'static str, Op); 6] = [
         ("<=", Op::Le),
         (">=", Op::Ge),
         ("<>", Op::Ne),

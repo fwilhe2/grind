@@ -192,8 +192,8 @@ pub fn formulas_to_values(app: &App, sheet: usize, start: Pos, end: Pos) -> crat
 }
 
 /// A new chart's size — the GNOME window's — and its gap from the table it charts.
-pub const CHART_WIDTH: &str = "12cm";
-pub const CHART_HEIGHT: &str = "7.5cm";
+pub(crate) const CHART_WIDTH: &str = "12cm";
+pub(crate) const CHART_HEIGHT: &str = "7.5cm";
 pub const CHART_MARGIN_MM: f64 = 6.0;
 
 /// What Insert Chart makes of a guess: the guessed spec, of `kind` if one was chosen, with a new

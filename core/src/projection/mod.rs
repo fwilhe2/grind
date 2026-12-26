@@ -38,7 +38,7 @@ use kdl::{KdlDocument, KdlNode};
 pub const KEYWORD: &str = "grind";
 
 /// The extension a projection takes on disk.
-pub const EXTENSION: &str = "grind";
+pub(crate) const EXTENSION: &str = "grind";
 
 /// What a byte range of a projection is, for a shell that colours it. Deliberately coarse: one
 /// variant per colour a reader would want.

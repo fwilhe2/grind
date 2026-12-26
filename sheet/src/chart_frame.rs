@@ -15,7 +15,7 @@ use grind_core::Frame;
 
 /// How far an arrow key nudges a selected chart (Shift+arrow: further), in CSS pixels at 1×.
 pub const NUDGE: f64 = 2.0;
-pub const NUDGE_LARGE: f64 = 20.0;
+pub(crate) const NUDGE_LARGE: f64 = 20.0;
 
 /// What a key does to a selected chart — the same keys in every window.
 #[derive(Clone, Copy, Debug, PartialEq)]

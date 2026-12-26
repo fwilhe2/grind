@@ -32,7 +32,7 @@ use crate::view::Names;
 /// reader shows the stale one until something recalculates. Only where this build can evaluate the
 /// formula: one that would recalculate to an error is this engine's gap ([`crate::App::recalc`]'s
 /// `spoiled`), not the document's.
-pub const STALE_VALUE: Rule = Rule {
+pub(crate) const STALE_VALUE: Rule = Rule {
     id: "stale-value",
     severity: Severity::Warning,
     what: "a cell whose cached value disagrees with its formula",
@@ -43,7 +43,7 @@ pub const STALE_VALUE: Rule = Rule {
 /// What a `.grind` or another program can still store. A warning: syntax outside what grind
 /// reads (a quoted label) is this build's gap, but a slip is the document's, and either way the
 /// cell recalculates to an error.
-pub const UNREADABLE_FORMULA: Rule = Rule {
+pub(crate) const UNREADABLE_FORMULA: Rule = Rule {
     id: "unreadable-formula",
     severity: Severity::Warning,
     what: "a formula that does not parse, or cannot mean what it says",
@@ -51,7 +51,7 @@ pub const UNREADABLE_FORMULA: Rule = Rule {
 
 /// A formula naming a sheet the document does not have — what deleting a sheet leaves behind. An
 /// error: it reads `#REF!` at the next recalculation.
-pub const MISSING_SHEET: Rule = Rule {
+pub(crate) const MISSING_SHEET: Rule = Rule {
     id: "missing-sheet",
     severity: Severity::Error,
     what: "a formula referencing a sheet that does not exist",
@@ -60,7 +60,7 @@ pub const MISSING_SHEET: Rule = Rule {
 /// A formula reading a named single cell that holds nothing. Single-cell references only: an empty
 /// cell inside a range is ordinary, and a reference finding one empty cell is the typo case — a
 /// shifted column, a deleted row.
-pub const EMPTY_REFERENCE: Rule = Rule {
+pub(crate) const EMPTY_REFERENCE: Rule = Rule {
     id: "empty-reference",
     severity: Severity::Warning,
     what: "a formula reading a cell that is empty",
@@ -69,7 +69,7 @@ pub const EMPTY_REFERENCE: Rule = Rule {
 /// A formula, or a typed number, where the cells either side of it in a line hold one formula
 /// filled along it — the overwritten-formula mistake. A row or column whose neighbours break
 /// their own lines there too is a subtotal or a section break, and left alone.
-pub const INCONSISTENT_FORMULA: Rule = Rule {
+pub(crate) const INCONSISTENT_FORMULA: Rule = Rule {
     id: "inconsistent-formula",
     severity: Severity::Warning,
     what: "a cell breaking the formula filled either side of it",
@@ -78,7 +78,7 @@ pub const INCONSISTENT_FORMULA: Rule = Rule {
 /// `SUM`, `AVERAGE` and their kin over a line of numbers that stops one cell before its end or
 /// starts one after its beginning, where that cell is a typed number with the same look as the
 /// rest.
-pub const SHORT_RANGE: Rule = Rule {
+pub(crate) const SHORT_RANGE: Rule = Rule {
     id: "short-range",
     severity: Severity::Warning,
     what: "a range one cell short of the numbers it sums",
@@ -87,7 +87,7 @@ pub const SHORT_RANGE: Rule = Rule {
 /// A number typed into a formula that a named single cell already holds — the name was meant,
 /// and the two drift apart at the next change (`doc/view-modes.md` §4.2's magic constant, inside
 /// formula text).
-pub const HARD_CODED_INPUT: Rule = Rule {
+pub(crate) const HARD_CODED_INPUT: Rule = Rule {
     id: "hard-coded-input",
     severity: Severity::Warning,
     what: "a number in a formula that a named cell holds",
@@ -95,7 +95,7 @@ pub const HARD_CODED_INPUT: Rule = Rule {
 
 /// A text cell that is a number with its unit or currency beside it (`500 USD`, `€12`, `3 kg`)
 /// among numbers in its column: arithmetic over the column skips it, since it is text.
-pub const NUMBER_WITH_UNIT: Rule = Rule {
+pub(crate) const NUMBER_WITH_UNIT: Rule = Rule {
     id: "number-with-unit",
     severity: Severity::Warning,
     what: "a number written with its unit, as text, among numbers",
@@ -103,7 +103,7 @@ pub const NUMBER_WITH_UNIT: Rule = Rule {
 
 /// A number format whose own locale spells a number differently from the document's — `1.234,50`
 /// in a document that writes `1,234.5` — so one column reads one way and the next the other.
-pub const MIXED_LOCALE: Rule = Rule {
+pub(crate) const MIXED_LOCALE: Rule = Rule {
     id: "mixed-locale",
     severity: Severity::Warning,
     what: "a number format spelling numbers in a locale the document does not use",
@@ -111,7 +111,7 @@ pub const MIXED_LOCALE: Rule = Rule {
 
 /// A text cell that is plainly a number: in the other spelling (`1,5` in a document writing
 /// `1.5`), or in the document's own among numbers. Arithmetic skips it, since it is text.
-pub const NUMBER_AS_TEXT: Rule = Rule {
+pub(crate) const NUMBER_AS_TEXT: Rule = Rule {
     id: "number-as-text",
     severity: Severity::Warning,
     what: "a number stored as text",
@@ -119,7 +119,7 @@ pub const NUMBER_AS_TEXT: Rule = Rule {
 
 /// A text cell among numbers with one separator and three digits after it (`1.234`): a thousand
 /// times more in one spelling than in the other, so only a person can say which was meant.
-pub const AMBIGUOUS_NUMBER: Rule = Rule {
+pub(crate) const AMBIGUOUS_NUMBER: Rule = Rule {
     id: "ambiguous-number",
     severity: Severity::Warning,
     what: "a number stored as text that reads a thousand times different in another locale",
@@ -127,7 +127,7 @@ pub const AMBIGUOUS_NUMBER: Rule = Rule {
 
 /// A computed cell nothing reads, beside a formula that is not its fill — the calculation went
 /// on without it. A hint, off unless asked for: a row of independent results is ordinary too.
-pub const UNREAD_RESULT: Rule = Rule {
+pub(crate) const UNREAD_RESULT: Rule = Rule {
     id: "unread-result",
     severity: Severity::Hint,
     what: "a computed cell nothing reads, mid-calculation",

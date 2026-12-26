@@ -109,7 +109,7 @@ impl Appearance {
     /// Whether this piece would show on a cell with nothing in it — a fill or a diagonal does,
     /// an underline or an indent does not.
     #[must_use]
-    pub fn shows_when_empty(self) -> bool {
+    pub(crate) fn shows_when_empty(self) -> bool {
         matches!(
             self,
             Appearance::PatternFill | Appearance::GradientFill | Appearance::Diagonal
@@ -163,7 +163,7 @@ impl Look {
     /// carried or counted. A bold font or an alignment on an empty cell shows nothing, and
     /// dropping it from one loses nothing a person could have noticed.
     #[must_use]
-    pub fn shows_when_empty(&self) -> bool {
+    pub(crate) fn shows_when_empty(&self) -> bool {
         let carried = self.style.as_ref().is_some_and(|style| {
             style.background.is_some() || style.borders.iter().any(Option::is_some)
         });
@@ -224,13 +224,13 @@ impl Styles {
 
     /// The style a cell with `s="index"` carries, shared with every other cell naming it.
     #[must_use]
-    pub fn shared_style(&self, index: usize) -> Option<&Arc<CellStyle>> {
+    pub(crate) fn shared_style(&self, index: usize) -> Option<&Arc<CellStyle>> {
         self.shared.get(index).and_then(|(style, _)| style.as_ref())
     }
 
     /// The number format a cell with `s="index"` carries, shared the same way.
     #[must_use]
-    pub fn shared_format(&self, index: usize) -> Option<&Arc<Format>> {
+    pub(crate) fn shared_format(&self, index: usize) -> Option<&Arc<Format>> {
         self.shared
             .get(index)
             .and_then(|(_, format)| format.as_ref())
@@ -238,13 +238,13 @@ impl Styles {
 
     /// The default font's size in points — what a cell naming none is set in.
     #[must_use]
-    pub fn default_size(&self) -> f64 {
+    pub(crate) fn default_size(&self) -> f64 {
         self.size.unwrap_or(DEFAULT_SIZE)
     }
 
     /// The unit of a column's width: the default font's digit, in pixels at 96 dpi.
     #[must_use]
-    pub fn digit_px(&self) -> f64 {
+    pub(crate) fn digit_px(&self) -> f64 {
         self.digit_px.unwrap_or(crate::sheet::DIGIT_PX)
     }
 }

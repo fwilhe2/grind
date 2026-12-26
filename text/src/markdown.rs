@@ -57,14 +57,14 @@ pub const SOURCE: &str = "Markdown Source";
 
 /// Whether a style is [`SOURCE`], as grind spells it or as an ODF file encodes it.
 #[must_use]
-pub fn is_source(style: Option<&str>) -> bool {
+pub(crate) fn is_source(style: Option<&str>) -> bool {
     style.is_some_and(|s| s == SOURCE || crate::style::readable_name(s) == SOURCE)
 }
 
 /// Whether a paragraph's text is meant as typed — code or [`SOURCE`] — so spelling, typography
 /// and the typing notation leave it alone, and it is set in monospace.
 #[must_use]
-pub fn is_literal(style: Option<&str>) -> bool {
+pub(crate) fn is_literal(style: Option<&str>) -> bool {
     is_preformatted(style) || is_source(style)
 }
 

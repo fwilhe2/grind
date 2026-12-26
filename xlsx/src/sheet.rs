@@ -58,7 +58,7 @@ pub const MAX_CELLS: usize = 4_000_000;
 
 /// Text one import will materialise, in bytes. A shared string is stored once and may be named by
 /// every cell, so a 100 KB package can ask for gigabytes; a text cell past it is over budget too.
-pub const MAX_TEXT_BYTES: usize = if cfg!(test) { 1 << 20 } else { 512 << 20 };
+pub(crate) const MAX_TEXT_BYTES: usize = if cfg!(test) { 1 << 20 } else { 512 << 20 };
 
 /// What every sheet in one workbook reads its cells against.
 pub struct Context<'a> {
@@ -417,7 +417,7 @@ fn apply_filter(sheet: &mut Sheet, filter: grind_sheet::Filter, null_date: i64) 
 
 /// ECMA-376 §18.3.1.13's unit for a column width: the maximum digit width of the default font, in
 /// pixels at 96 dpi. Seven is Calibri 11's — the spec's worked example, Excel's default since
-/// 2007 — and stands in for a font [`digit_px`] does not know.
+/// 2007 — and stands in for a font `digit_px` does not know.
 pub const DIGIT_PX: f64 = 7.0;
 
 /// The digit's advance, in em, of the fonts whose metrics are known, read from their
@@ -441,7 +441,7 @@ const DIGIT_EM: &[(&str, f64)] = &[
 /// Excel's maximum digit width for a default font of `family` at `size` points: the digit's
 /// advance at 96 dpi, rounded to a pixel — `MEASURED` against Excel's own widths.
 #[must_use]
-pub fn digit_px(family: Option<&str>, size: f64) -> f64 {
+pub(crate) fn digit_px(family: Option<&str>, size: f64) -> f64 {
     family
         .and_then(|family| {
             DIGIT_EM
