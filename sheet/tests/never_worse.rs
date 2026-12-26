@@ -12,7 +12,12 @@
 //! The refusals are listed, so the list is a ratchet: the day one can be carried, the save goes
 //! through, this fails, and the row is deleted.
 
+#[path = "../../core/tests/respell/mod.rs"]
+mod respell;
+
 use std::path::PathBuf;
+
+use respell::respelled;
 
 use grind_sheet::model::Pos;
 use grind_sheet::{App, Form};
@@ -239,6 +244,38 @@ fn every_edit_to_somebody_elses_spreadsheet_saves_or_is_refused() {
         .map(|(n, l)| (n.to_string(), l.to_string()))
         .collect();
     assert_eq!(refused, expected, "the refusals moved — update REFUSED");
+}
+
+/// Spaces and line breaks round an attribute's `=` are XML nobody here writes and everybody may:
+/// every edit is taken as it is of the usual spelling, and changes the same things.
+#[test]
+fn a_document_with_its_attributes_spelled_apart_takes_every_edit() {
+    for path in documents() {
+        let bytes = std::fs::read(&path).expect("reads");
+        if bytes.starts_with(b"PK") {
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let apart = respelled(&String::from_utf8_lossy(&bytes), "\n = ");
+        // A freeze goes into LibreOffice's own view settings, which are patched only as it spells
+        // them; in any other spelling the save is refused and says so.
+        for (label, edit) in EDITS.iter().filter(|(label, _)| *label != "freeze") {
+            let saved = |bytes: &[u8]| {
+                let app = App::new();
+                app.open_bytes(&name, bytes).expect("opens");
+                edit(&app);
+                match app.save_bytes(Form::Flat) {
+                    Ok(out) => respelled(&String::from_utf8_lossy(&out), "="),
+                    Err(why) => why.to_string(),
+                }
+            };
+            let (usual, found) = (saved(&bytes), saved(apart.as_bytes()));
+            if usual != found {
+                let differs = usual.lines().zip(found.lines()).find(|(a, b)| a != b);
+                panic!("{name}, {label}: {differs:#?}");
+            }
+        }
+    }
 }
 
 /// Every element and attribute outside `office:body`, counted — the page layout, the named

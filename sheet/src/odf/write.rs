@@ -986,25 +986,6 @@ impl Scope {
     }
 }
 
-/// The value of one attribute of a start tag as the file spelled it, by qualified name.
-fn tag_attr<'t>(tag: &'t str, name: &str) -> Option<&'t str> {
-    let at = (tag.match_indices(&format!("{name}=")))
-        .find(|(at, _)| tag[..*at].ends_with(|c: char| c.is_ascii_whitespace()))
-        .map(|(at, found)| at + found.len())?;
-    let quote = tag[at..].chars().next()?;
-    let rest = &tag[at + 1..];
-    Some(&rest[..rest.find(quote)?])
-}
-
-/// The value of the first attribute whose qualified name ends with `suffix` (`:number-columns-
-/// repeated`), whatever prefix the file spelled it with.
-pub(super) fn suffix_attr<'t>(tag: &'t str, suffix: &str) -> Option<&'t str> {
-    let at = tag.find(&format!("{suffix}="))? + suffix.len() + 1;
-    let quote = tag[at..].chars().next()?;
-    let rest = &tag[at + 1..];
-    Some(&rest[..rest.find(quote)?])
-}
-
 /// The prefix the file binds the table namespace to — `table` in every file LibreOffice wrote.
 pub(super) fn table_prefix(source: &super::source::Source) -> String {
     envelope::prefix_for(&source.bytes, TABLE).unwrap_or_else(|| "table".to_owned())
@@ -1078,7 +1059,7 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                         let own = cells
                             .iter()
                             .find(|c| c.cols.contains(&pos.col))
-                            .and_then(|c| tag_attr(&c.keep, &format!("{tp}:style-name")));
+                            .and_then(|c| xml::attribute(&c.keep, &format!("{tp}:style-name")));
                         if let Some(base) = own.or_else(|| t.column_default(pos.col)) {
                             let (base, whole) = (unescape(base), !p.looks.contains(pos));
                             if !whole || keeps_base(sheet, *pos, &base, t, &source.bytes) {
@@ -1090,7 +1071,7 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                 // Visibility: whenever the filter or a hand-hidden row may have moved it, every
                 // row whose wanted value is not what this element says.
                 let mut shown = BTreeMap::new();
-                let said = tag_attr(tag, &format!("{tp}:visibility"));
+                let said = xml::attribute(tag, &format!("{tp}:visibility"));
                 // The model holds no run this long of rows hidden by hand: the file's word stands.
                 let unread = said == Some("collapse") && e.repeat > crate::MAX_TRACK_RUN;
                 if !unread && (p.filter || p.rows.range(span.clone()).next().is_some()) {
@@ -1411,7 +1392,7 @@ fn database_ranges_renamed(
             continue;
         };
         let tag = &rest[..end];
-        let Some(old) = tag_attr(tag, &address).map(unescape) else {
+        let Some(old) = xml::attribute(tag, &address).map(unescape) else {
             continue;
         };
         for (ti, table) in source.tables.iter().enumerate() {
@@ -1459,13 +1440,13 @@ fn patched_table(
     // Renamed, hidden or shown: the start tag again, its other attributes the file's own.
     let restyled = pool.table_style(sheet);
     let printed = format!("{tp}:print-ranges");
-    let said = tag_attr(tag, &printed).map_or_default(unescape);
+    let said = xml::attribute(tag, &printed).map_or_default(unescape);
     let read = crate::print::addresses(&said).filter_map(crate::print::print_range);
     let reranged = !read.eq(sheet.print().ranges.iter().copied());
     let print = format!("{tp}:print");
     let withheld = sheet.print().withheld;
-    let released = (tag_attr(tag, &print) == Some("false")) != withheld;
-    if tag_attr(tag, &format!("{tp}:name")).map(unescape) != Some(sheet.name.clone())
+    let released = (xml::attribute(tag, &print) == Some("false")) != withheld;
+    if xml::attribute(tag, &format!("{tp}:name")).map(unescape) != Some(sheet.name.clone())
         || restyled.is_some()
         || reranged
         || released
@@ -1780,7 +1761,7 @@ fn patched_row(
         let style = pool.row_attr(sheet.row_look(row));
         changes.push((
             format!("{tp}:style-name"),
-            tag_attr(&style, "table:style-name").map(str::to_owned),
+            xml::attribute(&style, "table:style-name").map(str::to_owned),
         ));
     }
     if let Some(wanted) = patch.visibility {
@@ -1984,7 +1965,7 @@ fn remerge(
     };
     // What the element is in the file.
     let spanned_as = |suffix: &str| {
-        suffix_attr(&element.keep, suffix)
+        xml::attribute_ending(&element.keep, suffix)
             .and_then(|n| n.trim().parse::<u32>().ok())
             .unwrap_or(1)
             .max(1)
@@ -2068,7 +2049,7 @@ fn remerge(
                 let style = if pool.restyles(sheet, pos) {
                     pool.attr(look)
                 } else {
-                    tag_attr(&element.keep, &styled)
+                    xml::attribute(&element.keep, &styled)
                         .map_or_default(|s| format!(" table:style-name=\"{s}\""))
                 };
                 let spans = match m {
@@ -2121,7 +2102,7 @@ fn remerge(
             .count() as u32;
         let style = ruled(col).map(|run| {
             let attr = pool.attr(pool.look(sheet, Pos::new(row, run.start)));
-            tag_attr(&attr, "table:style-name").map(str::to_owned)
+            xml::attribute(&attr, "table:style-name").map(str::to_owned)
         });
         out.push_str(&copy(run, m, style));
         col += run;
@@ -2136,7 +2117,7 @@ fn new_style(sheet: &Sheet, pos: Pos, pool: &Pool) -> Option<Option<String>> {
         return None;
     }
     let attr = pool.attr(pool.look(sheet, pos));
-    Some(tag_attr(&attr, "table:style-name").map(str::to_owned))
+    Some(xml::attribute(&attr, "table:style-name").map(str::to_owned))
 }
 
 /// A cell element whose columns `restyled` only had their look or their comment changed: copies of the element
@@ -2208,7 +2189,7 @@ pub(super) fn scan_all_cells(bytes: &[u8], e: &super::source::RowElement) -> (Ve
         let tag = String::from_utf8_lossy(&bytes[tag]);
         let qname = qname(&tag);
         if qname.ends_with(":table-cell") || qname.ends_with(":covered-table-cell") {
-            let repeat = suffix_attr(&tag, ":number-columns-repeated")
+            let repeat = xml::attribute_ending(&tag, ":number-columns-repeated")
                 .and_then(|n| n.trim().parse::<u32>().ok())
                 .unwrap_or(1)
                 .max(1);
@@ -2731,7 +2712,7 @@ impl<'a> Pool<'a> {
             let tag = std::str::from_utf8(tag).unwrap_or_default();
             let name = format!("ta{}", self.offsets[4] + 1 + self.table_styles.len());
             let display = if sheet.hidden() { "false" } else { "true" };
-            let element = tag_attr(tag, &format!("{}:style-name", table_prefix(source)))
+            let element = xml::attribute(tag, &format!("{}:style-name", table_prefix(source)))
                 .and_then(|old| {
                     envelope::automatic_style_range(&source.bytes, "table", &unescape(old))
                 })
@@ -4120,10 +4101,10 @@ fn keeps_base(sheet: &Sheet, pos: Pos, base: &str, t: &super::source::Table, byt
     let bare = || {
         let range = envelope::automatic_style_range(bytes, "table-cell", base)?;
         let element = std::str::from_utf8(&bytes[range]).ok()?;
-        let parent = tag_attr(element, "style:parent-style-name");
+        let parent = xml::attribute(element, "style:parent-style-name");
         Some(
             parent.is_none_or(|parent| parent == "Default")
-                && tag_attr(element, "style:data-style-name").is_none()
+                && xml::attribute(element, "style:data-style-name").is_none()
                 && !element.contains("-properties"),
         )
     };
@@ -4159,7 +4140,7 @@ fn split_blanks(
                 let own = cells
                     .iter()
                     .find(|c| c.cols.contains(&col))
-                    .and_then(|c| tag_attr(&c.keep, &styled));
+                    .and_then(|c| xml::attribute(&c.keep, &styled));
                 let base = own.or_else(|| t.column_default(col)).map(unescape);
                 out.push((col..end, base));
             }
@@ -4234,7 +4215,7 @@ fn with_maps(element: &str, maps: &str) -> String {
         };
         let map = &rest[at..at + len + 2];
         out.push_str(&rest[..at]);
-        let condition = tag_attr(map, "style:condition").map(unescape);
+        let condition = xml::attribute(map, "style:condition").map(unescape);
         let ours = condition
             .is_some_and(|c| crate::rule::from_odf_condition(&c, Pos::new(0, 0)).is_some());
         if !ours {
@@ -4291,7 +4272,7 @@ fn patched_conditional_formats(
             .collect();
         let superseded = children.iter().all(|child| {
             child.starts_with("<calcext:condition ")
-                && tag_attr(child, "calcext:value")
+                && xml::attribute(child, "calcext:value")
                     .map(unescape)
                     .is_some_and(|v| modelled_calcext(&v))
         });

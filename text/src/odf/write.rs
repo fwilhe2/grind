@@ -19,7 +19,7 @@ use grind_core::Result;
 use grind_core::odf::envelope;
 use grind_core::odf::names::{DRAW, FO, OFFICE, STYLE, SVG, TABLE, TEXT, XLINK};
 use grind_core::odf::package::{VERSION, write_package};
-use grind_core::odf::xml::esc;
+use grind_core::odf::xml::{self, esc};
 
 use crate::model::{Block, BlockKind, Document, Run};
 use crate::numbering;
@@ -628,7 +628,8 @@ fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
                 table.cells.get(&(cell.row, cell.column)),
             ];
             let mut tags = tags.into_iter().flatten();
-            tags.any(|tag| tag.contains("-repeated=")).then_some(())
+            tags.any(|tag| xml::attribute_ending(tag, "-repeated").is_some())
+                .then_some(())
         };
         if at.cell.as_ref().and_then(repeated).is_some() {
             return None;
@@ -1549,10 +1550,8 @@ fn table_of_contents(out: &mut String, list: &[Block], pool: &Pool, origin: Opti
             crate::app::contents::source_element(contents),
         )
     });
-    let name = start
-        .split_once("text:name=\"")
-        .and_then(|(_, rest)| rest.split_once('"'))
-        .map_or("Contents", |(name, _)| name)
+    let name = xml::attribute(&start, "text:name")
+        .unwrap_or("Contents")
         .to_owned();
     let _ = writeln!(out, "{}{start}", pad(3, origin));
     let _ = writeln!(out, "{}{source}", pad(4, origin));
@@ -1708,7 +1707,7 @@ fn lines_gone(
     let bytes = &source.bytes;
     let repeated = |tag: &std::ops::Range<usize>, name: &str| -> u32 {
         let tag = std::str::from_utf8(&bytes[tag.clone()]).unwrap_or_default();
-        let repeated = attribute_of(tag, name).and_then(|n| n.parse().ok());
+        let repeated = xml::attribute(tag, name).and_then(|n| n.parse().ok());
         repeated.unwrap_or(1).max(1)
     };
     let mut gone = Vec::new();
@@ -1759,22 +1758,11 @@ fn lines_gone(
     gone
 }
 
-/// The value of the attribute `name` in `tag`, escaped as it is there.
-fn attribute_of<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
-    tag.match_indices(name).find_map(|(at, _)| {
-        let before = tag[..at].ends_with(|c: char| c.is_whitespace());
-        let value = tag[at + name.len()..]
-            .strip_prefix('=')
-            .filter(|_| before)?;
-        value.get(1..)?.split(value.chars().next()?).next()
-    })
-}
-
 /// A start tag `<element` with those attributes of `tag` that say what it looks like.
 fn looking_like(element: &str, tag: &str) -> String {
     ["table:style-name", "table:default-cell-style-name"]
         .iter()
-        .filter_map(|name| Some((name, attribute_of(tag, name)?)))
+        .filter_map(|name| Some((name, xml::attribute(tag, name)?)))
         .fold(format!("<{element}"), |out, (name, value)| {
             let quote = if value.contains('"') { '\'' } else { '"' };
             format!("{out} {name}={quote}{value}{quote}")
@@ -1795,11 +1783,11 @@ fn column_tags(columns: &str) -> Vec<(std::ops::Range<usize>, usize, Option<&str
         }
         let end = grind_core::odf::xml::tag_end(columns.as_bytes(), at).unwrap_or(columns.len());
         let tag = &columns[at..end];
-        let repeated = attribute_of(tag, "table:number-columns-repeated");
+        let repeated = xml::attribute(tag, "table:number-columns-repeated");
         tags.push((
             at..end,
             repeated.and_then(|n| n.parse().ok()).unwrap_or(1),
-            attribute_of(tag, "table:style-name"),
+            xml::attribute(tag, "table:style-name"),
         ));
         from = end;
     }
@@ -1957,7 +1945,7 @@ impl<'a> Origin<'a> {
         let (start, attributes) = self.source.lists.get(&block.id)?.get(level)?;
         let again = !self.opened.borrow_mut().insert(*start);
         let follows = self.last.borrow().as_ref().is_some_and(|(last, style)| {
-            *last == chain && style.as_deref() == style_name(attributes)
+            *last == chain && style.as_deref() == xml::attribute_ending(attributes, ":style-name")
         });
         if again && follows && level == 0 {
             let mut kept = envelope::attributes_except(
@@ -1967,9 +1955,9 @@ impl<'a> Origin<'a> {
             kept.push_str(" text:continue-numbering=\"true\"");
             return Some((kept, false));
         }
-        let cut = !follows && attributes.contains(":continue-numbering=");
+        let cut = !follows && xml::attribute_ending(attributes, ":continue-numbering").is_some();
         if !again && !cut {
-            let continues = attributes.contains(":continue-");
+            let continues = xml::attributes(attributes).any(|a| a.name.contains(":continue-"));
             return Some((attributes.clone(), !continues));
         }
         let mut drop = Vec::new();
@@ -2312,12 +2300,15 @@ fn blocks(out: &mut String, list: &[Block], extra: u32, pool: &Pool, origin: Opt
                 // list that was around it.
                 .filter(|(attributes, _)| {
                     !innermost
-                        || style_name(attributes).is_none_or(|name| {
+                        || xml::attribute_ending(attributes, ":style-name").is_none_or(|name| {
                             item.style.as_deref().map(esc).as_deref() == Some(name)
                         })
                 });
             let (mut attributes, opens) = kept.unwrap_or((String::new(), true));
-            let mut style = match (style_name(&attributes), &item.style) {
+            let mut style = match (
+                xml::attribute_ending(&attributes, ":style-name"),
+                &item.style,
+            ) {
                 (Some(name), Some(wears)) if name == esc(wears) => item.style.clone(),
                 (Some(name), _) => Some(name.to_owned()),
                 (None, _) => around.clone(),
@@ -2325,13 +2316,13 @@ fn blocks(out: &mut String, list: &[Block], extra: u32, pool: &Pool, origin: Opt
             if (innermost || attributes.is_empty() && level == 0)
                 && style != item.style
                 && let Some(name) = &item.style
-                && style_name(&attributes).is_none()
+                && xml::attribute_ending(&attributes, ":style-name").is_none()
             {
                 let _ = write!(attributes, " text:style-name=\"{}\"", esc(name));
                 style.clone_from(&item.style);
             }
             if let Some(origin) = origin.filter(|_| level == 0) {
-                let named = style_name(&attributes).map(str::to_owned);
+                let named = xml::attribute_ending(&attributes, ":style-name").map(str::to_owned);
                 origin.last.replace(Some((item.chain, named)));
             }
             let at = base + 2 * level as u32;
@@ -2395,14 +2386,6 @@ struct Level {
     item: &'static str,
     /// Whether it starts numbering anew and has no item of its own yet to state a number.
     opens: bool,
-}
-
-/// The `text:style-name` among a `text:list`'s attributes, escaped as the file has it.
-fn style_name(attributes: &str) -> Option<&str> {
-    let (_, after) = attributes.split_once(":style-name=")?;
-    let quote = after.chars().next()?;
-    let (name, _) = after[quote.len_utf8()..].split_once(quote)?;
-    Some(name)
 }
 
 /// `depth + 1` spaces, shifted to the file's own body indentation, so an Enter in a LibreOffice
@@ -2867,7 +2850,7 @@ mod tests {
                 .into_iter()
                 .map(|range| {
                     let element = std::str::from_utf8(&source.bytes[range]).unwrap();
-                    attribute_of(element, "table:style-name")
+                    xml::attribute(element, "table:style-name")
                         .unwrap()
                         .to_owned()
                 })

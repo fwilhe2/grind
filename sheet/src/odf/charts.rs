@@ -152,7 +152,10 @@ fn respelled(read: &ReadChart, now: &Chart, source: &Source) -> Option<Fate> {
             .filter(|(name, _)| matches!(*name, "svg:width" | "svg:height"))
             .collect();
         let document = part.as_mut().map_or(&mut frame, |(_, content)| content);
-        if let Some(at) = document.find("<chart:chart ") {
+        let chart = (document.match_indices("<chart:chart"))
+            .map(|(at, _)| at)
+            .find(|at| qname(&document[*at..]) == "chart:chart");
+        if let Some(at) = chart {
             set(document, at, &size);
         }
     }
@@ -250,42 +253,47 @@ fn moved(was: &Chart, is: &Chart) -> Option<HashMap<String, String>> {
 fn respell(xml: &str, moved: &HashMap<String, String>) -> Option<String> {
     let mut out = String::with_capacity(xml.len());
     let mut at = 0;
-    while let Some((start, end, required)) = next_address(xml, at) {
-        let value = unescape(xml.get(start..end)?);
+    for (range, required) in addresses(xml) {
+        let value = unescape(&xml[range.clone()]);
         let mapped: Option<Vec<&str>> = value
             .split_whitespace()
             .map(|token| moved.get(token).map(String::as_str))
             .collect();
-        out.push_str(xml.get(at..start)?);
+        out.push_str(&xml[at..range.start]);
         match mapped {
             Some(mapped) => out.push_str(&esc(&mapped.join(" "))),
             None if required => return None,
-            None => out.push_str(xml.get(start..end)?),
+            None => out.push_str(&xml[range.clone()]),
         }
-        at = end;
+        at = range.end;
     }
-    out.push_str(xml.get(at..)?);
+    out.push_str(&xml[at..]);
     Some(out)
 }
 
-/// The first address at or after `from`, as a byte range, and whether it must be mapped: an
-/// attribute's value must, a description's text need not.
-fn next_address(xml: &str, from: usize) -> Option<(usize, usize, bool)> {
-    let attribute = ADDRESSES
-        .iter()
-        .filter_map(|name| {
-            let open = format!("{name}=\"");
-            let start = from + xml.get(from..)?.find(&open)? + open.len();
-            let end = start + xml.get(start..)?.find('"')?;
-            Some((start, end, true))
-        })
-        .min();
-    let description = xml.get(from..)?.find("<svg:desc>").and_then(|found| {
-        let start = from + found + "<svg:desc>".len();
-        let end = start + xml.get(start..)?.find('<')?;
-        Some((start, end, false))
-    });
-    attribute.into_iter().chain(description).min()
+/// Where `xml` holds addresses, in order, and whether each must be mapped: an attribute's value
+/// must, a description's text need not.
+fn addresses(xml: &str) -> Vec<(Range<usize>, bool)> {
+    let mut found = Vec::new();
+    let mut at = 0;
+    while let Some(start) = xml[at..].find('<').map(|n| at + n) {
+        let Some(end) = tag_end(xml.as_bytes(), start) else {
+            break;
+        };
+        let tag = &xml[start..end];
+        for attribute in xml::attributes(tag) {
+            if ADDRESSES.contains(&attribute.name) {
+                let close = start + attribute.range.end - 1;
+                found.push((close - attribute.value.len()..close, true));
+            }
+        }
+        if qname(tag) == "svg:desc" && !tag.ends_with("/>") {
+            let text = xml[end..].find('<').map_or(xml.len(), |n| end + n);
+            found.push((end..text, false));
+        }
+        at = end;
+    }
+    found
 }
 
 fn unescape(value: &str) -> String {

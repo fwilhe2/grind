@@ -16,8 +16,8 @@ use grind_core::odf::{envelope, xml};
 use super::read::{Builder, Lines};
 use super::source::{NamedValidation, PartKind, RowElement, Source, Table};
 use super::write::{
-    annotation_text, apply, indent_of, qname, scan_all_cells, split_tag, suffix_attr, table_prefix,
-    unescape, with_leading_space,
+    annotation_text, apply, indent_of, qname, scan_all_cells, split_tag, table_prefix, unescape,
+    with_leading_space,
 };
 use crate::model::{Document, Link, Pos, Sheet};
 use crate::validation::{Accepts, Listing, Message, Severity, Validation, joined, same};
@@ -565,7 +565,7 @@ fn named_row(
     let mut patches = Vec::new();
     for cell in scanned.iter().map(|s| &s.cell) {
         let (tag, rest) = split_tag(bytes, cell.range.clone());
-        let has = suffix_attr(&tag, ":content-validation-name").map(unescape);
+        let has = xml::attribute_ending(&tag, ":content-validation-name").map(unescape);
         let has = has.as_deref();
         let mut runs: Vec<(Range<u32>, Option<&str>)> = Vec::new();
         let mut at = cell.cols.start;

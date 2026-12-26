@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use grind_core::odf::{envelope, xml};
 
-use super::write::{apply, indent_of, qname, suffix_attr, with_leading_space};
+use super::write::{apply, indent_of, qname, with_leading_space};
 use crate::model::Sheet;
 
 /// The row or column elements of a table, and the wrappers around those that repeat.
@@ -51,7 +51,7 @@ impl Lines {
                 continue;
             };
             if name == axis {
-                let count = suffix_attr(start, &format!(":number-{axis}s-repeated"));
+                let count = xml::attribute_ending(start, &format!(":number-{axis}s-repeated"));
                 let count = count.and_then(|n| n.trim().parse().ok()).unwrap_or(1);
                 self.all.push(Line {
                     element: extent,

@@ -12,9 +12,7 @@ use std::ops::Range;
 use grind_core::odf::{envelope, xml};
 
 use super::source::{RowElement, Source, Table};
-use super::write::{
-    apply, indent_of, scan_all_cells, suffix_attr, table_prefix, with_leading_space,
-};
+use super::write::{apply, indent_of, scan_all_cells, table_prefix, with_leading_space};
 use crate::model::{Document, Link, Move, Pos};
 use crate::{MAX_COLS, MAX_ROWS, Result};
 
@@ -245,7 +243,7 @@ fn table(
         let (mut at, mut left, mut first) = (0, 0, None);
         for range in t.columns.iter().flat_map(|range| columns(bytes, range)) {
             let element = String::from_utf8_lossy(&bytes[range.clone()]);
-            let count = suffix_attr(&element, ":number-columns-repeated")
+            let count = xml::attribute_ending(&element, ":number-columns-repeated")
                 .and_then(|n| n.trim().parse().ok())
                 .unwrap_or(1);
             left += within(cols, &(at..at + count)).len();

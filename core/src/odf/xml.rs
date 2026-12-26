@@ -73,6 +73,69 @@ pub fn tag_end(bytes: &[u8], start: usize) -> Option<usize> {
     None
 }
 
+/// One attribute of a start tag, as the file spells it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spelled<'t> {
+    pub name: &'t str,
+    /// The value, escaped as it is there and without its quotes.
+    pub value: &'t str,
+    /// From the name to the closing quote.
+    pub range: Range<usize>,
+}
+
+/// The attributes of the start tag at the front of `tag`, or of a tag's attributes alone, up to
+/// the end of the tag or the first thing that is none. **\[GENERIC\]**
+///
+/// A search for `name="` misses `name = "…"` and finds what a value only quotes; this does neither.
+pub fn attributes(tag: &str) -> impl Iterator<Item = Spelled<'_>> {
+    // Bytes, and offsets only of ASCII ones, for a save asks this of every cell.
+    let bytes = tag.as_bytes();
+    let skip = move |at: usize, over: fn(&u8) -> bool| {
+        at + bytes[at..].iter().take_while(|c| over(c)).count()
+    };
+    let named =
+        |c: &u8| !c.is_ascii_whitespace() && !matches!(c, b'=' | b'<' | b'>' | b'"' | b'\'');
+    let mut at = if tag.starts_with('<') {
+        skip(1, |c| !c.is_ascii_whitespace() && *c != b'>')
+    } else {
+        0
+    };
+    std::iter::from_fn(move || {
+        let start = skip(at, u8::is_ascii_whitespace);
+        let end = skip(start, named);
+        let equals = skip(end, u8::is_ascii_whitespace);
+        if start == end || bytes.get(equals) != Some(&b'=') {
+            return None;
+        }
+        let open = skip(equals + 1, u8::is_ascii_whitespace);
+        let quote = *bytes.get(open).filter(|c| matches!(c, b'"' | b'\''))?;
+        let value = open + 1;
+        let close = value + bytes[value..].iter().position(|c| *c == quote)?;
+        at = close + 1;
+        Some(Spelled {
+            name: &tag[start..end],
+            value: &tag[value..close],
+            range: start..at,
+        })
+    })
+}
+
+/// The value of the attribute `name` of a start tag, escaped as it is there. **\[GENERIC\]**
+#[must_use]
+pub fn attribute<'t>(tag: &'t str, name: &str) -> Option<&'t str> {
+    // Most tags asked have none, which a search says sooner than the walk.
+    let mut all = tag.contains(name).then(|| attributes(tag))?;
+    all.find(|a| a.name == name).map(|a| a.value)
+}
+
+/// The value of the first attribute whose qualified name ends with `suffix`
+/// (`:number-columns-repeated`), whatever prefix the file spells it with. **\[GENERIC\]**
+#[must_use]
+pub fn attribute_ending<'t>(tag: &'t str, suffix: &str) -> Option<&'t str> {
+    let mut all = tag.contains(suffix).then(|| attributes(tag))?;
+    all.find(|a| a.name.ends_with(suffix)).map(|a| a.value)
+}
+
 /// The children of `element`, each as the span of its start tag and its full extent, up to the
 /// first that does not end. **\[GENERIC\]**
 #[must_use]
@@ -188,6 +251,40 @@ mod tests {
         assert_eq!(tag_end(b"<a><b>", 3), Some(6));
         let xml = r#"<x:one><x:one a="/>">b</x:one></x:one>tail"#;
         assert_eq!(extent(xml), Some((0, xml.len() - 4)));
+    }
+
+    #[test]
+    fn attributes_are_found_however_they_are_spelled() {
+        let told = |tag| -> Vec<(&str, &str, &str)> {
+            attributes(tag)
+                .map(|a| (a.name, a.value, &tag[a.range]))
+                .collect()
+        };
+        assert_eq!(
+            told("<x:a b = \"1\"\n  x:c\n=\n'2 > \" b=\"9\"' d=\"\"/><x:e f=\"3\"/>"),
+            [
+                ("b", "1", "b = \"1\""),
+                ("x:c", "2 > \" b=\"9\"", "x:c\n=\n'2 > \" b=\"9\"'"),
+                ("d", "", "d=\"\""),
+            ]
+        );
+        // A tag's attributes alone, as the writers keep them.
+        assert_eq!(told(" b='1' c=\"2\"").len(), 2);
+        for none in [
+            "",
+            "<x:a",
+            "<x:a>",
+            "<x:a/>b=\"1\"",
+            "<x:a b=1>",
+            "<x:a b=\"1>",
+            "<x:a b>",
+        ] {
+            assert_eq!(told(none), [], "{none}");
+        }
+        let tag = "<x:a y=\"x:b='1'\" x:bb=\"2\" z:b = '3'>";
+        assert_eq!(attribute(tag, "x:b"), None);
+        assert_eq!(attribute(tag, "z:b"), Some("3"));
+        assert_eq!(attribute_ending(tag, ":b"), Some("3"));
     }
 
     #[test]

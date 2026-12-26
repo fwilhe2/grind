@@ -1042,37 +1042,20 @@ pub fn prefix_for(document: &[u8], uri: &str) -> Option<String> {
 /// Every attribute of a start tag except those named in `drop`, each with a leading space and
 /// spelled as the file spelled it — what a regenerated element carries over from the one it
 /// replaces.
+#[must_use]
 pub fn attributes_except(start_tag: &[u8], drop: &[&str]) -> String {
     let Ok(tag) = std::str::from_utf8(start_tag) else {
         return String::new();
     };
-    // Past the element's name, and stopping before the `/>` or `>` that closes the tag.
-    let Some(body) = tag.find(char::is_whitespace).map(|i| &tag[i..]) else {
-        return String::new();
-    };
-    let body = body.trim_end_matches('>').trim_end_matches('/');
-
     let mut out = String::new();
-    let mut rest = body;
-    while let Some((name, after)) = rest.split_once('=') {
-        let name = name.trim();
-        // A value is quoted and cannot contain its own quote character, so the next one of the
-        // same kind ends it, `>` and `<` inside notwithstanding.
-        let Some(open) = after.find(['"', '\'']) else {
-            break;
-        };
-        let quote = &after[open..=open];
-        let Some(len) = after[open + 1..].find(quote) else {
-            break;
-        };
-        let end = open + 1 + len + 1;
-        if !name.is_empty() && !drop.contains(&name) {
-            out.push(' ');
-            out.push_str(name);
-            out.push('=');
-            out.push_str(&after[open..end]);
+    for attribute in super::xml::attributes(tag) {
+        let name = attribute.name;
+        if !drop.contains(&name) {
+            // The value with the quotes the file has round it.
+            let end = attribute.range.end;
+            let quoted = &tag[end - attribute.value.len() - 2..end];
+            let _ = write!(out, " {name}={quoted}");
         }
-        rest = &after[end..];
     }
     out
 }
@@ -1087,23 +1070,19 @@ pub fn set_attributes(element: &str, changes: &[(&str, Option<&str>)]) -> String
     let body_end = if self_closed { end - 1 } else { end };
     let mut tag = element[..body_end].to_owned();
     for (name, value) in changes {
-        let pattern = format!("{name}=");
-        // Behind a space or a line break, not the end of a longer name.
-        let found = (tag.match_indices(&pattern))
-            .map(|(at, _)| at)
-            .find(|at| tag[..*at].ends_with(|c: char| c.is_ascii_whitespace()));
-        if let Some(at) = found.map(|at| at - 1) {
-            let value_start = at + 1 + pattern.len();
-            let quote = tag[value_start..].chars().next().unwrap_or('"');
-            let value_end = tag[value_start + 1..]
-                .find(quote)
-                .map_or(tag.len(), |p| value_start + 1 + p + 1);
+        let found = super::xml::attributes(&tag).find(|a| a.name == *name);
+        if let Some(range) = found.map(|a| a.range) {
+            // With the space or the line break in front of it.
+            let from = tag[..range.start]
+                .trim_end()
+                .len()
+                .max(range.start.saturating_sub(1));
             match value {
                 Some(v) => tag.replace_range(
-                    at..value_end,
+                    from..range.end,
                     &format!(" {name}=\"{}\"", crate::odf::xml::esc(v)),
                 ),
-                None => tag.replace_range(at..value_end, ""),
+                None => tag.replace_range(from..range.end, ""),
             }
         } else if let Some(v) = value {
             let _ = write!(tag, " {name}=\"{}\"", crate::odf::xml::esc(v));
@@ -1490,6 +1469,14 @@ mod tests {
                 &[("a:x", Some("9")), ("a:z", Some("3")), ("a:y", None)]
             ),
             "<s:p a:x=\"9\" a:z=\"3\"/>rest"
+        );
+        // Spaces round the `=`, and a value that reads like an attribute.
+        assert_eq!(
+            set_attributes(
+                "<s:p a:n = 'its a:x=\"0\"'  a:x\n= \"1\" a:y =\"2\">",
+                &[("a:x", Some("9")), ("a:y", None)]
+            ),
+            "<s:p a:n = 'its a:x=\"0\"'  a:x=\"9\">"
         );
     }
 

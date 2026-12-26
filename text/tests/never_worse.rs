@@ -13,7 +13,12 @@
 //! gone. Nothing else is allowed. [`REFUSED`] is the ratchet: empty today, and a refusal that
 //! appears is a regression to look at rather than a row to add.
 
+#[path = "../../core/tests/respell/mod.rs"]
+mod respell;
+
 use std::path::PathBuf;
+
+use respell::respelled;
 
 use grind_text::loc;
 use grind_text::model::BlockKind;
@@ -264,6 +269,36 @@ fn every_edit_to_a_writer_document_saves_or_is_refused() {
         .map(|(n, l)| (n.to_string(), l.to_string()))
         .collect();
     assert_eq!(refused, expected, "the refusals moved");
+}
+
+/// Spaces and line breaks round an attribute's `=` are XML nobody here writes and everybody may:
+/// every edit is taken as it is of the usual spelling, and changes the same things.
+#[test]
+fn a_document_with_its_attributes_spelled_apart_takes_every_edit() {
+    for path in documents() {
+        let bytes = std::fs::read(&path).expect("reads");
+        if !(Form::from_path(&path, Form::Flat) == Form::Flat) {
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let apart = respelled(&String::from_utf8_lossy(&bytes), "\n = ");
+        for (label, edit) in EDITS {
+            let saved = |bytes: &[u8]| {
+                let app = App::new();
+                app.open_bytes(&name, bytes).expect("opens");
+                edit(&app);
+                match app.save_bytes(Form::Flat) {
+                    Ok(out) => respelled(&String::from_utf8_lossy(&out), "="),
+                    Err(why) => why.to_string(),
+                }
+            };
+            let (usual, found) = (saved(&bytes), saved(apart.as_bytes()));
+            if usual != found {
+                let differs = usual.lines().zip(found.lines()).find(|(a, b)| a != b);
+                panic!("{name}, {label}: {differs:#?}");
+            }
+        }
+    }
 }
 
 /// Every element and attribute outside `office:body`, counted — the page layout, the named

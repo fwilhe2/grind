@@ -57,6 +57,9 @@ lands, and the release workflow publishes the section as it stands.
   It ended the program, and with `:open!` any unsaved changes were lost.
 - A text document or Markdown file with one very long paragraph of many small pieces, as a log or a
   generated file can have, opens at once. A 48 kB paragraph took seven seconds.
+- A document whose XML has spaces or line breaks around the `=` of its attributes, as a hand-written one
+  may, can be edited like any other. Some edits, such as making a cell bold, were refused as writing a
+  broken document.
 
 ## 0.10.0 — 2026-12-25
 
