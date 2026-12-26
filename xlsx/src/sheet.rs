@@ -81,8 +81,8 @@ pub struct Context<'a> {
 
 /// Read one worksheet part into `sheet`. Flavour evidence and `mc:MustUnderstand` findings come
 /// back through `report` and `seen`, since a Transitional workbook can hold a Strict worksheet
-/// (`realworld/mixed-flavour.xlsx`). An XML error partway keeps every cell read before it,
-/// silently — there is no `Dropped` for "the rest of a broken part". The links come back unplaced:
+/// (`realworld/mixed-flavour.xlsx`). An XML error partway keeps every cell read before it and is
+/// counted. The links come back unplaced:
 /// their addresses are in the part's relationships (`links.rs`).
 pub fn read(
     bytes: &[u8],
@@ -103,7 +103,7 @@ pub fn read(
     let mut rules = crate::rules::Pending::default();
     let mut printed = context.names.printed.contains(&index);
     if matches!(reader.root(), Ok(Some((ref root, _))) if root.is("worksheet")) {
-        let _ = reader.children(|reader, name, attrs| {
+        let read = reader.children(|reader, name, attrs| {
             if name.is("sheetData") {
                 rows(
                     reader,
@@ -193,6 +193,11 @@ pub fn read(
             }
             Ok(Handled::Yes)
         });
+        if read.is_err() {
+            report.drop_one(Dropped::Damaged);
+        }
+    } else {
+        report.drop_one(Dropped::Damaged);
     }
     if printed {
         report.drop_one(Dropped::PageSetup);

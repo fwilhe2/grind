@@ -103,6 +103,26 @@ fn a_damaged_main_part_is_refused_or_read() {
     }
 }
 
+/// A part whose compressed bytes are damaged is counted: a document without its footnotes looks
+/// like one that had none.
+#[test]
+fn a_part_that_will_not_unpack_is_counted() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/picture.docx");
+    let mut bytes = std::fs::read(path).unwrap();
+    let damaged = |bytes: &[u8]| {
+        let (_, report) = grind_docx::convert(bytes).unwrap();
+        report.dropped.get(&grind_docx::Dropped::Damaged).copied()
+    };
+    assert_eq!(damaged(&bytes), None);
+    let middle = {
+        let mut archive = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        let entry = archive.by_name("word/media/image1.png").unwrap();
+        (entry.data_start().unwrap() + entry.compressed_size() / 2) as usize
+    };
+    bytes[middle] ^= 0xFF;
+    assert_eq!(damaged(&bytes), Some(1));
+}
+
 #[test]
 fn damaged_styles_and_numbering_are_refused_or_read() {
     for (name, bytes) in vendored() {

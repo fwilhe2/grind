@@ -263,6 +263,7 @@ pub fn convert(bytes: &[u8]) -> Result<(Vec<u8>, Report)> {
     let anchors = std::mem::take(&mut ctx.anchors);
     let changes = std::mem::take(&mut ctx.changes);
     drop(ctx);
+    report.drop_many(Dropped::Damaged, package.damaged()?);
 
     report.flavour = seen.flavour();
     let input = emit::Input {

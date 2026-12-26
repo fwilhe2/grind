@@ -83,8 +83,10 @@ fn read_bounded(entry: &mut impl Read, limit: u64) -> std::io::Result<Vec<u8>> {
                 "decompresses to more than {limit} bytes"
             )));
         }
-        out.try_reserve(n)
-            .map_err(|_| std::io::Error::other("not enough memory to decompress it"))?;
+        out.try_reserve(n).map_err(|_| {
+            let why = "not enough memory to decompress it";
+            std::io::Error::new(std::io::ErrorKind::OutOfMemory, why)
+        })?;
         out.extend_from_slice(&chunk[..n]);
     }
 }

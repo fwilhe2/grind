@@ -137,7 +137,7 @@ pub fn import_bytes(bytes: &[u8]) -> Result<(Document, Report)> {
         .strings_part
         .as_deref()
         .and_then(|part| package.part(part))
-        .map_or_default(|bytes| strings::read(&bytes));
+        .map_or_default(|bytes| strings::read(&bytes, &mut report));
     let renames = report.renamed.clone();
     let sheet_names: Vec<String> = book.sheets.iter().map(|s| s.name.clone()).collect();
     let mut tables = tables::Tables::default();
@@ -180,6 +180,10 @@ pub fn import_bytes(bytes: &[u8]) -> Result<(Document, Report)> {
             continue;
         };
         let Some(bytes) = package.part(part) else {
+            // One that is there is counted with the other damaged parts, below.
+            if !package.has(part) {
+                report.drop_one(Dropped::Damaged);
+            }
             continue;
         };
         let links = sheet::read(&bytes, &context, index, target, &mut report, &mut seen);
@@ -205,6 +209,7 @@ pub fn import_bytes(bytes: &[u8]) -> Result<(Document, Report)> {
         comments::read(&mut package, part, &persons, target, &mut report, &mut seen);
         parts::count(&mut package, part, &mut report, &mut seen);
     }
+    report.drop_many(Dropped::Damaged, package.damaged()?);
     // The flavour is whatever the *whole* read saw, not only what the workbook part did: a
     // Strict relationship type in `_rels/.rels` is evidence before any part is opened.
     if seen.strict {

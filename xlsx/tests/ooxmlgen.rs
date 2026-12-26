@@ -33,7 +33,7 @@
 //! - [`UNSPELLABLE`] — a claim the **model** cannot satisfy: the piece of format has no `Part` in
 //!   `grind_sheet::numfmt` (a blank as wide as a bracket, a one-letter month). Adding one is a
 //!   decision about the core's format model; the manifest is right.
-//! - [`DECIDED_OTHERWISE`] — a claim answered differently *on purpose*: two hostile files,
+//! - [`DECIDED_OTHERWISE`] — a claim answered differently *on purpose*: three hostile files,
 //!   manifests disagreeing with their fixtures' bytes, spellings as true as the one asked for, and
 //!   functions spelled as the oracle's import spells them ([`ORACLE_SPELLING`]). Each is a place
 //!   where the corpus should change rather than the code.
@@ -77,6 +77,12 @@ const ORACLE_SPELLING: &str = "The manifest expects Excel's name with the `_xlfn
 /// this project does not have; others are manifests disagreeing with their fixtures' bytes, which
 /// no filter could satisfy.
 const DECIDED_OTHERWISE: &[(&str, &str, &str)] = &[
+    (
+        "hostile/deep-nesting.xlsx",
+        "dropped:Damaged",
+        "The reader stops at its depth limit, as the fixture's own notes allow, so whatever \
+         follows on that sheet is unread: here nothing, but the report cannot know that.",
+    ),
     (
         "formulas/excluded-classes.xlsx",
         "dropped:ArrayFormula",

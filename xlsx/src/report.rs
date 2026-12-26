@@ -54,6 +54,9 @@ pub enum Dropped {
     Sparkline,
     /// A title, subject, description, keywords or category in `docProps/core.xml`.
     DocumentProperties,
+    /// A part of the package that is missing or would not unpack, or a sheet or the strings whose XML stops
+    /// being well formed. What came before the damage is kept.
+    Damaged,
 }
 
 impl Dropped {
@@ -84,6 +87,7 @@ impl Dropped {
             Dropped::PageSetup => "page setup (per sheet)",
             Dropped::Sparkline => "sparkline",
             Dropped::DocumentProperties => "document properties",
+            Dropped::Damaged => grind_ooxml::DAMAGED,
         }
     }
 }
@@ -166,8 +170,8 @@ impl Report {
         }
     }
 
-    /// Every loss, as a person would name it, counted the way the report counts it, largest
-    /// first.
+    /// Every loss, as a person would name it, counted the way the report counts it and
+    /// ranked by [`grind_ooxml::rank`].
     fn losses(&self) -> Vec<(usize, String)> {
         let mut losses: Vec<(usize, String)> = Vec::new();
         losses.extend(self.dropped.iter().map(|(k, n)| (*n, k.label().to_owned())));
@@ -201,7 +205,7 @@ impl Report {
         if self.over_budget > 0 {
             losses.push((self.over_budget, "cell past the size limit".to_owned()));
         }
-        losses.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        grind_ooxml::rank(&mut losses);
         losses
     }
 

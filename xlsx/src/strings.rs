@@ -6,6 +6,7 @@
 //! **optional**: SheetJS writes every string inline (`values/inline-strings.xlsx`). `count` and
 //! `uniqueCount` are claims and never read; `realworld/lying-counts.xlsx` gets both wrong.
 
+use crate::report::{Dropped, Report};
 use crate::xml::{Handled, Reader, Spreadsheet as _};
 
 /// One `<si>`.
@@ -22,19 +23,22 @@ pub struct Item {
 /// Read the table. A part that stops parsing partway keeps what it had: an index past the end
 /// then reads as an empty string rather than failing the workbook.
 #[must_use]
-pub(crate) fn read(bytes: &[u8]) -> Vec<Item> {
+pub(crate) fn read(bytes: &[u8], report: &mut Report) -> Vec<Item> {
     let mut reader = Reader::new(bytes);
     let mut out = Vec::new();
     if !matches!(reader.root(), Ok(Some((ref root, _))) if root.is("sst")) {
         return out;
     }
-    let _ = reader.children(|reader, name, _| {
+    let read = reader.children(|reader, name, _| {
         if !name.is("si") {
             return Ok(Handled::No);
         }
         out.push(item(reader)?);
         Ok(Handled::Yes)
     });
+    if read.is_err() {
+        report.drop_one(Dropped::Damaged);
+    }
     out
 }
 
@@ -130,7 +134,10 @@ mod tests {
     const MAIN: &str = crate::names::MAIN_T;
 
     fn table(body: &str) -> Vec<Item> {
-        read(format!(r#"<sst xmlns="{MAIN}" count="999" uniqueCount="1">{body}</sst>"#).as_bytes())
+        read(
+            format!(r#"<sst xmlns="{MAIN}" count="999" uniqueCount="1">{body}</sst>"#).as_bytes(),
+            &mut Report::default(),
+        )
     }
 
     #[test]
@@ -195,11 +202,9 @@ mod tests {
 
     #[test]
     fn no_table_at_all_is_an_empty_one() {
-        assert!(read(b"").is_empty(), "{:?}", read(b""));
-        assert!(
-            read(b"<nonsense/>").is_empty(),
-            "{:?}",
-            read(b"<nonsense/>")
-        );
+        for bytes in [&b""[..], b"<nonsense/>"] {
+            let items = read(bytes, &mut Report::default());
+            assert!(items.is_empty(), "{items:?}");
+        }
     }
 }

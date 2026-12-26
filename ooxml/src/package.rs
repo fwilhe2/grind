@@ -6,7 +6,7 @@
 //! whose `[Content_Types].xml` types the parts; parts are found by relationship, never by path. A
 //! converter eats strangers' files, so the caps here are tested with hostile fixtures.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Cursor;
 
 use crate::names::{RelType, Seen};
@@ -45,6 +45,10 @@ pub struct Package<'a> {
     /// Lower-cased part name to the entry that holds it: part names compare case-insensitively
     /// (Part 2 §9.1.1.3) and producers disagree about case.
     index: BTreeMap<String, usize>,
+    /// The parts asked for that are there and would not read.
+    damaged: BTreeSet<String>,
+    /// Why a part would not read, when that was this computer's doing rather than the file's.
+    exhausted: Option<std::io::Error>,
 }
 
 /// Are these bytes a zip at all?
@@ -160,20 +164,51 @@ impl<'a> Package<'a> {
                 index.insert(name, i);
             }
         }
-        Ok(Self { archive, index })
+        Ok(Self {
+            archive,
+            index,
+            damaged: BTreeSet::new(),
+            exhausted: None,
+        })
     }
 
     /// One part's bytes, by name. `None` when the package has no such part — which is not an
-    /// error: half the parts a workbook may declare are optional.
+    /// error: half the parts a workbook may declare are optional — and when it is damaged, which
+    /// [`Package::damaged`] counts.
     pub fn part(&mut self, name: &str) -> Option<Vec<u8>> {
-        let index = *self.index.get(&normalise(name)?)?;
-        let mut file = self.archive.by_index(index).ok()?;
-        // Bounded whatever the header claimed, and never allocated from a claim. Not `?`: a
-        // corrupt deflate stream is a damaged part, and losing one optional part is no reason to
-        // refuse the file.
-        grind_core::odf::package::read_entry(&mut file)
-            .ok()
-            .map(utf8)
+        let name = normalise(name)?;
+        let index = *self.index.get(&name)?;
+        // Bounded whatever the header claimed, and never allocated from a claim. A corrupt deflate
+        // stream is a damaged part, and losing one is no reason to refuse the file.
+        let read = (self.archive.by_index(index))
+            .map_err(std::io::Error::from)
+            .and_then(|mut file| grind_core::odf::package::read_entry(&mut file));
+        match read {
+            Ok(bytes) => Some(utf8(bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::OutOfMemory => {
+                self.exhausted = Some(e);
+                None
+            }
+            Err(_) => {
+                self.damaged.insert(name);
+                None
+            }
+        }
+    }
+
+    /// Whether the package has such a part, readable or not.
+    #[must_use]
+    pub fn has(&self, name: &str) -> bool {
+        normalise(name).is_some_and(|name| self.index.contains_key(&name))
+    }
+
+    /// How many of the parts asked for are damaged, for the filter's report. An error when one
+    /// would not read for want of memory: the file is whole, so what was read must not pass for it.
+    pub fn damaged(&mut self) -> Result<usize> {
+        match self.exhausted.take() {
+            Some(e) => Err(Error::Io(e)),
+            None => Ok(self.damaged.len()),
+        }
     }
 
     /// The relationships declared *by* a part, already resolved to part names.

@@ -329,6 +329,64 @@ fn a_sheet_whose_part_is_missing_keeps_its_tab() {
     assert_eq!(sheet_names(&bytes), ["Orphan"]);
 }
 
+/// A sheet that cannot be read, or not to its end, is a loss the report names first: an empty tab
+/// or a short table looks like what the workbook held.
+#[test]
+fn a_damaged_sheet_is_never_passed_over_in_silence() {
+    let row = |n: u32| format!(r#"<row r="{n}"><c r="A{n}"><v>{n}</v></c></row>"#);
+    let whole = format!(
+        r#"<worksheet xmlns="{MAIN}"><sheetData>{}</sheetData></worksheet>"#,
+        (1..=50).map(row).collect::<String>()
+    );
+    let with = |sheet: &str| {
+        package(&[
+            ("_rels/.rels", root_rels("xl/workbook.xml")),
+            (
+                "xl/workbook.xml",
+                workbook(r#"<sheet name="Numbers" sheetId="1" r:id="rId1"/>"#),
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                format!(
+                    r#"<Relationships xmlns="{PKG}"><Relationship Id="rId1"
+                         Type="{REL}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#
+                ),
+            ),
+            ("xl/worksheets/sheet1.xml", sheet.to_owned()),
+        ])
+    };
+    let read = |bytes: &[u8]| {
+        let (document, report) = grind_xlsx::import_bytes(bytes).expect("it still imports");
+        (document.sheets[0].used_rows(), report)
+    };
+
+    let (rows, report) = read(&with(&whole));
+    assert_eq!((rows, report.lossless()), (50, true));
+
+    // The XML breaks off: what came before is kept.
+    let broken = whole.replace(r#"<row r="31">"#, r#"<row r="31"></oops>"#);
+    let (rows, report) = read(&with(&broken));
+    assert_eq!(rows, 30);
+    assert_eq!(report.dropped.get(&Dropped::Damaged), Some(&1));
+
+    // The compressed bytes are damaged, as by a bad disk: a byte in the middle of the entry.
+    let mut bytes = with(&whole);
+    let middle = {
+        let mut archive = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        let entry = archive.by_name("xl/worksheets/sheet1.xml").unwrap();
+        (entry.data_start().unwrap() + entry.compressed_size() / 2) as usize
+    };
+    bytes[middle] ^= 0xFF;
+    let (rows, report) = read(&bytes);
+    assert_eq!(rows, 0);
+    assert_eq!(report.dropped.get(&Dropped::Damaged), Some(&1));
+    let warning = report.warning("book.xlsx").unwrap();
+    assert!(
+        warning.contains("came across: damaged part of the file ×1"),
+        "{warning}"
+    );
+}
+
 /// A workbook part that is not XML at all. The *file* is readable and the workbook is not,
 /// which is the structural failure case rather than the tolerance one.
 #[test]

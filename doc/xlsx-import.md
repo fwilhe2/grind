@@ -429,6 +429,9 @@ Hardening, because a converter is a program that eats files from strangers:
   add anything that does (billion laughs),
 - external workbook links are recorded as dropped and **never fetched**,
 - macros are never executed; `.xlsm` imports its data and reports `Dropped::Macro`.
+- a part that will not unpack, a sheet whose part is missing, and a sheet or shared strings whose XML
+  breaks off are `Dropped::Damaged`: what was read is kept, and the warning names the damage first. A
+  part that would not fit into memory is an error, since the file is whole.
 
 ### 2. Values and dates (X1)
 

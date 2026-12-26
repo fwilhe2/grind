@@ -116,8 +116,9 @@ paragraphs or rows (applied), a text box's position (its text follows the paragr
 that anchors it), drawings that are not pictures, equations, embedded objects, linked pictures, the position of a floating picture the text wraps round (one it runs through keeps its place, `doc/docx-format.md` §7.2), the crop of a picture whose own size is unknown, fields
 and form fields and content controls (kept as their text), sections whose page differs,
 multi-column sections, table-style
-banding, positioned paragraphs and tables (kept in the flow), macros (never executed), and the
-remainder of a part whose XML is damaged.
+banding, positioned paragraphs and tables (kept in the flow), macros (never executed), a
+part that will not unpack, and the remainder of the document where its XML is damaged. Damage is
+named first in the warning, whatever else was lost.
 
 One cost is the **text model's**, not this filter's, and is named rather than worked around:
 

@@ -53,8 +53,8 @@ pub enum Dropped {
     Frame,
     /// A VBA project in a macro-enabled document. **Never executed.**
     Macro,
-    /// The rest of a document whose XML stops being well formed part-way through. What came
-    /// before the damage is kept.
+    /// A part of the package that would not unpack, or the rest of a document whose XML stops
+    /// being well formed. What came before the damage is kept.
     Damaged,
     /// A tracked change of formatting (`w:rPrChange`, `w:pPrChange`): the new formatting is
     /// applied, and the record of the old is not.
@@ -85,7 +85,7 @@ impl Dropped {
             Dropped::Columns => "multi-column section",
             Dropped::Frame => "positioned paragraph",
             Dropped::Macro => "macro",
-            Dropped::Damaged => "damaged remainder of the document",
+            Dropped::Damaged => grind_ooxml::DAMAGED,
             Dropped::FormatChange => "tracked formatting change (applied)",
             Dropped::LineNumbering => "line numbering",
             Dropped::DocumentProperties => "document properties",
@@ -133,14 +133,14 @@ impl Report {
         self.dropped.is_empty()
     }
 
-    /// Every loss, largest first.
+    /// Every loss, ranked by [`grind_ooxml::rank`].
     fn losses(&self) -> Vec<(usize, String)> {
         let mut losses: Vec<(usize, String)> = self
             .dropped
             .iter()
             .map(|(k, n)| (*n, k.label().to_owned()))
             .collect();
-        losses.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        grind_ooxml::rank(&mut losses);
         losses
     }
 

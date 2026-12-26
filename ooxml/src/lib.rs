@@ -19,7 +19,19 @@ pub mod xml;
 
 pub use names::Flavour;
 
-/// The sentence both filters warn with: `losses` (count, what), largest first, at most three
+/// How a report names a part of the package that could not be read, or not to its end.
+pub const DAMAGED: &str = "damaged part of the file";
+
+/// Losses in the order a report names them: damage first, since anything may have been in it, then
+/// the largest.
+pub fn rank(losses: &mut [(usize, String)]) {
+    losses.sort_by(|(n, a), (m, b)| {
+        let damage = (b == DAMAGED).cmp(&(a == DAMAGED));
+        damage.then_with(|| m.cmp(n)).then_with(|| a.cmp(b))
+    });
+}
+
+/// The sentence both filters warn with: `losses` (count, what), as [`rank`]ed, at most three
 /// named. A file name, since the warning outlives the moment the file was opened.
 #[must_use]
 pub fn warning(name: &str, losses: &[(usize, String)]) -> String {
