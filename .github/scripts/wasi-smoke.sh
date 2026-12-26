@@ -112,5 +112,23 @@ wrapped --timeout 0.001 info book.ods > "$work/wrapper.log" 2>&1 || status=$?
 [ "$status" = 134 ] || bad "grind-wasi: exit $status, not 134, for a run past its --timeout"
 wrapped --timeout 60 --memory 64 sheet get book.ods A2 | grep -q 42 || bad 'grind-wasi: limits stop an ordinary run'
 
+# An inbox from strangers: a good document, a damaged one and one that needs more than its share.
+inbox=$work/inbox
+mkdir -p "$inbox"
+cp "$repo/docx/tests/data/generated.docx" "$inbox/letter.docx"
+head -c 900 "$inbox/letter.docx" > "$inbox/damaged.docx"
+cp "$repo/xlsx/tests/data/corpus/scale/large-sheet.xlsx" "$inbox/large.xlsx"
+printf '#!/bin/sh\nexec "%s" --wasm "%s" "$@"\n' "$repo/scripts/grind-wasi" "$wasm" > "$work/grind-wasi"
+chmod +x "$work/grind-wasi"
+status=0
+GRIND_WASI=$work/grind-wasi MEMORY=100 "$repo/examples/headless/batch.sh" "$inbox" "$work/results" \
+    > "$work/batch.log" 2>&1 || status=$?
+[ "$status" = 1 ] && [ -s "$work/results/letter.docx.pdf" ] && [ -s "$work/results/letter.docx.json" ] \
+    && grep -q '^1 converted' "$work/batch.log" && grep -q 'failed: damaged.docx' "$work/batch.log" \
+    && grep -q 'failed: large.xlsx: exit status 134' "$work/batch.log" || {
+    cat "$work/batch.log"
+    bad "examples/headless/batch.sh: exit $status, not 1 with one document converted and two listed"
+}
+
 [ "$failed" = 0 ] && echo "wasi: all checks passed"
 exit "$failed"

@@ -68,11 +68,11 @@ Decisions:
       export need. Record it in `doc/wasi.md`.
 - [x] `scripts/grind-wasi`: `--timeout` and `--memory`, with their help text and cases in
       `scripts/grind-wasi-test.py`. Add both to the option table in `doc/wasi.md`.
-- [ ] `examples/headless/batch.sh`.
+- [x] `examples/headless/batch.sh`.
 - [ ] `examples/headless/service.py`, with a limit on the size of an upload.
 - [ ] `examples/headless/pull-request.yml`.
-- [ ] `.github/scripts/wasi-smoke.sh` runs `batch.sh` and `service.py` against the component just
-      built. The inbox holds a damaged file and the limits stop at least one run; both must be
+- [ ] `.github/scripts/wasi-smoke.sh` runs `batch.sh` (done) and `service.py` against the component
+      just built. The inbox holds a damaged file and the limits stop at least one run; both must be
       reported and the other documents converted.
 - [ ] CI runs the steps of `pull-request.yml`: a workflow in `examples/` never starts by itself.
       Decide whether a job repeats them or a test holds the two files equal.
