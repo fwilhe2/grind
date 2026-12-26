@@ -219,8 +219,8 @@ pub(crate) fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
 /// What a freeze that changed cannot be written into.
 fn freeze_refused() -> crate::Error {
     grind_core::Error::WouldLose(vec![
-        "the frozen rows and columns (this file's view settings are not spelled as LibreOffice \
-         writes them)"
+        "the frozen rows and columns (this file's view settings have no place for them, or it \
+         means something else by `office`, `config` or `ooo`)"
             .to_owned(),
     ])
     .into()
@@ -242,12 +242,7 @@ fn frozen_into(xml: Vec<u8>, doc: &Document) -> Result<Vec<u8>> {
         return Ok(xml);
     }
     let text = String::from_utf8(xml).map_err(|_| freeze_refused())?;
-    if text.contains("<office:settings") {
-        return super::settings::patch(&text, doc)
-            .map(String::into_bytes)
-            .ok_or_else(freeze_refused);
-    }
-    super::settings::insert_flat(&text, doc)
+    super::settings::into_flat(&text, doc)
         .map(String::into_bytes)
         .ok_or_else(freeze_refused)
 }

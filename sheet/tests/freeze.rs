@@ -163,6 +163,28 @@ fn a_changed_freeze_is_patched_into_the_files_settings() {
     assert_eq!(app.frozen(0).unwrap(), (0, 0));
 }
 
+/// Settings under another prefix than LibreOffice's are found by what they are; a file that means
+/// something else by `config` keeps its settings, and the save says why it is refused.
+#[test]
+fn a_freeze_is_patched_whatever_the_files_prefix_is() {
+    let other = SAVED
+        .replace("xmlns:config=", "xmlns:c=")
+        .replace("<config:", "<c:")
+        .replace("</config:", "</c:")
+        .replace(" config:", " c:");
+    let freeze = |app: &grind_sheet::App| app.set_frozen(0, 2, 0).unwrap();
+    let was = frozen_after(SAVED.as_bytes(), "saved.fods", freeze, Form::Flat);
+    let back = frozen_after(other.as_bytes(), "other.fods", freeze, Form::Flat);
+    assert_eq!(frozen(&back), frozen(&was));
+
+    let taken = other.replacen("xmlns:c=", "xmlns:config=\"urn:other\" xmlns:c=", 1);
+    let app = grind_sheet::App::new();
+    app.open_bytes("taken.fods", taken.as_bytes()).unwrap();
+    freeze(&app);
+    let why = app.save_bytes(Form::Flat).unwrap_err().to_string();
+    assert!(why.contains("frozen rows and columns"), "{why}");
+}
+
 /// A file with no view settings, or none at all, gets them when something is frozen — in either
 /// form.
 #[test]

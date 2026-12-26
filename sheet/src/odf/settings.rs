@@ -8,9 +8,11 @@
 //! keeps its bytes.
 
 use std::fmt::Write as _;
+use std::ops::Range;
 
 use grind_core::odf::xml::{self, esc};
 
+use super::write::unescape;
 use crate::model::{Document, Sheet};
 
 /// The items of a sheet's entry this module owns: the four of §3.7, and where the scrolled panes
@@ -50,24 +52,22 @@ pub(crate) fn fresh_part(doc: &Document) -> Option<String> {
     ))
 }
 
-/// A flat document from a file that has no `office:settings`, given one saying which sheets are
-/// frozen — where the schema puts it, after `office:meta` — or as it is when none is.
-pub(crate) fn insert_flat(xml: &str, doc: &Document) -> Option<String> {
+/// A flat document from a file, its view settings saying which sheets are frozen: patched where it
+/// has settings, else given some where the schema puts them, after `office:meta`. `None` as
+/// [`patch`]'s.
+pub(crate) fn into_flat(xml: &str, doc: &Document) -> Option<String> {
+    let root = Element::root(xml)?;
+    if root.child(xml, "settings", None).is_some() {
+        return patch(xml, doc);
+    }
     let Some(set) = view_settings(doc) else {
         return Some(xml.to_owned());
     };
-    let at = if let Some(end) = xml.find("</office:meta>") {
-        end + "</office:meta>".len()
-    } else {
-        let root = xml.find("<office:document")?;
-        root + xml[root..].find('>')? + 1
-    };
-    let mut xml = xml.to_owned();
-    xml.insert_str(
-        at,
-        &format!("\n <office:settings>\n{set}\n </office:settings>"),
-    );
-    Some(declare(xml))
+    let at = root
+        .child(xml, "meta", None)
+        .map_or(root.tag.end, |meta| meta.whole.end);
+    let settings = format!("\n <office:settings>\n{set}\n </office:settings>");
+    declared(xml, &root, vec![(at..at, settings)])
 }
 
 /// LibreOffice's namespace for its own names, `ooo:view-settings` among them.
@@ -140,132 +140,198 @@ fn items(rows: u32, cols: u32, indent: &str) -> String {
     out
 }
 
+/// An element of the file, by where its start tag and all of it are.
+struct Element {
+    tag: Range<usize>,
+    whole: Range<usize>,
+}
+
+impl Element {
+    /// The document's root, taken to reach the end of `xml`.
+    fn root(xml: &str) -> Option<Element> {
+        let (at, _) = xml
+            .match_indices('<')
+            .find(|(at, _)| local_name(&xml[*at..]).starts_with("document"))?;
+        Some(Element {
+            tag: at..xml::tag_end(xml.as_bytes(), at)?,
+            whole: at..xml.len(),
+        })
+    }
+
+    fn children(&self, xml: &str) -> impl Iterator<Item = Element> + use<> {
+        xml::children(xml.as_bytes(), self.whole.clone())
+            .into_iter()
+            .map(|(tag, whole)| Element { tag, whole })
+    }
+
+    /// The first child of this kind, whatever its prefix, and of this `config:name` when one is
+    /// given.
+    fn child(&self, xml: &str, kind: &str, name: Option<&str>) -> Option<Element> {
+        self.children(xml).find(|child| {
+            local_name(&xml[child.tag.clone()]) == kind
+                && (name.is_none() || child.name(xml).as_deref() == name)
+        })
+    }
+
+    /// Its `config:name`.
+    fn name(&self, xml: &str) -> Option<String> {
+        xml::attribute_ending(&xml[self.tag.clone()], ":name").map(unescape)
+    }
+
+    /// Where the value of its `config:name` is.
+    fn name_at(&self, xml: &str) -> Option<Range<usize>> {
+        let tag = &xml[self.tag.clone()];
+        let name = xml::attributes(tag).find(|a| a.name.ends_with(":name"))?;
+        let end = self.tag.start + name.range.end - 1;
+        Some(end - name.value.len()..end)
+    }
+
+    /// What is between its tags; `None` for one that is a single tag.
+    fn inside(&self, xml: &str) -> Option<Range<usize>> {
+        let within = &xml[self.tag.end..self.whole.end];
+        Some(self.tag.end..self.tag.end + within.rfind("</")?)
+    }
+}
+
+/// A start tag's name without its prefix.
+fn local_name(tag: &str) -> &str {
+    let name = tag
+        .trim_start_matches('<')
+        .split(|c: char| c.is_ascii_whitespace() || matches!(c, '>' | '/'))
+        .next()
+        .unwrap_or_default();
+    name.split_once(':').map_or(name, |(_, local)| local)
+}
+
 /// `xml` — a package's `settings.xml` or a whole flat document — with every sheet whose freeze
 /// differs from what it says given an entry that says the model's. `None` when there is no
-/// `office:settings` to patch, or it is not spelled with the prefixes LibreOffice writes.
+/// `office:settings` to patch, or an element to add to is a single tag.
 pub(crate) fn patch(xml: &str, doc: &Document) -> Option<String> {
-    let mut xml = xml.to_owned();
-    if !xml.contains("</office:settings>") {
-        return None;
-    }
-    let Some(set_start) = xml.find("<config:config-item-set config:name=\"ooo:view-settings\"")
-    else {
-        if xml.contains(":view-settings\"") {
-            return None;
-        }
+    let root = Element::root(xml)?;
+    let settings = root.child(xml, "settings", None)?;
+    let set = settings.children(xml).find(|set| {
+        let name = set.name(xml).unwrap_or_default();
+        name.ends_with(":view-settings")
+    });
+    let Some(set) = set else {
         // No view settings at all: ours go first inside `office:settings`.
         let Some(set) = view_settings(doc) else {
-            return Some(xml);
+            return Some(xml.to_owned());
         };
-        let open = xml.find("<office:settings")?;
-        let after = open + xml[open..].find('>')? + 1;
-        xml.insert_str(after, &format!("\n{set}"));
-        return Some(declare(xml));
+        let at = settings.inside(xml)?.start;
+        return declared(xml, &root, vec![(at..at, format!("\n{set}"))]);
     };
-    const TABLES: &str = "<config:config-item-map-named config:name=\"Tables\">";
-    const CLOSE: &str = "</config:config-item-map-named>";
-    let set_end = set_start + xml[set_start..].find("</config:config-item-set>")?;
-    if !xml[set_start..set_end].contains(TABLES) {
+    let views = set.child(xml, "config-item-map-indexed", Some("Views"));
+    let mut shown = views.iter().flat_map(|views| views.children(xml));
+    let tables = shown.find_map(|view| view.child(xml, "config-item-map-named", Some("Tables")));
+    let Some(tables) = tables else {
         // View settings with no sheets in them — what a headless conversion writes: the
         // `Tables` map goes into the first view, or a view holding it at the set's end.
         let Some(tables) = tables_map(doc) else {
-            return Some(xml);
+            return Some(xml.to_owned());
         };
-        const VIEWS: &str = "<config:config-item-map-indexed config:name=\"Views\">";
-        if let Some(views) = xml[set_start..set_end].find(VIEWS) {
-            let views = set_start + views;
-            const ENTRY: &str = "<config:config-item-map-entry>";
-            let at = views + xml[views..set_end].find(ENTRY)? + ENTRY.len();
-            xml.insert_str(at, &format!("\n{tables}"));
+        let edit = if let Some(views) = views {
+            let view = views.child(xml, "config-item-map-entry", None)?;
+            let at = view.inside(xml)?.start;
+            (at..at, format!("\n{tables}"))
         } else {
-            let indent = indent_before(&xml, set_end);
-            xml.insert_str(
-                set_end,
-                &format!(
-                    " <config:config-item-map-indexed config:name=\"Views\">\n{indent}  \
-                         <config:config-item-map-entry>\n{tables}\n{indent}  \
-                         </config:config-item-map-entry>\n{indent} \
-                         </config:config-item-map-indexed>\n{indent}"
-                ),
+            let at = set.inside(xml)?.end;
+            let indent = indent_before(xml, at);
+            let views = format!(
+                " <config:config-item-map-indexed config:name=\"Views\">\n{indent}  \
+                 <config:config-item-map-entry>\n{tables}\n{indent}  \
+                 </config:config-item-map-entry>\n{indent} \
+                 </config:config-item-map-indexed>\n{indent}"
             );
+            (at..at, views)
+        };
+        return declared(xml, &root, vec![edit]);
+    };
+    declared(xml, &root, entries(xml, &tables, doc)?)
+}
+
+/// What to replace in a `Tables` map: each sheet's entry filed under the name it has now, one a
+/// renamed sheet's takes the place of gone, and each freeze that changed.
+fn entries(xml: &str, tables: &Element, doc: &Document) -> Option<Vec<Edit>> {
+    let read = doc.source.as_deref().map_or(&[][..], |s| &s.tables);
+    let renamed: Vec<(&str, &str)> = (doc.sheets.iter())
+        .filter_map(|sheet| {
+            let was = &read.get(sheet.origin.table?)?.name;
+            (*was != sheet.name).then_some((was.as_str(), sheet.name.as_str()))
+        })
+        .collect();
+    let mut edits = Vec::new();
+    let mut filed: Vec<(String, &Element)> = Vec::new();
+    let found: Vec<Element> = tables.children(xml).collect();
+    for (index, entry) in found.iter().enumerate() {
+        let name = entry.name(xml).unwrap_or_default();
+        if let Some((_, now)) = renamed.iter().find(|(was, _)| *was == name) {
+            edits.push((entry.name_at(xml)?, esc(now)));
+            filed.push(((*now).to_owned(), entry));
+        } else if renamed.iter().any(|(_, now)| *now == name) {
+            let next = found.get(index + 1);
+            let end = next.map_or(entry.whole.end, |next| next.whole.start);
+            edits.push((entry.whole.start..end, String::new()));
+        } else {
+            filed.push((name, entry));
         }
-        return Some(declare(xml));
     }
-    const ENTRY_CLOSE: &str = "</config:config-item-map-entry>";
-    let tables = set_start + xml[set_start..].find(TABLES)?;
-    let tables_end = tables + xml[tables..].find(CLOSE)?;
-    let renamed = entries_renamed(&xml[tables..tables_end], doc);
-    xml.replace_range(tables..tables_end, &renamed);
+    let end = tables.inside(xml)?.end;
+    let indent = indent_before(xml, end);
+    let mut added = String::new();
     for sheet in &doc.sheets {
-        let tables_end = tables + xml[tables..].find(CLOSE)?;
-        let open = format!(
-            "<config:config-item-map-entry config:name=\"{}\">",
-            esc(&sheet.name)
-        );
-        let found = xml[tables..tables_end].find(&open).map(|at| tables + at);
-        let Some(start) = found else {
-            let indent = indent_before(&xml, tables_end);
-            if let Some(entry) = entry(sheet, &format!("{indent} ")) {
-                xml.insert_str(tables_end, &format!(" {}{indent}", entry.trim_start()));
+        let Some((_, entry)) = filed.iter().find(|(name, _)| *name == sheet.name) else {
+            if let Some(entry) = self::entry(sheet, &format!("{indent} ")) {
+                let _ = write!(added, " {}{indent}", entry.trim_start());
             }
             continue;
         };
-        let body = start + open.len();
-        let end = body + xml[body..].find(ENTRY_CLOSE)?;
-        if said(&xml[body..end]) == sheet.frozen() {
-            continue;
+        if said(xml, entry) != sheet.frozen() {
+            edits.push(refrozen(xml, entry, sheet.frozen())?);
         }
-        let kept = without_owned(&xml[body..end]);
-        let (rows, cols) = sheet.frozen();
-        let indent = indent_before(&xml, end);
-        // As deep as the items kept beside them, else one deeper than the entry.
-        let kept = kept.trim_end();
-        let inner = kept
-            .rsplit('\n')
-            .next()
-            .filter(|line| kept.contains('\n') && line.trim_start().starts_with('<'))
-            .map_or_else(
-                || format!("{indent} "),
-                |line| line[..line.len() - line.trim_start().len()].to_owned(),
-            );
-        let replaced = format!("{kept}\n{}{indent}", items(rows, cols, &inner));
-        xml.replace_range(body..end, &replaced);
     }
-    Some(declare(xml))
+    edits.push((end..end, added));
+    Some(edits)
 }
 
-/// The entries of a `Tables` map with each sheet's filed under the name it has now, and without
-/// one a renamed sheet's takes the place of.
-fn entries_renamed(entries: &str, doc: &Document) -> String {
-    let tables = doc.source.as_deref().map_or(&[][..], |s| &s.tables);
-    let names: Vec<(String, String)> = (doc.sheets.iter())
-        .filter_map(|sheet| {
-            let was = &tables.get(sheet.origin.table?)?.name;
-            (*was != sheet.name).then(|| (esc(was), esc(&sheet.name)))
-        })
-        .collect();
-    const OPEN: &str = "<config:config-item-map-entry config:name=\"";
-    let mut pieces = entries.split(OPEN);
-    let mut out = pieces.next().unwrap_or_default().to_owned();
-    for piece in pieces {
-        let (name, rest) = piece.split_once('"').unwrap_or((piece, ""));
-        let now = names.iter().find(|(was, _)| was == name);
-        if now.is_none() && names.iter().any(|(_, now)| now == name) {
-            continue;
+/// An entry's items with a freeze's in place of those [`OWNED`] names, each of which goes with the
+/// whitespace before it.
+fn refrozen(xml: &str, entry: &Element, (rows, cols): (u32, u32)) -> Option<Edit> {
+    let body = entry.inside(xml)?;
+    let mut kept = String::new();
+    let mut from = body.start;
+    for item in entry.children(xml) {
+        if OWNED
+            .iter()
+            .any(|name| item.name(xml).as_deref() == Some(name))
+        {
+            kept.push_str(xml[from..item.whole.start].trim_end());
+            from = item.whole.end;
         }
-        let name = now.map_or(name, |(_, now)| now);
-        let _ = write!(out, "{OPEN}{name}\"{rest}");
     }
-    out
+    kept.push_str(&xml[from..body.end]);
+    let indent = indent_before(xml, body.end);
+    // As deep as the items kept beside them, else one deeper than the entry.
+    let kept = kept.trim_end();
+    let inner = kept
+        .rsplit('\n')
+        .next()
+        .filter(|line| kept.contains('\n') && line.trim_start().starts_with('<'))
+        .map_or_else(
+            || format!("{indent} "),
+            |line| line[..line.len() - line.trim_start().len()].to_owned(),
+        );
+    Some((
+        body,
+        format!("{kept}\n{}{indent}", items(rows, cols, &inner)),
+    ))
 }
 
 /// What an entry's items freeze, as `(rows, cols)` — the reader's rule (§3.7).
-fn said(entry: &str) -> (u32, u32) {
+fn said(xml: &str, entry: &Element) -> (u32, u32) {
     let value = |name: &str| -> Option<u32> {
-        let at = entry.find(&format!("config:name=\"{name}\""))?;
-        let text = &entry[at..];
-        let text = &text[text.find('>')? + 1..];
-        text[..text.find('<')?].trim().parse().ok()
+        let item = entry.child(xml, "config-item", Some(name))?;
+        xml[item.inside(xml)?].trim().parse().ok()
     };
     let axis = |mode: &str, position: &str| match value(mode) {
         Some(2) => value(position).unwrap_or(0),
@@ -275,23 +341,6 @@ fn said(entry: &str) -> (u32, u32) {
         axis("VerticalSplitMode", "VerticalSplitPosition"),
         axis("HorizontalSplitMode", "HorizontalSplitPosition"),
     )
-}
-
-/// An entry's text without the items [`OWNED`] names, each with the whitespace before it.
-fn without_owned(entry: &str) -> String {
-    let mut out = entry.to_owned();
-    for name in OWNED {
-        let open = format!("<config:config-item config:name=\"{name}\"");
-        while let Some(at) = out.find(&open) {
-            let tag = xml::tag_end(out.as_bytes(), at).unwrap_or(out.len());
-            let Some(item) = xml::element_extent(out.as_bytes(), at..tag) else {
-                break;
-            };
-            let from = out[..at].trim_end_matches([' ', '\t', '\n', '\r']).len();
-            out.replace_range(from..item.end, "");
-        }
-    }
-    out
 }
 
 /// The whitespace a line's text starts after, for the line holding byte `at`.
@@ -305,19 +354,30 @@ fn indent_before(xml: &str, at: usize) -> String {
     }
 }
 
-/// `xmlns:config` and `xmlns:ooo` on the root of `xml`, added where the file does not declare
-/// them: LibreOffice reads no view settings without `ooo` (§3.7).
-fn declare(mut xml: String) -> String {
-    for (prefix, uri) in [("config", super::names::CONFIG), ("ooo", OOO)] {
-        if xml.contains(&format!("xmlns:{prefix}=")) {
-            continue;
-        }
-        let root = xml
-            .find("<office:document")
-            .and_then(|at| xml[at..].find('>').map(|end| at + end));
-        if let Some(end) = root {
-            xml.insert_str(end, &format!(" xmlns:{prefix}=\"{uri}\""));
+/// What a stretch of the file becomes.
+type Edit = (Range<usize>, String);
+
+/// `xml` with `edits` made, and the prefixes they are written with declared on its root where it
+/// does not: LibreOffice reads no view settings without `ooo` (§3.7). `None` for a file that means
+/// something else by one of them.
+fn declared(xml: &str, root: &Element, mut edits: Vec<Edit>) -> Option<String> {
+    use super::names::{CONFIG, OFFICE};
+    let tag = &xml[root.tag.clone()];
+    let at = root.tag.end - 1;
+    for (prefix, uri) in [("office", OFFICE), ("config", CONFIG), ("ooo", OOO)] {
+        match xml::attribute(tag, &format!("xmlns:{prefix}")) {
+            Some(declared) if declared == uri => {}
+            Some(_) => return None,
+            None => edits.push((at..at, format!(" xmlns:{prefix}=\"{uri}\""))),
         }
     }
-    xml
+    edits.sort_by_key(|(range, _)| range.start);
+    let mut out = String::with_capacity(xml.len() + 1024);
+    let mut from = 0;
+    for (range, text) in edits {
+        out.push_str(&xml[from..range.start]);
+        out.push_str(&text);
+        from = range.end;
+    }
+    Some(out + &xml[from..])
 }

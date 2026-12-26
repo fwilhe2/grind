@@ -257,9 +257,7 @@ fn a_document_with_its_attributes_spelled_apart_takes_every_edit() {
         }
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let apart = respelled(&String::from_utf8_lossy(&bytes), "\n = ");
-        // A freeze goes into LibreOffice's own view settings, which are patched only as it spells
-        // them; in any other spelling the save is refused and says so.
-        for (label, edit) in EDITS.iter().filter(|(label, _)| *label != "freeze") {
+        for (label, edit) in EDITS {
             let saved = |bytes: &[u8]| {
                 let app = App::new();
                 app.open_bytes(&name, bytes).expect("opens");
