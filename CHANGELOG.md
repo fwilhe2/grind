@@ -74,6 +74,8 @@ lands, and the release workflow publishes the section as it stands.
 - With `grind serve`, nobody waits while somebody else's save is put into the history. A slow git hook,
   or one that never ended, stopped the page for everybody. A git that takes longer than 30 seconds is
   stopped: the document is saved, the page says that the history is behind, and the next save catches up.
+- `grind serve` keeps answering when more than 128 uploads hang unfinished, over a bad connection for
+  example. It fell silent for everybody until one of them ended.
 - A formula with an absurdly large number in it, such as `=FACT(2147483648)`, answers at once. Some
   counted for minutes, and `=BASE(2;2;1E18)` ended the program. Dates far outside the calendar are
   `#NUM!` in `WORKDAY`, `NETWORKDAYS`, `DAYS360`, `DATEDIF` and `YEARFRAC`.

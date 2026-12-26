@@ -507,7 +507,9 @@ pub fn serve(options: Options, ready: impl FnOnce(u16)) -> Result<(), String> {
         let place = answering.clone();
         if Arc::strong_count(&place) >= MOST_AT_ONCE + 2 {
             let busy = tiny_http::Response::from_string("too many requests at once");
-            let _ = incoming.respond(busy.with_status_code(503));
+            // On a thread of its own: letting go of a request waits for the rest of its body, and
+            // here everybody would wait with it.
+            std::thread::spawn(move || incoming.respond(busy.with_status_code(503)));
             continue;
         }
         std::thread::spawn(move || answer(server, incoming, place));

@@ -98,7 +98,8 @@ fn a_body_past_the_largest_is_not_taken() {
 fn more_requests_at_once_than_there_is_place_for_are_told_so() {
     let server = Running::start("ceiling", false, false);
     let mut unfinished = Vec::new();
-    for _ in 0..128 {
+    // More than there is place for: one that is refused must not hold up the others.
+    for _ in 0..160 {
         let mut stream = TcpStream::connect(("127.0.0.1", server.port)).unwrap();
         write!(
             stream,
