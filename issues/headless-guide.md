@@ -70,12 +70,14 @@ Decisions:
       `scripts/grind-wasi-test.py`. Add both to the option table in `doc/wasi.md`.
 - [x] `examples/headless/batch.sh`.
 - [ ] `examples/headless/service.py`, with a limit on the size of an upload.
-- [ ] `examples/headless/pull-request.yml`.
+- [x] `examples/headless/pull-request.yml`. It runs Wasmtime itself rather than `grind-wasi`, whose limits
+      no release has yet.
 - [ ] `.github/scripts/wasi-smoke.sh` runs `batch.sh` (done) and `service.py` against the component
       just built. The inbox holds a damaged file and the limits stop at least one run; both must be
       reported and the other documents converted.
-- [ ] CI runs the steps of `pull-request.yml`: a workflow in `examples/` never starts by itself.
-      Decide whether a job repeats them or a test holds the two files equal.
+- [x] CI runs the steps of `pull-request.yml`: a workflow in `examples/` never starts by itself.
+      `wasi-smoke.sh`, in the job that builds the component, takes the checking step out of the
+      sample and runs it over a made-up pull request, so there is no second copy to keep equal.
 - [ ] Measure the comparison with LibreOffice.
 - [ ] `doc/headless.md`: the choice, the samples explained, the comparison. Link to it from
       `doc/wasi.md` and `doc/github-action.md`, and add it to the table in `CLAUDE.md`.
@@ -92,8 +94,7 @@ Decisions:
   says what its author wrote, so the workflow must not put its text into a shell command.
 - **The time limit covers `grind`'s own code**, not the download and the first compilation, and not a
   wait for standard input. `service.py` needs a limit of its own around the process as well.
-- **Needs a release for the wrapper's new options.** `pull-request.yml` pins one, so it can only
-  name a release made after they land.
+- **Someone moves `pull-request.yml`'s pinned versions by hand**: Dependabot does not read `examples/`.
 - **Out of scope:** `grind serve` in the sandbox, which needs threads (`doc/wasi.md`); the registry
   (`issues/wasi-on-ghcr.md`), which this does not wait for; embedding the component through a
   language's Wasmtime library instead of a process.

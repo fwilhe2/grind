@@ -130,5 +130,32 @@ GRIND_WASI=$work/grind-wasi MEMORY=100 "$repo/examples/headless/batch.sh" "$inbo
     bad "examples/headless/batch.sh: exit $status, not 1 with one document converted and two listed"
 }
 
+# The pull request workflow's own last step, taken out of the sample, over a pull request that adds a
+# good document, a damaged one, a link and a file that is no document.
+sample=$repo/examples/headless/pull-request.yml
+sed '1,/name: Check each document/d; /^ *run: |$/d; s/^ \{10\}//' "$sample" > "$work/check.sh"
+request=$work/request
+mkdir -p "$request" "$work/runner"
+(
+    cd "$request"
+    git init -q
+    commit() { git add -A && git -c user.name=t -c user.email=t@example.org commit -q -m "$1"; }
+    echo before > notes.txt && commit before
+    cp "$inbox/letter.docx" "$inbox/damaged.docx" .
+    cp "$repo/text/tests/data/numbered-list.fodt" "a list.fodt"
+    ln -s /etc/passwd link.fods
+    echo after > notes.txt && commit after
+)
+asked() { (cd "$request" && RUNNER_TEMP="$work/runner" GRIND_WASM="$wasm" bash -e "$work/check.sh") > "$work/check.log" 2>&1; }
+status=0
+asked || status=$?
+[ "$status" = 1 ] && [ "$(grep -c '^== ' "$work/check.log")" = 4 ] && [ "$(grep -c '^exit status' "$work/check.log")" = 1 ] \
+    && [ "$(grep -c '^not a file' "$work/check.log")" = 1 ] || {
+    cat "$work/check.log"
+    bad "examples/headless/pull-request.yml: exit $status, not 1 with one document and one link refused"
+}
+(cd "$request" && git rm -q damaged.docx link.fods && git -c user.name=t -c user.email=t@example.org commit -q --amend -m after)
+asked || { cat "$work/check.log"; bad 'examples/headless/pull-request.yml: refuses two good documents'; }
+
 [ "$failed" = 0 ] && echo "wasi: all checks passed"
 exit "$failed"
