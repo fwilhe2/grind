@@ -38,6 +38,7 @@ pub mod style;
 pub mod third_party;
 pub mod utf16;
 mod window;
+mod words;
 
 pub use frame::{Frame, Grip};
 pub use html::{table_from_html, table_to_html};
@@ -52,6 +53,7 @@ pub use settings::{
     config_home,
 };
 pub use window::{Remembered, recall_window, remember_window, state_file};
+pub use words::{Catalogue, fill, said, said_of, speak};
 
 /// What can go wrong with an ODF document, whatever kind of document it is. Each document type's
 /// own error enum wraps this one (R8).

@@ -286,3 +286,34 @@ fn no_settings_variable_is_used_for_anything_else() {
     assert!(seen > 500, "read {seen} files");
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// The help and the messages follow the setting, its variable and the system; JSON never does.
+#[test]
+fn the_command_line_speaks_the_language_asked_for() {
+    let home = Home::new("settings-language");
+    let missing = |env: &[(&str, &str)], json: bool| {
+        let format = if json { "json" } else { "text" };
+        let out = home.run(&["--format", format, "info", "gone.fods"], env);
+        assert_eq!(out.status.code(), Some(3));
+        String::from_utf8(out.stderr).unwrap()
+    };
+    let german = [("GRIND_LANGUAGE", "de")];
+    assert!(missing(&[], false).starts_with("grind: cannot read gone.fods: "));
+    assert!(missing(&german, false).starts_with("grind: gone.fods kann nicht gelesen werden: "));
+    assert!(missing(&german, true).contains("cannot read gone.fods"));
+    assert!(missing(&[("LANG", "de_AT.UTF-8")], false).contains("kann nicht"));
+    assert!(missing(&[("LANG", "fr_FR.UTF-8")], false).contains("cannot read"));
+
+    let help = home.ok(&["sheet", "sort", "-h"], &german);
+    let at = |text: &str| help.find(text).unwrap_or_else(|| panic!("{text}: {help}"));
+    assert!(at("Aufruf: grind sheet sort") < at("Argumente:"));
+    assert!(at("<FILE> ") < at("<RANGE> ") && at("<RANGE> ") < at("[KEYS]... "));
+    assert!(at("Optionen:") < at("Hilfe ausgeben"));
+    for english in ["Usage:", "Arguments:", "Options:", "Print help"] {
+        assert!(!help.contains(english), "{english}: {help}");
+    }
+    home.ok(&["settings", "set", "language", "de"], &[]);
+    assert!(missing(&[], false).contains("kann nicht"));
+    // Every verb and flag is the same in both.
+    home.ok(&["sheet", "new", &home.path("book.fods")], &german);
+}

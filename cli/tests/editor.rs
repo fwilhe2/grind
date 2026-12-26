@@ -114,6 +114,7 @@ fn the_shipped_snippets_are_current() {
 #[test]
 fn the_binary_carries_the_projection_snippets() {
     let out = Command::new(env!("CARGO_BIN_EXE_grind"))
+        .env("GRIND_LANGUAGE", "en")
         .args(["definitions", "--projection"])
         .output()
         .expect("grind runs");
@@ -213,6 +214,7 @@ fn the_generator_guide_names_scripts_that_build() {
         if !definitions && path.extension().is_some_and(|kind| kind == "rhai") {
             let out = dir.join("out.fods");
             let built = Command::new(env!("CARGO_BIN_EXE_grind"))
+                .env("GRIND_LANGUAGE", "en")
                 .args(["build", &path.display().to_string(), "-o"])
                 .arg(&out)
                 .output()

@@ -74,6 +74,7 @@ fn grind(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_grind"))
         .args(args)
         .env("GRIND_LOCALE", "none")
+        .env("GRIND_LANGUAGE", "en")
         .output()
         .unwrap()
 }

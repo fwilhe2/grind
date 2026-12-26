@@ -47,6 +47,7 @@ fn grind(args: &[&str]) -> Output {
         // specific separators — every test spawns through here, so this is the one place
         // that needs to say so.
         .env("GRIND_LOCALE", "none")
+        .env("GRIND_LANGUAGE", "en")
         .env_remove("XDG_CONFIG_HOME")
         .env_remove("HOME")
         .output()
@@ -420,6 +421,7 @@ fn display_syntax_is_read_when_asked_for() {
     let pasted = Command::new(env!("CARGO_BIN_EXE_grind"))
         .args(["sheet", "paste", &path, "D1", "-", "--display"])
         .env("GRIND_LOCALE", "none")
+        .env("GRIND_LANGUAGE", "en")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::null())
         .spawn()
@@ -523,6 +525,7 @@ fn every_command_in_the_guide_runs() {
             .current_dir(&dir.0)
             .env("PATH", &path)
             .env("GRIND_LOCALE", "none")
+            .env("GRIND_LANGUAGE", "en")
             .env_remove("XDG_CONFIG_HOME")
             .env_remove("HOME")
             .output()
@@ -1866,7 +1869,7 @@ fn editing_a_cell_a_formula_reads_warns_that_the_document_is_stale() {
         "staleness is a warning, not an error"
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("1 formula cell(s)"), "got: {stderr}");
+    assert!(stderr.contains("1 formula cell now"), "got: {stderr}");
     assert!(
         stderr.contains("sheet recalc"),
         "it must say what to do: {stderr}"
@@ -3431,6 +3434,7 @@ fn calc_evaluates_lines_and_saves_them_as_a_spreadsheet() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_grind"))
         .arg("calc")
         .env("GRIND_LOCALE", "none")
+        .env("GRIND_LANGUAGE", "en")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .spawn()

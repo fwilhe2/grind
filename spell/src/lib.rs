@@ -880,6 +880,7 @@ pub mod preference {
                 let setting = answer.setting;
                 let control = match setting.takes {
                     Takes::OnOff => Control::Switch,
+                    Takes::Language => Control::Choice(vec![("en", "English"), ("de", "Deutsch")]),
                     Takes::Form => {
                         Control::Choice(vec![("flat", "Flat XML"), ("package", "Zip package")])
                     }

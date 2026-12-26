@@ -24,7 +24,7 @@ const MANIFEST: &str = include_str!("../Cargo.toml");
 /// Listed rather than walked, for the same reason the parity ratchet lists its inputs: a walk
 /// that finds nothing passes vacuously, and a vacuous ratchet has quietly stopped ratcheting.
 /// A new module here is one line, and the count assertion below is what notices a missing one.
-const SOURCES: [(&str, &str); 36] = [
+const SOURCES: [(&str, &str); 37] = [
     ("lib.rs", include_str!("../src/lib.rs")),
     ("atomic.rs", include_str!("../src/atomic.rs")),
     ("build_info.rs", include_str!("../src/build_info.rs")),
@@ -47,6 +47,7 @@ const SOURCES: [(&str, &str); 36] = [
     ("style.rs", include_str!("../src/style.rs")),
     ("utf16.rs", include_str!("../src/utf16.rs")),
     ("window.rs", include_str!("../src/window.rs")),
+    ("words.rs", include_str!("../src/words.rs")),
     (
         "third_party/mod.rs",
         include_str!("../src/third_party/mod.rs"),

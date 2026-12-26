@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
+use grind_core::tr;
 use grind_sheet::diff::{CellChange, Content, SheetChange};
 use grind_sheet::{App, DocumentKind};
 use grind_text::diff::{Change, Piece};
@@ -66,11 +67,13 @@ pub fn run(files: &[PathBuf], git: bool, exit_code: bool) -> Result<DiffReport, 
     let (path, before, after) = match (git, files) {
         (false, [before, after]) => (show(after), before, after),
         (true, [path, before, _, _, after, _, _]) => (show(path), before, after),
-        (false, _) => return Err("diff takes two files: the earlier version and the later".into()),
+        (false, _) => {
+            return Err(tr!("diff takes two files: the earlier version and the later").into());
+        }
         (true, _) => {
-            return Err(format!(
-                "--git takes the seven arguments git passes to a diff command, not {}",
-                files.len()
+            return Err(tr!(
+                "--git takes the seven arguments git passes to a diff command, not {count}",
+                count = files.len()
             ));
         }
     };
@@ -94,10 +97,10 @@ pub fn run(files: &[PathBuf], git: bool, exit_code: bool) -> Result<DiffReport, 
     }
     let kind = super::document_kind(before)?;
     if super::document_kind(after)? != kind {
-        return Err(format!(
-            "{} and {} are different kinds of document",
-            before.display(),
-            after.display()
+        return Err(tr!(
+            "{one} and {other} are different kinds of document",
+            one = before.display(),
+            other = after.display()
         ));
     }
     let mut out = report(kind);

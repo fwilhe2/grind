@@ -1,0 +1,1731 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# grind in German (doc/translation.md). An empty msgstr is said in English.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# What the command line says.
+
+msgid "Usage:"
+msgstr "Aufruf:"
+
+msgid "Commands"
+msgstr "Befehle"
+
+msgid "Arguments"
+msgstr "Argumente"
+
+msgid "Options"
+msgstr "Optionen"
+
+msgid "Print help"
+msgstr "Hilfe ausgeben"
+
+msgid "Print help (see more with '--help')"
+msgstr "Hilfe ausgeben (mehr mit „--help“)"
+
+msgid "Print version"
+msgstr "Version ausgeben"
+
+msgid "Print this message or the help of the given subcommand(s)"
+msgstr "Diese Übersicht oder die Hilfe zu einem Befehl ausgeben"
+
+msgid "cannot read {file}: {error}"
+msgstr "{file} kann nicht gelesen werden: {error}"
+
+msgid "no dictionary for {tag}; this build has {languages}"
+msgstr "kein Wörterbuch für {tag}; vorhanden sind {languages}"
+
+msgid "{ext} is not something a series is written as: fodt, odt, fods, ods, grind or pdf"
+msgstr "als {ext} kann keine Reihe geschrieben werden, nur als fodt, odt, fods, ods, grind oder pdf"
+
+msgid "{dir} has an extension, and a series is written into a directory: one file per document"
+msgstr "{dir} hat eine Dateiendung, aber eine Reihe wird in ein Verzeichnis geschrieben: eine Datei je Dokument"
+
+msgid "{file} was not read from a projection; --as-read describes a .grind as written"
+msgstr "{file} wurde nicht aus einer Projektion gelesen; --as-read beschreibt eine .grind-Datei, wie sie geschrieben ist"
+
+msgid "grind {verb} needs threads, which WebAssembly has none of; run it with the grind made for your system"
+msgstr "grind {verb} braucht Threads, und WebAssembly hat keine; benutzen Sie dafür das grind für Ihr System"
+
+msgid "{dir} at {address}"
+msgstr "{dir} unter {address}"
+
+msgid "no browser version installed, so only the API answers (--page)"
+msgstr "keine Browserversion installiert, daher antwortet nur die API (--page)"
+
+msgid "{file}: a Markdown file has no document properties"
+msgstr "{file}: eine Markdown-Datei hat keine Dokumenteigenschaften"
+
+msgid "anonymous mode is on, so no name is written; `grind settings set identity.anonymous off` turns it off"
+msgstr "der anonyme Modus ist an, daher wird kein Name geschrieben; `grind settings set identity.anonymous off` schaltet ihn aus"
+
+msgid "no name is known to write: `grind settings set identity.name` sets one, or give it, as in --author 'Ada Lovelace'"
+msgstr "kein Name bekannt: `grind settings set identity.name` legt einen fest, oder geben Sie ihn an, wie in --author 'Ada Lovelace'"
+
+msgid "{file} was not searched: {error}"
+msgstr "{file} wurde nicht durchsucht: {error}"
+
+msgid "{count} cell uses a function this build does not implement and was left as the script wrote it; see `grind sheet functions`"
+msgid_plural "{count} cells use a function this build does not implement and were left as the script wrote them; see `grind sheet functions`"
+msgstr[0] "{count} Zelle benutzt eine Funktion, die grind nicht beherrscht, und blieb, wie das Skript sie geschrieben hat; siehe `grind sheet functions`"
+msgstr[1] "{count} Zellen benutzen eine Funktion, die grind nicht beherrscht, und blieben, wie das Skript sie geschrieben hat; siehe `grind sheet functions`"
+
+msgid "{word} is not in your dictionary"
+msgstr "{word} steht nicht in Ihrem Wörterbuch"
+
+msgid "{file} is a {kind}; try `grind {command}`"
+msgstr "{file} ist ein anderes Dokument ({kind}); versuchen Sie `grind {command}`"
+
+msgid "{file} is a {kind}, which this build does not open"
+msgstr "{file} kann grind nicht öffnen ({kind})"
+
+msgid "{file}: not an OpenDocument file"
+msgstr "{file}: keine OpenDocument-Datei"
+
+msgid "spreadsheet"
+msgstr "Tabellendokument"
+
+msgid "text document"
+msgstr "Textdokument"
+
+msgid "presentation"
+msgstr "Präsentation"
+
+msgid "{count} formula cell now disagrees with its cached value — run `grind sheet recalc`"
+msgid_plural "{count} formula cells now disagree with their cached values — run `grind sheet recalc`"
+msgstr[0] "{count} Formelzelle passt nicht mehr zu ihrem gespeicherten Wert – führen Sie `grind sheet recalc` aus"
+msgstr[1] "{count} Formelzellen passen nicht mehr zu ihren gespeicherten Werten – führen Sie `grind sheet recalc` aus"
+
+msgid "{count} of them would become an error: a name that is no longer defined, or a function this build does not implement; see `grind sheet functions`"
+msgid_plural "{count} of them would become errors: a name that is no longer defined, or a function this build does not implement; see `grind sheet functions`"
+msgstr[0] "{count} davon würde zu einem Fehler: ein Name, den es nicht mehr gibt, oder eine Funktion, die grind nicht beherrscht; siehe `grind sheet functions`"
+msgstr[1] "{count} davon würden zu Fehlern: ein Name, den es nicht mehr gibt, oder eine Funktion, die grind nicht beherrscht; siehe `grind sheet functions`"
+
+msgid "diff takes two files: the earlier version and the later"
+msgstr "diff braucht zwei Dateien: die frühere und die spätere Fassung"
+
+msgid "--git takes the seven arguments git passes to a diff command, not {count}"
+msgstr "--git braucht die sieben Argumente, die git einem Diff-Befehl übergibt, nicht {count}"
+
+msgid "{one} and {other} are different kinds of document"
+msgstr "{one} und {other} sind Dokumente verschiedener Art"
+
+msgid "{out}: a merge writes OpenDocument, not Markdown"
+msgstr "{out}: eine Zusammenführung schreibt OpenDocument, kein Markdown"
+
+# The help of the command line.
+
+msgid "Drive the ODF suite from the shell"
+msgstr "Die ODF-Suite von der Shell aus bedienen"
+
+msgid "File holding undo history between invocations"
+msgstr "Datei, die den Verlauf für Rückgängig zwischen Aufrufen aufbewahrt"
+
+msgid "Output format"
+msgstr "Ausgabeformat"
+
+msgid "Apply the command and report the result, but write nothing to disk"
+msgstr "Den Befehl ausführen und das Ergebnis melden, aber nichts auf die Platte schreiben"
+
+msgid "Spreadsheets — cells, formulas, sheets, number formats"
+msgstr "Tabellendokumente – Zellen, Formeln, Blätter, Zahlenformate"
+
+msgid "Convert an Excel workbook into an ODF spreadsheet"
+msgstr "Eine Excel-Arbeitsmappe in ein ODF-Tabellendokument umwandeln"
+
+msgid "The workbook to read"
+msgstr "Die Arbeitsmappe, die gelesen wird"
+
+msgid "Where to write the ODF document: .ods for a package, anything else (.fods by convention) for one flat XML file"
+msgstr "Wohin das ODF-Dokument geschrieben wird: .ods für ein Paket, alles andere (üblich ist .fods) für eine einzelne XML-Datei"
+
+msgid "Overwrite the output if it already exists"
+msgstr "Die Ausgabedatei überschreiben, falls es sie schon gibt"
+
+msgid "Create an empty document"
+msgstr "Ein leeres Dokument anlegen"
+
+msgid "Overwrite the file if it already exists"
+msgstr "Die Datei überschreiben, falls es sie schon gibt"
+
+msgid "Start from a ready-made document rather than an empty sheet: budget or shared-expenses, its formulas calculated"
+msgstr "Mit einem fertigen Dokument statt einem leeren Blatt beginnen: budget oder shared-expenses, die Formeln berechnet"
+
+msgid "Print or set the document's own locale — how it spells its numbers"
+msgstr "Das Gebietsschema des Dokuments ausgeben oder setzen – wie es Zahlen schreibt"
+
+msgid "A language, and optionally a country: de-DE, fr, pt-BR"
+msgstr "Eine Sprache und wahlweise ein Land: de-DE, fr, pt-BR"
+
+msgid "State no locale at all"
+msgstr "Gar kein Gebietsschema angeben"
+
+msgid "Spell every number one way: formats in another locale, and numbers stored as text"
+msgstr "Alle Zahlen einheitlich schreiben: Formate mit anderem Gebietsschema und als Text gespeicherte Zahlen"
+
+msgid "Set the document's own locale first, e.g. de-DE, or none"
+msgstr "Vorher das Gebietsschema des Dokuments setzen, z. B. de-DE, oder none"
+
+msgid "Recalculate the document in the same undo step, unless that would spoil a cell"
+msgstr "Das Dokument im selben Rückgängig-Schritt neu berechnen, sofern das keine Zelle verdirbt"
+
+msgid "Print one cell"
+msgstr "Eine Zelle ausgeben"
+
+msgid "Cell address, e.g. A1 or Data.B2"
+msgstr "Zelladresse, z. B. A1 oder Data.B2"
+
+msgid "Print the formula source instead of the value"
+msgstr "Die Formel statt des Werts ausgeben"
+
+msgid "Print what an editor would show: the text that, set again, changes nothing"
+msgstr "Ausgeben, was ein Editor zeigen würde: den Text, der erneut eingegeben nichts ändert"
+
+msgid "Print a formula's calculated, formatted result rather than its source"
+msgstr "Das berechnete, formatierte Ergebnis einer Formel statt der Formel ausgeben"
+
+msgid "Print the stored value rather than the formatted display text"
+msgstr "Den gespeicherten Wert statt des formatierten Texts ausgeben"
+
+msgid "Print a rectangle of values, tab-separated"
+msgstr "Ein Rechteck von Werten ausgeben, durch Tabulatoren getrennt"
+
+msgid "Range to print; defaults to everything the sheet uses"
+msgstr "Auszugebender Bereich; ohne Angabe alles, was das Blatt benutzt"
+
+msgid "Stop after this many rows"
+msgstr "Nach so vielen Zeilen aufhören"
+
+msgid "Print stored values rather than formatted display text"
+msgstr "Gespeicherte Werte statt des formatierten Texts ausgeben"
+
+msgid "Print each cell's role: input-named, constant-unnamed, computed-local, …"
+msgstr "Die Rolle jeder Zelle ausgeben: input-named, constant-unnamed, computed-local, …"
+
+msgid "Print the named expression bound to each cell, where one is"
+msgstr "Den benannten Ausdruck jeder Zelle ausgeben, wo es einen gibt"
+
+msgid "Print each cell's formula source rather than its value"
+msgstr "Die Formel jeder Zelle statt ihres Werts ausgeben"
+
+msgid "Print the lint rules each cell breaks, comma-separated, where it breaks any"
+msgstr "Die Prüfregeln ausgeben, die jede Zelle verletzt, durch Kommas getrennt"
+
+msgid "Print the document as its projection — the plain-text form"
+msgstr "Das Dokument als seine Projektion ausgeben – die Form als reiner Text"
+
+msgid "Print what each stretch of the text is instead: one `kind<TAB>start<TAB>end` line per token"
+msgstr "Stattdessen ausgeben, was jedes Textstück ist: je Token eine Zeile `kind<TAB>start<TAB>end`"
+
+msgid "Print where each cell is instead: one `address<TAB>line<TAB>start<TAB>end` line per address"
+msgstr "Stattdessen ausgeben, wo jede Zelle steht: je Adresse eine Zeile `address<TAB>line<TAB>start<TAB>end`"
+
+msgid "With --anchors, for a .grind file: positions in the file as written"
+msgstr "Mit --anchors bei einer .grind-Datei: Positionen in der Datei, wie sie geschrieben ist"
+
+msgid "Check the document for problems"
+msgstr "Das Dokument auf Probleme prüfen"
+
+msgid "Report the house-style hints too, which are off by default"
+msgstr "Auch die Stilhinweise melden, die sonst ausgeschaltet sind"
+
+msgid "Silence one rule, by id; repeatable"
+msgstr "Eine Regel anhand ihrer Kennung abschalten; mehrfach möglich"
+
+msgid "List the rules instead of running them"
+msgstr "Die Regeln auflisten, statt sie anzuwenden"
+
+msgid "Set a cell's value or formula"
+msgstr "Wert oder Formel einer Zelle setzen"
+
+msgid "The value, or a formula such as '=SUM([.B2:.B4])'; hyphen-leading values are taken literally, so -1 is a number"
+msgstr "Der Wert oder eine Formel wie '=SUM([.B2:.B4])'; Werte mit führendem Bindestrich gelten wörtlich, -1 ist also eine Zahl"
+
+msgid "Store the value as text, whatever it looks like"
+msgstr "Den Wert als Text speichern, wonach auch immer er aussieht"
+
+msgid "Fill a rectangle from tab-separated rows"
+msgstr "Ein Rechteck aus durch Tabulatoren getrennten Zeilen füllen"
+
+msgid "Where the first cell goes, e.g. B2; with --op, a range the rows repeat across"
+msgstr "Wohin die erste Zelle kommt, z. B. B2; mit --op ein Bereich, über den sich die Zeilen wiederholen"
+
+msgid "Turn the rows into columns before they land, as Paste Special's Transpose does"
+msgstr "Zeilen vor dem Einfügen in Spalten umwandeln, wie Transponieren bei „Inhalte einfügen“"
+
+msgid "Add, subtract, multiply or divide the cells under the paste by the pasted numbers"
+msgstr "Die Zellen unter der Einfügung mit den eingefügten Zahlen addieren, subtrahieren, multiplizieren oder dividieren"
+
+msgid "Read a CSV or TSV file into the sheet"
+msgstr "Eine CSV- oder TSV-Datei in das Blatt einlesen"
+
+msgid "The CSV file to read; \"-\" reads it from standard input"
+msgstr "Die CSV-Datei, die gelesen wird; „-“ liest von der Standardeingabe"
+
+msgid "Where the first field goes, e.g. B2 or Data.A1"
+msgstr "Wohin das erste Feld kommt, z. B. B2 oder Data.A1"
+
+msgid "Field separator: comma, semicolon, tab, pipe, or a single character. Sniffed from the file when not given"
+msgstr "Feldtrennzeichen: comma, semicolon, tab, pipe oder ein einzelnes Zeichen. Ohne Angabe wird es aus der Datei erkannt"
+
+msgid "The character that quotes a field"
+msgstr "Das Zeichen, das Felder in Anführung setzt"
+
+msgid "Read numbers the way this locale writes them: 1.234,50 is a number in de-DE"
+msgstr "Zahlen so lesen, wie dieses Gebietsschema sie schreibt: 1.234,50 ist in de-DE eine Zahl"
+
+msgid "Store every field as text, guessing nothing"
+msgstr "Jedes Feld als Text speichern und nichts erraten"
+
+msgid "Let a field starting with = become a formula rather than text"
+msgstr "Ein Feld, das mit = beginnt, zur Formel statt zu Text machen"
+
+msgid "Read ISO dates and times as dates and times, formatting the cells they land in"
+msgstr "ISO-Daten und -Zeiten als Datum und Uhrzeit lesen und die Zellen entsprechend formatieren"
+
+msgid "Drop leading and trailing whitespace from every field"
+msgstr "Leerraum am Anfang und Ende jedes Felds entfernen"
+
+msgid "Write a range out as CSV or TSV"
+msgstr "Einen Bereich als CSV oder TSV ausgeben"
+
+msgid "Cell range, e.g. A1:D20; everything the sheet uses when left out"
+msgstr "Zellbereich, z. B. A1:D20; ohne Angabe alles, was das Blatt benutzt"
+
+msgid "Write to this file instead of standard output"
+msgstr "In diese Datei statt auf die Standardausgabe schreiben"
+
+msgid "Field separator: comma, semicolon, tab, pipe, or a single character"
+msgstr "Feldtrennzeichen: comma, semicolon, tab, pipe oder ein einzelnes Zeichen"
+
+msgid "Quote every field, not only the ones that need it"
+msgstr "Jedes Feld in Anführung setzen, nicht nur die, die es brauchen"
+
+msgid "End every record with CRLF, as RFC 4180 asks"
+msgstr "Jeden Datensatz mit CRLF beenden, wie RFC 4180 es verlangt"
+
+msgid "Start the file with a UTF-8 byte-order mark, which is what Excel looks for"
+msgstr "Die Datei mit einer UTF-8-Bytereihenfolge-Marke beginnen, nach der Excel sucht"
+
+msgid "Write formulas where a cell has one, instead of what they computed"
+msgstr "Formeln schreiben, wo eine Zelle eine hat, statt ihres Ergebnisses"
+
+msgid "Export the spreadsheet as a PDF, ready to print"
+msgstr "Das Tabellendokument als druckfertiges PDF exportieren"
+
+msgid "Where to write the PDF"
+msgstr "Wohin das PDF geschrieben wird"
+
+msgid "Print only this sheet, by name, even when it is hidden"
+msgstr "Nur dieses Blatt drucken, nach Namen, auch wenn es ausgeblendet ist"
+
+msgid "Print on this paper instead of the document's own, e.g. a4 or a5-landscape"
+msgstr "Auf dieses Papier statt auf das des Dokuments drucken, z. B. a4 oder a5-landscape"
+
+msgid "Use only the fonts built into grind, never the machine's: the same PDF anywhere"
+msgstr "Nur die in grind eingebauten Schriften benutzen, nie die des Rechners: überall dasselbe PDF"
+
+msgid "Leave out what the document says about itself: no title, author, subject, keywords or language, and a fixed date"
+msgstr "Weglassen, was das Dokument über sich sagt: kein Titel, Autor, Thema, keine Stichwörter oder Sprache, und ein festes Datum"
+
+msgid "Replicate one cell across a rectangle — extend a calculation the way a drag handle or Ctrl+D/Ctrl+R does"
+msgstr "Eine Zelle über ein Rechteck vervielfältigen – eine Berechnung fortsetzen wie mit dem Ausfüllkästchen oder Strg+D/Strg+R"
+
+msgid "The cell whose content is replicated, e.g. A1"
+msgstr "Die Zelle, deren Inhalt vervielfältigt wird, z. B. A1"
+
+msgid "Where it lands, e.g. A2:A10 or B1:D1"
+msgstr "Wohin sie kommt, z. B. A2:A10 oder B1:D1"
+
+msgid "Sort a range's rows by one or more of its columns"
+msgstr "Die Zeilen eines Bereichs nach einer oder mehreren Spalten sortieren"
+
+msgid "The rows to sort, e.g. A1:D20 or Data.A1:D20, or one cell in them"
+msgstr "Die zu sortierenden Zeilen, z. B. A1:D20 oder Data.A1:D20, oder eine Zelle darin"
+
+msgid "A column to sort by, e.g. C, or C:desc for largest first; repeat for a tie-breaker. With none, the range's first column"
+msgstr "Eine Spalte, nach der sortiert wird, z. B. C, oder C:desc für absteigend; für Gleichstände wiederholen. Ohne Angabe die erste Spalte des Bereichs"
+
+msgid "The range's first row is a heading and stays where it is"
+msgstr "Die erste Zeile des Bereichs ist eine Überschrift und bleibt, wo sie ist"
+
+msgid "The range's first row is sorted with the rest"
+msgstr "Die erste Zeile des Bereichs wird mitsortiert"
+
+msgid "Sort lower case before upper case, rather than treating them as the same"
+msgstr "Kleinbuchstaben vor Großbuchstaben sortieren, statt beide gleich zu behandeln"
+
+msgid "Insert empty rows above a cell's row, moving everything below down"
+msgstr "Leere Zeilen über der Zeile einer Zelle einfügen und alles darunter nach unten schieben"
+
+msgid "A cell in the row the new rows go above, e.g. A5 or Sheet2.A5"
+msgstr "Eine Zelle in der Zeile, über die die neuen Zeilen kommen, z. B. A5 oder Sheet2.A5"
+
+msgid "How many rows"
+msgstr "Wie viele Zeilen"
+
+msgid "Delete rows, moving everything below up"
+msgstr "Zeilen löschen und alles darunter nach oben schieben"
+
+msgid "A cell in the first row to delete, e.g. A5 or Sheet2.A5"
+msgstr "Eine Zelle in der ersten zu löschenden Zeile, z. B. A5 oder Sheet2.A5"
+
+msgid "Insert empty columns left of a cell's column, moving everything right of it"
+msgstr "Leere Spalten links von der Spalte einer Zelle einfügen und alles rechts davon verschieben"
+
+msgid "A cell in the column the new columns go left of, e.g. C1 or Sheet2.C1"
+msgstr "Eine Zelle in der Spalte, links von der die neuen Spalten eingefügt werden, z. B. C1 oder Sheet2.C1"
+
+msgid "How many columns"
+msgstr "Wie viele Spalten"
+
+msgid "Delete columns, moving everything right of them left"
+msgstr "Spalten löschen und alles rechts davon nach links schieben"
+
+msgid "A cell in the first column to delete, e.g. C1 or Sheet2.C1"
+msgstr "Eine Zelle in der ersten zu löschenden Spalte, z. B. C1 oder Sheet2.C1"
+
+msgid "Extend a range the way dragging its fill handle does, continuing a series"
+msgstr "Einen Bereich wie mit dem Ausfüllkästchen erweitern und dabei eine Reihe fortsetzen"
+
+msgid "The range to continue, e.g. A1:A2"
+msgstr "Der fortzusetzende Bereich, z. B. A1:A2"
+
+msgid "The last cell to fill to, below, above or beside the range, e.g. A12"
+msgstr "Die letzte zu füllende Zelle unter, über oder neben dem Bereich, z. B. A12"
+
+msgid "Evaluate a formula against the document without storing anything"
+msgstr "Eine Formel im Dokument auswerten, ohne etwas zu speichern"
+
+msgid "Cell address the formula would live at, e.g. B5 or Data.B5"
+msgstr "Zelladresse, an der die Formel stünde, z. B. B5 oder Data.B5"
+
+msgid "The formula, in OpenFormula syntax, e.g. '=SUM([.B2:.B4])'"
+msgstr "Die Formel in OpenFormula-Syntax, z. B. '=SUM([.B2:.B4])'"
+
+msgid "Read the formula as a formula bar spells it — =SUM(B2:B4) — rather than as stored"
+msgstr "Die Formel lesen, wie eine Formelleiste sie zeigt – =SUM(B2:B4) –, statt wie gespeichert"
+
+msgid "The width --pretty lays out to, in characters"
+msgstr "Die Breite in Zeichen, für die --pretty umbricht"
+
+msgid "Clear a cell or a range, leaving it empty"
+msgstr "Eine Zelle oder einen Bereich leeren"
+
+msgid "Cell address or range, e.g. A1 or B2:D40"
+msgstr "Zelladresse oder Bereich, z. B. A1 oder B2:D40"
+
+msgid "Remove only the formula, keeping the value it last computed (one cell)"
+msgstr "Nur die Formel entfernen und den zuletzt berechneten Wert behalten (eine Zelle)"
+
+msgid "Set how a cell or range is displayed"
+msgstr "Festlegen, wie eine Zelle oder ein Bereich angezeigt wird"
+
+msgid "Cell address or range, e.g. B2:B40 or Data.C:C"
+msgstr "Zelladresse oder Bereich, z. B. B2:B40 oder Data.C:C"
+
+msgid "How to display it"
+msgstr "Wie der Wert angezeigt wird"
+
+msgid "Digits after the decimal point, for number, percent and currency"
+msgstr "Nachkommastellen, für number, percent und currency"
+
+msgid "Group thousands, e.g. 1,234,567"
+msgstr "Tausender gruppieren, z. B. 1,234,567"
+
+msgid "Currency symbol — written before the amount for $ and £, after it for € and the rest"
+msgstr "Währungssymbol – bei $ und £ vor dem Betrag, bei € und allen anderen dahinter"
+
+msgid "Print the format of one cell instead of setting one"
+msgstr "Das Format einer Zelle ausgeben, statt eines zu setzen"
+
+msgid "Copy one range's look onto another: cell style and number format, values untouched"
+msgstr "Das Aussehen eines Bereichs auf einen anderen übertragen: Zellstil und Zahlenformat, Werte bleiben"
+
+msgid "The range whose look is copied, e.g. A1:B1 or Data.A1"
+msgstr "Der Bereich, dessen Aussehen kopiert wird, z. B. A1:B1 oder Data.A1"
+
+msgid "Where it goes, e.g. A3:D20, or one cell to start from"
+msgstr "Wohin es kommt, z. B. A3:D20, oder eine Zelle, bei der es beginnt"
+
+msgid "Set how a cell or range looks"
+msgstr "Festlegen, wie eine Zelle oder ein Bereich aussieht"
+
+msgid "Cell address or range, e.g. A1:D1 or Data.B:B"
+msgstr "Zelladresse oder Bereich, z. B. A1:D1 oder Data.B:B"
+
+msgid "Print the styling of one cell instead of setting any"
+msgstr "Das Aussehen einer Zelle ausgeben, statt eines zu setzen"
+
+msgid "Underline the text"
+msgstr "Den Text unterstreichen"
+
+msgid "Strike the text through"
+msgstr "Den Text durchstreichen"
+
+msgid "Text colour: a palette name (navy, red, silver, …) or #rrggbb"
+msgstr "Textfarbe: ein Name aus der Palette (navy, red, silver, …) oder #rrggbb"
+
+msgid "Cell background: a palette name, #rrggbb, or \"transparent\""
+msgstr "Zellhintergrund: ein Name aus der Palette, #rrggbb oder „transparent“"
+
+msgid "Horizontal alignment"
+msgstr "Waagerechte Ausrichtung"
+
+msgid "Vertical alignment"
+msgstr "Senkrechte Ausrichtung"
+
+msgid "Wrap text at the cell edge"
+msgstr "Text am Zellrand umbrechen"
+
+msgid "Font size, e.g. 14pt"
+msgstr "Schriftgröße, z. B. 14pt"
+
+msgid "Border on every edge, as width, line and colour: \"0.5pt solid navy\""
+msgstr "Rahmen an jeder Kante, als Breite, Linie und Farbe: \"0.5pt solid navy\""
+
+msgid "Indent the text from the cell's left edge: an ODF length, e.g. 0.5cm"
+msgstr "Den Text vom linken Zellrand einrücken: eine ODF-Länge, z. B. 0.5cm"
+
+msgid "Turn the text anticlockwise by this many degrees, e.g. 45 or 90"
+msgstr "Den Text um so viele Grad gegen den Uhrzeigersinn drehen, z. B. 45 oder 90"
+
+msgid "Set the width of a column or a run of columns"
+msgstr "Die Breite einer Spalte oder mehrerer aufeinanderfolgender Spalten setzen"
+
+msgid "A column or a run of them: B, B:D, or Data.B:D"
+msgstr "Eine Spalte oder mehrere aufeinanderfolgende: B, B:D oder Data.B:D"
+
+msgid "An ODF length: 2.5cm, 64pt, 0.9in. Omit to print"
+msgstr "Eine ODF-Länge: 2.5cm, 64pt, 0.9in. Ohne Angabe wird sie ausgegeben"
+
+msgid "Back to the default width"
+msgstr "Zurück zur Standardbreite"
+
+msgid "Set the height of a row or a run of rows"
+msgstr "Die Höhe einer Zeile oder mehrerer aufeinanderfolgender Zeilen setzen"
+
+msgid "A row or a run of them: 3, 3:7, or Data.3:7"
+msgstr "Eine Zeile oder mehrere aufeinanderfolgende: 3, 3:7 oder Data.3:7"
+
+msgid "An ODF length: 0.5cm, 14pt. Omit to print"
+msgstr "Eine ODF-Länge: 0.5cm, 14pt. Ohne Angabe wird sie ausgegeben"
+
+msgid "Back to the default height"
+msgstr "Zurück zur Standardhöhe"
+
+msgid "Fit columns to what they hold, and rows to their text"
+msgstr "Spalten an ihren Inhalt und Zeilen an ihren Text anpassen"
+
+msgid "A column or a run of them (B, B:D, Data.B:D), or a row or a run (3, 3:7, Data.3:7)"
+msgstr "Eine oder mehrere Spalten (B, B:D, Data.B:D) oder eine oder mehrere Zeilen (3, 3:7, Data.3:7)"
+
+msgid "Hide — or with --unhide, show — a column or a row, or a run of them"
+msgstr "Eine oder mehrere Spalten oder Zeilen ausblenden – oder mit --unhide einblenden"
+
+msgid "Show it again instead of hiding it"
+msgstr "Wieder einblenden, statt auszublenden"
+
+msgid "Freeze the rows above a cell and the columns left of it, so they stay put while the rest scrolls"
+msgstr "Die Zeilen über einer Zelle und die Spalten links davon fixieren, sodass sie beim Scrollen stehen bleiben"
+
+msgid "The first cell that scrolls (B2, Data.B2)"
+msgstr "Die erste Zelle, die mitscrollt (B2, Data.B2)"
+
+msgid "Print only these ranges of a sheet, each on pages of its own — or with --clear, all of it"
+msgstr "Nur diese Bereiche eines Blatts drucken, jeden auf eigenen Seiten – oder mit --clear alles"
+
+msgid "What prints: A1:F40, A:F, Data.A1:F40"
+msgstr "Was gedruckt wird: A1:F40, A:F, Data.A1:F40"
+
+msgid "Print the whole of this sheet again"
+msgstr "Wieder das ganze Blatt drucken"
+
+msgid "Print a run of rows or columns again on every page — or with --clear, on the first only"
+msgstr "Zeilen oder Spalten auf jeder Seite wiederholen – oder mit --clear nur auf der ersten drucken"
+
+msgid "A row or a run of them (1, 1:2, Data.1:2), or a column or a run (A, A:B)"
+msgstr "Eine oder mehrere Zeilen (1, 1:2, Data.1:2) oder eine oder mehrere Spalten (A, A:B)"
+
+msgid "Repeat no row and no column of this sheet"
+msgstr "Keine Zeile und keine Spalte dieses Blatts wiederholen"
+
+msgid "Hide a sheet, so it has no tab — or with --unhide, show it again"
+msgstr "Ein Blatt ausblenden, sodass es kein Register hat – oder mit --unhide wieder einblenden"
+
+msgid "The sheet, by name"
+msgstr "Das Blatt, nach Namen"
+
+msgid "Merge a range into one cell — or with `--unmerge`, take every merge in it away"
+msgstr "Einen Bereich zu einer Zelle verbinden – oder mit `--unmerge` jede Verbindung darin aufheben"
+
+msgid "A range: B2:D2, or Data.A4:A6"
+msgstr "Ein Bereich: B2:D2 oder Data.A4:A6"
+
+msgid "Take away every merge the range overlaps instead"
+msgstr "Stattdessen jede Verbindung aufheben, die der Bereich berührt"
+
+msgid "Put a checkbox in a cell, linked to the cell whose TRUE or FALSE it shows and sets — or tick it, or take it away"
+msgstr "Ein Kontrollkästchen in eine Zelle setzen, verknüpft mit der Zelle, deren TRUE oder FALSE es zeigt und setzt – oder es ankreuzen oder entfernen"
+
+msgid "The cell it is drawn in: B5, or Data.B5"
+msgstr "Die Zelle, in der es gezeichnet wird: B5 oder Data.B5"
+
+msgid "The cell it is linked to: E5, or Data.E5. Without one, it holds its own state"
+msgstr "Die Zelle, mit der es verknüpft ist: E5 oder Data.E5. Ohne Angabe behält es seinen Zustand selbst"
+
+msgid "The text drawn beside the box"
+msgstr "Der Text neben dem Kästchen"
+
+msgid "Tick it if it is not ticked, untick it if it is"
+msgstr "Ankreuzen, wenn es leer ist, sonst leeren"
+
+msgid "Take it away"
+msgstr "Entfernen"
+
+msgid "Put a comment on a cell, read it, or take it away"
+msgstr "Einen Kommentar an eine Zelle setzen, ihn lesen oder entfernen"
+
+msgid "The cell it is on: B5, or Data.B5"
+msgstr "Die Zelle, zu der er gehört: B5 oder Data.B5"
+
+msgid "What it says; a line break starts a new paragraph"
+msgstr "Was darin steht; ein Zeilenumbruch beginnt einen neuen Absatz"
+
+msgid "Who wrote it; an empty name takes the author away"
+msgstr "Wer ihn geschrieben hat; ein leerer Name entfernt den Autor"
+
+msgid "When, as 2026-03-04T09:30:00; an empty one takes the date away"
+msgstr "Wann, als 2026-03-04T09:30:00; eine leere Angabe entfernt das Datum"
+
+msgid "Keep it open on the sheet"
+msgstr "Auf dem Blatt geöffnet lassen"
+
+msgid "Show it only when its cell is pointed at"
+msgstr "Nur zeigen, wenn der Mauszeiger auf der Zelle steht"
+
+msgid "Make a cell's text a link, read where it goes, or make it plain text again"
+msgstr "Den Text einer Zelle zu einem Link machen, lesen, wohin er führt, oder ihn wieder zu reinem Text machen"
+
+msgid "The cell: B5, or Data.B5"
+msgstr "Die Zelle: B5 oder Data.B5"
+
+msgid "Where it goes: an address, or `#` and a cell, a sheet or a name of the document"
+msgstr "Wohin er führt: eine Adresse, oder `#` und eine Zelle, ein Blatt oder ein Name des Dokuments"
+
+msgid "What the cell says"
+msgstr "Was in der Zelle steht"
+
+msgid "Make it plain text again"
+msgstr "Wieder zu reinem Text machen"
+
+msgid "Draw a range differently while a formula is true — a conditional-format rule — or list or take away a sheet's rules"
+msgstr "Einen Bereich anders darstellen, solange eine Formel wahr ist – eine Regel zur bedingten Formatierung – oder die Regeln eines Blatts auflisten oder entfernen"
+
+msgid "A range: B5:D9, or Data.B5:D9 — or with `--remove`, a sheet name"
+msgstr "Ein Bereich: B5:D9 oder Data.B5:D9 – mit `--remove` ein Blattname"
+
+msgid "The condition, in ODF syntax: '[.$E5]=TRUE()' (a leading = is allowed)"
+msgstr "Die Bedingung in ODF-Syntax: '[.$E5]=TRUE()' (ein führendes = ist erlaubt)"
+
+msgid "Take the rule with this number (as listed) off the range's sheet"
+msgstr "Die Regel mit dieser Nummer (wie aufgelistet) vom Blatt des Bereichs entfernen"
+
+msgid "Take away every rule on the range's sheet that touches the range"
+msgstr "Jede Regel auf dem Blatt des Bereichs entfernen, die den Bereich berührt"
+
+msgid "Say what may be typed into cells, or list or take away what was said"
+msgstr "Festlegen, was in Zellen eingegeben werden darf, oder das Festgelegte auflisten oder entfernen"
+
+msgid "A range: B2:B20, B:B, or Data.B2:B20"
+msgstr "Ein Bereich: B2:B20, B:B oder Data.B2:B20"
+
+msgid "One of these, each as it would be typed, and offer them"
+msgstr "Einer von diesen Werten, jeder so, wie man ihn eingibt, und sie zur Auswahl anbieten"
+
+msgid "One of the values of these cells or this name, and offer them: D1:D9, Data.A1:A20, colours"
+msgstr "Einer der Werte dieser Zellen oder dieses Namens, und sie zur Auswahl anbieten: D1:D9, Data.A1:A20, colours"
+
+msgid "A whole number: 1..100, '>=0', '!=7'"
+msgstr "Eine ganze Zahl: 1..100, '>=0', '!=7'"
+
+msgid "Any number"
+msgstr "Eine beliebige Zahl"
+
+msgid "A date: '>=2026-01-01', 2026-01-01..2026-12-31"
+msgstr "Ein Datum: '>=2026-01-01', 2026-01-01..2026-12-31"
+
+msgid "A time of day: 08:00..17:30"
+msgstr "Eine Uhrzeit: 08:00..17:30"
+
+msgid "Text that has so many characters: '<=20'"
+msgstr "Text mit so vielen Zeichen: '<=20'"
+
+msgid "Anything while this formula is true, in ODF syntax: '[.B1]>[.C1]' (a leading = is allowed)"
+msgstr "Alles, solange diese Formel wahr ist, in ODF-Syntax: '[.B1]>[.C1]' (ein führendes = ist erlaubt)"
+
+msgid "Anything, which leaves only the text to say while such a cell is selected"
+msgstr "Alles; dann bleibt nur der Text, der erscheint, solange eine solche Zelle ausgewählt ist"
+
+msgid "What to say to anything else, in place of a sentence that says what is accepted"
+msgstr "Was bei allem anderen gesagt wird, statt eines Satzes, der nennt, was erlaubt ist"
+
+msgid "The title of that"
+msgstr "Der Titel dazu"
+
+msgid "Let anything in, and only say so"
+msgstr "Alles zulassen und nur darauf hinweisen"
+
+msgid "What to say while such a cell is selected"
+msgstr "Was erscheint, solange eine solche Zelle ausgewählt ist"
+
+msgid "Have LibreOffice's Mark Invalid Data count an empty cell too"
+msgstr "„Ungültige Daten markieren“ in LibreOffice auch leere Zellen zählen lassen"
+
+msgid "Offer the list in alphabetical order"
+msgstr "Die Liste alphabetisch sortiert anbieten"
+
+msgid "Do not offer the list; it still says what is accepted"
+msgstr "Die Liste nicht anbieten; sie legt weiterhin fest, was erlaubt ist"
+
+msgid "Let the range hold anything again"
+msgstr "Im Bereich wieder alles zulassen"
+
+msgid "Move a number out of a formula into a named input cell"
+msgstr "Eine Zahl aus einer Formel in eine benannte Eingabezelle verschieben"
+
+msgid "The cell whose formula holds the number"
+msgstr "Die Zelle, deren Formel die Zahl enthält"
+
+msgid "The number as the formula writes it, e.g. 0.19 or 5%"
+msgstr "Die Zahl, wie die Formel sie schreibt, z. B. 0.19 oder 5%"
+
+msgid "The empty cell the number moves to"
+msgstr "Die leere Zelle, in die die Zahl kommt"
+
+msgid "What to call it"
+msgstr "Wie sie heißen soll"
+
+msgid "Which occurrence, counting from 1, when the formula has the number more than once"
+msgstr "Welches Vorkommen, ab 1 gezählt, wenn die Formel die Zahl mehrmals enthält"
+
+msgid "Define, redefine, rename, inline or delete a named range or expression"
+msgstr "Einen benannten Bereich oder Ausdruck festlegen, ändern, umbenennen, auflösen oder löschen"
+
+msgid "The name, as a formula would spell it: a letter or _, then letters, digits or _"
+msgstr "Der Name, wie eine Formel ihn schreibt: ein Buchstabe oder _, dann Buchstaben, Ziffern oder _"
+
+msgid "Delete the name instead"
+msgstr "Den Namen stattdessen löschen"
+
+msgid "Rename it, and every formula and every other name that uses it — one undo step"
+msgstr "Umbenennen, samt jeder Formel und jedem Namen, die ihn benutzen – ein Rückgängig-Schritt"
+
+msgid "Write what it stands for into every formula and name that uses it, then delete it — one undo step"
+msgstr "Das, wofür er steht, in jede Formel und jeden Namen schreiben, die ihn benutzen, und ihn dann löschen – ein Rückgängig-Schritt"
+
+msgid "Filter rows by a set of values per column"
+msgstr "Zeilen nach Werten je Spalte filtern"
+
+msgid "A column and one value it keeps: C=Desk. Repeat for more values or more columns"
+msgstr "Eine Spalte und ein Wert, der bleibt: C=Desk. Für weitere Werte oder Spalten wiederholen"
+
+msgid "Remove the filter instead"
+msgstr "Stattdessen den Filter entfernen"
+
+msgid "The range's first row is data rather than a heading"
+msgstr "Die erste Zeile des Bereichs enthält Daten und keine Überschrift"
+
+msgid "The table's range, header row included: A1:D12, or Data.A1:D12"
+msgstr "Der Bereich der Tabelle mit Kopfzeile: A1:D12 oder Data.A1:D12"
+
+msgid "The named range to create; default is the next unused Table1, Table2, …"
+msgstr "Der anzulegende benannte Bereich; ohne Angabe der nächste freie von Table1, Table2, …"
+
+msgid "Append an empty sheet"
+msgstr "Ein leeres Blatt anhängen"
+
+msgid "Rename a sheet"
+msgstr "Ein Blatt umbenennen"
+
+msgid "The sheet to rename"
+msgstr "Das umzubenennende Blatt"
+
+msgid "Its new name"
+msgstr "Sein neuer Name"
+
+msgid "Move a sheet to another place among the tabs"
+msgstr "Ein Blatt an eine andere Stelle unter den Registern verschieben"
+
+msgid "The sheet to move"
+msgstr "Das zu verschiebende Blatt"
+
+msgid "Where it goes, counting the first sheet as 1"
+msgstr "Wohin es kommt; das erste Blatt zählt als 1"
+
+msgid "Delete a sheet and everything on it"
+msgstr "Ein Blatt und alles darauf löschen"
+
+msgid "The sheet to delete"
+msgstr "Das zu löschende Blatt"
+
+msgid "Recalculate every formula in the document"
+msgstr "Jede Formel im Dokument neu berechnen"
+
+msgid "Undo the last change recorded in the session"
+msgstr "Die letzte in der Sitzung aufgezeichnete Änderung rückgängig machen"
+
+msgid "Redo the last undone change recorded in the session"
+msgstr "Die zuletzt rückgängig gemachte Änderung der Sitzung wiederherstellen"
+
+msgid "Parse a formula and print it back in normalised form"
+msgstr "Eine Formel einlesen und in einheitlicher Form wieder ausgeben"
+
+msgid "The formula, e.g. '=SUM([.A1:.A2])'"
+msgstr "Die Formel, z. B. '=SUM([.A1:.A2])'"
+
+msgid "Print it in display form, without the brackets"
+msgstr "In der Anzeigeform ausgeben, ohne die Klammern"
+
+msgid "Read display form and print the stored form"
+msgstr "Die Anzeigeform lesen und die gespeicherte Form ausgeben"
+
+msgid "Print every misspelt word in a text cell, with its cell and where in it the word starts"
+msgstr "Jedes falsch geschriebene Wort in Textzellen ausgeben, mit Zelle und Stelle, an der es beginnt"
+
+msgid "Cells to check, e.g. B2:D9 or Sheet2.A1 — on every sheet checked when unqualified, everywhere when left out"
+msgstr "Zu prüfende Zellen, z. B. B2:D9 oder Sheet2.A1 – ohne Blattnamen auf jedem geprüften Blatt, ohne Angabe überall"
+
+msgid "Check only this sheet, by name"
+msgstr "Nur dieses Blatt prüfen, nach Namen"
+
+msgid "The language to check in: en, de, fr, es, it, pt or pl, or any tag of one (de-AT, en_GB.UTF-8)"
+msgstr "Die Sprache, in der geprüft wird: en, de, fr, es, it, pt oder pl, oder ein Kürzel davon (de-AT, en_GB.UTF-8)"
+
+msgid "Print what each word might have been, best first"
+msgstr "Ausgeben, was jedes Wort heißen könnte, das Wahrscheinlichste zuerst"
+
+msgid "Add a word to your own list instead of checking anything"
+msgstr "Ein Wort in Ihre eigene Liste aufnehmen, statt etwas zu prüfen"
+
+msgid "Replace one misspelt word in a text cell — what picking a suggestion does"
+msgstr "Ein falsch geschriebenes Wort in einer Textzelle ersetzen – wie beim Auswählen eines Vorschlags"
+
+msgid "The cell, e.g. B4 or Sheet2.B4"
+msgstr "Die Zelle, z. B. B4 oder Sheet2.B4"
+
+msgid "The word that is there now"
+msgstr "Das Wort, das jetzt dort steht"
+
+msgid "What it should be"
+msgstr "Wie es heißen soll"
+
+msgid "Print every cell holding some text, with its address"
+msgstr "Jede Zelle mit einem bestimmten Text ausgeben, mit ihrer Adresse"
+
+msgid "Match `Total` only, not `total` as well"
+msgstr "Nur `Total` finden, nicht auch `total`"
+
+msgid "The needle must be the cell's whole content, not a piece of it"
+msgstr "Der gesuchte Text muss der ganze Zellinhalt sein, nicht nur ein Teil"
+
+msgid "Only this sheet; defaults to every sheet"
+msgstr "Nur dieses Blatt; ohne Angabe alle Blätter"
+
+msgid "Only the cells in this range, e.g. B2:D40 or Notes.A1:A9 — a sheet named in it narrows the search to that sheet as well"
+msgstr "Nur die Zellen dieses Bereichs, z. B. B2:D40 oder Notes.A1:A9 – ein genanntes Blatt schränkt die Suche auch auf dieses Blatt ein"
+
+msgid "Replace some text in every cell holding it, as one undo step"
+msgstr "Text in jeder Zelle ersetzen, die ihn enthält, in einem Rückgängig-Schritt"
+
+msgid "List every calculated cell in a document — its formula, its result, what it calls"
+msgstr "Jede berechnete Zelle eines Dokuments auflisten – Formel, Ergebnis und benutzte Funktionen"
+
+msgid "Only cells whose sheet, address, formula or function names contain this"
+msgstr "Nur Zellen, deren Blatt, Adresse, Formel oder Funktionsnamen dies enthalten"
+
+msgid "List the OpenFormula functions grind implements"
+msgstr "Die OpenFormula-Funktionen auflisten, die grind beherrscht"
+
+msgid "Print each one's syntax, a readable call, its category, summary and section"
+msgstr "Zu jeder Funktion Syntax, einen lesbaren Aufruf, Kategorie, Kurzbeschreibung und Abschnitt ausgeben"
+
+msgid "Only functions whose name contains this"
+msgstr "Nur Funktionen, deren Name dies enthält"
+
+msgid "Add a chart — bar, line, pie or area"
+msgstr "Ein Diagramm einfügen – Balken, Linien, Kreis oder Fläche"
+
+msgid "A table to chart, read the way Insert Chart reads one; `--series` is then optional"
+msgstr "Eine Tabelle für das Diagramm, gelesen wie bei „Diagramm einfügen“; `--series` ist dann nicht nötig"
+
+msgid "Bar, line, pie or area; with `--from`, defaults to what the table suggests"
+msgstr "Balken, Linien, Kreis oder Fläche; mit `--from` ist die Vorgabe, was zur Tabelle passt"
+
+msgid "The range naming each category (the x axis), e.g. B3:B9"
+msgstr "Der Bereich mit den Kategorien (die x-Achse), z. B. B3:B9"
+
+msgid "Which way a pie runs from twelve o'clock (default true)"
+msgstr "In welche Richtung ein Kreisdiagramm ab zwölf Uhr läuft (Vorgabe true)"
+
+msgid "The chart's own title; with `--from`, a single series' name is the default"
+msgstr "Der Titel des Diagramms; mit `--from` ist bei nur einer Datenreihe deren Name die Vorgabe"
+
+msgid "Where the legend sits, or none; defaults to the end when there is more than one series to tell apart, or a pie's slices"
+msgstr "Wo die Legende steht, oder none; Vorgabe ist das Ende, wenn mehrere Datenreihen oder Kreissegmente zu unterscheiden sind"
+
+msgid "Which sheet the ranges (and the chart itself) are on; defaults to the first"
+msgstr "Auf welchem Blatt die Bereiche (und das Diagramm) liegen; Vorgabe ist das erste"
+
+msgid "The x axis' own title"
+msgstr "Der Titel der x-Achse"
+
+msgid "The y axis' own title"
+msgstr "Der Titel der y-Achse"
+
+msgid "Draw the category names along the x axis (default true)"
+msgstr "Die Kategorienamen an der x-Achse zeichnen (Vorgabe true)"
+
+msgid "Draw the value scale along the y axis (default true)"
+msgstr "Die Werteskala an der y-Achse zeichnen (Vorgabe true)"
+
+msgid "Rule gridlines up from the x axis (default false)"
+msgstr "Gitterlinien von der x-Achse nach oben ziehen (Vorgabe false)"
+
+msgid "Rule gridlines across from the y axis (default false)"
+msgstr "Gitterlinien von der y-Achse quer ziehen (Vorgabe false)"
+
+msgid "Start the y axis at this value; `auto` leaves it to the data"
+msgstr "Die y-Achse bei diesem Wert beginnen; `auto` überlässt es den Daten"
+
+msgid "End the y axis at this value; `auto` leaves it to the data"
+msgstr "Die y-Achse bei diesem Wert enden lassen; `auto` überlässt es den Daten"
+
+msgid "Count the y axis in powers of ten (default false)"
+msgstr "Die y-Achse in Zehnerpotenzen einteilen (Vorgabe false)"
+
+msgid "Change what a chart is: its type, its ranges and its axes"
+msgstr "Ändern, was ein Diagramm ist: Art, Bereiche und Achsen"
+
+msgid "The chart's position in `chart-list`, 0-based"
+msgstr "Die Position des Diagramms in `chart-list`, ab 0 gezählt"
+
+msgid "Defaults to the first"
+msgstr "Vorgabe ist das erste"
+
+msgid "The range naming each category (the x axis); pass an empty string to clear it"
+msgstr "Der Bereich mit den Kategorien (die x-Achse); eine leere Angabe entfernt ihn"
+
+msgid "Which way a pie runs from twelve o'clock"
+msgstr "In welche Richtung ein Kreisdiagramm ab zwölf Uhr läuft"
+
+msgid "Draw the categories from the right, the last one on the left"
+msgstr "Die Kategorien von rechts zeichnen, die letzte links"
+
+msgid "The chart's own title; pass an empty string to clear it"
+msgstr "Der Titel des Diagramms; eine leere Angabe entfernt ihn"
+
+msgid "Where the legend sits, or none"
+msgstr "Wo die Legende steht, oder none"
+
+msgid "The x axis' own title; pass an empty string to clear it"
+msgstr "Der Titel der x-Achse; eine leere Angabe entfernt ihn"
+
+msgid "The y axis' own title; pass an empty string to clear it"
+msgstr "Der Titel der y-Achse; eine leere Angabe entfernt ihn"
+
+msgid "Draw the category names along the x axis"
+msgstr "Die Kategorienamen an der x-Achse zeichnen"
+
+msgid "Draw the value scale along the y axis"
+msgstr "Die Werteskala an der y-Achse zeichnen"
+
+msgid "Rule gridlines up from the x axis"
+msgstr "Gitterlinien von der x-Achse nach oben ziehen"
+
+msgid "Rule gridlines across from the y axis"
+msgstr "Gitterlinien von der y-Achse quer ziehen"
+
+msgid "Count the y axis in powers of ten"
+msgstr "Die y-Achse in Zehnerpotenzen einteilen"
+
+msgid "List a sheet's charts"
+msgstr "Die Diagramme eines Blatts auflisten"
+
+msgid "Say what a range or a chart is, what is true of it and what can be done with it"
+msgstr "Sagen, was ein Bereich oder Diagramm ist, was dafür gilt und was man damit tun kann"
+
+msgid "A cell or a range: B2, B2:D9, A:C, 3:5 or Data.B2:D9"
+msgstr "Eine Zelle oder ein Bereich: B2, B2:D9, A:C, 3:5 oder Data.B2:D9"
+
+msgid "Inspect the chart at this position in `chart-list` instead, 0-based"
+msgstr "Stattdessen das Diagramm an dieser Position in `chart-list` untersuchen, ab 0 gezählt"
+
+msgid "The chart's sheet; defaults to the first"
+msgstr "Das Blatt des Diagramms; Vorgabe ist das erste"
+
+msgid "List what a cell reads and what reads it"
+msgstr "Auflisten, was eine Zelle liest und wer sie liest"
+
+msgid "One cell: B2 or Data.B2"
+msgstr "Eine Zelle: B2 oder Data.B2"
+
+msgid "How many levels of each tree to list"
+msgstr "Wie viele Ebenen jedes Baums aufgelistet werden"
+
+msgid "Remove a chart"
+msgstr "Ein Diagramm entfernen"
+
+msgid "Save a chart as a picture, SVG or PNG"
+msgstr "Ein Diagramm als Bild speichern, SVG oder PNG"
+
+msgid "Where to write it: a name ending in .svg or .png"
+msgstr "Wohin es geschrieben wird: ein Name, der auf .svg oder .png endet"
+
+msgid "Move or resize a chart"
+msgstr "Ein Diagramm verschieben oder seine Größe ändern"
+
+msgid "Set a chart's axes or a mark's colour"
+msgstr "Die Achsen eines Diagramms oder die Farbe eines Elements setzen"
+
+msgid "One bar's or slice's colour, as `SERIES.POINT=COLOR` — `SERIES.POINT=` clears it. Repeat for more than one"
+msgstr "Die Farbe eines Balkens oder Segments, als `SERIES.POINT=COLOR` – `SERIES.POINT=` entfernt sie. Für weitere wiederholen"
+
+msgid "Text documents — paragraphs, headings, lists, outlines"
+msgstr "Textdokumente – Absätze, Überschriften, Listen, Gliederungen"
+
+msgid "Convert a Word document into an ODF text document"
+msgstr "Ein Word-Dokument in ein ODF-Textdokument umwandeln"
+
+msgid "The Word document to read"
+msgstr "Das Word-Dokument, das gelesen wird"
+
+msgid "Where to write the ODF document: .odt for a package, anything else (.fodt by convention) for one flat XML file"
+msgstr "Wohin das ODF-Dokument geschrieben wird: .odt für ein Paket, alles andere (üblich ist .fodt) für eine einzelne XML-Datei"
+
+msgid "Start from a ready-made document rather than an empty page: letter or meeting-notes"
+msgstr "Mit einem fertigen Dokument statt einer leeren Seite beginnen: letter oder meeting-notes"
+
+msgid "Print the document as plain text, one block per line"
+msgstr "Das Dokument als reinen Text ausgeben, ein Block je Zeile"
+
+msgid "Blocks to print, e.g. p2 or p2:p9; defaults to the whole document"
+msgstr "Auszugebende Blöcke, z. B. p2 oder p2:p9; ohne Angabe das ganze Dokument"
+
+msgid "Prefix each line with its address and kind"
+msgstr "Jeder Zeile Adresse und Art voranstellen"
+
+msgid "Show where each bookmark sits, inline"
+msgstr "Im Text zeigen, wo jede Textmarke sitzt"
+
+msgid "Wrap at this many characters"
+msgstr "Nach so vielen Zeichen umbrechen"
+
+msgid "Move a caret by lines, or to the ends of its line, and print where it lands"
+msgstr "Einen Cursor zeilenweise oder an die Enden seiner Zeile bewegen und ausgeben, wo er landet"
+
+msgid "Where the caret is now, e.g. p3+12, #intro+5 or §2.1"
+msgstr "Wo der Cursor jetzt ist, z. B. p3+12, #intro+5 oder §2.1"
+
+msgid "Move down this many lines (negative moves up)"
+msgstr "So viele Zeilen nach unten (negativ nach oben)"
+
+msgid "Move to the start of the caret's own line"
+msgstr "An den Anfang der Zeile des Cursors"
+
+msgid "Move to the end of the caret's own line"
+msgstr "An das Ende der Zeile des Cursors"
+
+msgid "Wrap at this many characters; without it the block is one line"
+msgstr "Nach so vielen Zeichen umbrechen; ohne Angabe ist der Block eine Zeile"
+
+msgid "Print one block"
+msgstr "Einen Block ausgeben"
+
+msgid "Block address, e.g. p3, #intro or §2.1"
+msgstr "Blockadresse, z. B. p3, #intro oder §2.1"
+
+msgid "Replace a block's text, keeping its kind and its style"
+msgstr "Den Text eines Blocks ersetzen, Art und Vorlage bleiben"
+
+msgid "The new text; \"-\" reads it from stdin"
+msgstr "Der neue Text; „-“ liest ihn von der Standardeingabe"
+
+msgid "Insert text at a caret, without disturbing the rest of the block"
+msgstr "Text an einem Cursor einfügen, ohne den Rest des Blocks zu ändern"
+
+msgid "Where it goes, e.g. p3+12 — an address with no offset means the front of its block"
+msgstr "Wohin er kommt, z. B. p3+12 – eine Adresse ohne Stelle meint den Anfang des Blocks"
+
+msgid "The text; \"-\" reads it from stdin"
+msgstr "Der Text; „-“ liest ihn von der Standardeingabe"
+
+msgid "Insert a table, or print the one at an address"
+msgstr "Eine Tabelle einfügen oder die an einer Adresse ausgeben"
+
+msgid "Where it goes, e.g. p3 — omit to append to the end of the document"
+msgstr "Wohin sie kommt, z. B. p3 – ohne Angabe ans Ende des Dokuments"
+
+msgid "Print the table at the address instead of inserting one"
+msgstr "Die Tabelle an der Adresse ausgeben, statt eine einzufügen"
+
+msgid "Insert after the address rather than before it"
+msgstr "Nach statt vor der Adresse einfügen"
+
+msgid "The table's name, which is its identity; generated when omitted"
+msgstr "Der Name der Tabelle, an dem sie erkannt wird; ohne Angabe wird einer erzeugt"
+
+msgid "Make a table's first rows its header rows, which repeat on every page it goes on over"
+msgstr "Die ersten Zeilen einer Tabelle zu Kopfzeilen machen, die sich auf jeder weiteren Seite wiederholen"
+
+msgid "Any block in the table, e.g. p12"
+msgstr "Ein beliebiger Block in der Tabelle, z. B. p12"
+
+msgid "How many rows from the top"
+msgstr "Wie viele Zeilen von oben"
+
+msgid "Set how wide a table's column is, or make its columns equally wide"
+msgstr "Festlegen, wie breit eine Tabellenspalte ist, oder alle Spalten gleich breit machen"
+
+msgid "Which column, counting from 1"
+msgstr "Welche Spalte, ab 1 gezählt"
+
+msgid "Its new width, e.g. 3cm"
+msgstr "Ihre neue Breite, z. B. 3cm"
+
+msgid "Make the columns equally wide"
+msgstr "Die Spalten gleich breit machen"
+
+msgid "Merge cells of a table into one — or with `--unmerge`, take a merge away"
+msgstr "Zellen einer Tabelle zu einer verbinden – oder mit `--unmerge` eine Verbindung aufheben"
+
+msgid "The first and the last cell, by a block in each, e.g. p12:p15"
+msgstr "Die erste und die letzte Zelle, durch je einen Block darin, z. B. p12:p15"
+
+msgid "Take away the merge the range starts in instead"
+msgstr "Stattdessen die Verbindung aufheben, in der der Bereich beginnt"
+
+msgid "Insert empty rows or columns into a table"
+msgstr "Leere Zeilen oder Spalten in eine Tabelle einfügen"
+
+msgid "A block in the table, or the first and the last of several cells, e.g. p12:p15"
+msgstr "Ein Block in der Tabelle, oder der erste und der letzte mehrerer Zellen, z. B. p12:p15"
+
+msgid "Which side of them"
+msgstr "Auf welcher Seite davon"
+
+msgid "Delete rows or columns of a table, and all they hold"
+msgstr "Zeilen oder Spalten einer Tabelle samt Inhalt löschen"
+
+msgid "Import Markdown (CommonMark) into the document"
+msgstr "Markdown (CommonMark) in das Dokument importieren"
+
+msgid "The markdown file, or - for stdin"
+msgstr "Die Markdown-Datei, oder - für die Standardeingabe"
+
+msgid "Insert before this block, e.g. p3 — omit to append to the end"
+msgstr "Vor diesem Block einfügen, z. B. p3 – ohne Angabe ans Ende"
+
+msgid "Export the document, or a range of it, as Markdown (CommonMark)"
+msgstr "Das Dokument oder einen Bereich davon als Markdown (CommonMark) exportieren"
+
+msgid "A block range, e.g. p3:p9 or §2 for a whole section — omit for everything"
+msgstr "Ein Bereich von Blöcken, z. B. p3:p9, oder §2 für einen ganzen Abschnitt – ohne Angabe alles"
+
+msgid "Write to this file instead of stdout"
+msgstr "In diese Datei statt auf die Standardausgabe schreiben"
+
+msgid "Where the pictures go, relative to the Markdown file, e.g. pictures"
+msgstr "Wohin die Bilder kommen, relativ zur Markdown-Datei, z. B. pictures"
+
+msgid "Put the pictures in the markdown as data: URIs rather than files beside it"
+msgstr "Die Bilder als data:-URIs in das Markdown schreiben statt als Dateien daneben"
+
+msgid "Give a picture its alternative text — what a screen reader says and markdown's `![alt]`"
+msgstr "Einem Bild seinen Alternativtext geben – was ein Screenreader vorliest, `![alt]` in Markdown"
+
+msgid "The picture's position, e.g. p4+0"
+msgstr "Die Position des Bilds, z. B. p4+0"
+
+msgid "The short text (`svg:title`)"
+msgstr "Der kurze Text (`svg:title`)"
+
+msgid "The long text (`svg:desc`)"
+msgstr "Der lange Text (`svg:desc`)"
+
+msgid "Give a picture a new size"
+msgstr "Einem Bild eine neue Größe geben"
+
+msgid "Its new width, e.g. 8cm"
+msgstr "Seine neue Breite, z. B. 8cm"
+
+msgid "Its new height, e.g. 6cm"
+msgstr "Seine neue Höhe, z. B. 6cm"
+
+msgid "Move a picture to another place in the text"
+msgstr "Ein Bild an eine andere Stelle im Text verschieben"
+
+msgid "Where it goes, e.g. p9+12"
+msgstr "Wohin es kommt, z. B. p9+12"
+
+msgid "Export the document as a PDF, ready to print"
+msgstr "Das Dokument als druckfertiges PDF exportieren"
+
+msgid "Print on this paper instead of the document's own page, e.g. a4 or a5-landscape"
+msgstr "Auf dieses Papier statt auf die Seite des Dokuments drucken, z. B. a4 oder a5-landscape"
+
+msgid "List the pages the document prints on: where each begins and ends"
+msgstr "Die Druckseiten des Dokuments auflisten: wo jede beginnt und endet"
+
+msgid "Lay out on this paper instead of the document's own page, e.g. a4 or a5-landscape"
+msgstr "Für dieses Papier statt für die Seite des Dokuments umbrechen, z. B. a4 oder a5-landscape"
+
+msgid "Print where on its page a caret is"
+msgstr "Ausgeben, wo auf seiner Seite ein Cursor steht"
+
+msgid "A caret, e.g. p3+12 — or a bare address for a block's start"
+msgstr "Ein Cursor, z. B. p3+12 – oder nur eine Adresse für den Anfang eines Blocks"
+
+msgid "Print the caret a point on a page means — what a click there would select"
+msgstr "Den Cursor ausgeben, den ein Punkt auf einer Seite meint – was ein Klick dort auswählen würde"
+
+msgid "Which page, from 1"
+msgstr "Welche Seite, ab 1"
+
+msgid "How far right of the page's left edge, in points"
+msgstr "Wie weit rechts vom linken Seitenrand, in Punkt"
+
+msgid "How far below its top edge, in points"
+msgstr "Wie weit unter dem oberen Seitenrand, in Punkt"
+
+msgid "Draw one page as a PNG — the print preview, exactly as the PDF prints it"
+msgstr "Eine Seite als PNG zeichnen – die Druckvorschau, genau wie im PDF"
+
+msgid "Where to write the PNG"
+msgstr "Wohin das PNG geschrieben wird"
+
+msgid "Resolution in dots per inch; 96 is a screen at 100%"
+msgstr "Auflösung in Punkten je Zoll; 96 ist ein Bildschirm bei 100 %"
+
+msgid "Insert an image at a caret, from a file on disk, or replace the one there"
+msgstr "Ein Bild aus einer Datei an einem Cursor einfügen oder das dortige ersetzen"
+
+msgid "The picture to embed"
+msgstr "Das einzubettende Bild"
+
+msgid "Override the guessed MIME type, e.g. image/jpeg"
+msgstr "Den erratenen MIME-Typ überschreiben, z. B. image/jpeg"
+
+msgid "Width, e.g. 5cm"
+msgstr "Breite, z. B. 5cm"
+
+msgid "Height, e.g. 5cm"
+msgstr "Höhe, z. B. 5cm"
+
+msgid "Replace the picture at that position instead of inserting one"
+msgstr "Das Bild an dieser Position ersetzen, statt eines einzufügen"
+
+msgid "Erase a range of characters, leaving the blocks that hold them"
+msgstr "Zeichen löschen und die Blöcke, in denen sie stehen, behalten"
+
+msgid "Characters, e.g. p3+12:p3+20 — a bare address is that block's whole text"
+msgstr "Zeichen, z. B. p3+12:p3+20 – nur eine Adresse meint den ganzen Text des Blocks"
+
+msgid "Split a block in two at a caret"
+msgstr "Einen Block an einem Cursor in zwei teilen"
+
+msgid "Where to cut, e.g. p3+12"
+msgstr "Wo geteilt wird, z. B. p3+12"
+
+msgid "Start a page: split a paragraph there, or begin one at a paragraph"
+msgstr "Eine Seite beginnen: einen Absatz dort teilen oder bei einem Absatz anfangen"
+
+msgid "Where, e.g. p3+12 to split there, or p3 for the whole paragraph"
+msgstr "Wo, z. B. p3+12, um dort zu teilen, oder p3 für den ganzen Absatz"
+
+msgid "Take the page break before that paragraph away instead"
+msgstr "Stattdessen den Seitenumbruch vor diesem Absatz entfernen"
+
+msgid "Set the page the document is set on: paper, orientation and margins"
+msgstr "Die Seite des Dokuments festlegen: Papier, Ausrichtung und Ränder"
+
+msgid "The paper, e.g. a4 or a5-landscape"
+msgstr "Das Papier, z. B. a4 oder a5-landscape"
+
+msgid "The longer edge across"
+msgstr "Die längere Kante quer"
+
+msgid "The longer edge down"
+msgstr "Die längere Kante hoch"
+
+msgid "All four margins, e.g. 2cm"
+msgstr "Alle vier Ränder, z. B. 2cm"
+
+msgid "Join a block with the one after it"
+msgstr "Einen Block mit dem folgenden verbinden"
+
+msgid "The first of the two, e.g. p3"
+msgstr "Der erste der beiden, z. B. p3"
+
+msgid "Print where each block is instead: one `address<TAB>line<TAB>start<TAB>end` line per address"
+msgstr "Stattdessen ausgeben, wo jeder Block steht: je Adresse eine Zeile `address<TAB>line<TAB>start<TAB>end`"
+
+msgid "Insert a block before an address, or at the end"
+msgstr "Einen Block vor einer Adresse oder am Ende einfügen"
+
+msgid "Where it goes; omit to append to the end of the document"
+msgstr "Wohin er kommt; ohne Angabe ans Ende des Dokuments"
+
+msgid "Make it a heading at this outline level"
+msgstr "Eine Überschrift dieser Gliederungsebene daraus machen"
+
+msgid "Make it a list item at this nesting depth"
+msgstr "Einen Listenpunkt dieser Verschachtelungstiefe daraus machen"
+
+msgid "Number the list item rather than giving it a bullet"
+msgstr "Den Listenpunkt nummerieren, statt ihm ein Aufzählungszeichen zu geben"
+
+msgid "Delete a block or a range of them"
+msgstr "Einen oder mehrere aufeinanderfolgende Blöcke löschen"
+
+msgid "Blocks to delete, e.g. p3 or p3:p7"
+msgstr "Zu löschende Blöcke, z. B. p3 oder p3:p7"
+
+msgid "Move a range of blocks so that it starts at an address"
+msgstr "Mehrere Blöcke so verschieben, dass sie an einer Adresse beginnen"
+
+msgid "Blocks to move, e.g. p3:p7 — or a heading address, which moves its whole section"
+msgstr "Zu verschiebende Blöcke, z. B. p3:p7 – oder die Adresse einer Überschrift, die ihren ganzen Abschnitt verschiebt"
+
+msgid "Where they land, e.g. p1"
+msgstr "Wohin sie kommen, z. B. p1"
+
+msgid "Set or clear the named paragraph style of a range of blocks"
+msgstr "Die Absatzvorlage mehrerer Blöcke setzen oder entfernen"
+
+msgid "Blocks, e.g. p3 or p3:p7"
+msgstr "Blöcke, z. B. p3 oder p3:p7"
+
+msgid "The style name, e.g. Heading_20_1; omit to clear"
+msgstr "Der Name der Vorlage, z. B. Heading_20_1; ohne Angabe wird sie entfernt"
+
+msgid "Change what kind of block this is — paragraph, heading or list item"
+msgstr "Die Art eines Blocks ändern – Absatz, Überschrift oder Listenpunkt"
+
+msgid "Block address"
+msgstr "Blockadresse"
+
+msgid "Outline level for a heading"
+msgstr "Gliederungsebene für eine Überschrift"
+
+msgid "Nesting depth for a list item"
+msgstr "Verschachtelungstiefe für einen Listenpunkt"
+
+msgid "Make a range of blocks a list, bulleted or numbered"
+msgstr "Aus mehreren Blöcken eine Liste machen, mit Aufzählungszeichen oder Nummern"
+
+msgid "Numbers rather than bullets"
+msgstr "Nummern statt Aufzählungszeichen"
+
+msgid "Print every footnote and endnote: where it is cited, its class, its mark and its text"
+msgstr "Jede Fuß- und Endnote ausgeben: wo sie steht, ihre Art, ihr Zeichen und ihr Text"
+
+msgid "Cite a new footnote, or with --endnote an endnote, holding some text"
+msgstr "Eine neue Fußnote setzen, oder mit --endnote eine Endnote, mit einem Text darin"
+
+msgid "Where its number goes, e.g. p3+12"
+msgstr "Wohin ihre Nummer kommt, z. B. p3+12"
+
+msgid "The note's text; \"-\" reads it from stdin"
+msgstr "Der Text der Note; „-“ liest ihn von der Standardeingabe"
+
+msgid "An endnote, set after the text, rather than a footnote at the foot of its page"
+msgstr "Eine Endnote nach dem Text statt einer Fußnote am Fuß der Seite"
+
+msgid "Print every heading, its level and the address that finds it again"
+msgstr "Jede Überschrift ausgeben, mit Ebene und der Adresse, unter der man sie wiederfindet"
+
+msgid "Only headings whose text or address contains this"
+msgstr "Nur Überschriften, deren Text oder Adresse dies enthält"
+
+msgid "Set how a span of characters looks — bold, italic, a font, a size"
+msgstr "Festlegen, wie Zeichen aussehen – fett, kursiv, Schrift, Größe"
+
+msgid "Characters, e.g. p3+12:p3+20 — or a bare address for a whole block"
+msgstr "Zeichen, z. B. p3+12:p3+20 – oder nur eine Adresse für einen ganzen Block"
+
+msgid "Print the formatting of the range instead of setting any"
+msgstr "Die Formatierung des Bereichs ausgeben, statt eine zu setzen"
+
+msgid "Font family, e.g. Georgia"
+msgstr "Schriftfamilie, z. B. Georgia"
+
+msgid "Highlight behind the text: a palette name, #rrggbb, or \"transparent\""
+msgstr "Hervorhebung hinter dem Text: ein Name aus der Palette, #rrggbb oder „transparent“"
+
+msgid "Link text to a URL or a bookmark, unlink it, or show the link that is there"
+msgstr "Text mit einer URL oder Textmarke verlinken, den Link lösen oder zeigen"
+
+msgid "Characters, e.g. p3+12:p3+20, a bare address for a whole block, or a caret"
+msgstr "Zeichen, z. B. p3+12:p3+20, nur eine Adresse für einen ganzen Block, oder ein Cursor"
+
+msgid "A URL, or #name for a bookmark in this document"
+msgstr "Eine URL, oder #name für eine Textmarke in diesem Dokument"
+
+msgid "Unlink the range, or the link at a caret"
+msgstr "Den Link des Bereichs oder den an einem Cursor lösen"
+
+msgid "Say what a caret or a range is, and what can be done with it"
+msgstr "Sagen, was ein Cursor oder Bereich ist und was man damit tun kann"
+
+msgid "A caret (p3+5), characters (p3+12:p3+20) or a bare address for a whole block"
+msgstr "Ein Cursor (p3+5), Zeichen (p3+12:p3+20) oder nur eine Adresse für einen ganzen Block"
+
+msgid "Print every block carrying a style of its own — why one paragraph looks different from the others"
+msgstr "Jeden Block mit eigener Vorlage ausgeben – warum ein Absatz anders aussieht als die anderen"
+
+msgid "Print every occurrence of some text, with the address of each"
+msgstr "Jedes Vorkommen eines Texts mit seiner Adresse ausgeben"
+
+msgid "Match `Appendix` when asked for `appendix` — what a find bar does by default"
+msgstr "Bei der Suche nach `appendix` auch `Appendix` finden – wie eine Suchleiste es tut"
+
+msgid "Replace every occurrence of some text, in footnotes and endnotes too"
+msgstr "Jedes Vorkommen eines Texts ersetzen, auch in Fuß- und Endnoten"
+
+msgid "Print every misspelt word, with its address"
+msgstr "Jedes falsch geschriebene Wort mit seiner Adresse ausgeben"
+
+msgid "Blocks to check, e.g. p3 or p3:p9 — the whole document when left out"
+msgstr "Zu prüfende Blöcke, z. B. p3 oder p3:p9 – ohne Angabe das ganze Dokument"
+
+msgid "Print what the grammar checker finds, one finding a line"
+msgstr "Ausgeben, was die Grammatikprüfung findet, ein Fund je Zeile"
+
+msgid "Add the style suggestions, which are off by default"
+msgstr "Auch Stilvorschläge machen, die sonst ausgeschaltet sind"
+
+msgid "Replace one misspelt word — what picking a suggestion does"
+msgstr "Ein falsch geschriebenes Wort ersetzen – wie beim Auswählen eines Vorschlags"
+
+msgid "Where the word starts, e.g. p3+12 — as `grind text spell` prints it"
+msgstr "Wo das Wort beginnt, z. B. p3+12 – wie `grind text spell` es ausgibt"
+
+msgid "Put a bookmark on a block, list them, or delete one"
+msgstr "Eine Textmarke an einen Block setzen, alle auflisten oder eine löschen"
+
+msgid "The bookmark name; omit to list them all"
+msgstr "Der Name der Textmarke; ohne Angabe werden alle aufgelistet"
+
+msgid "Where it goes"
+msgstr "Wohin sie kommt"
+
+msgid "Remove it instead"
+msgstr "Stattdessen entfernen"
+
+msgid "Count blocks, headings, words and characters"
+msgstr "Blöcke, Überschriften, Wörter und Zeichen zählen"
+
+msgid "Insert a table of contents, or update the ones there are"
+msgstr "Ein Inhaltsverzeichnis einfügen oder die vorhandenen aktualisieren"
+
+msgid "Where it goes, e.g. p3 — before that block"
+msgstr "Wohin es kommt, z. B. p3 – vor diesen Block"
+
+msgid "How many heading levels it lists"
+msgstr "Wie viele Überschriftebenen es auflistet"
+
+msgid "The title above it"
+msgstr "Der Titel darüber"
+
+msgid "Number the pages as set in only the fonts built into grind"
+msgstr "Die Seitenzahlen so bestimmen, als gäbe es nur die in grind eingebauten Schriften"
+
+msgid "What a document is, and what is in it"
+msgstr "Was ein Dokument ist und was darin steckt"
+
+msgid "Print or set a document's title, subject, description, keywords and author"
+msgstr "Titel, Thema, Beschreibung, Stichwörter und Autor eines Dokuments ausgeben oder setzen"
+
+msgid "One keyword; repeatable. Replaces the keywords the document had"
+msgstr "Ein Stichwort; mehrfach möglich. Ersetzt die bisherigen Stichwörter des Dokuments"
+
+msgid "Remove every keyword"
+msgstr "Alle Stichwörter entfernen"
+
+msgid "Who wrote it. Given no name, yours: the setting identity.name, else your account's full name"
+msgstr "Wer es geschrieben hat. Ohne Namen Ihrer: die Einstellung identity.name, sonst der volle Name Ihres Kontos"
+
+msgid "Remove the author, and who saved it last"
+msgstr "Den Autor entfernen, und wer es zuletzt gespeichert hat"
+
+msgid "Check a document for problems, whatever kind it is"
+msgstr "Ein Dokument auf Probleme prüfen, gleich welcher Art es ist"
+
+msgid "Find some text in every document of a directory"
+msgstr "Einen Text in allen Dokumenten eines Verzeichnisses suchen"
+
+msgid "The directory of documents"
+msgstr "Das Verzeichnis mit den Dokumenten"
+
+msgid "What to look for"
+msgstr "Wonach gesucht wird"
+
+msgid "Print any document as its projection, whatever kind it is"
+msgstr "Ein beliebiges Dokument als seine Projektion ausgeben"
+
+msgid "Print where each cell or block is instead: one `address<TAB>line<TAB>start<TAB>end` line per address"
+msgstr "Stattdessen ausgeben, wo jede Zelle oder jeder Block steht: je Adresse eine Zeile `address<TAB>line<TAB>start<TAB>end`"
+
+msgid "Show what changed between two versions of a document"
+msgstr "Zeigen, was sich zwischen zwei Fassungen eines Dokuments geändert hat"
+
+msgid "The earlier version and the later one; with --git, the seven arguments git passes"
+msgstr "Die frühere und die spätere Fassung; mit --git die sieben Argumente, die git übergibt"
+
+msgid "Exit with status 1 when the documents differ, as `diff` does"
+msgstr "Mit Status 1 enden, wenn sich die Dokumente unterscheiden, wie `diff`"
+
+msgid "Merge two versions of a document that were made from the same one"
+msgstr "Zwei Fassungen eines Dokuments zusammenführen, die aus derselben entstanden sind"
+
+msgid "The version both were made from"
+msgstr "Die Fassung, aus der beide entstanden sind"
+
+msgid "One version"
+msgstr "Die eine Fassung"
+
+msgid "The other, whose file the result is saved over: what this program does not understand in it stays"
+msgstr "Die andere, in deren Datei das Ergebnis geschrieben wird: was dieses Programm darin nicht versteht, bleibt erhalten"
+
+msgid "Where to write the result; its extension picks the form, as for `convert`"
+msgstr "Wohin das Ergebnis geschrieben wird; die Endung bestimmt die Form, wie bei `convert`"
+
+msgid "Settle every clash this way"
+msgstr "Jeden Konflikt auf diese Weise entscheiden"
+
+msgid "Build a document from a script"
+msgstr "Ein Dokument aus einem Skript erzeugen"
+
+msgid "The script to run"
+msgstr "Das auszuführende Skript"
+
+msgid "Directory the script may read data from, instead of its own"
+msgstr "Verzeichnis, aus dem das Skript Daten lesen darf, statt seines eigenen"
+
+msgid "Skip the recalculation at the end"
+msgstr "Die Neuberechnung am Ende auslassen"
+
+msgid "Run the tests in a script"
+msgstr "Die Tests in einem Skript ausführen"
+
+msgid "The script to test"
+msgstr "Das zu testende Skript"
+
+msgid "Directory the script may read data from, instead of its own — as for `build`"
+msgstr "Verzeichnis, aus dem das Skript Daten lesen darf, statt seines eigenen – wie bei `build`"
+
+msgid "How the commands fit together, on one page — start here"
+msgstr "Wie die Befehle zusammengehören, auf einer Seite – hier anfangen"
+
+msgid "Write the user guide to a file"
+msgstr "Das Benutzerhandbuch in eine Datei schreiben"
+
+msgid "Where to write it, as a .fodt"
+msgstr "Wohin es geschrieben wird, als .fodt"
+
+msgid "Print what an editor needs to help you write a script or a projection"
+msgstr "Ausgeben, was ein Editor braucht, um beim Schreiben eines Skripts oder einer Projektion zu helfen"
+
+msgid "Print VS Code snippets instead of a Rhai definition file"
+msgstr "VS-Code-Snippets statt einer Rhai-Definitionsdatei ausgeben"
+
+msgid "Print VS Code snippets for writing a .grind file instead"
+msgstr "Stattdessen VS-Code-Snippets zum Schreiben einer .grind-Datei ausgeben"
+
+msgid "Run the language server, for an editor, over stdin and stdout"
+msgstr "Den Sprachserver für einen Editor über Standardein- und -ausgabe betreiben"
+
+msgid "Serve a directory of documents to the browser version of grind, on this computer only"
+msgstr "Ein Verzeichnis mit Dokumenten für die Browserversion von grind bereitstellen, nur auf diesem Rechner"
+
+msgid "The port on 127.0.0.1; 0 picks a free one"
+msgstr "Der Port auf 127.0.0.1; 0 wählt einen freien"
+
+msgid "A directory holding the built browser version; without it, the one installed with grind"
+msgstr "Ein Verzeichnis mit der gebauten Browserversion; ohne Angabe die mit grind installierte"
+
+msgid "Another name requests may be addressed to: your reverse proxy's"
+msgstr "Ein weiterer Name, an den Anfragen gerichtet sein dürfen: der Ihres Reverse-Proxys"
+
+msgid "Keep every version: make DIR a git repository if it is not in one already. Needs git"
+msgstr "Jede Fassung aufbewahren: aus DIR ein Git-Repository machen, falls es noch in keinem liegt. Braucht git"
+
+msgid "A scratch calculator whose lines can become a spreadsheet"
+msgstr "Ein Rechner für zwischendurch, dessen Zeilen zu einem Tabellendokument werden können"
+
+msgid "The lines, in order"
+msgstr "Die Zeilen, der Reihe nach"
+
+msgid "How numbers are written, e.g. de-DE for 1.234,5. Defaults to the setting locale, then the system's (LANG)"
+msgstr "Wie Zahlen geschrieben werden, z. B. de-DE für 1.234,5. Vorgabe ist die Einstellung locale, dann die des Systems (LANG)"
+
+msgid "Write the tape as a spreadsheet: .ods for a package, .grind for its projection, any other name one flat XML file"
+msgstr "Den Streifen als Tabellendokument schreiben: .ods für ein Paket, .grind für seine Projektion, jeder andere Name für eine einzelne XML-Datei"
+
+msgid "Overwrite --save's file if it already exists"
+msgstr "Die Datei von --save überschreiben, falls es sie schon gibt"
+
+msgid "Move a number out of a line into a named line before it: `--extract '#3' 0.19 vat`. Prints the tape afterwards"
+msgstr "Eine Zahl aus einer Zeile in eine benannte Zeile davor verschieben: `--extract '#3' 0.19 vat`. Gibt danach den Streifen aus"
+
+msgid "With --extract, which occurrence of the number when the line has it more than once, counting from 1"
+msgstr "Mit --extract: welches Vorkommen der Zahl, ab 1 gezählt, wenn die Zeile sie mehrmals enthält"
+
+msgid "Set up a directory for writing scripts and projections in an editor"
+msgstr "Ein Verzeichnis einrichten, um in einem Editor Skripte und Projektionen zu schreiben"
+
+msgid "The directory to set up, created if missing"
+msgstr "Das einzurichtende Verzeichnis; es wird angelegt, falls es fehlt"
+
+msgid "The starter to write: `generator` by default in a new directory, none in one set up before"
+msgstr "Die Vorlage, die geschrieben wird: `generator` in einem neuen Verzeichnis, keine in einem schon eingerichteten"
+
+msgid "Replace files that exist with other content"
+msgstr "Vorhandene Dateien mit anderem Inhalt ersetzen"
+
+msgid "Print the third-party components grind is built from, and their licences"
+msgstr "Die Fremdbestandteile ausgeben, aus denen grind gebaut ist, mit ihren Lizenzen"
+
+msgid "One line per component instead: name, version, licence and where it comes from"
+msgstr "Stattdessen eine Zeile je Bestandteil: Name, Version, Lizenz und Herkunft"
+
+msgid "Print your personal dictionary, or add a word to it or remove one"
+msgstr "Ihr persönliches Wörterbuch ausgeben, ein Wort aufnehmen oder entfernen"
+
+msgid "Add this word"
+msgstr "Dieses Wort aufnehmen"
+
+msgid "Remove this word"
+msgstr "Dieses Wort entfernen"
+
+msgid "Print your settings, or change one"
+msgstr "Ihre Einstellungen ausgeben oder eine ändern"
+
+msgid "Print the value of one setting"
+msgstr "Den Wert einer Einstellung ausgeben"
+
+msgid "The setting, such as spelling.text"
+msgstr "Die Einstellung, z. B. spelling.text"
+
+msgid "Change one setting"
+msgstr "Eine Einstellung ändern"
+
+msgid "Its value; several for grammar.ignore, which they replace"
+msgstr "Ihr Wert; bei grammar.ignore auch mehrere, die die bisherigen ersetzen"
+
+msgid "Take one setting out of the file, so that the system or the default answers again"
+msgstr "Eine Einstellung aus der Datei nehmen, sodass wieder das System oder die Vorgabe gilt"
+
+msgid "Convert between file formats — package, flat file and .grind"
+msgstr "Zwischen Dateiformaten umwandeln – Paket, einzelne XML-Datei und .grind"
+
+msgid "Write no name, no time and no printer into what this command saves or exports, and take out any the file already carries — as the setting identity.anonymous does for every command"
+msgstr "Keinen Namen, keine Zeit und keinen Drucker in das schreiben, was dieser Befehl speichert oder exportiert, und entfernen, was die Datei davon schon enthält – was die Einstellung identity.anonymous für jeden Befehl tut"
+
+msgid "Fail with status 4, and write nothing, if the conversion lost anything at all — a construct, a formula, a piece of a format or a look, a defined name, a sheet's spelling. The report is printed either way, so it says what"
+msgstr "Mit Status 4 enden und nichts schreiben, wenn bei der Umwandlung irgendetwas verloren ging – eine Konstruktion, eine Formel, ein Teil eines Formats oder Aussehens, ein Name, die Schreibweise eines Blattnamens. Der Bericht wird in jedem Fall ausgegeben und sagt, was es war"
+
+msgid "The document's own locale, e.g. de-DE — how it spells its numbers (`sheet locale`). Defaults to the setting locale, then the system's (LANG)"
+msgstr "Das Gebietsschema des Dokuments, z. B. de-DE – wie es Zahlen schreibt (`sheet locale`). Vorgabe ist die Einstellung locale, dann das des Systems (LANG)"
+
+msgid "Read a formula as a formula bar spells it — =SUM(B2:B4), Data.A1 — and store its OpenFormula form, =SUM([.B2:.B4]); a formula that will not convert is refused"
+msgstr "Eine Formel lesen, wie eine Formelleiste sie zeigt – =SUM(B2:B4), Data.A1 –, und in der OpenFormula-Form speichern, =SUM([.B2:.B4]); eine Formel, die sich nicht umwandeln lässt, wird abgelehnt"
+
+msgid "Tab-separated rows, one per line, or an HTML table, whose cells are taken as the text they showed; \"-\" reads them from stdin"
+msgstr "Durch Tabulatoren getrennte Zeilen oder eine HTML-Tabelle, deren Zellen als der gezeigte Text gelten; „-“ liest von der Standardeingabe"
+
+msgid "The PDF's title when the document states none (`grind meta --title` sets one) — the file name without its extension when neither does"
+msgstr "Der Titel des PDFs, wenn das Dokument keinen nennt (`grind meta --title` setzt einen) – sonst der Dateiname ohne Endung"
+
+msgid "Take the formula apart: every sub-expression on its own line, indented by depth, with what it comes to in place (\"not evaluated\" for a branch not taken)"
+msgstr "Die Formel zerlegen: jeder Teilausdruck auf einer eigenen Zeile, nach Tiefe eingerückt, daneben sein Ergebnis („not evaluated“ für einen nicht genommenen Zweig)"
+
+msgid "What if a cell held something else: ADDRESS=VALUE, read as typing VALUE into that cell would read it, for this evaluation only (repeatable; an empty VALUE is a blank)"
+msgstr "Was wäre, wenn in einer Zelle etwas anderes stünde: ADDRESS=VALUE, gelesen wie eine Eingabe von VALUE in diese Zelle, nur für diese Auswertung (mehrfach möglich; ein leeres VALUE ist eine leere Zelle)"
+
+msgid "Lay the formula out over several lines, nesting indented, in display syntax; with --trace, each line's answer beside it. Read-only: nothing stored is laid out"
+msgstr "Die Formel über mehrere Zeilen verteilen, nach Verschachtelung eingerückt, in der Anzeigeform; mit --trace steht neben jeder Zeile ihr Ergebnis. Nur zum Lesen: Gespeichertes bleibt, wie es ist"
+
+msgid "Locale for the decimal and grouping characters, e.g. de-DE. Defaults to the document's own (`sheet locale`), then the setting locale, then the system's (LANG), then none"
+msgstr "Gebietsschema für Dezimal- und Tausendertrennzeichen, z. B. de-DE. Vorgabe ist das des Dokuments (`sheet locale`), dann die Einstellung locale, dann das des Systems (LANG), dann keines"
+
+msgid "An address (`Data.B2:C9`), or an expression when it starts with `=` (`=SUM([$Data.$B$2:.$B$9])`). Omit to print the current definition"
+msgstr "Eine Adresse (`Data.B2:C9`) oder, mit `=` am Anfang, ein Ausdruck (`=SUM([$Data.$B$2:.$B$9])`). Ohne Angabe wird die jetzige Festlegung ausgegeben"
+
+msgid "The filtered range, header row included: A1:F12, or Data.A1:F12. With --clear, any address on the sheet whose filter is to go"
+msgstr "Der gefilterte Bereich mit Kopfzeile: A1:F12 oder Data.A1:F12. Mit --clear eine beliebige Adresse auf dem Blatt, dessen Filter entfernt wird"
+
+msgid "Format a range as a table: autofilter, alternating row shading, an optional totals row, and a named range, in one undo step"
+msgstr "Einen Bereich als Tabelle formatieren: Autofilter, abwechselnd schattierte Zeilen, auf Wunsch eine Ergebniszeile und ein benannter Bereich, in einem Rückgängig-Schritt"
+
+msgid "Append a totals row: the aggregate under every column it can answer for, its own word in the first. Bare --totals is a sum; name one of sum, average, count, count-numbers, min, max, stdev, var for the rest"
+msgstr "Eine Ergebniszeile anhängen: unter jeder passenden Spalte die Zusammenfassung, in der ersten ihr Name. Nur --totals ist eine Summe; sonst eines von sum, average, count, count-numbers, min, max, stdev, var"
+
+msgid "The new sheet's name, unique in the document; default is the first unused Sheet1, Sheet2, … — what every window's Add Sheet calls it"
+msgstr "Der Name des neuen Blatts, einmalig im Dokument; ohne Angabe der erste freie von Sheet1, Sheet2, … – wie beim Hinzufügen eines Blatts in jedem Fenster"
+
+msgid "Print it for reading: full function names, one argument per line once it is too wide, each argument labelled with its parameter. For reading only; it cannot be typed back in"
+msgstr "Zum Lesen ausgeben: volle Funktionsnamen, ein Argument je Zeile, wenn es zu breit wird, jedes mit dem Namen seines Parameters. Nur zum Lesen; es lässt sich nicht wieder eingeben"
+
+msgid "With --friendly, keep it on one line however wide it gets — what a formula bar shows, as against the multi-line explanation"
+msgstr "Mit --friendly auf einer Zeile bleiben, wie breit sie auch wird – wie eine Formelleiste es zeigt, statt der mehrzeiligen Erklärung"
+
+msgid "Where the word starts, in characters, as `sheet spell` prints it — the first time the word occurs in the cell when left out"
+msgstr "Wo das Wort beginnt, in Zeichen, wie `sheet spell` es ausgibt – ohne Angabe das erste Vorkommen in der Zelle"
+
+msgid "A series' values, optionally followed by `=label-range` — repeat for more than one series. Required unless `--from` is given; given, these replace its series"
+msgstr "Die Werte einer Datenreihe, wahlweise gefolgt von `=label-range` – für weitere Reihen wiederholen. Nötig, wenn `--from` fehlt; sonst ersetzen sie dessen Reihen"
+
+msgid "Draw the categories from the right, the last one on the left; with `--from`, true when the table lists its dates newest first"
+msgstr "Die Kategorien von rechts zeichnen, die letzte links; mit `--from` ist die Vorgabe true, wenn die Tabelle die neuesten Daten zuerst nennt"
+
+msgid "A series' values, optionally followed by `=label-range` — repeat for more than one series. Given at all, these replace every series the chart had"
+msgstr "Die Werte einer Datenreihe, wahlweise gefolgt von `=label-range` – für weitere Reihen wiederholen. Wenn angegeben, ersetzen sie alle bisherigen Reihen des Diagramms"
+
+msgid "A bar or line series' whole colour, as `SERIES=COLOR` (a palette name or `#rrggbb`) — `SERIES=` clears it. Repeat for more than one series"
+msgstr "Die Farbe einer ganzen Balken- oder Linienreihe, als `SERIES=COLOR` (ein Name aus der Palette oder `#rrggbb`) – `SERIES=` entfernt sie. Für weitere Reihen wiederholen"
+
+msgid "Fail with status 4, and write nothing, if the conversion lost anything at all. The report is printed either way, so it says what"
+msgstr "Mit Status 4 enden und nichts schreiben, wenn bei der Umwandlung irgendetwas verloren ging. Der Bericht wird in jedem Fall ausgegeben und sagt, was es war"
+
+msgid "Read **bold**, *italic*, __underline__, ~~struck~~, `code`, \"# \" and ``` as they land, and set quotes, -- and ... as the paragraph's language writes them, as typing does"
+msgstr "**fett**, *kursiv*, __unterstrichen__, ~~durchgestrichen~~, `Code`, \"# \" und ``` beim Einfügen umsetzen und Anführungszeichen, -- und ... so schreiben, wie es in der Sprache des Absatzes üblich ist, wie beim Tippen"
+
+msgid "What the cells hold, in place of --rows and --columns: tab-separated rows, one per line, or an HTML table; \"-\" reads them from stdin"
+msgstr "Was in den Zellen steht, statt --rows und --columns: durch Tabulatoren getrennte Zeilen oder eine HTML-Tabelle; „-“ liest von der Standardeingabe"
+
+msgid "Take the arguments git passes to a diff command: path, then the old file, its hash and mode, then the new file, its hash and mode"
+msgstr "Die Argumente nehmen, die git einem Diff-Befehl übergibt: Pfad, dann die alte Datei mit Hash und Modus, dann die neue Datei mit Hash und Modus"
+
+msgid "Where to write the document: .ods/.fods, .odt/.fodt or .grind. A script that returns a map of names to documents (one letter per recipient, say) writes a series, and this is then a directory holding `<name>.<ext>` for each — `fodt` or `fods` unless --as says otherwise"
+msgstr "Wohin das Dokument geschrieben wird: .ods/.fods, .odt/.fodt oder .grind. Ein Skript, das Namen auf Dokumente abbildet (etwa ein Brief je Empfänger), schreibt eine Reihe; dann ist dies ein Verzeichnis mit einer Datei `<name>.<ext>` für jedes – `fodt` oder `fods`, wenn --as nichts anderes sagt"
+
+msgid "What to write a series as: fodt, odt, fods, ods, grind — or pdf for text documents, set in the bundled fonts only so the PDFs come out the same on any machine"
+msgstr "Als was eine Reihe geschrieben wird: fodt, odt, fods, ods, grind – oder pdf bei Textdokumenten, nur mit den eingebauten Schriften gesetzt, damit die PDFs auf jedem Rechner gleich sind"
+
+msgid "The request header your reverse proxy puts the user in, who is then the author of the versions they save. A write without it is refused. Only with a proxy that replaces whatever the browser sent under that name: grind believes it"
+msgstr "Die Kopfzeile der Anfrage, in die Ihr Reverse-Proxy den Benutzer schreibt, der dann als Autor der gespeicherten Fassungen gilt. Schreiben ohne sie wird abgelehnt. Nur mit einem Proxy, der ersetzt, was der Browser unter diesem Namen schickt: grind glaubt ihr"
+
+msgid "Start from a tape saved with --save; the lines given are added after it, and its numbers are written the way the spreadsheet's own locale writes them"
+msgstr "Mit einem Streifen beginnen, der mit --save gespeichert wurde; die angegebenen Zeilen kommen dahinter, und Zahlen werden nach dem Gebietsschema des Tabellendokuments geschrieben"
+
+msgid "Rewrite only the generated vocabulary files — snippets and grind.d.rhai — when this grind's differ; write and touch nothing else"
+msgstr "Nur die erzeugten Vokabulardateien – Snippets und grind.d.rhai – neu schreiben, wenn sie sich von denen dieses grind unterscheiden; sonst nichts anfassen"

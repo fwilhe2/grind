@@ -30,6 +30,7 @@ impl Server {
             .arg("lsp")
             // Spelling follows the person's remembered setting; a test follows nobody's.
             .env("GRIND_LOCALE", "none")
+            .env("GRIND_LANGUAGE", "en")
             .env_remove("XDG_CONFIG_HOME")
             .env_remove("HOME")
             .stdin(Stdio::piped())

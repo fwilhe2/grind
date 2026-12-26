@@ -9,6 +9,7 @@ use std::process::Command;
 
 fn ok(args: &[&str]) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_grind"))
+        .env("GRIND_LANGUAGE", "en")
         .args(args)
         .output()
         .expect("the binary runs");

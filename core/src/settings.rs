@@ -32,6 +32,8 @@ pub enum Takes {
     Rules,
     /// `flat` or `package`.
     Form,
+    /// A language the interface can be in.
+    Language,
 }
 
 impl Takes {
@@ -45,6 +47,7 @@ impl Takes {
             Takes::Spelling => "auto, off, or a language with a dictionary",
             Takes::Rules => "grammar rules, separated by commas",
             Takes::Form => "flat or package",
+            Takes::Language => "en or de",
         }
     }
 
@@ -55,6 +58,7 @@ impl Takes {
         match self {
             Takes::OnOff => &["on", "off"],
             Takes::Form => &["flat", "package"],
+            Takes::Language => crate::words::LANGUAGES,
             Takes::Spelling => &["auto", "off"],
             Takes::Locale => &["none"],
             Takes::Name | Takes::Rules => &[],
@@ -87,6 +91,7 @@ impl Takes {
                 (matches!(word, "auto" | "off") || dictionary(word)).then(|| word.to_owned())
             }
             Takes::Form => matches!(word, "flat" | "package").then(|| word.to_owned()),
+            Takes::Language => (crate::words::LANGUAGES.contains(&word)).then(|| word.to_owned()),
             Takes::Rules => None,
         }?;
         Some(vec![value])
@@ -129,12 +134,18 @@ const ANONYMOUS: &str = "identity.anonymous";
 const DOCUMENT_FORM: &str = "document-form";
 
 /// Every setting there is, in the order they are listed.
-pub static LIST: [Setting; 10] = [
+pub static LIST: [Setting; 11] = [
     Setting {
         key: "locale",
         takes: Takes::Locale,
         default: "none",
         about: "How new documents, number formats, CSV imports and the tape spell numbers",
+    },
+    Setting {
+        key: "language",
+        takes: Takes::Language,
+        default: "en",
+        about: "The language of the command line's help and messages",
     },
     Setting {
         key: DOCUMENT_FORM,
@@ -320,6 +331,8 @@ impl Settings {
                 }
                 let system = match setting.key {
                     "locale" => crate::locale::of_system(var).map(|(l, name)| (l.tag(), name)),
+                    "language" => crate::words::of_system(var)
+                        .map(|(language, name)| (language.to_owned(), name)),
                     "identity.name" => crate::person::account_name(var).map(|n| (n, "account")),
                     _ => None,
                 };

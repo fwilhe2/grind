@@ -2250,6 +2250,17 @@
      </table:table-row>
      <table:table-row>
       <table:table-cell>
+       <text:p><text:span text:style-name="T2">language</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">GRIND_LANGUAGE</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>The language of the command line&apos;s help and messages, <text:span text:style-name="T2">en</text:span><text:s/>or <text:span text:style-name="T2">de</text:span>; without it, the system&apos;s. The windows are in English</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
        <text:p><text:span text:style-name="T2">document-form</text:span></text:p>
       </table:table-cell>
       <table:table-cell>

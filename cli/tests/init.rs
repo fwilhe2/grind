@@ -40,6 +40,7 @@ fn grind_in(dir: &Path, args: &[&str]) -> Output {
         // A developer's own settings (`~/.config/grind/settings.kdl`) must not
         // decide whether a starter lints clean.
         .env("GRIND_LOCALE", "none")
+        .env("GRIND_LANGUAGE", "en")
         .env_remove("XDG_CONFIG_HOME")
         .env_remove("HOME")
         .output()

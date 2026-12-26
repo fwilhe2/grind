@@ -23,6 +23,7 @@ const FORBIDDEN: &[(&str, &str)] = &[
 
 fn help(args: &[&str]) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_grind"))
+        .env("GRIND_LANGUAGE", "en")
         .args(args)
         .arg("--help")
         .output()

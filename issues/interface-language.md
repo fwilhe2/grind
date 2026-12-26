@@ -33,9 +33,13 @@ a `.po` file, the core looks it up, and one client after another is moved over.
 
 - [x] Decide between English only and translatable.
 - [x] A design document.
-- [ ] The mechanism in `grind-core`: the macro, the `.po` reader, the plural rule, the language chosen;
-      the setting `language` and `GRIND_LANGUAGE` in `doc/settings.md` and every settings window.
-- [ ] The CLI: errors and help, and `po/de.po`. The tests that hold the catalogue.
+- [x] The mechanism in `grind-core`: the macros, the `.po` reader, the plural rule, the language chosen;
+      the setting `language` and `GRIND_LANGUAGE`.
+- [x] The CLI's short help (`-h`) and `po/de.po`, with the tests that hold the catalogue.
+- [ ] The CLI's long help: `HELP_LEFT` in `cli/src/words.rs`, 135 texts.
+- [ ] The CLI's own sentences: `SENTENCES_LEFT` there, 192, some of which are what a script reads and stay.
+- [ ] Someone who works in German reads `po/de.po` through.
+- [ ] The language Windows and macOS are set to, for a window and for the CLI there.
 - [ ] The sentences the core crates hand to clients.
 - [ ] GNOME, both windows.
 - [ ] Windows.

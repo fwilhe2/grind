@@ -25,6 +25,7 @@ mod report;
 mod settings;
 mod sheet;
 mod text;
+mod words;
 mod write;
 
 use args::sheet::Command;
@@ -33,6 +34,7 @@ use args::{Align, Cli, PasteOp, Style, Top, VAlign};
 use clap::{Parser, Subcommand, ValueEnum};
 use failure::Failure;
 use grind_core::lint::{Options as LintOptions, Report as LintFindings, Rule, Severity};
+use grind_core::{tr, tr_n};
 use grind_sheet::a1;
 use grind_sheet::formula::lex::column_name;
 use grind_sheet::numfmt;
@@ -102,6 +104,15 @@ fn warn_if(cut_short: bool, file: &Path) {
     }
 }
 
+/// The sentence for a file that `error` kept from being read.
+fn unread(file: &Path, error: &std::io::Error) -> String {
+    tr!(
+        "cannot read {file}: {error}",
+        file = file.display(),
+        error = error
+    )
+}
+
 /// Open a text document, refusing one that is not.
 fn open_text(file: &Path) -> Result<TextApp, Failure> {
     let app = TextApp::new();
@@ -132,9 +143,10 @@ fn open_text_checked(file: &Path, hints: bool) -> Result<TextApp, String> {
 fn spell_language(tag: &str) -> Result<grind_spell::Language, String> {
     grind_spell::Language::from_tag(tag).ok_or_else(|| {
         let have: Vec<&str> = grind_spell::Language::ALL.iter().map(|l| l.tag()).collect();
-        format!(
-            "no dictionary for {tag:?}; this build has {}",
-            have.join(", ")
+        tr!(
+            "no dictionary for {tag}; this build has {languages}",
+            tag = format!("{tag:?}"),
+            languages = have.join(", ")
         )
     })
 }
@@ -156,15 +168,16 @@ fn write_series(
         (None, _) => "fodt",
     };
     if !matches!(ext, "fodt" | "odt" | "fods" | "ods" | "grind" | "pdf") {
-        return Err(format!(
-            "{ext:?} is not something a series is written as: fodt, odt, fods, ods, grind or pdf"
+        return Err(tr!(
+            "{ext} is not something a series is written as: fodt, odt, fods, ods, grind or pdf",
+            ext = format!("{ext:?}")
         )
         .into());
     }
     if dir.extension().is_some() {
-        return Err(format!(
-            "{} has an extension, and a series is written into a directory: one file per document",
-            dir.display()
+        return Err(tr!(
+            "{dir} has an extension, and a series is written into a directory: one file per document",
+            dir = dir.display()
         )
         .into());
     }
@@ -244,14 +257,13 @@ fn as_read_report(
     anchors: Vec<grind_core::projection::Anchor>,
 ) -> Result<Report, Failure> {
     if anchors.is_empty() {
-        return Err(format!(
-            "{} was not read from a projection; --as-read describes a .grind as written",
-            file.display()
+        return Err(tr!(
+            "{file} was not read from a projection; --as-read describes a .grind as written",
+            file = file.display()
         )
         .into());
     }
-    let text = std::fs::read_to_string(file)
-        .map_err(|e| format!("cannot read {}: {e}", file.display()))?;
+    let text = std::fs::read_to_string(file).map_err(|e| unread(file, &e))?;
     let line = |offset: usize| text[..offset.min(text.len())].matches('\n').count() + 1;
     text_lines(
         anchors
@@ -373,7 +385,10 @@ fn main() {
 /// Run the command line, and say how it went.
 fn status() -> u8 {
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
-    let cli = match Cli::try_parse_from(&args) {
+    // A script that asks for JSON is answered in English, whoever runs it.
+    let settings = grind_spell::preference::settings();
+    let language = settings.value("language");
+    let cli = match words::parse(&args, language.filter(|_| !failure::wants_json(&args))) {
         Ok(cli) => cli,
         Err(e) if e.use_stderr() && failure::wants_json(&args) => {
             failure::usage(&e).print(Format::Json);
@@ -387,15 +402,15 @@ fn status() -> u8 {
         _ => None,
     };
     if let Some(verb) = threaded.filter(|_| cfg!(target_os = "wasi")) {
-        let refusal = Failure::from(format!(
+        let refusal = Failure::from(tr!(
             "grind {verb} needs threads, which WebAssembly has none of; run it with the grind \
-             made for your system"
+             made for your system",
+            verb = verb
         ));
         refusal.print(cli.format);
         return refusal.exit_code();
     }
     // A setting that cannot be read ends every command but the one that says and mends it.
-    let settings = grind_spell::preference::settings();
     if !settings.problems.is_empty() && !matches!(cli.command, Top::Settings { .. }) {
         let wrong: Vec<String> = settings.problems.iter().map(ToString::to_string).collect();
         let refusal = Failure::from(wrong.join("\n"));
@@ -525,10 +540,15 @@ fn serve(
         user_header,
     };
     let ready = |port| {
-        eprintln!("grind serve: {shown} at http://127.0.0.1:{port}/");
+        let address = format!("http://127.0.0.1:{port}/");
+        eprintln!(
+            "grind serve: {}",
+            tr!("{dir} at {address}", dir = shown, address = address)
+        );
         if page.is_none() {
             eprintln!(
-                "grind serve: no browser version installed, so only the API answers (--page)"
+                "grind serve: {}",
+                tr!("no browser version installed, so only the API answers (--page)")
             );
         }
     };
@@ -582,12 +602,11 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
             no_author,
         } => {
             document_kind(file)?;
-            let bytes = std::fs::read(file)
-                .map_err(|e| Failure::unreadable(format!("cannot read {}: {e}", file.display())))?;
+            let bytes = std::fs::read(file).map_err(|e| Failure::unreadable(unread(file, &e)))?;
             if grind_open::is_markdown(&file.display().to_string(), &bytes) {
-                return Err(format!(
-                    "{}: a Markdown file has no document properties",
-                    file.display()
+                return Err(tr!(
+                    "{file}: a Markdown file has no document properties",
+                    file = file.display()
                 )
                 .into());
             }
@@ -595,14 +614,14 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
                 _ if *no_author => Some(String::new()),
                 None => None,
                 Some(_) if anonymous() => {
-                    return Err("anonymous mode is on, so no name is written; \
-                                `grind settings set identity.anonymous off` turns it off"
-                        .into());
+                    return Err(tr!("anonymous mode is on, so no name is written; \
+                         `grind settings set identity.anonymous off` turns it off")
+                    .into());
                 }
-                Some("") => Some(grind_core::Person::remembered().name.ok_or(
+                Some("") => Some(grind_core::Person::remembered().name.ok_or(tr!(
                     "no name is known to write: `grind settings set identity.name` sets one, \
-                                or give it, as in --author 'Ada Lovelace'",
-                )?),
+                     or give it, as in --author 'Ada Lovelace'"
+                ))?),
                 Some(name) => Some(name.to_owned()),
             };
             let changes = grind_core::odf::MetaChanges {
@@ -663,7 +682,12 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
         Top::Search { dir, query } => {
             let found = grind_server::search(dir, query).map_err(Failure::unreadable)?;
             for unread in &found.unread {
-                eprintln!("grind: {} was not searched: {}", unread.name, unread.error);
+                let why = tr!(
+                    "{file} was not searched: {error}",
+                    file = unread.name,
+                    error = unread.error
+                );
+                eprintln!("grind: {why}");
             }
             text_lines(
                 (found.hits.iter())
@@ -732,9 +756,8 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
             no_recalc,
             data,
         } => {
-            let source = std::fs::read_to_string(script).map_err(|e| {
-                Failure::unreadable(format!("cannot read {}: {e}", script.display()))
-            })?;
+            let source = std::fs::read_to_string(script)
+                .map_err(|e| Failure::unreadable(unread(script, &e)))?;
             // Data comes from one directory a *person* named — `--data`, or the one the script
             // is in, which is what makes `json("prices.json")` mean the file beside it. The
             // walls around it are `grind_build::Directory`'s, not this file's (doc/dsl.md §2).
@@ -755,10 +778,16 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
                         let recalc = app.recalc().say()?;
                         if recalc.spoiled > 0 {
                             eprintln!(
-                                "grind: {} cell(s) use a function this build does not \
-                                 implement and were left as the script wrote them; see \
-                                 `grind sheet functions`",
-                                recalc.spoiled
+                                "grind: {}",
+                                tr_n!(
+                                    "{count} cell uses a function this build does not \
+                                     implement and was left as the script wrote it; see \
+                                     `grind sheet functions`",
+                                    "{count} cells use a function this build does not \
+                                     implement and were left as the script wrote them; see \
+                                     `grind sheet functions`",
+                                    recalc.spoiled
+                                )
                             );
                         }
                     }
@@ -772,9 +801,8 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
         // The same script, built the same way, and its `test_` functions called with what it
         // built. Nothing is written; a failed test is the command's failure (`Report::failed`).
         Top::Test { script, data } => {
-            let source = std::fs::read_to_string(script).map_err(|e| {
-                Failure::unreadable(format!("cannot read {}: {e}", script.display()))
-            })?;
+            let source = std::fs::read_to_string(script)
+                .map_err(|e| Failure::unreadable(unread(script, &e)))?;
             let root = data_root(script, data.as_deref())?;
             let tests = grind_build::test::run(
                 &source,
@@ -856,7 +884,8 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
             if let Some(word) = remove
                 && !personal::remove(word).map_err(|e| e.to_string())?
             {
-                return Err(format!("{word:?} is not in your dictionary").into());
+                let word = format!("{word:?}");
+                return Err(tr!("{word} is not in your dictionary", word = word).into());
             }
             text_lines(personal::words())
         }
@@ -918,8 +947,7 @@ fn rule_list(rules: &[Rule]) -> Report {
 /// What kind of document a file holds, read from its bytes — or, for plain text that is not
 /// ODF, from a Markdown name, which is a text document.
 fn document_kind(file: &Path) -> Result<DocumentKind, Failure> {
-    let bytes = std::fs::read(file)
-        .map_err(|e| Failure::unreadable(format!("cannot read {}: {e}", file.display())))?;
+    let bytes = std::fs::read(file).map_err(|e| Failure::unreadable(unread(file, &e)))?;
     grind_sheet::kind(&bytes)
         .or_else(|| {
             grind_open::is_markdown(&file.display().to_string(), &bytes)
@@ -932,17 +960,33 @@ fn document_kind(file: &Path) -> Result<DocumentKind, Failure> {
 /// the command that would have worked. Telling a user what to type instead is most of the
 /// value of knowing the kind at all.
 fn unsupported(file: &Path, kind: Option<DocumentKind>) -> String {
+    let file = file.display();
+    let Some(kind) = kind else {
+        return tr!("{file}: not an OpenDocument file", file = file);
+    };
+    let name = kind_name(kind);
+    if let Some(command) = kind.command() {
+        tr!(
+            "{file} is a {kind}; try `grind {command}`",
+            file = file,
+            kind = name,
+            command = command
+        )
+    } else {
+        tr!(
+            "{file} is a {kind}, which this build does not open",
+            file = file,
+            kind = name
+        )
+    }
+}
+
+/// A kind of document in a sentence.
+fn kind_name(kind: DocumentKind) -> &'static str {
     match kind {
-        Some(kind) => format!(
-            "{} is a {}{}",
-            file.display(),
-            kind.label(),
-            match kind.command() {
-                Some(command) => format!("; try `grind {command}`"),
-                None => ", which this build does not open".to_owned(),
-            }
-        ),
-        None => format!("{}: not an OpenDocument file", file.display()),
+        DocumentKind::Spreadsheet => tr!("spreadsheet"),
+        DocumentKind::Text => tr!("text document"),
+        DocumentKind::Presentation => tr!("presentation"),
     }
 }
 
@@ -954,21 +998,10 @@ fn check_spelling(app: &App) {
 }
 
 fn open_as(file: &Path, wanted: DocumentKind, cli: &Cli) -> Result<App, Failure> {
-    let bytes = std::fs::read(file)
-        .map_err(|e| Failure::unreadable(format!("cannot read {}: {e}", file.display())))?;
+    let bytes = std::fs::read(file).map_err(|e| Failure::unreadable(unread(file, &e)))?;
     match grind_sheet::kind(&bytes) {
         Some(kind) if kind == wanted => load(file, cli),
-        Some(kind) => Err(format!(
-            "{} is a {}{}",
-            file.display(),
-            kind.label(),
-            match kind.command() {
-                Some(command) => format!("; try `grind {command}`"),
-                None => String::new(),
-            }
-        )
-        .into()),
-        None => Err(format!("{}: not an OpenDocument file", file.display()).into()),
+        other => Err(unsupported(file, other).into()),
     }
 }
 
@@ -1049,19 +1082,24 @@ fn finish(app: &App, cli: &Cli, file: &Path, changed: bool) -> Result<Report, Fa
         grind_sheet::Recalc::default()
     };
     if stale.changed > 0 {
-        eprintln!(
-            "grind: {} formula cell(s) now disagree with their cached value — \
-             run `grind sheet recalc`{}",
-            stale.changed,
-            match stale.spoiled {
-                0 => String::new(),
-                n => format!(
-                    ", though {n} of them would become errors — a name that is no longer \
-                     defined, or a function this build does not implement; see \
-                     `grind sheet functions`"
-                ),
-            }
+        let mut said = tr_n!(
+            "{count} formula cell now disagrees with its cached value — \
+             run `grind sheet recalc`",
+            "{count} formula cells now disagree with their cached values — \
+             run `grind sheet recalc`",
+            stale.changed
         );
+        if stale.spoiled > 0 {
+            said += "\n";
+            said += &tr_n!(
+                "{count} of them would become an error: a name that is no longer defined, or a \
+                 function this build does not implement; see `grind sheet functions`",
+                "{count} of them would become errors: a name that is no longer defined, or a \
+                 function this build does not implement; see `grind sheet functions`",
+                stale.spoiled
+            );
+        }
+        eprintln!("grind: {said}");
     }
     Ok(Report::Document(document(
         app,

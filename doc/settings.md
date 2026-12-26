@@ -44,6 +44,7 @@ included.
 | Key | Variable | Takes | Default | What it decides |
 |---|---|---|---|---|
 | `locale` | `GRIND_LOCALE` | a locale such as de-DE, or none | `none` | How new documents, number formats, CSV imports and the tape spell numbers |
+| `language` | `GRIND_LANGUAGE` | en or de | `en` | The language of the command line's help and messages |
 | `document-form` | `GRIND_DOCUMENT_FORM` | flat or package | `flat` | What a new document is saved as when its name does not say: one XML file, or the zip package |
 | `identity.name` | `GRIND_IDENTITY_NAME` | a name | none | The name written as an author when one is asked for |
 | `identity.anonymous` | `GRIND_IDENTITY_ANONYMOUS` | on or off | `off` | Save and export with no name, no time and no printer |
@@ -57,6 +58,10 @@ included.
 With no `locale`, the system's counts before the default: `LC_ALL`, `LC_NUMERIC`, `LANG`, and on
 Windows and the Mac the region the person chose. With no `identity.name`, it is the account's full
 name, from `/etc/passwd`.
+
+With no `language`, it is the first of the system's that grind speaks: `LANGUAGE`, a list, then
+`LC_ALL`, `LC_MESSAGES` or `LANG`, as gettext reads them (`doc/translation.md`). Windows sets none of
+them, so there the file or `GRIND_LANGUAGE` says it.
 
 ## Which value counts
 

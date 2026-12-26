@@ -27,6 +27,7 @@ impl Sandbox {
         Command::new(env!("CARGO_BIN_EXE_grind"))
             .args(args)
             .env("GRIND_LOCALE", "none")
+            .env("GRIND_LANGUAGE", "en")
             .env_remove("HOME")
             .env_remove("USER")
             .env_remove("LOGNAME")

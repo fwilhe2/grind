@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use grind_core::odf::Form;
 use grind_core::projection::is_projection;
-use grind_core::{Clash, Outcome, Side};
+use grind_core::{Clash, Outcome, Side, tr};
 use grind_sheet::DocumentKind;
 use serde::Serialize;
 
@@ -49,8 +49,8 @@ struct Version<'a> {
 
 impl<'a> Version<'a> {
     fn read(path: &'a Path) -> Result<Self, Failure> {
-        let bytes = std::fs::read(path)
-            .map_err(|e| Failure::unreadable(format!("cannot read {}: {e}", path.display())))?;
+        let bytes =
+            std::fs::read(path).map_err(|e| Failure::unreadable(super::unread(path, &e)))?;
         Ok(Version { path, bytes })
     }
 
@@ -120,7 +120,11 @@ mergeable!(grind_text::App);
 pub fn run(merge: &Merge) -> Result<MergeReport, Failure> {
     if grind_text::commonmark::is_markdown_name(&merge.out.display().to_string()) {
         let out = merge.out.display();
-        return Err(format!("{out}: a merge writes OpenDocument, not Markdown").into());
+        return Err(tr!(
+            "{out}: a merge writes OpenDocument, not Markdown",
+            out = out
+        )
+        .into());
     }
     let versions = [
         Version::read(merge.base)?,
@@ -131,10 +135,10 @@ pub fn run(merge: &Merge) -> Result<MergeReport, Failure> {
     let kind = theirs.kind()?;
     for other in [base, mine] {
         if other.kind()? != kind {
-            return Err(format!(
-                "{} and {} are different kinds of document",
-                other.path.display(),
-                theirs.path.display()
+            return Err(tr!(
+                "{one} and {other} are different kinds of document",
+                one = other.path.display(),
+                other = theirs.path.display()
             )
             .into());
         }

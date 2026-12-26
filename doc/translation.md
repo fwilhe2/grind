@@ -6,7 +6,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # An interface in more than one language
 
-**Status: a design. None of it is built.** The work is `issues/interface-language.md`.
+**Status:** the mechanism and the command line's short help and first messages are built, with German.
+What is left is `issues/interface-language.md`.
 
 By 1.0 the interface can be translated, and German is the first translation. This is about what
 grind says: menus, notices, errors, help. How numbers and dates are written follows the locale
@@ -37,21 +38,25 @@ shown in English.
 Fluent's extra power is for sentences that vary by gender or case, which an office suite's short
 labels hardly have. Its cost is an id for each of several thousand strings.
 
-grind reads the `.po` file itself, at build time: the part it needs (a sentence, its context, its
-plural forms) is small, and no crate is added.
+grind reads the `.po` file itself, when it starts in another language than English: the part it needs
+(a sentence and its plural forms) is small, and no crate is added. Rust's `format!` takes no
+translated sentence, so `tr!` fills the values in by name, and rustc still checks the names against
+the English.
 
 ## 3. The parts
 
-- **`grind-core` holds the mechanism**: the macro, the lookup and the choice of language. It holds no
-  sentence of a document type (R8), so the catalogue is given to it once, when a program starts.
+- **`grind-core` holds the mechanism** (`core/src/words.rs`): the macros `tr!` and `tr_n!`, the lookup
+  and the choice of language. It holds no sentence of a document type (R8), so the catalogue is given
+  to it once, when a program starts.
 - **`po/de.po` is one catalogue** for everything. Where platforms use different words for one thing,
   the shells already write different English, so they have different keys. A word that means two
-  things carries a context: `tr!("Sheet", "a page of a workbook")`.
+  things will need a context, gettext's `msgctxt`; none has so far.
 - **The language** is the setting `language`, over it `GRIND_LANGUAGE`, and else the system's:
   `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`, or what Windows, macOS or the browser says. It is
   separate from `locale`: German numbers in an English window stay possible.
 - **The CLI's help** is translated as the command tree is built, by looking up each text clap was
-  given. No doc comment changes.
+  given (`cli/src/words.rs`). No doc comment changes. What clap has no way to replace stays
+  English: the refusal of a wrong command line, `[default: …]`, and what each value of an option means.
 
 ## 4. What stays English
 
@@ -64,7 +69,8 @@ A script that reads the CLI's plain messages sets `GRIND_LANGUAGE=en`. The tests
 
 ## 5. What holds it
 
-- **A test per crate counts the sentences not yet wrapped**, a number that only goes down.
+- **A test per crate counts the sentences not yet wrapped**, a number that only goes down
+  (`cli/src/words.rs` for the command line).
 - **A test per catalogue**: each key is a sentence the code still has, and a translation names the
   same `{placeholders}`.
 - **A sentence is wrapped whole.** One put together from pieces cannot be translated, so wrapping it
