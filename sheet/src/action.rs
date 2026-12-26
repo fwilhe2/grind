@@ -6,6 +6,7 @@
 //! returns its inverse; the undo stack is a stack of inverses, and no shell implements history of
 //! its own.
 
+use grind_core::tr;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -273,7 +274,7 @@ impl Footprint {
         }
     }
 
-    fn rows(sheet: usize, at: u32, count: u32) -> Self {
+    pub(crate) fn rows(sheet: usize, at: u32, count: u32) -> Self {
         Self {
             sheet,
             start: Pos::new(at, 0),
@@ -281,7 +282,7 @@ impl Footprint {
         }
     }
 
-    fn cols(sheet: usize, at: u32, count: u32) -> Self {
+    pub(crate) fn cols(sheet: usize, at: u32, count: u32) -> Self {
         Self {
             sheet,
             start: Pos::new(0, at),
@@ -386,33 +387,33 @@ impl Deed {
 
     fn noun(self) -> &'static str {
         match self {
-            Self::Typing => "Typing",
-            Self::Formatting => "Formatting",
-            Self::Changes => "Changes",
-            Self::Size => "Resize",
-            Self::Hide => "Hide",
-            Self::Show => "Show",
-            Self::Merge => "Merge",
-            Self::Unmerge => "Unmerge",
-            Self::InsertRows | Self::InsertColumns => "Insert",
-            Self::DeleteRows | Self::DeleteColumns => "Delete",
-            Self::InsertSheet => "Insert Sheet",
-            Self::DeleteSheet => "Delete Sheet",
-            Self::HideSheet => "Hide Sheet",
-            Self::ShowSheet => "Show Sheet",
-            Self::RenameSheet => "Rename Sheet",
-            Self::MoveSheet => "Move Sheet",
-            Self::Freeze => "Freeze",
-            Self::Print => "Print Settings",
-            Self::InsertChart => "Insert Chart",
-            Self::DeleteChart => "Delete Chart",
-            Self::ChartChange => "Chart Change",
-            Self::Filter => "Filter",
-            Self::Rules => "Conditional Formatting",
-            Self::Validation => "Validation",
-            Self::Name => "Name Change",
-            Self::Locale => "Locale Change",
-            Self::Properties => "Properties",
+            Self::Typing => tr!("Typing"),
+            Self::Formatting => tr!("Formatting"),
+            Self::Changes => tr!("Changes"),
+            Self::Size => tr!("Resize"),
+            Self::Hide => tr!("Hide"),
+            Self::Show => tr!("Show"),
+            Self::Merge => tr!("Merge"),
+            Self::Unmerge => tr!("Unmerge"),
+            Self::InsertRows | Self::InsertColumns => tr!("Insert"),
+            Self::DeleteRows | Self::DeleteColumns => tr!("Delete"),
+            Self::InsertSheet => tr!("Insert Sheet"),
+            Self::DeleteSheet => tr!("Delete Sheet"),
+            Self::HideSheet => tr!("Hide Sheet"),
+            Self::ShowSheet => tr!("Show Sheet"),
+            Self::RenameSheet => tr!("Rename Sheet"),
+            Self::MoveSheet => tr!("Move Sheet"),
+            Self::Freeze => tr!("Freeze"),
+            Self::Print => tr!("Print Settings"),
+            Self::InsertChart => tr!("Insert Chart"),
+            Self::DeleteChart => tr!("Delete Chart"),
+            Self::ChartChange => tr!("Chart Change"),
+            Self::Filter => tr!("Filter"),
+            Self::Rules => tr!("Conditional Formatting"),
+            Self::Validation => tr!("Validation"),
+            Self::Name => tr!("Name Change"),
+            Self::Locale => tr!("Locale Change"),
+            Self::Properties => tr!("Properties"),
         }
     }
 
@@ -502,26 +503,25 @@ impl Action {
         } else {
             self.deed()
         };
-        let mut name = deed.noun().to_owned();
-        if let Some(footprint) = self.footprint() {
-            let place = crate::a1::place(&footprint);
-            match deed {
-                Deed::Typing => name.push_str(" in "),
-                Deed::Formatting | Deed::Changes => name.push_str(" of "),
-                Deed::Size
-                | Deed::Hide
-                | Deed::Show
-                | Deed::Merge
-                | Deed::Unmerge
-                | Deed::InsertRows
-                | Deed::DeleteRows
-                | Deed::InsertColumns
-                | Deed::DeleteColumns => name.push(' '),
-                _ => return name,
-            }
-            name.push_str(&place);
+        let place = self
+            .footprint()
+            .map(|footprint| crate::a1::place(&footprint));
+        let Some(place) = place else {
+            return deed.noun().to_owned();
+        };
+        match deed {
+            Deed::Typing => tr!("Typing in {place}", place = place),
+            Deed::Formatting => tr!("Formatting of {place}", place = place),
+            Deed::Changes => tr!("Changes of {place}", place = place),
+            Deed::Size => tr!("Resize {place}", place = place),
+            Deed::Hide => tr!("Hide {place}", place = place),
+            Deed::Show => tr!("Show {place}", place = place),
+            Deed::Merge => tr!("Merge {place}", place = place),
+            Deed::Unmerge => tr!("Unmerge {place}", place = place),
+            Deed::InsertRows | Deed::InsertColumns => tr!("Insert {place}", place = place),
+            Deed::DeleteRows | Deed::DeleteColumns => tr!("Delete {place}", place = place),
+            _ => deed.noun().to_owned(),
         }
-        name
     }
 
     /// Where this action lands, or `None` for one with no place in a grid — a name, the locale,

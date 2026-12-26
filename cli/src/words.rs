@@ -6,11 +6,9 @@
 //! text looked up in it (`doc/translation.md`). The sentences themselves stand where they are said.
 
 use clap::{Arg, Command, CommandFactory as _, FromArgMatches as _, Parser as _};
-use grind_core::{Catalogue, said, speak, tr};
+use grind_core::{said, tr};
 
 use crate::args::Cli;
-
-const GERMAN: &str = include_str!("../../po/de.po");
 
 /// The command line, and with a `language` its help and everything grind says in it. English is what
 /// the code says already.
@@ -18,12 +16,9 @@ pub(crate) fn parse(
     args: &[std::ffi::OsString],
     language: Option<&str>,
 ) -> Result<Cli, clap::Error> {
-    let catalogue = match language {
-        Some("de") => GERMAN,
-        _ => return Cli::try_parse_from(args),
-    };
-    // A test reads each catalogue, so one that is built in can be read.
-    speak(Catalogue::read(catalogue).unwrap_or_default());
+    if !grind_open::speak(language) {
+        return Cli::try_parse_from(args);
+    }
     let mut command = Cli::command();
     // Makes the texts clap adds itself: --help, --version and the verb `help`.
     command.build();
@@ -80,11 +75,21 @@ mod tests {
     use std::collections::BTreeSet;
     use std::path::Path;
 
+    use grind_core::Catalogue;
+
     use super::*;
 
-    /// Help texts and sentences of this crate still said in English only. Both only go down.
+    const GERMAN: &str = include_str!("../../po/de.po");
+
+    /// Texts still said in English only: of the help, of the rest of this crate, and of the GNOME
+    /// windows. They only go down.
     const HELP_LEFT: usize = 135;
     const SENTENCES_LEFT: usize = 192;
+    const WINDOWS_LEFT: usize = 54;
+
+    /// The crates of the GNOME windows, and the ones under them that say something.
+    const WINDOWS: [&str; 2] = ["ui_sheet_gtk", "ui_text_gtk"];
+    const UNDER: [&str; 6] = ["core", "sheet", "text", "open", "spell", "print"];
 
     /// Every text of the help that a person can be shown in another language.
     fn help() -> BTreeSet<String> {
@@ -122,11 +127,15 @@ mod tests {
             .unwrap()
     }
 
-    /// The string literals of `source` before its tests, and whether each is given to `tr!`.
+    /// The string literals of `source` outside its tests, and whether each is given to `tr!`.
     fn literals(source: &str) -> Vec<(String, bool)> {
-        let source = source.split("#[cfg(test)]\nmod ").next().unwrap();
+        let mut parts = source.split("#[cfg(test)]\nmod ");
+        let mut source = parts.next().unwrap().to_owned();
+        for part in parts {
+            source.push_str(part.split_once("\n}\n").map_or("", |(_, after)| after));
+        }
         let mut out = Vec::new();
-        let mut rest = source;
+        let mut rest = source.as_str();
         let mut second = false;
         while let Some(at) = rest.find(['"', '/', '\'']) {
             let (before, from) = rest.split_at(at);
@@ -173,7 +182,8 @@ mod tests {
                     .is_some_and(|b| !b.ends_with(|c: char| c.is_alphanumeric() || c == '_'))
             };
             let plural = given_to("tr_n!(");
-            out.push((text, plural || second || given_to("tr!(")));
+            let one = given_to("tr!(") || given_to("tr_later!(");
+            out.push((text, plural || second || one));
             second = plural;
             rest = &from[end..];
         }
@@ -187,17 +197,34 @@ mod tests {
         words.array_windows().any(|[a, b]| word(a) && word(b))
     }
 
-    /// Each literal of this crate but the help's, which is asked of clap instead.
-    fn said_here() -> Vec<(String, bool)> {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut out = Vec::new();
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path.extension().is_some_and(|ext| ext == "rs") && !path.ends_with("args.rs") {
-                out.extend(literals(&std::fs::read_to_string(path).unwrap()));
+    /// Each literal of the crate in the directory `name`, but for the help's, which is asked of
+    /// clap instead.
+    fn said_in(name: &str) -> Vec<(String, bool)> {
+        fn collect(dir: &Path, out: &mut Vec<(String, bool)>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    collect(&path, out);
+                } else if path.extension().is_some_and(|ext| ext == "rs")
+                    && !path.ends_with("args.rs")
+                {
+                    out.extend(literals(&std::fs::read_to_string(path).unwrap()));
+                }
             }
         }
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut out = Vec::new();
+        collect(&root.join(name).join("src"), &mut out);
         out
+    }
+
+    /// How many of `said` a person reads and `tr!` does not have.
+    fn left(said: &[(String, bool)], is_read: impl Fn(&str) -> bool) -> usize {
+        let left: BTreeSet<&str> = (said.iter())
+            .filter(|(text, wrapped)| !wrapped && is_read(text))
+            .map(|(text, _)| text.as_str())
+            .collect();
+        left.len()
     }
 
     /// The names in a sentence that a value replaces.
@@ -215,14 +242,19 @@ mod tests {
     fn the_german_is_that_of_the_program() {
         let german = Catalogue::read(GERMAN).unwrap();
         let help = help();
-        let here = said_here();
-        let wrapped: BTreeSet<&str> = (here.iter())
+        let here = said_in("cli");
+        let windows: Vec<_> = WINDOWS.into_iter().flat_map(said_in).collect();
+        let under: Vec<_> = UNDER.into_iter().flat_map(said_in).collect();
+        let all = || here.iter().chain(&windows).chain(&under);
+        let wrapped: BTreeSet<&str> = all()
             .filter(|(_, wrapped)| *wrapped)
             .map(|(text, _)| text.as_str())
             .collect();
+        // Under the windows are lists whose labels a window looks up itself.
+        let known: BTreeSet<&str> = all().map(|(text, _)| text.as_str()).collect();
         for english in german.sentences() {
             assert!(
-                help.contains(english) || wrapped.contains(english),
+                help.contains(english) || known.contains(english),
                 "po/de.po translates what grind does not say: {english:?}"
             );
             if wrapped.contains(english) {
@@ -232,20 +264,22 @@ mod tests {
             }
         }
         // The second of a pair is found by its first.
-        let plurals = GERMAN.matches("\nmsgid_plural ").count();
+        let plurals: BTreeSet<&str> = (GERMAN.lines())
+            .filter_map(|line| line.strip_prefix("msgid_plural \"")?.strip_suffix('"'))
+            .collect();
         let missing: Vec<&&str> = (wrapped.iter())
-            .filter(|text| german.of(text).is_none())
+            .filter(|text| german.of(text).is_none() && !plurals.contains(**text))
             .collect();
-        assert_eq!(missing.len(), plurals, "not in po/de.po: {missing:#?}");
+        assert!(missing.is_empty(), "not in po/de.po: {missing:#?}");
 
-        let help_left = help.iter().filter(|text| german.of(text).is_none()).count();
-        let sentences: BTreeSet<&str> = (here.iter())
-            .filter(|(text, wrapped)| !wrapped && is_sentence(text))
-            .map(|(text, _)| text.as_str())
-            .collect();
+        let help_left = help.iter().filter(|text| german.of(text).is_none());
         assert_eq!(
-            (help_left, sentences.len()),
-            (HELP_LEFT, SENTENCES_LEFT),
+            (
+                help_left.count(),
+                left(&here, is_sentence),
+                left(&windows, is_sentence)
+            ),
+            (HELP_LEFT, SENTENCES_LEFT, WINDOWS_LEFT),
             "wrap new sentences in tr! and translate them in po/de.po; where the counts went down, \
              lower them here"
         );

@@ -8,6 +8,7 @@
 //! [`LIST`] is the one place a setting is declared. Everything asks [`Settings`], which holds an
 //! answer for each of them and what was wrong with the places it looked.
 
+use crate::tr_later;
 use std::ffi::OsString;
 use std::fmt;
 use std::ops::Range;
@@ -139,67 +140,73 @@ pub static LIST: [Setting; 11] = [
         key: "locale",
         takes: Takes::Locale,
         default: "none",
-        about: "How new documents, number formats, CSV imports and the tape spell numbers",
+        about: tr_later!(
+            "How new documents, number formats, CSV imports and the tape spell numbers"
+        ),
     },
     Setting {
         key: "language",
         takes: Takes::Language,
         default: "en",
-        about: "The language of the command line's help and messages",
+        about: tr_later!(
+            "The language of the command line and the GNOME windows, from their next start"
+        ),
     },
     Setting {
         key: DOCUMENT_FORM,
         takes: Takes::Form,
         default: "flat",
-        about: "What a new document is saved as when its name does not say: one XML file, or the zip package",
+        about: tr_later!(
+            "What a new document is saved as when its name does not say: one XML file, or the zip package"
+        ),
     },
     Setting {
         key: "identity.name",
         takes: Takes::Name,
         default: "",
-        about: "The name written as an author when one is asked for",
+        about: tr_later!("The name written as an author when one is asked for"),
     },
     Setting {
         key: ANONYMOUS,
         takes: Takes::OnOff,
         default: "off",
-        about: "Save and export with no name, no time and no printer",
+        about: tr_later!("Save and export with no name, no time and no printer"),
     },
     Setting {
         key: "spelling.spreadsheet",
         takes: Takes::Spelling,
         default: "auto",
-        about: "The language spreadsheets are spell-checked in",
+        about: tr_later!("The language spreadsheets are spell-checked in"),
     },
     Setting {
         key: "spelling.text",
         takes: Takes::Spelling,
         default: "auto",
-        about: "The language text documents are spell-checked in",
+        about: tr_later!("The language text documents are spell-checked in"),
     },
     Setting {
         key: "grammar.check",
         takes: Takes::OnOff,
         default: "on",
-        about: "Check grammar in text documents",
+        about: tr_later!("Check grammar in text documents"),
     },
     Setting {
         key: "grammar.style",
         takes: Takes::OnOff,
         default: "off",
-        about: "Make style suggestions as well",
+        about: tr_later!("Make style suggestions as well"),
     },
     Setting {
         key: "grammar.ignore",
         takes: Takes::Rules,
         default: "",
-        about: "Grammar rules never reported",
+        about: tr_later!("Grammar rules never reported"),
     },
     Setting {
         key: "view.fit-on-open",
         takes: Takes::OnOff,
         default: "off",
-        about: "Show every spreadsheet fitted to its content as it opens",
+        about: tr_later!("Show every spreadsheet fitted to its content as it opens"),
     },
 ];
 

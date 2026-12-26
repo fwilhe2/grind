@@ -16,6 +16,7 @@
 
 #![warn(unreachable_pub)]
 
+use grind_core::tr;
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock, RwLock};
@@ -329,10 +330,10 @@ impl Source {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Source::Named => "chosen",
-            Source::Stated => "stated by the document",
-            Source::Guessed => "guessed from the text",
-            Source::Default => "the default",
+            Source::Named => tr!("chosen"),
+            Source::Stated => tr!("stated by the document"),
+            Source::Guessed => tr!("guessed from the text"),
+            Source::Default => tr!("the default"),
         }
     }
 }
@@ -379,10 +380,10 @@ impl Choice {
     #[must_use]
     pub fn describe(self) -> String {
         if self.every() {
-            format!(
-                "every language, suggestions in {} ({})",
-                self.language.name(),
-                self.source.label()
+            tr!(
+                "every language, suggestions in {language} ({source})",
+                language = self.language.name(),
+                source = self.source.label()
             )
         } else {
             format!("{} ({})", self.language.name(), self.source.label())
@@ -714,7 +715,7 @@ impl Setting {
     pub fn chip(self, emoji: bool) -> &'static str {
         match (emoji, self.flag()) {
             (true, Some(flag)) => flag,
-            (_, None) => "Off",
+            (_, None) => tr!("Off"),
             (false, Some(_)) => self.code(),
         }
     }
@@ -732,9 +733,9 @@ impl Setting {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Setting::Automatic => "All languages",
+            Setting::Automatic => tr!("All languages"),
             Setting::In(language) => language.name(),
-            Setting::Off => "Off",
+            Setting::Off => tr!("Off"),
         }
     }
 
@@ -881,9 +882,10 @@ pub mod preference {
                 let control = match setting.takes {
                     Takes::OnOff => Control::Switch,
                     Takes::Language => Control::Choice(vec![("en", "English"), ("de", "Deutsch")]),
-                    Takes::Form => {
-                        Control::Choice(vec![("flat", "Flat XML"), ("package", "Zip package")])
-                    }
+                    Takes::Form => Control::Choice(vec![
+                        ("flat", grind_core::tr!("Flat XML")),
+                        ("package", grind_core::tr!("Zip package")),
+                    ]),
                     Takes::Spelling => Control::Choice(
                         Setting::ALL
                             .iter()

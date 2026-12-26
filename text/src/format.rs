@@ -168,7 +168,7 @@ pub(crate) const SIZES: [u32; 12] = [8, 9, 10, 11, 12, 14, 16, 18, 24, 32, 48, 7
 
 /// What no value at all is called in a picker: the attribute absent and the block's own face
 /// deciding.
-pub const DEFAULT: &str = "Default";
+pub const DEFAULT: &str = grind_core::tr_later!("Default");
 
 /// The sizes as a document spells them (`"11pt"`), with [`DEFAULT`] first and the document's own
 /// size next when it is not among them.

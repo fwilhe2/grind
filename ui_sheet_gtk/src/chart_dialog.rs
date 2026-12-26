@@ -17,6 +17,7 @@
 //! preview and redraws. Two flags are facts about the person — whether they typed a title, whether
 //! they picked a legend — so a new reading of the table does not overwrite what they chose.
 
+use grind_core::{tr, tr_later, tr_n};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -39,11 +40,11 @@ use crate::grid::Grid;
 /// side and `Start` the left: ODF's words are about the writing direction, and this window
 /// lays a chart out left to right (`doc/text-layout.md` puts RTL out of scope).
 const LEGENDS: [(Option<ChartLegend>, &str); 5] = [
-    (None, "None"),
-    (Some(ChartLegend::End), "Right"),
-    (Some(ChartLegend::Bottom), "Bottom"),
-    (Some(ChartLegend::Top), "Top"),
-    (Some(ChartLegend::Start), "Left"),
+    (None, tr_later!("None")),
+    (Some(ChartLegend::End), tr_later!("Right")),
+    (Some(ChartLegend::Bottom), tr_later!("Bottom")),
+    (Some(ChartLegend::Top), tr_later!("Top")),
+    (Some(ChartLegend::Start), tr_later!("Left")),
 ];
 
 /// Where a new chart is drawn, and how big: a size that reads at a glance and leaves the
@@ -110,11 +111,11 @@ impl ScaleRows {
                 .build()
         };
         ScaleRows {
-            min: end("Starts at (empty: from the data)"),
-            max: end("Ends at (empty: from the data)"),
+            min: end(tr!("Starts at (empty: from the data)")),
+            max: end(tr!("Ends at (empty: from the data)")),
             log: adw::SwitchRow::builder()
-                .title("Logarithmic")
-                .subtitle("Count in powers of ten")
+                .title(tr!("Logarithmic"))
+                .subtitle(tr!("Count in powers of ten"))
                 .build(),
         }
     }
@@ -155,12 +156,12 @@ impl ScaleRows {
 impl AxisRows {
     fn new(name: &str, scale: Option<ScaleRows>) -> Self {
         let expander = adw::ExpanderRow::builder().title(name).build();
-        let title = adw::EntryRow::builder().title("Title").build();
+        let title = adw::EntryRow::builder().title(tr!("Title")).build();
         let labels = adw::SwitchRow::builder()
-            .title("Labels")
-            .subtitle("Name each value along this axis")
+            .title(tr!("Labels"))
+            .subtitle(tr!("Name each value along this axis"))
             .build();
-        let gridlines = adw::SwitchRow::builder().title("Gridlines").build();
+        let gridlines = adw::SwitchRow::builder().title(tr!("Gridlines")).build();
         expander.add_row(&title);
         expander.add_row(&labels);
         expander.add_row(&gridlines);
@@ -271,10 +272,10 @@ impl Dialog {
                 let content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
                 content.set_halign(gtk::Align::Center);
                 content.append(&glyph(kind));
-                content.append(&gtk::Label::new(Some(kind.name())));
+                content.append(&gtk::Label::new(Some(grind_core::said(kind.name()))));
                 let button = gtk::ToggleButton::builder()
                     .child(&content)
-                    .tooltip_text(format!("{} Chart", kind.name()))
+                    .tooltip_text(tr!("{kind} Chart", kind = grind_core::said(kind.name())))
                     .build();
                 button.set_width_request(96);
                 type_row.append(&button);
@@ -285,31 +286,33 @@ impl Dialog {
             button.set_group(Some(&kinds[0]));
         }
 
-        let range = adw::EntryRow::builder().title("Range").build();
+        let range = adw::EntryRow::builder().title(tr!("Range")).build();
         let by_rows = adw::ComboRow::builder()
-            .title("Series in")
-            .model(&gtk::StringList::new(&["Columns", "Rows"]))
+            .title(tr!("Series in"))
+            .model(&gtk::StringList::new(&[tr!("Columns"), tr!("Rows")]))
             .build();
         let header_row = adw::SwitchRow::builder()
-            .title("First row is labels")
+            .title(tr!("First row is labels"))
             .build();
         let label_column = adw::SwitchRow::builder()
-            .title("First column is labels")
+            .title(tr!("First column is labels"))
             .build();
-        let reversed = adw::SwitchRow::builder().title("Reverse Order").build();
+        let reversed = adw::SwitchRow::builder()
+            .title(tr!("Reverse Order"))
+            .build();
         let ranges = adw::ExpanderRow::builder()
-            .title("Ranges")
-            .subtitle("Point a series anywhere")
+            .title(tr!("Ranges"))
+            .subtitle(tr!("Point a series anywhere"))
             .build();
-        let categories = adw::EntryRow::builder().title("Categories").build();
+        let categories = adw::EntryRow::builder().title(tr!("Categories")).build();
         ranges.add_row(&categories);
         let add_series = adw::ActionRow::builder()
-            .title("Add Series")
+            .title(tr!("Add Series"))
             .activatable(true)
             .build();
         add_series.add_prefix(&gtk::Image::from_icon_name("list-add-symbolic"));
         ranges.add_row(&add_series);
-        let data = adw::PreferencesGroup::builder().title("Data").build();
+        let data = adw::PreferencesGroup::builder().title(tr!("Data")).build();
         for row in [
             range.upcast_ref::<gtk::Widget>(),
             by_rows.upcast_ref(),
@@ -321,26 +324,30 @@ impl Dialog {
             data.add(row);
         }
 
-        let title = adw::EntryRow::builder().title("Title").build();
+        let title = adw::EntryRow::builder().title(tr!("Title")).build();
         let legend = adw::ComboRow::builder()
-            .title("Legend")
+            .title(tr!("Legend"))
             .model(&gtk::StringList::new(
-                &LEGENDS.iter().map(|(_, name)| *name).collect::<Vec<_>>(),
+                &(LEGENDS.iter())
+                    .map(|(_, name)| grind_core::said(name))
+                    .collect::<Vec<_>>(),
             ))
             .build();
         let clockwise = adw::SwitchRow::builder()
-            .title("Clockwise")
-            .subtitle("Slices run from twelve o'clock the way a clock does")
+            .title(tr!("Clockwise"))
+            .subtitle(tr!("Slices run from twelve o'clock the way a clock does"))
             .active(true)
             .build();
-        let labels = adw::PreferencesGroup::builder().title("Labels").build();
+        let labels = adw::PreferencesGroup::builder()
+            .title(tr!("Labels"))
+            .build();
         labels.add(&title);
         labels.add(&legend);
         labels.add(&clockwise);
 
-        let x = AxisRows::new("Horizontal Axis", None);
-        let y = AxisRows::new("Vertical Axis", Some(ScaleRows::new()));
-        let axes = adw::PreferencesGroup::builder().title("Axes").build();
+        let x = AxisRows::new(tr!("Horizontal Axis"), None);
+        let y = AxisRows::new(tr!("Vertical Axis"), Some(ScaleRows::new()));
+        let axes = adw::PreferencesGroup::builder().title(tr!("Axes")).build();
         axes.add(&x.expander);
         axes.add(&y.expander);
 
@@ -358,16 +365,16 @@ impl Dialog {
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&body));
 
-        let cancel = gtk::Button::with_label("Cancel");
+        let cancel = gtk::Button::with_label(tr!("Cancel"));
         let insert = gtk::Button::with_label(match editing {
-            Some(_) => "Apply",
-            None => "Insert",
+            Some(_) => tr!("Apply"),
+            None => tr!("Insert"),
         });
         insert.add_css_class("suggested-action");
         let title_widget = adw::WindowTitle::new(
             match editing {
-                Some(_) => "Edit Chart",
-                None => "Insert Chart",
+                Some(_) => tr!("Edit Chart"),
+                None => tr!("Insert Chart"),
             },
             "",
         );
@@ -664,11 +671,11 @@ impl Dialog {
     fn push_series(self: &Rc<Self>, text: &str) {
         let index = self.series.borrow().len();
         let row = adw::EntryRow::builder()
-            .title(format!("Series {}", index + 1))
+            .title(tr!("Series {number}", number = index + 1))
             .text(text)
             .build();
         let remove = gtk::Button::from_icon_name("user-trash-symbolic");
-        remove.set_tooltip_text(Some("Remove Series"));
+        remove.set_tooltip_text(Some(tr!("Remove Series")));
         remove.set_valign(gtk::Align::Center);
         remove.add_css_class("flat");
         let weak = Rc::downgrade(self);
@@ -713,15 +720,17 @@ impl Dialog {
             .and_then(|qualified| grind_sheet::chart::resolve_range(&self.app, &qualified));
         let Ok((on, start, end)) = block else {
             self.range.add_css_class("error");
-            self.preview
-                .say(&format!("“{}” is not a range on this sheet", text.trim()));
+            self.preview.say(&tr!(
+                "“{text}” is not a range on this sheet",
+                text = text.trim()
+            ));
             self.insert.set_sensitive(false);
             return;
         };
         self.range.remove_css_class("error");
         if on != self.sheet {
             self.preview
-                .say("A chart's figures are on the sheet the chart is on");
+                .say(tr!("A chart's figures are on the sheet the chart is on"));
             self.insert.set_sensitive(false);
             return;
         }
@@ -751,18 +760,13 @@ impl Dialog {
         self.axes.set_visible(!pie);
         self.reversed.set_visible(!pie);
         // Which end of the table lands on the left, in the table's own words.
-        let line = if self.by_rows.selected() == 1 {
-            "column"
-        } else {
-            "row"
+        let on_the_left = match (self.reversed.is_active(), self.by_rows.selected() == 1) {
+            (false, true) => tr!("The first column is drawn on the left"),
+            (false, false) => tr!("The first row is drawn on the left"),
+            (true, true) => tr!("The last column is drawn on the left"),
+            (true, false) => tr!("The last row is drawn on the left"),
         };
-        let end = if self.reversed.is_active() {
-            "last"
-        } else {
-            "first"
-        };
-        self.reversed
-            .set_subtitle(&format!("The {end} {line} is drawn on the left"));
+        self.reversed.set_subtitle(on_the_left);
         for axis in [&self.x, &self.y] {
             axis.expander.set_subtitle(&axis_summary(&axis.read()));
         }
@@ -776,11 +780,12 @@ impl Dialog {
         self.ranges.set_subtitle(&ranges_summary(&spec));
         if let Some((start, end)) = self.block.get() {
             self.title_widget
-                .set_subtitle(&format!("of {}", block_text(start, end)));
+                .set_subtitle(&tr!("of {range}", range = block_text(start, end)));
         }
         if spec.series.is_empty() {
-            self.preview
-                .say("Nothing here is a number to chart — select a table, or type a range");
+            self.preview.say(tr!(
+                "Nothing here is a number to chart — select a table, or type a range"
+            ));
             self.insert.set_sensitive(false);
             return;
         }
@@ -919,7 +924,7 @@ impl Preview {
     fn new() -> Self {
         let preview: Self = glib::Object::new();
         preview.set_hexpand(true);
-        preview.update_property(&[gtk::accessible::Property::Label("Chart preview")]);
+        preview.update_property(&[gtk::accessible::Property::Label(tr!("Chart preview"))]);
         preview
     }
 
@@ -1086,12 +1091,13 @@ fn spanned(app: &App, sheet: usize, spec: &ChartSpec) -> Option<(Pos, Pos)> {
 
 /// The *Ranges* row's subtitle: what is charted, in a phrase.
 fn ranges_summary(spec: &ChartSpec) -> String {
-    let series = match spec.series.len() {
-        1 => "1 series".to_owned(),
-        n => format!("{n} series"),
-    };
+    let series = tr_n!("{count} series", "{count} series", spec.series.len());
     match &spec.categories {
-        Some(categories) => format!("{series}, named by {categories}"),
+        Some(categories) => tr!(
+            "{series}, named by {categories}",
+            series = series,
+            categories = categories
+        ),
         None => series,
     }
 }
@@ -1103,12 +1109,12 @@ fn axis_summary(axis: &grind_sheet::ChartAxis) -> String {
         parts.push(format!("“{title}”"));
     }
     parts.push(if axis.tick_labels {
-        "labels".to_owned()
+        tr!("labels").to_owned()
     } else {
-        "no labels".to_owned()
+        tr!("no labels").to_owned()
     });
     if axis.gridlines {
-        parts.push("gridlines".to_owned());
+        parts.push(tr!("gridlines").to_owned());
     }
     let scale = axis.scale.summary();
     if !scale.is_empty() {

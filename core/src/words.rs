@@ -94,6 +94,14 @@ macro_rules! tr {
     }};
 }
 
+/// A sentence said later, by [`said`](crate::said), for a table that cannot call one.
+#[macro_export]
+macro_rules! tr_later {
+    ($sentence:literal) => {
+        $sentence
+    };
+}
+
 /// [`tr!`] for a number of things, which both sentences call `{count}`:
 /// `tr_n!("{count} row", "{count} rows", rows)`.
 #[macro_export]

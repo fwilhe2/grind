@@ -6,6 +6,7 @@
 //! its own (`draw:frame`/`draw:object`, rng:5088/5539); this is the part of it that is read and
 //! written. It holds ranges rather than values, so editing the data moves the chart.
 
+use grind_core::tr_later;
 use serde::{Deserialize, Serialize};
 
 use crate::{App, CellValue, Pos, Result, a1};
@@ -33,10 +34,10 @@ impl ChartKind {
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
-            ChartKind::Bar => "Bar",
-            ChartKind::Line => "Line",
-            ChartKind::Pie => "Pie",
-            ChartKind::Area => "Area",
+            ChartKind::Bar => tr_later!("Bar"),
+            ChartKind::Line => tr_later!("Line"),
+            ChartKind::Pie => tr_later!("Pie"),
+            ChartKind::Area => tr_later!("Area"),
         }
     }
 

@@ -6,7 +6,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # An interface in more than one language
 
-**Status:** the mechanism and the command line's short help and first messages are built, with German.
+**Status:** the mechanism, the command line's short help and first messages, and both GNOME windows are
+built, with German.
 What is left is `issues/interface-language.md`.
 
 By 1.0 the interface can be translated, and German is the first translation. This is about what
@@ -45,15 +46,21 @@ the English.
 
 ## 3. The parts
 
-- **`grind-core` holds the mechanism** (`core/src/words.rs`): the macros `tr!` and `tr_n!`, the lookup
-  and the choice of language. It holds no sentence of a document type (R8), so the catalogue is given
+- **`grind-core` holds the mechanism** (`core/src/words.rs`): the macros `tr!` and `tr_n!`,
+  `tr_later!` for a table that cannot look a sentence up where it stands, the lookup and the choice of
+  language. It holds no sentence of a document type (R8), so the catalogue is given
   to it once, when a program starts.
-- **`po/de.po` is one catalogue** for everything. Where platforms use different words for one thing,
+- **`po/de.po` is one catalogue** for everything, and `grind_open::speak` hands it over, since every
+  client depends on `grind-open`. Where platforms use different words for one thing,
   the shells already write different English, so they have different keys. A word that means two
   things will need a context, gettext's `msgctxt`; none has so far.
 - **The language** is the setting `language`, over it `GRIND_LANGUAGE`, and else the system's:
   `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`, or what Windows, macOS or the browser says. It is
   separate from `locale`: German numbers in an English window stay possible.
+- **A window looks labels up itself** (`grind_core::said`) where a crate's list is also what a file or a
+  command spells, as a chart's kinds and the fields of a document's properties are.
+- **GTK's own words**, Ctrl and Shift in a menu and the buttons of a file dialog, are translated by GTK, in
+  the system's language whatever `language` says.
 - **The CLI's help** is translated as the command tree is built, by looking up each text clap was
   given (`cli/src/words.rs`). No doc comment changes. What clap has no way to replace stays
   English: the refusal of a wrong command line, `[default: …]`, and what each value of an option means.

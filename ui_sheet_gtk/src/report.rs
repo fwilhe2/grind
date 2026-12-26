@@ -6,6 +6,7 @@
 //! GNOME windows compile this one file (`#[path]`, `doc/suite.md`).
 
 use adw::prelude::*;
+use grind_core::tr;
 use libadwaita as adw;
 use libadwaita::gtk;
 
@@ -49,7 +50,10 @@ pub fn properties(
         .editable()
         .into_iter()
         .map(|(label, value)| {
-            let row = adw::EntryRow::builder().title(label).text(value).build();
+            let row = adw::EntryRow::builder()
+                .title(grind_core::said(label))
+                .text(value)
+                .build();
             group.add(&row);
             row
         })
@@ -60,7 +64,7 @@ pub fn properties(
         let saved = adw::PreferencesGroup::new();
         for (label, value) in rows {
             let row = adw::ActionRow::builder()
-                .title(label)
+                .title(grind_core::said(label))
                 .subtitle(glib_escape(&value))
                 .subtitle_selectable(true)
                 .build();
@@ -73,7 +77,7 @@ pub fn properties(
     toolbar.add_top_bar(&adw::HeaderBar::new());
     toolbar.set_content(Some(&page));
     let dialog = adw::Dialog::builder()
-        .title("Document Properties")
+        .title(tr!("Document Properties"))
         .content_width(480)
         .content_height(520)
         .child(&toolbar)

@@ -121,6 +121,2616 @@ msgstr "{one} und {other} sind Dokumente verschiedener Art"
 msgid "{out}: a merge writes OpenDocument, not Markdown"
 msgstr "{out}: eine Zusammenführung schreibt OpenDocument, kein Markdown"
 
+# What the GNOME windows say, and the crates under them.
+
+msgid "Fitted {count} row or column to its content"
+msgid_plural "Fitted {count} rows and columns to their content"
+msgstr[0] "{count} Zeile oder Spalte an den Inhalt angepasst"
+msgstr[1] "{count} Zeilen und Spalten an den Inhalt angepasst"
+
+msgid "Imported {count} block from Markdown"
+msgid_plural "Imported {count} blocks from Markdown"
+msgstr[0] "{count} Block aus Markdown importiert"
+msgstr[1] "{count} Blöcke aus Markdown importiert"
+
+msgid "Inlined — {count} use rewritten"
+msgid_plural "Inlined — {count} uses rewritten"
+msgstr[0] "Eingesetzt – {count} Stelle angepasst"
+msgstr[1] "Eingesetzt – {count} Stellen angepasst"
+
+msgid "Renamed — {count} use rewritten"
+msgid_plural "Renamed — {count} uses rewritten"
+msgstr[0] "Umbenannt – {count} Stelle angepasst"
+msgstr[1] "Umbenannt – {count} Stellen angepasst"
+
+msgid "Replaced in {count} cell"
+msgid_plural "Replaced in {count} cells"
+msgstr[0] "In {count} Zelle ersetzt"
+msgstr[1] "In {count} Zellen ersetzt"
+
+msgid "Replaced in {count} paragraph"
+msgid_plural "Replaced in {count} paragraphs"
+msgstr[0] "In {count} Absatz ersetzt"
+msgstr[1] "In {count} Absätzen ersetzt"
+
+msgid "{count} calculation"
+msgid_plural "{count} calculations"
+msgstr[0] "{count} Berechnung"
+msgstr[1] "{count} Berechnungen"
+
+msgid "{count} cell became an error"
+msgid_plural "{count} cells became errors"
+msgstr[0] "{count} Zelle wurde zu einem Fehler"
+msgstr[1] "{count} Zellen wurden zu Fehlern"
+
+msgid "{count} cell imported at {place}"
+msgid_plural "{count} cells imported at {place}"
+msgstr[0] "{count} Zelle ab {place} importiert"
+msgstr[1] "{count} Zellen ab {place} importiert"
+
+msgid "{count} cell recalculated"
+msgid_plural "{count} cells recalculated"
+msgstr[0] "{count} Zelle neu berechnet"
+msgstr[1] "{count} Zellen neu berechnet"
+
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] "{count} Spalte"
+msgstr[1] "{count} Spalten"
+
+msgid "{count} day ago"
+msgid_plural "{count} days ago"
+msgstr[0] "vor {count} Tag"
+msgstr[1] "vor {count} Tagen"
+
+msgid "{count} error"
+msgid_plural "{count} errors"
+msgstr[0] "{count} Fehler"
+msgstr[1] "{count} Fehler"
+
+msgid "{count} formula is now a plain value."
+msgid_plural "{count} formulas are now plain values."
+msgstr[0] "{count} Formel ist jetzt ein einfacher Wert."
+msgstr[1] "{count} Formeln sind jetzt einfache Werte."
+
+msgid "{count} formula uses a function this build does not have — recalculating would replace its saved value"
+msgid_plural "{count} formulas use functions this build does not have — recalculating would replace their saved values"
+msgstr[0] "{count} Formel benutzt eine Funktion, die grind nicht beherrscht – eine Neuberechnung würde ihren gespeicherten Wert ersetzen"
+msgstr[1] "{count} Formeln benutzen Funktionen, die grind nicht beherrscht – eine Neuberechnung würde ihre gespeicherten Werte ersetzen"
+
+msgid "{count} hint"
+msgid_plural "{count} hints"
+msgstr[0] "{count} Hinweis"
+msgstr[1] "{count} Hinweise"
+
+msgid "{count} hour ago"
+msgid_plural "{count} hours ago"
+msgstr[0] "vor {count} Stunde"
+msgstr[1] "vor {count} Stunden"
+
+msgid "{count} minute ago"
+msgid_plural "{count} minutes ago"
+msgstr[0] "vor {count} Minute"
+msgstr[1] "vor {count} Minuten"
+
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] "{count} Seite"
+msgstr[1] "{count} Seiten"
+
+msgid "{count} reference rewritten"
+msgid_plural "{count} references rewritten"
+msgstr[0] "{count} Bezug angepasst"
+msgstr[1] "{count} Bezüge angepasst"
+
+msgid "{count} row"
+msgid_plural "{count} rows"
+msgstr[0] "{count} Zeile"
+msgstr[1] "{count} Zeilen"
+
+msgid "{count} series"
+msgid_plural "{count} series"
+msgstr[0] "{count} Datenreihe"
+msgstr[1] "{count} Datenreihen"
+
+msgid "{count} warning"
+msgid_plural "{count} warnings"
+msgstr[0] "{count} Warnung"
+msgstr[1] "{count} Warnungen"
+
+msgid "{count} word  ·  {minutes} min read"
+msgid_plural "{count} words  ·  {minutes} min read"
+msgstr[0] "{count} Wort  ·  {minutes} min Lesezeit"
+msgstr[1] "{count} Wörter  ·  {minutes} min Lesezeit"
+
+msgid "{words}  ·  {count} character selected"
+msgid_plural "{words}  ·  {count} characters selected"
+msgstr[0] "{words}  ·  {count} Zeichen ausgewählt"
+msgstr[1] "{words}  ·  {count} Zeichen ausgewählt"
+
+msgid "{words}  ·  {count} word selected"
+msgid_plural "{words}  ·  {count} words selected"
+msgstr[0] "{words}  ·  {count} Wort ausgewählt"
+msgstr[1] "{words}  ·  {count} Wörter ausgewählt"
+
+msgid " (stopped counting)"
+msgstr " (Zählung abgebrochen)"
+
+msgid "#{name} anchored here"
+msgstr "#{name} hier gesetzt"
+
+msgid "(empty)"
+msgstr "(leer)"
+
+msgid "0 words"
+msgstr "0 Wörter"
+
+msgid "A chart's figures are on the sheet the chart is on"
+msgstr "Die Zahlen eines Diagramms stehen auf demselben Blatt wie das Diagramm"
+
+msgid "A line per paragraph."
+msgstr "Eine Zeile je Absatz."
+
+msgid "A link needs somewhere to point"
+msgstr "Ein Link braucht ein Ziel"
+
+msgid "A name for this paragraph, to go to by address (#name)."
+msgstr "Ein Name für diesen Absatz, um mit seiner Adresse (#name) hierher zu springen."
+
+msgid "A name is needed"
+msgstr "Es fehlt ein Name"
+
+msgid "A simple spreadsheet."
+msgstr "Eine einfache Tabellenkalkulation."
+
+msgid "A simple word processor."
+msgstr "Eine einfache Textverarbeitung."
+
+msgid "A style name, kept in the document and not interpreted. Empty removes it."
+msgstr "Der Name einer Vorlage. Er wird im Dokument gespeichert, aber nicht ausgewertet. Leer entfernt ihn."
+
+msgid "A web or mail address, or #Sheet1.A1 for a cell of this spreadsheet"
+msgstr "Eine Web- oder E-Mail-Adresse, oder #Sheet1.A1 für eine Zelle dieser Tabelle"
+
+msgid "About Sheet"
+msgstr "Info zu Sheet"
+
+msgid "About Text"
+msgstr "Info zu Text"
+
+msgid "Accept (Enter)"
+msgstr "Übernehmen (Eingabetaste)"
+
+msgid "Accepted Entries"
+msgstr "Zulässige Eingaben"
+
+msgid "Accepted Entries…"
+msgstr "Zulässige Eingaben …"
+
+msgid "Actual Size"
+msgstr "Originalgröße"
+
+msgid "Add Alt Text"
+msgstr "Alternativtext hinzufügen"
+
+msgid "Add Rule"
+msgstr "Regel hinzufügen"
+
+msgid "Add Series"
+msgstr "Datenreihe hinzufügen"
+
+msgid "Add Sheet"
+msgstr "Blatt hinzufügen"
+
+msgid "Add a Sheet"
+msgstr "Blatt hinzufügen"
+
+msgid "Add a word"
+msgstr "Wort hinzufügen"
+
+msgid "Add to Dictionary"
+msgstr "Ins Wörterbuch aufnehmen"
+
+msgid "Add"
+msgstr "Hinzufügen"
+
+msgid "Added on the sheet the range names"
+msgstr "Auf dem Blatt hinzugefügt, das der Bereich nennt"
+
+msgid "Adding"
+msgstr "Addieren"
+
+msgid "Align Center"
+msgstr "Zentriert ausrichten"
+
+msgid "Align Left"
+msgstr "Linksbündig ausrichten"
+
+msgid "Align Right"
+msgstr "Rechtsbündig ausrichten"
+
+msgid "All Spreadsheets"
+msgstr "Alle Tabellendokumente"
+
+msgid "All languages"
+msgstr "Alle Sprachen"
+
+msgid "Already up to date"
+msgstr "Alles ist aktuell"
+
+msgid "Alt Text"
+msgstr "Alternativtext"
+
+msgid "Alt Text…"
+msgstr "Alternativtext …"
+
+msgid "Alt text for the picture"
+msgstr "Alternativtext für das Bild"
+
+msgid "Alt text"
+msgstr "Alternativtext"
+
+msgid "Anonymous: no author, and a fixed date"
+msgstr "Anonym: ohne Autor und mit festem Datum"
+
+msgid "Applies to"
+msgstr "Gilt für"
+
+msgid "Apply"
+msgstr "Anwenden"
+
+msgid "Area"
+msgstr "Flächen"
+
+msgid "At {place} — {count} blocks"
+msgstr "Bei {place} – {count} Blöcke"
+
+msgid "Australian dollar"
+msgstr "Australischer Dollar"
+
+msgid "Author"
+msgstr "Autor"
+
+msgid "Automatic"
+msgstr "Automatisch"
+
+msgid "Average {number}"
+msgstr "Mittelwert {number}"
+
+msgid "Average"
+msgstr "Mittelwert"
+
+msgid "Axes"
+msgstr "Achsen"
+
+msgid "Back to normal size"
+msgstr "Zurück zur normalen Größe"
+
+msgid "Bar"
+msgstr "Balken"
+
+msgid "Blue fill"
+msgstr "Blauer Hintergrund"
+
+msgid "Bold"
+msgstr "Fett"
+
+msgid "Bold, italic, underline"
+msgstr "Fett, kursiv, unterstrichen"
+
+msgid "Bookmark Here…"
+msgstr "Textmarke setzen …"
+
+msgid "Bookmark"
+msgstr "Textmarke"
+
+msgid "Boolean"
+msgstr "Wahrheitswert"
+
+msgid "Borders"
+msgstr "Rahmen"
+
+msgid "Bottom"
+msgstr "Unten"
+
+msgid "Brazilian real"
+msgstr "Brasilianischer Real"
+
+msgid "Bulleted List"
+msgstr "Aufzählung"
+
+msgid "Bulleted list"
+msgstr "Aufzählung"
+
+msgid "By character, by line"
+msgstr "Zeichenweise, zeilenweise"
+
+msgid "By word"
+msgstr "Wortweise"
+
+msgid "CSV and TSV"
+msgstr "CSV und TSV"
+
+msgid "Calculations"
+msgstr "Berechnungen"
+
+msgid "Canadian dollar"
+msgstr "Kanadischer Dollar"
+
+msgid "Cancel (Escape)"
+msgstr "Abbrechen (Esc)"
+
+msgid "Cancel edit"
+msgstr "Bearbeitung abbrechen"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Categories"
+msgstr "Kategorien"
+
+msgid "Cell Background"
+msgstr "Zellhintergrund"
+
+msgid "Cell colours say what each cell is, not what the document chose — click to go back"
+msgstr "Die Farben zeigen, was jede Zelle ist, nicht was das Dokument festlegt – zum Zurückkehren klicken"
+
+msgid "Cell {cell}"
+msgstr "Zelle {cell}"
+
+msgid "Cells {start}:{end}"
+msgstr "Zellen {start}:{end}"
+
+msgid "Center"
+msgstr "Zentriert"
+
+msgid "Changes of {place}"
+msgstr "Änderung von {place}"
+
+msgid "Changes"
+msgstr "Änderungen"
+
+msgid "Characters"
+msgstr "Zeichen"
+
+msgid "Chart Change"
+msgstr "Diagrammänderung"
+
+msgid "Chart exported to {name}"
+msgstr "Diagramm als {name} exportiert"
+
+msgid "Chart preview"
+msgstr "Diagrammvorschau"
+
+msgid "Chart {number}"
+msgstr "Diagramm {number}"
+
+msgid "Chart"
+msgstr "Diagramm"
+
+msgid "Check Document"
+msgstr "Dokument prüfen"
+
+msgid "Check Grammar"
+msgstr "Grammatik prüfen"
+
+msgid "Check Spelling"
+msgstr "Rechtschreibung prüfen"
+
+msgid "Check grammar in text documents"
+msgstr "Grammatik in Textdokumenten prüfen"
+
+msgid "Check the Document"
+msgstr "Dokument prüfen"
+
+msgid "Check the document"
+msgstr "Dokument prüfen"
+
+msgid "Checking spelling in {language}"
+msgstr "Rechtschreibung wird geprüft: {language}"
+
+msgid "Chilean peso"
+msgstr "Chilenischer Peso"
+
+msgid "Chinese yuan"
+msgstr "Chinesischer Yuan"
+
+msgid "Choose File…"
+msgstr "Datei auswählen …"
+
+msgid "Choose from List"
+msgstr "Aus Liste wählen"
+
+msgid "Choose"
+msgstr "Auswählen"
+
+msgid "Clear Contents"
+msgstr "Inhalte löschen"
+
+msgid "Clear Formatting"
+msgstr "Formatierung löschen"
+
+msgid "Clear selection"
+msgstr "Auswahl leeren"
+
+msgid "Clear"
+msgstr "Zurücksetzen"
+
+msgid "Click to edit the formula this build stores"
+msgstr "Klicken, um die gespeicherte Formel zu bearbeiten"
+
+msgid "Clockwise"
+msgstr "Im Uhrzeigersinn"
+
+msgid "Clone Formatting — then select where it goes"
+msgstr "Formatierung übertragen – danach das Ziel auswählen"
+
+msgid "Close"
+msgstr "Schließen"
+
+msgid "Closes a cycle"
+msgstr "Schließt einen Kreis"
+
+msgid "Code"
+msgstr "Code"
+
+msgid "Colombian peso"
+msgstr "Kolumbianischer Peso"
+
+msgid "Column Width"
+msgstr "Spaltenbreite"
+
+msgid "Column {column}"
+msgstr "Spalte {column}"
+
+msgid "Columns {first} to {last}"
+msgstr "Spalten {first} bis {last}"
+
+msgid "Columns"
+msgstr "Spalten"
+
+msgid "Comma-separated values"
+msgstr "Durch Kommas getrennte Werte"
+
+msgid "Comment on This Cell…"
+msgstr "Zelle kommentieren …"
+
+msgid "Comment on {cell}"
+msgstr "Kommentar zu {cell}"
+
+msgid "Comment: {text}"
+msgstr "Kommentar: {text}"
+
+msgid "Condition, written for the first cell"
+msgstr "Bedingung, für die erste Zelle geschrieben"
+
+msgid "Conditional Format {number}"
+msgstr "Bedingtes Format {number}"
+
+msgid "Conditional Formatting"
+msgstr "Bedingte Formatierung"
+
+msgid "Conditional Formatting…"
+msgstr "Bedingte Formatierung …"
+
+msgid "Contents"
+msgstr "Inhalt"
+
+msgid "Copied {number}"
+msgstr "{number} kopiert"
+
+msgid "Copy Formatting first, from the cells whose look you want."
+msgstr "Kopieren Sie zuerst die Formatierung der Zellen, deren Aussehen Sie möchten."
+
+msgid "Copy Formatting"
+msgstr "Formatierung kopieren"
+
+msgid "Copy Value"
+msgstr "Wert kopieren"
+
+msgid "Copy the Selection's Total"
+msgstr "Summe der Auswahl kopieren"
+
+msgid "Copy the total"
+msgstr "Summe kopieren"
+
+msgid "Copy value"
+msgstr "Wert kopieren"
+
+msgid "Copy"
+msgstr "Kopieren"
+
+msgid "Copy, cut, paste"
+msgstr "Kopieren, ausschneiden, einfügen"
+
+msgid "Could not add {word} to your word list: {error}"
+msgstr "{word} konnte nicht in Ihr Wörterbuch aufgenommen werden: {error}"
+
+msgid "Could not export: {error}"
+msgstr "Export fehlgeschlagen: {error}"
+
+msgid "Could not export: {why}"
+msgstr "Export fehlgeschlagen: {why}"
+
+msgid "Could not import: {error}"
+msgstr "Import fehlgeschlagen: {error}"
+
+msgid "Could not keep them: {error}"
+msgstr "Übernehmen fehlgeschlagen: {error}"
+
+msgid "Could not open the link: {error}"
+msgstr "Der Link konnte nicht geöffnet werden: {error}"
+
+msgid "Could not open: the file was too much for the reader"
+msgstr "Öffnen fehlgeschlagen: die Datei hat das Einlesen überfordert"
+
+msgid "Could not open: {error}"
+msgstr "Öffnen fehlgeschlagen: {error}"
+
+msgid "Could not print: {error}"
+msgstr "Drucken fehlgeschlagen: {error}"
+
+msgid "Could not read {file}: {error}"
+msgstr "{file} kann nicht gelesen werden: {error}"
+
+msgid "Could not recover: the work was too much for the reader"
+msgstr "Wiederherstellen fehlgeschlagen: die Datei hat das Einlesen überfordert"
+
+msgid "Could not recover: {error}"
+msgstr "Wiederherstellen fehlgeschlagen: {error}"
+
+msgid "Could not save: {error}"
+msgstr "Speichern fehlgeschlagen: {error}"
+
+msgid "Could not set the properties: {error}"
+msgstr "Die Eigenschaften konnten nicht gesetzt werden: {error}"
+
+msgid "Count in powers of ten"
+msgstr "In Zehnerpotenzen zählen"
+
+msgid "Count numbers"
+msgstr "Anzahl Zahlen"
+
+msgid "Count {number}"
+msgstr "Anzahl {number}"
+
+msgid "Count"
+msgstr "Anzahl"
+
+msgid "Created"
+msgstr "Erstellt"
+
+msgid "Currency"
+msgstr "Währung"
+
+msgid "Custom…"
+msgstr "Benutzerdefiniert …"
+
+msgid "Cut"
+msgstr "Ausschneiden"
+
+msgid "Cut, copy, paste"
+msgstr "Ausschneiden, kopieren, einfügen"
+
+msgid "Cycle $ in a reference"
+msgstr "$ in einem Bezug umschalten"
+
+msgid "Czech koruna"
+msgstr "Tschechische Krone"
+
+msgid "Danish krone"
+msgstr "Dänische Krone"
+
+msgid "Data"
+msgstr "Daten"
+
+msgid "Date and time"
+msgstr "Datum und Uhrzeit"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Decimals"
+msgstr "Nachkommastellen"
+
+msgid "Decrease Indent"
+msgstr "Einzug verkleinern"
+
+msgid "Definition"
+msgstr "Definition"
+
+msgid "Delete Chart"
+msgstr "Diagramm löschen"
+
+msgid "Delete Column"
+msgstr "Spalte löschen"
+
+msgid "Delete Columns"
+msgstr "Spalten löschen"
+
+msgid "Delete Paragraph"
+msgstr "Absatz löschen"
+
+msgid "Delete Row"
+msgstr "Zeile löschen"
+
+msgid "Delete Rows"
+msgstr "Zeilen löschen"
+
+msgid "Delete Sheet"
+msgstr "Blatt löschen"
+
+msgid "Delete This Sheet"
+msgstr "Dieses Blatt löschen"
+
+msgid "Delete the Line"
+msgstr "Zeile löschen"
+
+msgid "Delete {place}"
+msgstr "{place} löschen"
+
+msgid "Delete"
+msgstr "Löschen"
+
+msgid "Deleted chart"
+msgstr "Diagramm gelöscht"
+
+msgid "Deleted {place}"
+msgstr "{place} gelöscht"
+
+msgid "Deleted “{name}”"
+msgstr "„{name}“ gelöscht"
+
+msgid "Delimited text"
+msgstr "Text mit Trennzeichen"
+
+msgid "Description"
+msgstr "Beschreibung"
+
+msgid "Details"
+msgstr "Details"
+
+msgid "Discard This Work?"
+msgstr "Diese Arbeit verwerfen?"
+
+msgid "Discard unsaved changes?"
+msgstr "Nicht gespeicherte Änderungen verwerfen?"
+
+msgid "Discard {name}"
+msgstr "{name} verwerfen"
+
+msgid "Discard"
+msgstr "Verwerfen"
+
+msgid "Dividing"
+msgstr "Dividieren"
+
+msgid "Document Properties"
+msgstr "Dokumenteigenschaften"
+
+msgid "Document Properties…"
+msgstr "Dokumenteigenschaften …"
+
+msgid "Document Settings"
+msgstr "Dokumenteinstellungen"
+
+msgid "Document Settings…"
+msgstr "Dokumenteinstellungen …"
+
+msgid "Document — {locale}"
+msgstr "Dokument – {locale}"
+
+msgid "Document"
+msgstr "Dokument"
+
+msgid "Documents"
+msgstr "Dokumente"
+
+msgid "Draw it with"
+msgstr "Darstellen mit"
+
+msgid "Duration"
+msgstr "Dauer"
+
+msgid "Edit Alt Text"
+msgstr "Alternativtext bearbeiten"
+
+msgid "Edit Chart"
+msgstr "Diagramm bearbeiten"
+
+msgid "Edit Chart…"
+msgstr "Diagramm bearbeiten …"
+
+msgid "Edit Note…"
+msgstr "Notiz bearbeiten …"
+
+msgid "Edit a Chart"
+msgstr "Diagramm bearbeiten"
+
+msgid "Edit a Chart…"
+msgstr "Diagramm bearbeiten …"
+
+msgid "Edit cell"
+msgstr "Zelle bearbeiten"
+
+msgid "Edit"
+msgstr "Bearbeiten"
+
+msgid "Editing"
+msgstr "Bearbeiten"
+
+msgid "Egyptian pound"
+msgstr "Ägyptisches Pfund"
+
+msgid "Empty"
+msgstr "Leer"
+
+msgid "Endnote"
+msgstr "Endnote"
+
+msgid "Endnote…"
+msgstr "Endnote …"
+
+msgid "Ends at (empty: from the data)"
+msgstr "Endet bei (leer: aus den Daten)"
+
+msgid "Enter: add the line  ·  Tab: complete a name or a function"
+msgstr "Eingabetaste: Zeile hinzufügen  ·  Tab: Namen oder Funktion ergänzen"
+
+msgid "Equal Column Widths"
+msgstr "Gleiche Spaltenbreiten"
+
+msgid "Erase a word"
+msgstr "Ein Wort löschen"
+
+msgid "Euro"
+msgstr "Euro"
+
+msgid "Every cell in every sheet, in one undo step"
+msgstr "Alle Zellen in allen Blättern, in einem Rückgängig-Schritt"
+
+msgid "Every formula and name that uses it follows."
+msgstr "Alle Formeln und Namen, die ihn benutzen, werden angepasst."
+
+msgid "Every property: title, author, date and the rest"
+msgstr "Alle Eigenschaften: Titel, Autor, Datum und die übrigen"
+
+msgid "Excel Workbook"
+msgstr "Excel-Arbeitsmappe"
+
+msgid "Explain Formula"
+msgstr "Formel erklären"
+
+msgid "Explain This Formula"
+msgstr "Diese Formel erklären"
+
+msgid "Export CSV"
+msgstr "CSV exportieren"
+
+msgid "Export CSV…"
+msgstr "CSV exportieren …"
+
+msgid "Export Chart"
+msgstr "Diagramm exportieren"
+
+msgid "Export Chart…"
+msgstr "Diagramm exportieren …"
+
+msgid "Export Markdown"
+msgstr "Markdown exportieren"
+
+msgid "Export Markdown…"
+msgstr "Markdown exportieren …"
+
+msgid "Export PDF"
+msgstr "PDF exportieren"
+
+msgid "Export PDF…"
+msgstr "PDF exportieren …"
+
+msgid "Exported {file} — {report}"
+msgstr "{file} exportiert – {report}"
+
+msgid "Export…"
+msgstr "Exportieren …"
+
+msgid "Extend selection"
+msgstr "Auswahl erweitern"
+
+msgid "Extend the selection"
+msgstr "Auswahl erweitern"
+
+msgid "Extract a Number into a Named Cell"
+msgstr "Zahl in eine benannte Zelle auslagern"
+
+msgid "Extract a Number into a Named Cell…"
+msgstr "Zahl in eine benannte Zelle auslagern …"
+
+msgid "Extract"
+msgstr "Auslagern"
+
+msgid "Fill Down"
+msgstr "Nach unten ausfüllen"
+
+msgid "Fill Right"
+msgstr "Nach rechts ausfüllen"
+
+msgid "Fill down"
+msgstr "Nach unten ausfüllen"
+
+msgid "Fill right"
+msgstr "Nach rechts ausfüllen"
+
+msgid "Filled Cells"
+msgstr "Gefüllte Zellen"
+
+msgid "Filter Rows"
+msgstr "Zeilen filtern"
+
+msgid "Filter"
+msgstr "Filter"
+
+msgid "Find a Calculation…"
+msgstr "Berechnung suchen …"
+
+msgid "Find a Command (Shift+Ctrl+P)"
+msgstr "Befehl suchen (Umschalt+Strg+P)"
+
+msgid "Find a Command"
+msgstr "Befehl suchen"
+
+msgid "Find a Command…"
+msgstr "Befehl suchen …"
+
+msgid "Find a command (Ctrl+K)"
+msgstr "Befehl suchen (Strg+K)"
+
+msgid "Find a command"
+msgstr "Befehl suchen"
+
+msgid "Find and Replace…"
+msgstr "Suchen und ersetzen …"
+
+msgid "Find in every sheet"
+msgstr "In allen Blättern suchen"
+
+msgid "Find in the document"
+msgstr "Im Dokument suchen"
+
+msgid "Find"
+msgstr "Suchen"
+
+msgid "Find…"
+msgstr "Suchen …"
+
+msgid "First column is labels"
+msgstr "Erste Spalte enthält Beschriftungen"
+
+msgid "First row is labels"
+msgstr "Erste Zeile enthält Beschriftungen"
+
+msgid "Fit Column Width"
+msgstr "Spaltenbreite anpassen"
+
+msgid "Fit Content to Cells"
+msgstr "Zellen an den Inhalt anpassen"
+
+msgid "Fit Page"
+msgstr "Ganze Seite"
+
+msgid "Fit Row Height"
+msgstr "Zeilenhöhe anpassen"
+
+msgid "Fit Width"
+msgstr "Seitenbreite"
+
+msgid "Fit on Open"
+msgstr "Beim Öffnen anpassen"
+
+msgid "Flat XML"
+msgstr "XML-Datei"
+
+msgid "Focus Mode"
+msgstr "Fokusmodus"
+
+msgid "Focus mode"
+msgstr "Fokusmodus"
+
+msgid "Focus mode. F11 leaves it."
+msgstr "Fokusmodus. F11 beendet ihn."
+
+msgid "Font size"
+msgstr "Schriftgröße"
+
+msgid "Font"
+msgstr "Schriftart"
+
+msgid "Footnote"
+msgstr "Fußnote"
+
+msgid "Footnote…"
+msgstr "Fußnote …"
+
+msgid "Format as Table"
+msgstr "Als Tabelle formatieren"
+
+msgid "Format as Table…"
+msgstr "Als Tabelle formatieren …"
+
+msgid "Format"
+msgstr "Format"
+
+msgid "Formatted as table “{settled}”"
+msgstr "Als Tabelle „{settled}“ formatiert"
+
+msgid "Formatting of {place}"
+msgstr "Formatierung von {place}"
+
+msgid "Formatting"
+msgstr "Formatierung"
+
+msgid "Formulas"
+msgstr "Formeln"
+
+msgid "Fraction"
+msgstr "Bruch"
+
+msgid "Freeze Rows and Columns"
+msgstr "Zeilen und Spalten fixieren"
+
+msgid "Freeze"
+msgstr "Fixieren"
+
+msgid "Functions"
+msgstr "Funktionen"
+
+msgid "Functions…"
+msgstr "Funktionen …"
+
+msgid "General"
+msgstr "Allgemein"
+
+msgid "Generator"
+msgstr "Erzeugt mit"
+
+msgid "Go to Address"
+msgstr "Gehe zu Adresse"
+
+msgid "Go to Address…"
+msgstr "Gehe zu Adresse …"
+
+msgid "Go to This Cell"
+msgstr "Zu dieser Zelle gehen"
+
+msgid "Go to a cell, a range or a defined name — or name the selection"
+msgstr "Zu einer Zelle, einem Bereich oder einem Namen gehen – oder die Auswahl benennen"
+
+msgid "Go to an address"
+msgstr "Zu einer Adresse gehen"
+
+msgid "Go to the cell that caused the error"
+msgstr "Zur Zelle gehen, die den Fehler verursacht hat"
+
+msgid "Grammar rules never reported"
+msgstr "Grammatikregeln, die nie gemeldet werden"
+
+msgid "Grammar"
+msgstr "Grammatik"
+
+msgid "Green fill"
+msgstr "Grüner Hintergrund"
+
+msgid "Green text"
+msgstr "Grüner Text"
+
+msgid "Gridlines"
+msgstr "Gitternetzlinien"
+
+msgid "Grind is built from the third-party components below, each under its own licence.\n\n"
+msgstr "Grind enthält die folgenden Fremdbestandteile, jeder unter seiner eigenen Lizenz.\n\n"
+
+msgid "Grind projection"
+msgstr "Grind-Projektion"
+
+msgid "Group thousands"
+msgstr "Tausendertrennzeichen"
+
+msgid "Header Row"
+msgstr "Kopfzeile"
+
+msgid "Header row"
+msgstr "Kopfzeile"
+
+msgid "Heading 1"
+msgstr "Überschrift 1"
+
+msgid "Heading 1, 2, 3"
+msgstr "Überschrift 1, 2, 3"
+
+msgid "Heading 2"
+msgstr "Überschrift 2"
+
+msgid "Heading 3"
+msgstr "Überschrift 3"
+
+msgid "Heading 4"
+msgstr "Überschrift 4"
+
+msgid "Heading 5"
+msgstr "Überschrift 5"
+
+msgid "Heading 6"
+msgstr "Überschrift 6"
+
+msgid "Heading {level}"
+msgstr "Überschrift {level}"
+
+msgid "Hid “{name}”"
+msgstr "„{name}“ ausgeblendet"
+
+msgid "Hide Columns"
+msgstr "Spalten ausblenden"
+
+msgid "Hide Rows"
+msgstr "Zeilen ausblenden"
+
+msgid "Hide Sheet"
+msgstr "Blatt ausblenden"
+
+msgid "Hide This Sheet"
+msgstr "Dieses Blatt ausblenden"
+
+msgid "Hide {place}"
+msgstr "{place} ausblenden"
+
+msgid "Hide"
+msgstr "Ausblenden"
+
+msgid "Highlight"
+msgstr "Hervorhebung"
+
+msgid "Hints"
+msgstr "Hinweise"
+
+msgid "Hong Kong dollar"
+msgstr "Hongkong-Dollar"
+
+msgid "Horizontal Axis"
+msgstr "Horizontale Achse"
+
+msgid "How new documents, number formats, CSV imports and the tape spell numbers"
+msgstr "Wie neue Dokumente, Zahlenformate, CSV-Importe und das Band Zahlen schreiben"
+
+msgid "How this document is shown — zoom, and what the cells are coloured by"
+msgstr "Wie dieses Dokument angezeigt wird – Zoom und wonach die Zellen eingefärbt sind"
+
+msgid "How this document spells a number with no format, or with a format that names no locale of its own — and how a number typed into it is read. A format with a locale of its own keeps it."
+msgstr "Wie dieses Dokument Zahlen ohne Format oder ohne eigenes Gebietsschema im Format schreibt – und wie eingegebene Zahlen gelesen werden. Ein Format mit eigenem Gebietsschema behält es."
+
+msgid "How this document writes numbers — click to change its locale"
+msgstr "Wie dieses Dokument Zahlen schreibt – klicken, um das Gebietsschema zu ändern"
+
+msgid "Hungarian forint"
+msgstr "Ungarischer Forint"
+
+msgid "Icelandic króna"
+msgstr "Isländische Krone"
+
+msgid "Ignore All"
+msgstr "Alle ignorieren"
+
+msgid "Ignore Rule"
+msgstr "Regel ignorieren"
+
+msgid "Images"
+msgstr "Bilder"
+
+msgid "Import CSV with Options"
+msgstr "CSV mit Optionen importieren"
+
+msgid "Import CSV with Options…"
+msgstr "CSV mit Optionen importieren …"
+
+msgid "Import CSV"
+msgstr "CSV importieren"
+
+msgid "Import CSV…"
+msgstr "CSV importieren …"
+
+msgid "Import Markdown"
+msgstr "Markdown importieren"
+
+msgid "Import Markdown…"
+msgstr "Markdown importieren …"
+
+msgid "Import Report"
+msgstr "Importbericht"
+
+msgid "Import and Export"
+msgstr "Import und Export"
+
+msgid "In this column"
+msgstr "In dieser Spalte"
+
+msgid "Include house-style hints, which are off by default"
+msgstr "Auch Stilhinweise zeigen, die sonst ausgeschaltet sind"
+
+msgid "Increase Indent"
+msgstr "Einzug vergrößern"
+
+msgid "Indent"
+msgstr "Einrücken"
+
+msgid "Indian rupee"
+msgstr "Indische Rupie"
+
+msgid "Indonesian rupiah"
+msgstr "Indonesische Rupiah"
+
+msgid "Inline into every use, then delete the name"
+msgstr "Überall einsetzen, wo er benutzt wird, und den Namen dann löschen"
+
+msgid "Insert Average Below"
+msgstr "Mittelwert darunter einfügen"
+
+msgid "Insert Chart"
+msgstr "Diagramm einfügen"
+
+msgid "Insert Chart…"
+msgstr "Diagramm einfügen …"
+
+msgid "Insert Column"
+msgstr "Spalte einfügen"
+
+msgid "Insert Columns Left"
+msgstr "Spalten links einfügen"
+
+msgid "Insert Columns Right"
+msgstr "Spalten rechts einfügen"
+
+msgid "Insert Count Below"
+msgstr "Anzahl darunter einfügen"
+
+msgid "Insert Endnote"
+msgstr "Endnote einfügen"
+
+msgid "Insert Endnote…"
+msgstr "Endnote einfügen …"
+
+msgid "Insert Footnote"
+msgstr "Fußnote einfügen"
+
+msgid "Insert Footnote…"
+msgstr "Fußnote einfügen …"
+
+msgid "Insert Link…"
+msgstr "Link einfügen …"
+
+msgid "Insert Picture"
+msgstr "Bild einfügen"
+
+msgid "Insert Picture…"
+msgstr "Bild einfügen …"
+
+msgid "Insert Row"
+msgstr "Zeile einfügen"
+
+msgid "Insert Rows Above"
+msgstr "Zeilen darüber einfügen"
+
+msgid "Insert Rows Below"
+msgstr "Zeilen darunter einfügen"
+
+msgid "Insert Sheet"
+msgstr "Blatt einfügen"
+
+msgid "Insert Sum Below"
+msgstr "Summe darunter einfügen"
+
+msgid "Insert Table"
+msgstr "Tabelle einfügen"
+
+msgid "Insert Table…"
+msgstr "Tabelle einfügen …"
+
+msgid "Insert a Chart…"
+msgstr "Diagramm einfügen …"
+
+msgid "Insert a picture"
+msgstr "Bild einfügen"
+
+msgid "Insert a table"
+msgstr "Tabelle einfügen"
+
+msgid "Insert or edit a link"
+msgstr "Link einfügen oder bearbeiten"
+
+msgid "Insert {place}"
+msgstr "{place} einfügen"
+
+msgid "Insertion Point"
+msgstr "Einfügemarke"
+
+msgid "Insert"
+msgstr "Einfügen"
+
+msgid "Into the empty cell"
+msgstr "In die leere Zelle"
+
+msgid "Israeli new shekel"
+msgstr "Israelischer Schekel"
+
+msgid "It becomes a named line just before this one, and this line reads the name."
+msgstr "Sie wird zu einer benannten Zeile direkt vor dieser, und diese Zeile liest den Namen."
+
+msgid "It is kept nowhere else."
+msgstr "Sie ist nirgends sonst gespeichert."
+
+msgid "It is not a web or mail address, and opening it may start another program:\n\n{href}"
+msgstr "Das ist keine Web- oder E-Mail-Adresse, und das Öffnen könnte ein anderes Programm starten:\n\n{href}"
+
+msgid "Italic"
+msgstr "Kursiv"
+
+msgid "Its name: vat"
+msgstr "Ihr Name: mwst"
+
+msgid "Japanese yen"
+msgstr "Japanischer Yen"
+
+msgid "Jump to data edge"
+msgstr "Zum Rand der Daten springen"
+
+msgid "Keep These Sizes"
+msgstr "Diese Größen übernehmen"
+
+msgid "Keep at least one value, or Clear to show every row"
+msgstr "Mindestens einen Wert behalten, oder „Zurücksetzen“, um alle Zeilen anzuzeigen"
+
+msgid "Keyboard Shortcuts"
+msgstr "Tastenkombinationen"
+
+msgid "Keyboard shortcuts"
+msgstr "Tastenkombinationen"
+
+msgid "Keywords"
+msgstr "Stichwörter"
+
+msgid "Kind"
+msgstr "Art"
+
+msgid "Labels"
+msgstr "Beschriftungen"
+
+msgid "Landscape"
+msgstr "Querformat"
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Later"
+msgstr "Später"
+
+msgid "Leave empty to let the file decide the delimiter."
+msgstr "Leer lassen, damit die Datei das Trennzeichen bestimmt."
+
+msgid "Left"
+msgstr "Links"
+
+msgid "Legend"
+msgstr "Legende"
+
+msgid "Light red fill"
+msgstr "Hellroter Hintergrund"
+
+msgid "Line"
+msgstr "Linien"
+
+msgid "Link This Cell…"
+msgstr "Zelle verlinken …"
+
+msgid "Link to {address}"
+msgstr "Link zu {address}"
+
+msgid "Link {cell}"
+msgstr "{cell} verlinken"
+
+msgid "Link"
+msgstr "Link"
+
+msgid "Link…"
+msgstr "Link …"
+
+msgid "List item"
+msgstr "Listenpunkt"
+
+msgid "List item, level {depth}"
+msgstr "Listenpunkt, Ebene {depth}"
+
+msgid "Locale Change"
+msgstr "Gebietsschema ändern"
+
+msgid "Locale"
+msgstr "Gebietsschema"
+
+msgid "Logarithmic"
+msgstr "Logarithmisch"
+
+msgid "Long Description"
+msgstr "Lange Beschreibung"
+
+msgid "Long description"
+msgstr "Lange Beschreibung"
+
+msgid "Main Menu"
+msgstr "Hauptmenü"
+
+msgid "Make style suggestions as well"
+msgstr "Auch Stilvorschläge machen"
+
+msgid "Malaysian ringgit"
+msgstr "Malaysischer Ringgit"
+
+msgid "Margins"
+msgstr "Seitenränder"
+
+msgid "Mark Cells with Findings"
+msgstr "Zellen mit Befunden markieren"
+
+msgid "Markdown"
+msgstr "Markdown"
+
+msgid "Match Case"
+msgstr "Groß-/Kleinschreibung beachten"
+
+msgid "Maximum"
+msgstr "Maximum"
+
+msgid "Merge Cells"
+msgstr "Zellen verbinden"
+
+msgid "Merge {place}"
+msgstr "{place} verbinden"
+
+msgid "Merged"
+msgstr "Verbunden"
+
+msgid "Merge"
+msgstr "Verbinden"
+
+msgid "Mexican peso"
+msgstr "Mexikanischer Peso"
+
+msgid "Minimum"
+msgstr "Minimum"
+
+msgid "Modified"
+msgstr "Geändert"
+
+msgid "Monospace"
+msgstr "Dicktengleich"
+
+msgid "More currencies"
+msgstr "Weitere Währungen"
+
+msgid "Move Paragraph Down"
+msgstr "Absatz nach unten verschieben"
+
+msgid "Move Paragraph Up"
+msgstr "Absatz nach oben verschieben"
+
+msgid "Move Sheet"
+msgstr "Blatt verschieben"
+
+msgid "Move selection"
+msgstr "Auswahl bewegen"
+
+msgid "Move within a column"
+msgstr "Innerhalb einer Spalte bewegen"
+
+msgid "Move within a row"
+msgstr "Innerhalb einer Zeile bewegen"
+
+msgid "Moving and selecting"
+msgstr "Bewegen und auswählen"
+
+msgid "Multiplying"
+msgstr "Multiplizieren"
+
+msgid "Name (optional)"
+msgstr "Name (optional)"
+
+msgid "Name Change"
+msgstr "Namensänderung"
+
+msgid "Name It"
+msgstr "Benennen"
+
+msgid "Name This Range…"
+msgstr "Bereich benennen …"
+
+msgid "Name a Number"
+msgstr "Zahl benennen"
+
+msgid "Name a number in this line"
+msgstr "Eine Zahl in dieser Zeile benennen"
+
+msgid "Name each value along this axis"
+msgstr "Jeden Wert an dieser Achse beschriften"
+
+msgid "Names"
+msgstr "Namen"
+
+msgid "Names…"
+msgstr "Namen …"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Name…"
+msgstr "Benennen …"
+
+msgid "Navigation & Editing"
+msgstr "Bewegen & Bearbeiten"
+
+msgid "Nest or un-nest a list item"
+msgstr "Listenpunkt ein- oder ausrücken"
+
+msgid "New Document"
+msgstr "Neues Dokument"
+
+msgid "New Paragraph"
+msgstr "Neuer Absatz"
+
+msgid "New Zealand dollar"
+msgstr "Neuseeland-Dollar"
+
+msgid "New from Starter"
+msgstr "Neu aus Dokumentvorlage"
+
+msgid "New paragraph"
+msgstr "Neuer Absatz"
+
+msgid "New"
+msgstr "Neu"
+
+msgid "Next (Enter)"
+msgstr "Weiter (Eingabetaste)"
+
+msgid "Nigerian naira"
+msgstr "Nigerianischer Naira"
+
+msgid "No Suggestions"
+msgstr "Keine Vorschläge"
+
+msgid "No command matches"
+msgstr "Kein passender Befehl"
+
+msgid "No exact match"
+msgstr "Kein genauer Treffer"
+
+msgid "No fitted sizes to keep: turn on View ▸ Fit on Open"
+msgstr "Keine angepassten Größen vorhanden: schalten Sie Ansicht ▸ Beim Öffnen anpassen ein"
+
+msgid "No footnote or endnote is cited at the caret"
+msgstr "Am Cursor steht keine Fuß- oder Endnote"
+
+msgid "No headings yet"
+msgstr "Noch keine Überschriften"
+
+msgid "No link in this cell"
+msgstr "Kein Link in dieser Zelle"
+
+msgid "No list for this cell"
+msgstr "Keine Liste für diese Zelle"
+
+msgid "No names yet. Name a range to use it in a formula: SUM(expenses)."
+msgstr "Noch keine Namen. Benennen Sie einen Bereich, um ihn in einer Formel zu benutzen: SUM(ausgaben)."
+
+msgid "No problems found"
+msgstr "Keine Probleme gefunden"
+
+msgid "No properties, and a fixed date"
+msgstr "Keine Eigenschaften und ein festes Datum"
+
+msgid "No results"
+msgstr "Keine Treffer"
+
+msgid "No rules on this sheet. A rule draws a cell differently while a formula is true there — =B2>100 fills the cells over a hundred."
+msgstr "Keine Regeln auf diesem Blatt. Eine Regel stellt eine Zelle anders dar, solange dort eine Formel wahr ist – =B2>100 hebt die Zellen über hundert hervor."
+
+msgid "No sheet is hidden"
+msgstr "Kein Blatt ist ausgeblendet"
+
+msgid "No such sheet"
+msgstr "Dieses Blatt gibt es nicht"
+
+msgid "No words yet"
+msgstr "Noch keine Wörter"
+
+msgid "None"
+msgstr "Keine"
+
+msgid "Normal Size"
+msgstr "Normale Größe"
+
+msgid "Normalize Number Locale"
+msgstr "Zahlenschreibweise vereinheitlichen"
+
+msgid "Norwegian krone"
+msgstr "Norwegische Krone"
+
+msgid "Not a formula: {message}"
+msgstr "Keine Formel: {message}"
+
+msgid "Not finished: {error}"
+msgstr "Noch nicht fertig: {error}"
+
+msgid "Note"
+msgstr "Notiz"
+
+msgid "Nothing here is a number to chart — select a table, or type a range"
+msgstr "Hier gibt es keine Zahlen für ein Diagramm – wählen Sie eine Tabelle aus oder geben Sie einen Bereich ein"
+
+msgid "Nothing here is calculated. A cell starting with = is."
+msgstr "Hier wird nichts berechnet. Berechnet wird eine Zelle, die mit = beginnt."
+
+msgid "Nothing in the selection to add up"
+msgstr "In der Auswahl gibt es nichts zu summieren"
+
+msgid "Nothing"
+msgstr "Nichts"
+
+msgid "Number Format"
+msgstr "Zahlenformat"
+
+msgid "Numbered List"
+msgstr "Nummerierte Liste"
+
+msgid "Numbered item"
+msgstr "Nummerierter Punkt"
+
+msgid "Numbered item, level {depth}"
+msgstr "Nummerierter Punkt, Ebene {depth}"
+
+msgid "Numbered list"
+msgstr "Nummerierte Liste"
+
+msgid "Numbers"
+msgstr "Zahlen"
+
+msgid "Number"
+msgstr "Zahl"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Occurrence"
+msgstr "Vorkommen"
+
+msgid "Off"
+msgstr "Aus"
+
+msgid "One Space"
+msgstr "Ein Leerzeichen"
+
+msgid "One row per line in the window: its name in A, its number or formula in B"
+msgstr "Je Zeile des Bands eine Tabellenzeile: der Name in A, die Zahl oder Formel in B"
+
+msgid "Only a list item can be indented — make one first (Ctrl+L)."
+msgstr "Nur ein Listenpunkt kann eingerückt werden – erstellen Sie zuerst einen (Strg+L)."
+
+msgid "Only this bar"
+msgstr "Nur dieser Balken"
+
+msgid "On"
+msgstr "An"
+
+msgid "Open Link"
+msgstr "Link öffnen"
+
+msgid "Open This Link?"
+msgstr "Diesen Link öffnen?"
+
+msgid "Open a Saved Tape"
+msgstr "Gespeichertes Band öffnen"
+
+msgid "Open a Saved Tape…"
+msgstr "Gespeichertes Band öffnen …"
+
+msgid "Open as Spreadsheet"
+msgstr "Als Tabelle öffnen"
+
+msgid "Open in Sheet"
+msgstr "In Sheet öffnen"
+
+msgid "Open in Text"
+msgstr "In Text öffnen"
+
+msgid "Open the main menu"
+msgstr "Hauptmenü öffnen"
+
+msgid "OpenDocument Spreadsheet (flat XML)"
+msgstr "OpenDocument-Tabellendokument (einzelne XML-Datei)"
+
+msgid "OpenDocument Spreadsheet (package)"
+msgstr "OpenDocument-Tabellendokument (Paket)"
+
+msgid "OpenDocument Spreadsheet"
+msgstr "OpenDocument-Tabellendokument"
+
+msgid "OpenDocument Text (flat XML)"
+msgstr "OpenDocument-Text (einzelne XML-Datei)"
+
+msgid "OpenDocument Text (package)"
+msgstr "OpenDocument-Text (Paket)"
+
+msgid "OpenDocument Text"
+msgstr "OpenDocument-Text"
+
+msgid "Opened {file}"
+msgstr "{file} geöffnet"
+
+msgid "Opening {file} — a large file takes a while…"
+msgstr "{file} wird geöffnet – bei einer großen Datei dauert das etwas …"
+
+msgid "Open"
+msgstr "Öffnen"
+
+msgid "Open…"
+msgstr "Öffnen …"
+
+msgid "Optional — for a chart or a diagram whose detail a sentence cannot hold."
+msgstr "Optional – für ein Diagramm oder Schaubild, dem ein Satz nicht gerecht wird."
+
+msgid "Outdent"
+msgstr "Ausrücken"
+
+msgid "Outline"
+msgstr "Gliederung"
+
+msgid "PNG picture"
+msgstr "PNG-Bild"
+
+msgid "Page Setup"
+msgstr "Seite einrichten"
+
+msgid "Page Setup…"
+msgstr "Seite einrichten …"
+
+msgid "Page {page} of {of}"
+msgstr "Seite {page} von {of}"
+
+msgid "Paper"
+msgstr "Papier"
+
+msgid "Paragraph Style Name…"
+msgstr "Name der Absatzvorlage …"
+
+msgid "Paragraph Style"
+msgstr "Absatzvorlage"
+
+msgid "Paragraphs"
+msgstr "Absätze"
+
+msgid "Paragraph"
+msgstr "Absatz"
+
+msgid "Paste Adding"
+msgstr "Einfügen und addieren"
+
+msgid "Paste Dividing"
+msgstr "Einfügen und dividieren"
+
+msgid "Paste Formatting"
+msgstr "Formatierung einfügen"
+
+msgid "Paste Multiplying"
+msgstr "Einfügen und multiplizieren"
+
+msgid "Paste Special"
+msgstr "Inhalte einfügen"
+
+msgid "Paste Subtracting"
+msgstr "Einfügen und subtrahieren"
+
+msgid "Paste Transposed"
+msgstr "Transponiert einfügen"
+
+msgid "Paste"
+msgstr "Einfügen"
+
+msgid "Percent"
+msgstr "Prozent"
+
+msgid "Personal Dictionary"
+msgstr "Persönliches Wörterbuch"
+
+msgid "Personal Dictionary…"
+msgstr "Persönliches Wörterbuch …"
+
+msgid "Philippine peso"
+msgstr "Philippinischer Peso"
+
+msgid "Picture Alt Text…"
+msgstr "Alternativtext des Bilds …"
+
+msgid "Picture inserted"
+msgstr "Bild eingefügt"
+
+msgid "Picture replaced"
+msgstr "Bild ersetzt"
+
+msgid "Picture replaced; its alt text was kept"
+msgstr "Bild ersetzt; der Alternativtext blieb erhalten"
+
+msgid "Picture"
+msgstr "Bild"
+
+msgid "Picture…"
+msgstr "Bild …"
+
+msgid "Pie"
+msgstr "Kreis"
+
+msgid "Point a series anywhere"
+msgstr "Jede Datenreihe frei wählen"
+
+msgid "Polish złoty"
+msgstr "Polnischer Złoty"
+
+msgid "Possibly Incomplete"
+msgstr "Möglicherweise unvollständig"
+
+msgid "Pound sterling"
+msgstr "Pfund Sterling"
+
+msgid "Preferences"
+msgstr "Einstellungen"
+
+msgid "Preview"
+msgstr "Vorschau"
+
+msgid "Previous (Shift+Enter)"
+msgstr "Zurück (Umschalt+Eingabetaste)"
+
+msgid "Print Only the Selection"
+msgstr "Nur die Auswahl drucken"
+
+msgid "Print Only the Selection, or the Whole Sheet Again"
+msgstr "Nur die Auswahl oder wieder das ganze Blatt drucken"
+
+msgid "Print Preview"
+msgstr "Druckvorschau"
+
+msgid "Print Settings"
+msgstr "Druckeinstellungen"
+
+msgid "Print preview"
+msgstr "Druckvorschau"
+
+msgid "Print"
+msgstr "Drucken"
+
+msgid "Print…"
+msgstr "Drucken …"
+
+msgid "Properties"
+msgstr "Eigenschaften"
+
+msgid "Put the caret beside a picture first"
+msgstr "Setzen Sie den Cursor zuerst neben ein Bild"
+
+msgid "Ranges"
+msgstr "Bereiche"
+
+msgid "Range"
+msgstr "Bereich"
+
+msgid "Read By"
+msgstr "Gelesen von"
+
+msgid "Read Formulas as Sentences"
+msgstr "Formeln als Sätze lesen"
+
+msgid "Reads"
+msgstr "Liest"
+
+msgid "Recalculate Anyway"
+msgstr "Trotzdem neu berechnen"
+
+msgid "Recalculate"
+msgstr "Neu berechnen"
+
+msgid "Recalculating… {percent}%"
+msgstr "Neuberechnung … {percent} %"
+
+msgid "Recalculating…"
+msgstr "Neuberechnung …"
+
+msgid "Recalculation failed"
+msgstr "Neuberechnung fehlgeschlagen"
+
+msgid "Recover Unsaved Work?"
+msgstr "Nicht gespeicherte Arbeit wiederherstellen?"
+
+msgid "Recovered. Save to keep it"
+msgstr "Wiederhergestellt. Speichern Sie, um es zu behalten"
+
+msgid "Recovered. The file was changed since, so Save asks for a new name"
+msgstr "Wiederhergestellt. Die Datei wurde seitdem geändert, daher fragt „Speichern“ nach einem neuen Namen"
+
+msgid "Recover"
+msgstr "Wiederherstellen"
+
+msgid "Red text"
+msgstr "Roter Text"
+
+msgid "Redo (Ctrl+Shift+Z)"
+msgstr "Wiederholen (Strg+Umschalt+Z)"
+
+msgid "Redo {step}"
+msgstr "Wiederholen: {step}"
+
+msgid "Redo"
+msgstr "Wiederholen"
+
+msgid "Refers to nothing"
+msgstr "Bezieht sich auf nichts"
+
+msgid "Remove Series"
+msgstr "Datenreihe entfernen"
+
+msgid "Remove from your dictionary"
+msgstr "Aus Ihrem Wörterbuch entfernen"
+
+msgid "Remove this rule"
+msgstr "Diese Regel entfernen"
+
+msgid "Remove"
+msgstr "Entfernen"
+
+msgid "Rename Name"
+msgstr "Namen ändern"
+
+msgid "Rename Sheet"
+msgstr "Blatt umbenennen"
+
+msgid "Rename This Sheet…"
+msgstr "Dieses Blatt umbenennen …"
+
+msgid "Rename, carrying every use"
+msgstr "Umbenennen, überall wo er benutzt wird"
+
+msgid "Rename"
+msgstr "Umbenennen"
+
+msgid "Rename…"
+msgstr "Umbenennen …"
+
+msgid "Repeat Header Row"
+msgstr "Kopfzeile wiederholen"
+
+msgid "Repeat Rows on Every Page"
+msgstr "Zeilen auf jeder Seite wiederholen"
+
+msgid "Repeat Rows or Columns on Every Printed Page"
+msgstr "Zeilen oder Spalten auf jeder gedruckten Seite wiederholen"
+
+msgid "Replace (Ctrl+H)"
+msgstr "Ersetzen (Strg+H)"
+
+msgid "Replace All"
+msgstr "Alle ersetzen"
+
+msgid "Replace Formulas with Values"
+msgstr "Formeln durch Werte ersetzen"
+
+msgid "Replace Picture"
+msgstr "Bild ersetzen"
+
+msgid "Replace Picture…"
+msgstr "Bild ersetzen …"
+
+msgid "Replace every occurrence, exactly as typed (Ctrl+Z undoes it)"
+msgstr "Jedes Vorkommen genau wie eingegeben ersetzen (Strg+Z macht es rückgängig)"
+
+msgid "Replace in this cell, then find the next"
+msgstr "In dieser Zelle ersetzen, dann weitersuchen"
+
+msgid "Replace with"
+msgstr "Ersetzen durch"
+
+msgid "Replace"
+msgstr "Ersetzen"
+
+msgid "Resize {place}"
+msgstr "Größe ändern: {place}"
+
+msgid "Resize"
+msgstr "Größe ändern"
+
+msgid "Reverse Order"
+msgstr "Umgekehrte Reihenfolge"
+
+msgid "Right"
+msgstr "Rechts"
+
+msgid "Roles"
+msgstr "Rollen"
+
+msgid "Romanian leu"
+msgstr "Rumänischer Leu"
+
+msgid "Row {row}"
+msgstr "Zeile {row}"
+
+msgid "Row {row}, column {column}"
+msgstr "Zeile {row}, Spalte {column}"
+
+msgid "Rows and Columns"
+msgstr "Zeilen und Spalten"
+
+msgid "Rows {first} to {last}"
+msgstr "Zeilen {first} bis {last}"
+
+msgid "Rows"
+msgstr "Zeilen"
+
+msgid "SVG drawing"
+msgstr "SVG-Zeichnung"
+
+msgid "Saudi riyal"
+msgstr "Saudi-Riyal"
+
+msgid "Save As"
+msgstr "Speichern unter"
+
+msgid "Save As…"
+msgstr "Speichern unter …"
+
+msgid "Save and Export Markdown"
+msgstr "Speichern und Markdown exportieren"
+
+msgid "Save and export Markdown"
+msgstr "Speichern und Markdown exportieren"
+
+msgid "Save and export with no name, no time and no printer"
+msgstr "Ohne Namen, Zeit und Drucker speichern und exportieren"
+
+msgid "Save as Spreadsheet"
+msgstr "Als Tabelle speichern"
+
+msgid "Save as Spreadsheet…"
+msgstr "Als Tabelle speichern …"
+
+msgid "Save changes before closing?"
+msgstr "Änderungen vor dem Schließen speichern?"
+
+msgid "Saved Tape"
+msgstr "Gespeichertes Band"
+
+msgid "Saved by"
+msgstr "Gespeichert von"
+
+msgid "Saved {file}"
+msgstr "{file} gespeichert"
+
+msgid "Saved, but could not export: {error}"
+msgstr "Gespeichert, aber der Export ist fehlgeschlagen: {error}"
+
+msgid "Saved. {report}"
+msgstr "Gespeichert. {report}"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Scratch Calculator"
+msgstr "Rechner"
+
+msgid "Search formulas, addresses, functions"
+msgstr "Formeln, Adressen, Funktionen durchsuchen"
+
+msgid "Search functions by name or plain-English name"
+msgstr "Funktionen nach Namen oder englischer Bezeichnung suchen"
+
+msgid "Select All"
+msgstr "Alles auswählen"
+
+msgid "Select all"
+msgstr "Alles auswählen"
+
+msgid "Select the Whole Sheet"
+msgstr "Das ganze Blatt auswählen"
+
+msgid "Select the rows to format, including their headings"
+msgstr "Wählen Sie die Zeilen samt Überschriften aus"
+
+msgid "Selected Text"
+msgstr "Ausgewählter Text"
+
+msgid "Selection"
+msgstr "Auswahl"
+
+msgid "Series in"
+msgstr "Datenreihen in"
+
+msgid "Series {number}"
+msgstr "Datenreihe {number}"
+
+msgid "Set"
+msgstr "Festlegen"
+
+msgid "Sheets"
+msgstr "Blätter"
+
+msgid "Show Bookmarks"
+msgstr "Textmarken anzeigen"
+
+msgid "Show Formulas Instead of Results"
+msgstr "Formeln statt Ergebnissen anzeigen"
+
+msgid "Show Formulas"
+msgstr "Formeln anzeigen"
+
+msgid "Show Hidden Columns"
+msgstr "Ausgeblendete Spalten anzeigen"
+
+msgid "Show Hidden Rows"
+msgstr "Ausgeblendete Zeilen anzeigen"
+
+msgid "Show Hidden Sheet…"
+msgstr "Ausgeblendetes Blatt anzeigen …"
+
+msgid "Show Sheet"
+msgstr "Blatt anzeigen"
+
+msgid "Show Source"
+msgstr "Quelltext anzeigen"
+
+msgid "Show What Each Cell Is"
+msgstr "Rolle jeder Zelle anzeigen"
+
+msgid "Show Where Names Live"
+msgstr "Namen in den Zellen anzeigen"
+
+msgid "Show bookmarks"
+msgstr "Textmarken anzeigen"
+
+msgid "Show every licence text"
+msgstr "Alle Lizenztexte anzeigen"
+
+msgid "Show every row again"
+msgstr "Wieder alle Zeilen anzeigen"
+
+msgid "Show every spreadsheet fitted to its content as it opens"
+msgstr "Tabellendokumente beim Öffnen an ihren Inhalt anpassen"
+
+msgid "Show or hide the details"
+msgstr "Details ein- oder ausblenden"
+
+msgid "Show or hide the outline"
+msgstr "Gliederung ein- oder ausblenden"
+
+msgid "Show the Source"
+msgstr "Quelltext anzeigen"
+
+msgid "Show the source"
+msgstr "Quelltext anzeigen"
+
+msgid "Show {place}"
+msgstr "{place} einblenden"
+
+msgid "Show"
+msgstr "Einblenden"
+
+msgid "Singapore dollar"
+msgstr "Singapur-Dollar"
+
+msgid "Size"
+msgstr "Größe"
+
+msgid "Slices run from twelve o'clock the way a clock does"
+msgstr "Die Segmente laufen ab zwölf Uhr wie ein Uhrzeiger"
+
+msgid "Some Cells"
+msgstr "Einige Zellen"
+
+msgid "Some Text"
+msgstr "Teilweise"
+
+msgid "Sort Ascending"
+msgstr "Aufsteigend sortieren"
+
+msgid "Sort Descending"
+msgstr "Absteigend sortieren"
+
+msgid "Sorted {place}"
+msgstr "{place} sortiert"
+
+msgid "South African rand"
+msgstr "Südafrikanischer Rand"
+
+msgid "South Korean won"
+msgstr "Südkoreanischer Won"
+
+msgid "Spelling Language"
+msgstr "Sprache der Rechtschreibprüfung"
+
+msgid "Spelling Language…"
+msgstr "Sprache der Rechtschreibprüfung …"
+
+msgid "Spelling and Grammar"
+msgstr "Rechtschreibung und Grammatik"
+
+msgid "Spelling is not checked: {why}"
+msgstr "Die Rechtschreibung wird nicht geprüft: {why}"
+
+msgid "Spelling is off in every spreadsheet until it is turned back on"
+msgstr "Die Rechtschreibprüfung ist in allen Tabellendokumenten aus, bis sie wieder eingeschaltet wird"
+
+msgid "Spelling: {language} — click to choose"
+msgstr "Rechtschreibung: {language} – zum Auswählen klicken"
+
+msgid "Spelling"
+msgstr "Rechtschreibung"
+
+msgid "Standard deviation"
+msgstr "Standardabweichung"
+
+msgid "Starts at (empty: from the data)"
+msgstr "Beginnt bei (leer: aus den Daten)"
+
+msgid "Still opening another file"
+msgstr "Es wird noch eine andere Datei geöffnet"
+
+msgid "Strikethrough"
+msgstr "Durchgestrichen"
+
+msgid "Style Suggestions"
+msgstr "Stilvorschläge"
+
+msgid "Subject"
+msgstr "Thema"
+
+msgid "Subtitle"
+msgstr "Untertitel"
+
+msgid "Subtracting"
+msgstr "Subtrahieren"
+
+msgid "Sum {number}"
+msgstr "Summe {number}"
+
+msgid "Sum"
+msgstr "Summe"
+
+msgid "Swedish krona"
+msgstr "Schwedische Krone"
+
+msgid "Swiss franc"
+msgstr "Schweizer Franken"
+
+msgid "T/F"
+msgstr "W/F"
+
+msgid "Tab-separated values"
+msgstr "Durch Tabulatoren getrennte Werte"
+
+msgid "Table Cell"
+msgstr "Tabellenzelle"
+
+msgid "Table…"
+msgstr "Tabelle …"
+
+msgid "Taiwan dollar"
+msgstr "Taiwan-Dollar"
+
+msgid "Text Colour"
+msgstr "Textfarbe"
+
+msgid "Text Rotation"
+msgstr "Textdrehung"
+
+msgid "Text colour"
+msgstr "Textfarbe"
+
+msgid "Text"
+msgstr "Text"
+
+msgid "Thai baht"
+msgstr "Thailändischer Baht"
+
+msgid "The Whole Sheet"
+msgstr "Das ganze Blatt"
+
+msgid "The cell has to be on the same sheet"
+msgstr "Die Zelle muss auf demselben Blatt liegen"
+
+msgid "The first column is drawn on the left"
+msgstr "Die erste Spalte steht links"
+
+msgid "The first row is drawn on the left"
+msgstr "Die erste Zeile steht links"
+
+msgid "The first row names the columns"
+msgstr "Die erste Zeile benennt die Spalten"
+
+msgid "The first rule that holds at a cell is the one drawn."
+msgstr "Je Zelle gilt die erste Regel, die zutrifft."
+
+msgid "The language of the command line and the GNOME windows, from their next start"
+msgstr "Die Sprache der Befehlszeile und der GNOME-Fenster, ab dem nächsten Start"
+
+msgid "The language spreadsheets are spell-checked in"
+msgstr "Die Sprache der Rechtschreibprüfung in Tabellendokumenten"
+
+msgid "The language text documents are spell-checked in"
+msgstr "Die Sprache der Rechtschreibprüfung in Textdokumenten"
+
+msgid "The last column is drawn on the left"
+msgstr "Die letzte Spalte steht links"
+
+msgid "The last row is drawn on the left"
+msgstr "Die letzte Zeile steht links"
+
+msgid "The margins leave no room on the page."
+msgstr "Die Seitenränder lassen keinen Platz auf der Seite."
+
+msgid "The name written as an author when one is asked for"
+msgstr "Der Name, der als Autor geschrieben wird, wenn einer gefragt ist"
+
+msgid "The note's text, a line per paragraph."
+msgstr "Der Text der Notiz, eine Zeile je Absatz."
+
+msgid "The number, as the formula writes it: 0.19"
+msgstr "Die Zahl, wie sie in der Formel steht: 0.19"
+
+msgid "The number, as the line writes it: 0.19"
+msgstr "Die Zahl, wie sie in der Zeile steht: 0.19"
+
+msgid "The user guide did not open: {error}"
+msgstr "Das Benutzerhandbuch konnte nicht geöffnet werden: {error}"
+
+msgid "The user guide is read-only."
+msgstr "Das Benutzerhandbuch ist schreibgeschützt."
+
+msgid "The whole cell, not a piece of it"
+msgstr "Die ganze Zelle, nicht nur ein Teil davon"
+
+msgid "There is no chart on this sheet"
+msgstr "Auf diesem Blatt gibt es kein Diagramm"
+
+msgid "There is nothing in this sheet to export"
+msgstr "Auf diesem Blatt gibt es nichts zu exportieren"
+
+msgid "There was no formula in the selection."
+msgstr "In der Auswahl war keine Formel."
+
+msgid "Third-Party Components"
+msgstr "Fremdbestandteile"
+
+msgid "Third-Party Licences"
+msgstr "Lizenzen der Fremdbestandteile"
+
+msgid "This cell has no formula."
+msgstr "Diese Zelle hat keine Formel."
+
+msgid "This cell's format is not one this picker can build"
+msgstr "Das Format dieser Zelle lässt sich hier nicht einstellen"
+
+msgid "This cell's own currency"
+msgstr "Die eigene Währung dieser Zelle"
+
+msgid "This document has changes that have not been saved."
+msgstr "Dieses Dokument hat Änderungen, die nicht gespeichert sind."
+
+msgid "This document was not imported"
+msgstr "Dieses Dokument wurde nicht importiert"
+
+msgid "Time"
+msgstr "Uhrzeit"
+
+msgid "Title"
+msgstr "Titel"
+
+msgid "To the start or end of the document"
+msgstr "Zum Anfang oder Ende des Dokuments"
+
+msgid "To the start or end of the line"
+msgstr "Zum Anfang oder Ende der Zeile"
+
+msgid "Top"
+msgstr "Oben"
+
+msgid "Totals row"
+msgstr "Ergebniszeile"
+
+msgid "Trace Dependencies"
+msgstr "Abhängigkeiten verfolgen"
+
+msgid "Transposed"
+msgstr "Transponiert"
+
+msgid "Turkish lira"
+msgstr "Türkische Lira"
+
+msgid "Type a cell, a range, or a name for the selection"
+msgstr "Geben Sie eine Zelle, einen Bereich oder einen Namen für die Auswahl ein"
+
+msgid "Type a formula without its =, as in a cell, and press Enter.\n#2 reads line 2; vat = 0.19 names a line so others can write vat."
+msgstr "Geben Sie eine Formel ohne = ein, wie in einer Zelle, und drücken Sie die Eingabetaste.\n#2 liest Zeile 2; mwst = 0.19 benennt eine Zeile, damit andere mwst schreiben können."
+
+msgid "Type a formula without its =, as in a cell, and press Enter.\n#2 reads line 2; vat = 0.19 names a line so others can write vat.\nNumbers are written as {locale} spells them: {sample}."
+msgstr "Geben Sie eine Formel ohne = ein, wie in einer Zelle, und drücken Sie die Eingabetaste.\n#2 liest Zeile 2; mwst = 0.19 benennt eine Zeile, damit andere mwst schreiben können.\nZahlen werden wie in {locale} geschrieben: {sample}."
+
+msgid "Typing in {place}"
+msgstr "Eingabe in {place}"
+
+msgid "Typing"
+msgstr "Eingabe"
+
+msgid "UAE dirham"
+msgstr "VAE-Dirham"
+
+msgid "US dollar"
+msgstr "US-Dollar"
+
+msgid "Ukrainian hryvnia"
+msgstr "Ukrainische Hrywnja"
+
+msgid "Underline"
+msgstr "Unterstrichen"
+
+msgid "Undo (Ctrl+Z)"
+msgstr "Rückgängig (Strg+Z)"
+
+msgid "Undo {step}"
+msgstr "Rückgängig: {step}"
+
+msgid "Undo"
+msgstr "Rückgängig"
+
+msgid "Unmerge Cells"
+msgstr "Zellverbund aufheben"
+
+msgid "Unmerge {place}"
+msgstr "Verbund aufheben: {place}"
+
+msgid "Unmerge"
+msgstr "Verbund aufheben"
+
+msgid "Unsaved changes"
+msgstr "Nicht gespeicherte Änderungen"
+
+msgid "Unsaved work on this file was kept {ago}"
+msgstr "Nicht gespeicherte Arbeit an dieser Datei ist vorhanden ({ago})"
+
+msgid "Untitled"
+msgstr "Unbenannt"
+
+msgid "User Guide"
+msgstr "Benutzerhandbuch"
+
+msgid "User guide"
+msgstr "Benutzerhandbuch"
+
+msgid "Validation {number}"
+msgstr "Gültigkeitsregel {number}"
+
+msgid "Validation"
+msgstr "Gültigkeit"
+
+msgid "Value or formula"
+msgstr "Wert oder Formel"
+
+msgid "Variance"
+msgstr "Varianz"
+
+msgid "Vertical Axis"
+msgstr "Vertikale Achse"
+
+msgid "Vietnamese dong"
+msgstr "Vietnamesischer Dong"
+
+msgid "View"
+msgstr "Ansicht"
+
+msgid "What a new document is saved as when its name does not say: one XML file, or the zip package"
+msgstr "Wie ein neues Dokument gespeichert wird, wenn sein Name es nicht sagt: als einzelne XML-Datei oder als Zip-Paket"
+
+msgid "What a screen reader says in the picture's place."
+msgstr "Was ein Bildschirmleser anstelle des Bilds vorliest."
+
+msgid "What changes when {cell} does"
+msgstr "Was sich mit {cell} ändert"
+
+msgid "What {cell} takes its value from"
+msgstr "Woraus {cell} seinen Wert bezieht"
+
+msgid "Which dictionary checks spreadsheets. Remembered for every one."
+msgstr "Welches Wörterbuch Tabellendokumente prüft. Gilt für alle."
+
+msgid "Which one, if it is there twice: 2"
+msgstr "Welche, falls sie zweimal vorkommt: 2"
+
+msgid "Whole Cell"
+msgstr "Ganze Zelle"
+
+msgid "Window"
+msgstr "Fenster"
+
+msgid "Word Count"
+msgstr "Wörter zählen"
+
+msgid "Word Document"
+msgstr "Word-Dokument"
+
+msgid "Words spelling accepts in every document and every language. Yours, kept on this computer and never written into a document."
+msgstr "Wörter, die die Rechtschreibprüfung in jedem Dokument und jeder Sprache gelten lässt. Ihre eigenen, auf diesem Rechner gespeichert und nie in ein Dokument geschrieben."
+
+msgid "Words"
+msgstr "Wörter"
+
+msgid "Wrap Text"
+msgstr "Zeilenumbruch"
+
+msgid "Yellow fill"
+msgstr "Gelber Hintergrund"
+
+msgid "Yes"
+msgstr "Ja"
+
+msgid "You"
+msgstr "Sie"
+
+msgid "Zip package"
+msgstr "Zip-Paket"
+
+msgid "Zoom In"
+msgstr "Vergrößern"
+
+msgid "Zoom Out"
+msgstr "Verkleinern"
+
+msgid "Zoom in"
+msgstr "Vergrößern"
+
+msgid "Zoom out"
+msgstr "Verkleinern"
+
+msgid "Zoom — click for normal size"
+msgstr "Zoom – klicken für normale Größe"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "chosen"
+msgstr "ausgewählt"
+
+msgid "column {column}"
+msgstr "Spalte {column}"
+
+msgid "columns {columns}"
+msgstr "Spalten {columns}"
+
+msgid "every language, suggestions in {language} ({source})"
+msgstr "alle Sprachen, Vorschläge in {language} ({source})"
+
+msgid "gridlines"
+msgstr "Gitternetzlinien"
+
+msgid "grind ended before this was saved. Choose a document to go on with it."
+msgstr "grind wurde beendet, bevor dies gespeichert war. Wählen Sie ein Dokument aus, um daran weiterzuarbeiten."
+
+msgid "guessed from the text"
+msgstr "aus dem Text erraten"
+
+msgid "https://… or #bookmark"
+msgstr "https://… oder #textmarke"
+
+msgid "just now"
+msgstr "gerade eben"
+
+msgid "labels"
+msgstr "Beschriftungen"
+
+msgid "named {name}"
+msgstr "benannt {name}"
+
+msgid "no labels"
+msgstr "keine Beschriftungen"
+
+msgid "of {range}"
+msgstr "aus {range}"
+
+msgid "row {row}"
+msgstr "Zeile {row}"
+
+msgid "rows {rows}"
+msgstr "Zeilen {rows}"
+
+msgid "stated by the document"
+msgstr "vom Dokument angegeben"
+
+msgid "the default"
+msgstr "die Vorgabe"
+
+msgid "the file was too much for the reader"
+msgstr "die Datei hat das Einlesen überfordert"
+
+msgid "{address}\nCtrl+click to open"
+msgstr "{address}\nStrg+Klick zum Öffnen"
+
+msgid "{at} of {count}"
+msgstr "{at} von {count}"
+
+msgid "{cell} left as it was — the formula would not parse: {reason}"
+msgstr "{cell} blieb unverändert – die Formel wäre ungültig: {reason}"
+
+msgid "{cell} now reads {name}"
+msgstr "{cell} liest jetzt {name}"
+
+msgid "{circles}: #NUM! until the circle is broken, and no spreadsheet before then"
+msgstr "{circles}: #NUM!, bis der Kreis aufgelöst ist, und bis dahin keine Tabelle"
+
+msgid "{columns} by {rows}"
+msgstr "{columns} × {rows}"
+
+msgid "{currency} — format as {symbol}"
+msgstr "{currency} – als {symbol} formatieren"
+
+msgid "{file} is a spreadsheet."
+msgstr "{file} ist ein Tabellendokument."
+
+msgid "{file}: not UTF-8"
+msgstr "{file}: kein UTF-8"
+
+msgid "{here} holds no formula to take a number out of"
+msgstr "{here} enthält keine Formel, aus der eine Zahl ausgelagert werden könnte"
+
+msgid "{kind} Chart"
+msgstr "{kind}diagramm"
+
+msgid "{kind} chart of {data}"
+msgstr "{kind}diagramm aus {data}"
+
+msgid "{name} is a text document."
+msgstr "{name} ist ein Textdokument."
+
+msgid "{paper} landscape"
+msgstr "{paper} quer"
+
+msgid "{program} is not installed"
+msgstr "{program} ist nicht installiert"
+
+msgid "{series}, named by {categories}"
+msgstr "{series}, beschriftet durch {categories}"
+
+msgid "{start}:{end} exported to {file}"
+msgstr "{start}:{end} nach {file} exportiert"
+
+msgid "{value} — {variable} is set and decides"
+msgstr "{value} – {variable} ist gesetzt und entscheidet"
+
+msgid "{words} words · {characters} characters · {blocks} blocks · {headings} headings · {minutes} min read"
+msgstr "{words} Wörter · {characters} Zeichen · {blocks} Blöcke · {headings} Überschriften · {minutes} min Lesezeit"
+
+msgid "“{text}” is not a range on this sheet"
+msgstr "„{text}“ ist kein Bereich auf diesem Blatt"
+
+msgid "Shift+"
+msgstr "Umschalt+"
+
+msgid "Ctrl+"
+msgstr "Strg+"
+
+msgid "Alt+"
+msgstr "Alt+"
+
+msgid "Default"
+msgstr "Standard"
+
 # The help of the command line.
 
 msgid "Drive the ODF suite from the shell"

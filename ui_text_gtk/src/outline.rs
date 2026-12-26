@@ -7,6 +7,7 @@
 //! its section moved there (`App::move_section`). `App::outline` is the whole of it; the rows
 //! are made again only when the headings change.
 
+use grind_core::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -36,7 +37,7 @@ impl Pane {
             .build();
         list.add_css_class("navigation-sidebar");
         let empty = gtk::Label::builder()
-            .label("No headings yet")
+            .label(tr!("No headings yet"))
             .wrap(true)
             .margin_top(24)
             .margin_start(12)
@@ -52,7 +53,7 @@ impl Pane {
             .child(&column)
             .build();
         let header = adw::HeaderBar::builder()
-            .title_widget(&adw::WindowTitle::new("Outline", ""))
+            .title_widget(&adw::WindowTitle::new(tr!("Outline"), ""))
             .show_end_title_buttons(false)
             .build();
         let view = adw::ToolbarView::builder().content(&scroller).build();

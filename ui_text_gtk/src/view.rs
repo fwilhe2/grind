@@ -17,6 +17,7 @@
 //! Typing goes through `GtkIMMulticontext`, so dead keys, compose sequences and input methods
 //! work; the key table (`grind_text::caret::intent_for`) never sees a printable character.
 
+use grind_core::tr;
 use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::rc::Rc;
@@ -440,13 +441,13 @@ pub fn spelling_menu_model(suggestions: &[String]) -> gtk::gio::Menu {
         offered.append_item(&item);
     }
     if suggestions.is_empty() {
-        let none = gtk::gio::MenuItem::new(Some("No Suggestions"), Some("spell.none"));
+        let none = gtk::gio::MenuItem::new(Some(tr!("No Suggestions")), Some("spell.none"));
         offered.append_item(&none);
     }
     model.append_section(None, &offered);
     let keep = gtk::gio::Menu::new();
-    keep.append(Some("Ignore All"), Some("spell.ignore"));
-    keep.append(Some("Add to Dictionary"), Some("spell.add"));
+    keep.append(Some(tr!("Ignore All")), Some("spell.ignore"));
+    keep.append(Some(tr!("Add to Dictionary")), Some("spell.add"));
     model.append_section(None, &keep);
     model
 }
@@ -461,8 +462,8 @@ pub fn grammar_menu_model(finding: &grind_text::grammar::Finding) -> gtk::gio::M
     let offered = gtk::gio::Menu::new();
     for with in finding.replacements.iter().take(SUGGESTIONS) {
         let label = match with.trim().is_empty() {
-            true if with.is_empty() => "Remove".to_owned(),
-            true => "One Space".to_owned(),
+            true if with.is_empty() => tr!("Remove").to_owned(),
+            true => tr!("One Space").to_owned(),
             false => with.clone(),
         };
         let item = gtk::gio::MenuItem::new(Some(&label), None);
@@ -473,7 +474,7 @@ pub fn grammar_menu_model(finding: &grind_text::grammar::Finding) -> gtk::gio::M
         model.append_section(None, &offered);
     }
     let keep = gtk::gio::Menu::new();
-    keep.append(Some("Ignore Rule"), Some("grammar.ignore"));
+    keep.append(Some(tr!("Ignore Rule")), Some("grammar.ignore"));
     model.append_section(None, &keep);
     model
 }
@@ -498,44 +499,50 @@ pub struct Here {
 pub fn context_menu_model(here: Here) -> gtk::gio::Menu {
     let model = gtk::gio::Menu::new();
     let clipboard = gtk::gio::Menu::new();
-    clipboard.append(Some("Cut"), Some("win.cut"));
-    clipboard.append(Some("Copy"), Some("win.copy"));
-    clipboard.append(Some("Paste"), Some("win.paste"));
+    clipboard.append(Some(tr!("Cut")), Some("win.cut"));
+    clipboard.append(Some(tr!("Copy")), Some("win.copy"));
+    clipboard.append(Some(tr!("Paste")), Some("win.paste"));
     model.append_section(None, &clipboard);
     let selection = gtk::gio::Menu::new();
-    selection.append(Some("Select All"), Some("win.select-all"));
+    selection.append(Some(tr!("Select All")), Some("win.select-all"));
     model.append_section(None, &selection);
     let caret = gtk::gio::Menu::new();
-    caret.append(Some("Link…"), Some("win.link"));
+    caret.append(Some(tr!("Link…")), Some("win.link"));
     if here.note {
-        caret.append(Some("Edit Note…"), Some("win.edit-note"));
+        caret.append(Some(tr!("Edit Note…")), Some("win.edit-note"));
     }
     if here.picture {
-        caret.append(Some("Alt Text…"), Some("win.alt-text"));
-        caret.append(Some("Replace Picture…"), Some("win.replace-picture"));
+        caret.append(Some(tr!("Alt Text…")), Some("win.alt-text"));
+        caret.append(Some(tr!("Replace Picture…")), Some("win.replace-picture"));
     }
     if here.table {
-        caret.append(Some("Repeat Header Row"), Some("win.header-row"));
-        caret.append(Some("Equal Column Widths"), Some("win.equal-columns"));
-        caret.append(Some("Merge Cells"), Some("win.merge-cells"));
-        caret.append(Some("Unmerge Cells"), Some("win.unmerge-cells"));
+        caret.append(Some(tr!("Repeat Header Row")), Some("win.header-row"));
+        caret.append(Some(tr!("Equal Column Widths")), Some("win.equal-columns"));
+        caret.append(Some(tr!("Merge Cells")), Some("win.merge-cells"));
+        caret.append(Some(tr!("Unmerge Cells")), Some("win.unmerge-cells"));
         let lines = gtk::gio::Menu::new();
-        lines.append(Some("Insert Rows Above"), Some("win.insert-rows"));
-        lines.append(Some("Insert Rows Below"), Some("win.insert-rows-below"));
-        lines.append(Some("Insert Columns Left"), Some("win.insert-cols"));
-        lines.append(Some("Insert Columns Right"), Some("win.insert-cols-right"));
-        lines.append(Some("Delete Rows"), Some("win.delete-rows"));
-        lines.append(Some("Delete Columns"), Some("win.delete-cols"));
-        caret.append_submenu(Some("Rows and Columns"), &lines);
+        lines.append(Some(tr!("Insert Rows Above")), Some("win.insert-rows"));
+        lines.append(
+            Some(tr!("Insert Rows Below")),
+            Some("win.insert-rows-below"),
+        );
+        lines.append(Some(tr!("Insert Columns Left")), Some("win.insert-cols"));
+        lines.append(
+            Some(tr!("Insert Columns Right")),
+            Some("win.insert-cols-right"),
+        );
+        lines.append(Some(tr!("Delete Rows")), Some("win.delete-rows"));
+        lines.append(Some(tr!("Delete Columns")), Some("win.delete-cols"));
+        caret.append_submenu(Some(tr!("Rows and Columns")), &lines);
     }
-    caret.append_submenu(Some("Insert"), &crate::menus::insert_menu_model(false));
+    caret.append_submenu(Some(tr!("Insert")), &crate::menus::insert_menu_model(false));
     model.append_section(None, &caret);
     let paragraph = gtk::gio::Menu::new();
-    paragraph.append(Some("Move Paragraph Up"), Some("win.paragraph-up"));
-    paragraph.append(Some("Move Paragraph Down"), Some("win.paragraph-down"));
-    paragraph.append(Some("Delete Paragraph"), Some("win.paragraph-delete"));
-    paragraph.append(Some("Bookmark Here…"), Some("win.bookmark"));
-    paragraph.append(Some("Paragraph Style Name…"), Some("win.style-name"));
+    paragraph.append(Some(tr!("Move Paragraph Up")), Some("win.paragraph-up"));
+    paragraph.append(Some(tr!("Move Paragraph Down")), Some("win.paragraph-down"));
+    paragraph.append(Some(tr!("Delete Paragraph")), Some("win.paragraph-delete"));
+    paragraph.append(Some(tr!("Bookmark Here…")), Some("win.bookmark"));
+    paragraph.append(Some(tr!("Paragraph Style Name…")), Some("win.style-name"));
     model.append_section(None, &paragraph);
     model
 }
@@ -973,7 +980,10 @@ mod imp {
                 let Some(link) = doc.imp().link_under(f64::from(x), f64::from(y)) else {
                     return false;
                 };
-                tooltip.set_text(Some(&format!("{}\nCtrl+click to open", link.href)));
+                tooltip.set_text(Some(&tr!(
+                    "{address}\nCtrl+click to open",
+                    address = link.href
+                )));
                 true
             });
 
@@ -2010,9 +2020,10 @@ mod imp {
             };
             speller.accept(&wrong.word);
             if add && let Err(error) = grind_spell::personal::add(&wrong.word) {
-                self.notice(format!(
-                    "Could not add {:?} to your word list: {error}",
-                    wrong.word
+                self.notice(tr!(
+                    "Could not add {word} to your word list: {error}",
+                    word = format!("{:?}", wrong.word),
+                    error = error
                 ));
             }
             self.obj().queue_draw();

@@ -11,6 +11,7 @@
 //! The spreadsheet's window has the same file, by `#[path]`: each window's `Ui` says what its
 //! document is called (`stem`), and makes its PDF (`pdf`) and its pages (`pages`).
 
+use grind_core::{tr, tr_n};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -32,14 +33,14 @@ const START_ZOOM: usize = 2;
 
 /// The name a PDF of a document called `stem` is offered under.
 fn pdf_name(stem: Option<&str>) -> String {
-    format!("{}.pdf", stem.unwrap_or("Untitled"))
+    format!("{}.pdf", stem.unwrap_or(tr!("Untitled")))
 }
 
 /// The preview's subtitle: how many pages, and on what paper.
 fn subtitle(pages: usize, paper: &PageGeometry) -> String {
-    let count = format!("{pages} page{}", if pages == 1 { "" } else { "s" });
+    let count = tr_n!("{count} page", "{count} pages", pages);
     let name = match paper.iso_name() {
-        Some(name) if paper.width > paper.height => format!("{name} landscape"),
+        Some(name) if paper.width > paper.height => tr!("{paper} landscape", paper = name),
         Some(name) => name,
         None => {
             let mm = |v: f64| (v * 10.0).round() / 10.0;
@@ -86,12 +87,15 @@ fn pdf_filters() -> gio::ListStore {
 /// own report, which names anything it had to substitute. First it asks how much of the
 /// document's properties go with it.
 pub fn export_pdf(ui: &Rc<Ui>) {
-    let dialog = adw::AlertDialog::new(Some("Export PDF"), Some(grind_print::Properties::QUESTION));
+    let dialog = adw::AlertDialog::new(
+        Some(tr!("Export PDF")),
+        Some(grind_print::Properties::QUESTION),
+    );
     let body = gtk::Box::new(gtk::Orientation::Vertical, 4);
     let remembered = grind_print::Properties::remembered();
     let mut buttons: Vec<(gtk::CheckButton, grind_print::Properties)> = Vec::new();
     for choice in grind_print::Properties::CHOICES {
-        let button = gtk::CheckButton::with_label(choice.label());
+        let button = gtk::CheckButton::with_label(grind_core::said(choice.label()));
         if let Some((first, _)) = buttons.first() {
             button.set_group(Some(first));
         }
@@ -100,8 +104,8 @@ pub fn export_pdf(ui: &Rc<Ui>) {
         buttons.push((button, choice));
     }
     dialog.set_extra_child(Some(&body));
-    dialog.add_response("cancel", "Cancel");
-    dialog.add_response("export", "Export…");
+    dialog.add_response("cancel", tr!("Cancel"));
+    dialog.add_response("export", tr!("Export…"));
     dialog.set_response_appearance("export", adw::ResponseAppearance::Suggested);
     dialog.set_default_response(Some("export"));
     dialog.set_close_response("cancel");
@@ -119,7 +123,7 @@ pub fn export_pdf(ui: &Rc<Ui>) {
 /// The file the PDF goes to, then the PDF.
 fn save_pdf(ui: &Rc<Ui>, properties: grind_print::Properties) {
     let dialog = gtk::FileDialog::builder()
-        .title("Export PDF")
+        .title(tr!("Export PDF"))
         .filters(&pdf_filters())
         .initial_name(pdf_name(ui.stem().as_deref()))
         .build();
@@ -141,12 +145,12 @@ fn save_pdf(ui: &Rc<Ui>, properties: grind_print::Properties) {
                             .map_err(|e| e.to_string())
                     });
                 match written {
-                    Ok(report) => ui.toast(&format!(
-                        "Exported {} — {}",
-                        path.display(),
-                        report.summary()
+                    Ok(report) => ui.toast(&tr!(
+                        "Exported {file} — {report}",
+                        file = path.display(),
+                        report = report.summary()
                     )),
-                    Err(error) => ui.toast(&format!("Could not export: {error}")),
+                    Err(error) => ui.toast(&tr!("Could not export: {error}", error = error)),
                 }
             }
         ),
@@ -158,7 +162,7 @@ fn save_pdf(ui: &Rc<Ui>, properties: grind_print::Properties) {
 pub fn print(ui: &Rc<Ui>) {
     let bytes = match ui.pdf(&options(ui, grind_print::Properties::remembered())) {
         Ok((bytes, _)) => bytes,
-        Err(error) => return ui.toast(&format!("Could not print: {error}")),
+        Err(error) => return ui.toast(&tr!("Could not print: {error}", error = error)),
     };
     let file = glib::tmp_dir().join(format!(
         "grind-print-{}-{}.pdf",
@@ -166,7 +170,7 @@ pub fn print(ui: &Rc<Ui>) {
         glib::monotonic_time()
     ));
     if let Err(error) = write_private(&file, &bytes) {
-        return ui.toast(&format!("Could not print: {error}"));
+        return ui.toast(&tr!("Could not print: {error}", error = error));
     }
     gtk::PrintDialog::new().print_file(
         Some(&ui.window),
@@ -182,7 +186,7 @@ pub fn print(ui: &Rc<Ui>) {
                     && !error.matches(gtk::DialogError::Dismissed)
                     && !error.matches(gtk::DialogError::Cancelled)
                 {
-                    ui.toast(&format!("Could not print: {error}"));
+                    ui.toast(&tr!("Could not print: {error}", error = error));
                 }
             }
         ),
@@ -211,32 +215,32 @@ fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
 pub fn preview(ui: &Rc<Ui>) -> Option<adw::Window> {
     let pages = ui.pages(&options(ui, grind_print::Properties::remembered()));
     let (doc, setter) = pages
-        .inspect_err(|error| ui.toast(&format!("Could not print: {error}")))
+        .inspect_err(|error| ui.toast(&tr!("Could not print: {error}", error = error)))
         .ok()?;
     let paper = doc
         .pages
         .first()
         .map_or_else(PageGeometry::a4, |page| page.paper());
     let window = adw::Window::builder()
-        .title("Print Preview")
+        .title(tr!("Print Preview"))
         .transient_for(&ui.window)
         .default_width(760)
         .default_height(920)
         .build();
-    let title = adw::WindowTitle::new("Print Preview", &subtitle(doc.pages.len(), &paper));
+    let title = adw::WindowTitle::new(tr!("Print Preview"), &subtitle(doc.pages.len(), &paper));
     let header = adw::HeaderBar::builder().title_widget(&title).build();
     let zoom_out = gtk::Button::from_icon_name("zoom-out-symbolic");
-    zoom_out.set_tooltip_text(Some("Zoom Out"));
+    zoom_out.set_tooltip_text(Some(tr!("Zoom Out")));
     let zoom_in = gtk::Button::from_icon_name("zoom-in-symbolic");
-    zoom_in.set_tooltip_text(Some("Zoom In"));
+    zoom_in.set_tooltip_text(Some(tr!("Zoom In")));
     let zoom = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     zoom.add_css_class("linked");
     zoom.append(&zoom_out);
     zoom.append(&zoom_in);
     header.pack_start(&zoom);
-    let print_button = gtk::Button::with_label("Print…");
+    let print_button = gtk::Button::with_label(tr!("Print…"));
     print_button.add_css_class("suggested-action");
-    let export_button = gtk::Button::with_label("Export PDF…");
+    let export_button = gtk::Button::with_label(tr!("Export PDF…"));
     header.pack_end(&print_button);
     header.pack_end(&export_button);
 

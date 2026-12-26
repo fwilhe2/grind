@@ -44,6 +44,7 @@ mod view;
 #[path = "../../ui_sheet_gtk/src/words.rs"]
 mod words;
 
+use grind_core::{tr, tr_later, tr_n};
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -77,11 +78,12 @@ const SHEET_APP: &str = "grind-sheet-gtk";
 const SHEET_ID: &str = "io.github.fwilhe2.Sheet";
 
 /// Said to a second open while a first one is under way.
-const STILL_OPENING: &str = "Still opening another file";
+const STILL_OPENING: &str = tr_later!("Still opening another file");
 
 type Handler = fn(&Rc<Ui>);
 
 fn main() -> ExitCode {
+    grind_open::speak(grind_core::Settings::here().value("language"));
     let app = Arc::new(App::new());
 
     // One optional document, and `--render-to <png>`, which draws one frame, writes it and exits —
@@ -431,26 +433,26 @@ impl Ui {
         // The navigation pane's own button, first, where GNOME puts a sidebar's.
         let pane = gtk::ToggleButton::builder()
             .icon_name("sidebar-show-symbolic")
-            .tooltip_text("Outline")
+            .tooltip_text(tr!("Outline"))
             .action_name("win.outline")
             .build();
         header.pack_start(&pane);
 
         let open = gtk::Button::from_icon_name("document-open-symbolic");
-        open.set_tooltip_text(Some("Open"));
+        open.set_tooltip_text(Some(tr!("Open")));
         open.set_action_name(Some("win.open"));
         header.pack_start(&open);
         let save = gtk::Button::from_icon_name("document-save-symbolic");
-        save.set_tooltip_text(Some("Save"));
+        save.set_tooltip_text(Some(tr!("Save")));
         save.set_action_name(Some("win.save"));
         header.pack_start(&save);
 
         let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
         undo.set_action_name(Some("win.undo"));
-        undo.set_tooltip_text(Some("Undo"));
+        undo.set_tooltip_text(Some(tr!("Undo")));
         let redo = gtk::Button::from_icon_name("edit-redo-symbolic");
         redo.set_action_name(Some("win.redo"));
-        redo.set_tooltip_text(Some("Redo"));
+        redo.set_tooltip_text(Some(tr!("Redo")));
         let history = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         history.add_css_class("linked");
         history.append(&undo);
@@ -467,7 +469,7 @@ impl Ui {
         let popover = gtk::Popover::builder().child(&address).build();
         let goto = gtk::MenuButton::builder()
             .icon_name("find-location-symbolic")
-            .tooltip_text("Go to Address")
+            .tooltip_text(tr!("Go to Address"))
             .popover(&popover)
             .build();
         header.pack_start(&goto);
@@ -476,14 +478,14 @@ impl Ui {
         let menu = gtk::MenuButton::builder()
             .icon_name("open-menu-symbolic")
             .menu_model(&menus::primary_menu())
-            .tooltip_text("Main Menu")
+            .tooltip_text(tr!("Main Menu"))
             .primary(true)
             .build();
         header.pack_end(&menu);
         // The utility pane's toggle, beside the primary menu, as the spreadsheet window has it.
         let details_button = gtk::ToggleButton::builder()
             .icon_name("sidebar-show-right-symbolic")
-            .tooltip_text("Details")
+            .tooltip_text(tr!("Details"))
             .action_name("win.details")
             .build();
         header.pack_end(&details_button);
@@ -493,7 +495,7 @@ impl Ui {
         let find_command = gtk::Button::builder()
             .icon_name("system-search-symbolic")
             .action_name("win.palette")
-            .tooltip_text("Find a Command (Shift+Ctrl+P)")
+            .tooltip_text(tr!("Find a Command (Shift+Ctrl+P)"))
             .build();
         header.pack_end(&find_command);
 
@@ -513,7 +515,7 @@ impl Ui {
         let spelling_picker = menus::spelling_picker();
         let zoom = gtk::MenuButton::builder()
             .label("100%")
-            .tooltip_text("Zoom")
+            .tooltip_text(tr!("Zoom"))
             .menu_model(&menus::zoom_menu())
             .direction(gtk::ArrowType::Up)
             .build();
@@ -652,7 +654,7 @@ impl Ui {
             ui.check_whole(&path);
         }
         if ui.app.is_read_only() {
-            ui.banner.set_title("The user guide is read-only.");
+            ui.banner.set_title(tr!("The user guide is read-only."));
             ui.banner.set_button_label(None);
             ui.banner.set_revealed(true);
         }
@@ -988,7 +990,7 @@ impl Ui {
             self.split.set_show_sidebar(false);
             self.details.set_show_sidebar(false);
             self.window.fullscreen();
-            self.toast("Focus mode. F11 leaves it.");
+            self.toast(tr!("Focus mode. F11 leaves it."));
         } else if let Some((outline, details)) = self.focused.take() {
             self.split.set_show_sidebar(outline);
             self.details.set_show_sidebar(details);
@@ -1079,12 +1081,12 @@ impl Ui {
     /// Everything derived from the document, in one place, run after every change.
     fn refresh(self: &Rc<Self>) {
         self.title.set_title(&if self.app.is_read_only() {
-            "User Guide".to_owned()
+            tr!("User Guide").to_owned()
         } else {
             self.name()
         });
         self.title.set_subtitle(if self.dirty.get() {
-            "Unsaved changes"
+            tr!("Unsaved changes")
         } else {
             ""
         });
@@ -1093,14 +1095,10 @@ impl Ui {
         self.outline.update(&self.app, self.doc.caret().block);
         self.undo.set_sensitive(self.app.can_undo());
         self.redo.set_sensitive(self.app.can_redo());
-        let said = |verb: &str, name: Option<&str>| match name {
-            Some(name) => format!("{verb} {name}"),
-            None => verb.to_owned(),
-        };
         self.undo
-            .set_tooltip_text(Some(&said("Undo", self.app.undo_name())));
+            .set_tooltip_text(Some(&palette::undo(self.app.undo_name())));
         self.redo
-            .set_tooltip_text(Some(&said("Redo", self.app.redo_name())));
+            .set_tooltip_text(Some(&palette::redo(self.app.redo_name())));
         self.refresh_formatting();
         self.show_details();
         if let Some(action) = self
@@ -1162,7 +1160,7 @@ impl Ui {
         let parts: Vec<String> = [
             self.doc
                 .page_of_caret()
-                .map(|(page, of)| format!("Page {page} of {of}")),
+                .map(|(page, of)| tr!("Page {page} of {of}", page = page, of = of)),
             (!here.is_empty()).then_some(here),
             Some(words),
         ]
@@ -1170,10 +1168,10 @@ impl Ui {
         .flatten()
         .collect();
         self.status.set_text(&parts.join("  ·  "));
-        self.status.set_tooltip_text(Some(&format!(
-            "At {} — {} blocks",
-            grind_text::loc::format_offset(caret.block, caret.offset),
-            counts.blocks
+        self.status.set_tooltip_text(Some(&tr!(
+            "At {place} — {count} blocks",
+            place = grind_text::loc::format_offset(caret.block, caret.offset),
+            count = counts.blocks
         )));
     }
 
@@ -1190,9 +1188,9 @@ impl Ui {
         }
         let setting = self.spelling.get();
         self.spelling_picker.set_label(setting.chip(true));
-        self.spelling_picker.set_tooltip_text(Some(&format!(
-            "Spelling: {} — click to choose",
-            setting.label()
+        self.spelling_picker.set_tooltip_text(Some(&tr!(
+            "Spelling: {language} — click to choose",
+            language = grind_core::said(setting.label())
         )));
         match setting.apply(&self.app) {
             Ok(Some((choice, speller))) => {
@@ -1206,7 +1204,7 @@ impl Ui {
             Err(why) => {
                 self.checked.set(None);
                 self.doc.set_speller(None);
-                self.toast(&format!("Spelling is not checked: {why}"));
+                self.toast(&tr!("Spelling is not checked: {why}", why = why));
             }
         }
     }
@@ -1303,7 +1301,7 @@ impl Ui {
             let toast = adw::Toast::builder()
                 .title(&warning)
                 .timeout(0)
-                .button_label("Details")
+                .button_label(tr!("Details"))
                 .action_name("win.import-report")
                 .build();
             self.toasts.add_toast(toast);
@@ -1313,8 +1311,10 @@ impl Ui {
     /// *Import Report*: everything the import carried and did not.
     fn import_report(&self) {
         match &*self.import_report.borrow() {
-            Some(report) => report::dialog("Import Report", report).present(Some(&self.window)),
-            None => self.toast("This document was not imported"),
+            Some(report) => {
+                report::dialog(tr!("Import Report"), report).present(Some(&self.window));
+            }
+            None => self.toast(tr!("This document was not imported")),
         }
     }
 
@@ -1356,7 +1356,7 @@ impl Ui {
                 // A failed save cancels the close, or the work is gone.
                 self.closing.set(false);
                 self.markdown_twin.set(false);
-                self.toast(&format!("Could not save: {error}"));
+                self.toast(&tr!("Could not save: {error}", error = error));
             }
         }
     }
@@ -1364,7 +1364,7 @@ impl Ui {
     fn save_as(self: &Rc<Self>) {
         let form = grind_core::Settings::here().document_form();
         let dialog = gtk::FileDialog::builder()
-            .title("Save As")
+            .title(tr!("Save As"))
             .filters(&text_save_filters(form))
             .initial_name(save_name(
                 self.path.borrow().as_deref(),
@@ -1407,8 +1407,8 @@ impl Ui {
                 exported.save(&twin)?;
                 Ok(exported.summary(&document_name(Some(&twin))))
             }) {
-            Ok(said) => self.toast(&format!("Saved. {said}")),
-            Err(error) => self.toast(&format!("Saved, but could not export: {error}")),
+            Ok(said) => self.toast(&tr!("Saved. {report}", report = said)),
+            Err(error) => self.toast(&tr!("Saved, but could not export: {error}", error = error)),
         }
     }
 
@@ -1418,7 +1418,7 @@ impl Ui {
             self,
             move || {
                 let dialog = gtk::FileDialog::builder()
-                    .title("Open")
+                    .title(tr!("Open"))
                     .filters(&text_filters())
                     .build();
                 dialog.open(
@@ -1462,12 +1462,16 @@ impl Ui {
 
     fn drop_file(self: &Rc<Self>, path: &Path) {
         if self.opening.get() {
-            return self.toast(STILL_OPENING);
+            return self.toast(grind_core::said(STILL_OPENING));
         }
         let bytes = match std::fs::read(path) {
             Ok(bytes) => bytes,
             Err(error) => {
-                return self.toast(&format!("Could not read {}: {error}", path.display()));
+                return self.toast(&tr!(
+                    "Could not read {file}: {error}",
+                    file = path.display(),
+                    error = error
+                ));
             }
         };
         let name = path.display().to_string();
@@ -1492,12 +1496,12 @@ impl Ui {
     /// is, and keeps the one it has when the open fails.
     fn load(self: &Rc<Self>, path: &Path) {
         if self.opening.replace(true) {
-            return self.toast(STILL_OPENING);
+            return self.toast(grind_core::said(STILL_OPENING));
         }
         let notice = adw::Toast::builder()
-            .title(format!(
-                "Opening {} — a large file takes a while…",
-                document_name(Some(path))
+            .title(tr!(
+                "Opening {file} — a large file takes a while…",
+                file = document_name(Some(path))
             ))
             .timeout(0)
             .build();
@@ -1532,7 +1536,7 @@ impl Ui {
                 // Cross-app handoff (`doc/suite.md`): opening a spreadsheet here must not
                 // fail obscurely.
                 Err(Unopened::Other(DocumentKind::Spreadsheet)) => ui.offer_handoff(&path),
-                Err(error) => ui.toast(&format!("Could not open: {error}")),
+                Err(error) => ui.toast(&tr!("Could not open: {error}", error = error)),
             }
             ui.refresh();
         });
@@ -1561,7 +1565,7 @@ impl Ui {
     /// Show what `left` holds: unsaved, and going on with its copy.
     fn recover(self: &Rc<Self>, left: grind_open::Left) {
         if self.opening.replace(true) {
-            return self.toast(STILL_OPENING);
+            return self.toast(grind_core::said(STILL_OPENING));
         }
         self.set_busy(true);
         let ui = self.clone();
@@ -1580,8 +1584,10 @@ impl Ui {
             ui.opening.set(false);
             match opened {
                 Ok(Ok(opened)) => ui.show_recovered(&left, opened),
-                Ok(Err(error)) => ui.toast(&format!("Could not recover: {error}")),
-                Err(_) => ui.toast("Could not recover: the work was too much for the reader"),
+                Ok(Err(error)) => ui.toast(&tr!("Could not recover: {error}", error = error)),
+                Err(_) => ui.toast(tr!(
+                    "Could not recover: the work was too much for the reader"
+                )),
             }
             ui.refresh();
         });
@@ -1593,7 +1599,7 @@ impl Ui {
         (app, pages, taken): (App, Prepared, grind_open::Taken),
     ) {
         if let Err(error) = self.app.take_over(app) {
-            return self.toast(&format!("Could not recover: {error}"));
+            return self.toast(&tr!("Could not recover: {error}", error = error));
         }
         let copier = grind_open::copy_text(self.app.clone());
         self.recovery.resume(taken, copier);
@@ -1614,7 +1620,7 @@ impl Ui {
         self.loading.set(opened.imported.is_none());
         if let Err(error) = self.app.take_over(opened.app) {
             self.loading.set(false);
-            return self.toast(&format!("Could not open: {error}"));
+            return self.toast(&tr!("Could not open: {error}", error = error));
         }
         self.recovery.let_go();
         self.doc.adopt(opened.pages);
@@ -1683,7 +1689,7 @@ impl Ui {
     /// step (`App::import_markdown`), where Open would make it a document of its own.
     fn import_markdown(self: &Rc<Self>) {
         let dialog = gtk::FileDialog::builder()
-            .title("Import Markdown")
+            .title(tr!("Import Markdown"))
             .filters(&markdown_filters())
             .build();
         dialog.open(
@@ -1698,7 +1704,7 @@ impl Ui {
                     };
                     let text = match std::fs::read(&path) {
                         Ok(bytes) => String::from_utf8(bytes)
-                            .map_err(|_| format!("{}: not UTF-8", path.display())),
+                            .map_err(|_| tr!("{file}: not UTF-8", file = path.display())),
                         Err(error) => Err(format!("{}: {error}", path.display())),
                     };
                     let block = ui.doc.caret().block;
@@ -1710,9 +1716,13 @@ impl Ui {
                     }) {
                         Ok(count) => {
                             ui.doc.go_to(grind_text::Caret { block, offset: 0 });
-                            ui.toast(&format!("Imported {count} block(s) from Markdown"));
+                            ui.toast(&tr_n!(
+                                "Imported {count} block from Markdown",
+                                "Imported {count} blocks from Markdown",
+                                count
+                            ));
                         }
-                        Err(error) => ui.toast(&format!("Could not import: {error}")),
+                        Err(error) => ui.toast(&tr!("Could not import: {error}", error = error)),
                     }
                 }
             ),
@@ -1728,11 +1738,11 @@ impl Ui {
             .as_deref()
             .and_then(Path::file_stem)
             .map_or_else(
-                || "Untitled".to_owned(),
+                || tr!("Untitled").to_owned(),
                 |s| s.to_string_lossy().into_owned(),
             );
         let dialog = gtk::FileDialog::builder()
-            .title("Export Markdown")
+            .title(tr!("Export Markdown"))
             .filters(&markdown_filters())
             .initial_name(format!("{stem}.md"))
             .build();
@@ -1759,7 +1769,7 @@ impl Ui {
                         .and_then(|exported| exported.save(&path))
                     {
                         Ok(said) => ui.toast(&said),
-                        Err(error) => ui.toast(&format!("Could not export: {error}")),
+                        Err(error) => ui.toast(&tr!("Could not export: {error}", error = error)),
                     }
                 }
             ),
@@ -1781,13 +1791,14 @@ impl Ui {
             return self.launch(href);
         }
         let dialog = adw::AlertDialog::new(
-            Some("Open This Link?"),
-            Some(&format!(
-                "It is not a web or mail address, and opening it may start another program:\n\n{href}"
+            Some(tr!("Open This Link?")),
+            Some(&tr!(
+                "It is not a web or mail address, and opening it may start another program:\n\n{href}",
+                href = href
             )),
         );
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("open", "Open");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("open", tr!("Open"));
         dialog.set_default_response(Some("cancel"));
         dialog.set_close_response("cancel");
         let href = href.to_owned();
@@ -1815,7 +1826,7 @@ impl Ui {
                 self,
                 move |result| {
                     if let Err(error) = result {
-                        ui.toast(&format!("Could not open the link: {error}"));
+                        ui.toast(&tr!("Could not open the link: {error}", error = error));
                     }
                 }
             ),
@@ -1825,9 +1836,11 @@ impl Ui {
     /// The banner that says "this is a spreadsheet", with the button that opens it there.
     fn offer_handoff(self: &Rc<Self>, path: &Path) {
         *self.handoff.borrow_mut() = Some(path.to_owned());
-        self.banner
-            .set_title(&format!("{} is a spreadsheet.", document_name(Some(path))));
-        self.banner.set_button_label(Some("Open in Sheet"));
+        self.banner.set_title(&tr!(
+            "{file} is a spreadsheet.",
+            file = document_name(Some(path))
+        ));
+        self.banner.set_button_label(Some(tr!("Open in Sheet")));
         self.banner.set_revealed(true);
     }
 
@@ -1844,7 +1857,7 @@ impl Ui {
                 // Saying plainly that the sibling is not installed, which is what
                 // `doc/suite.md` asks for — the alternative is a button that silently does
                 // nothing.
-                Err(_) => ui.toast(&format!("{SHEET_APP} is not installed")),
+                Err(_) => ui.toast(&tr!("{program} is not installed", program = SHEET_APP)),
             }
         });
     }
@@ -1930,14 +1943,7 @@ impl Ui {
     /// The other half of `grind text words`: what is in this document, counted.
     fn word_count(self: &Rc<Self>) {
         let counts = self.app.counts();
-        self.toast(&format!(
-            "{} words · {} characters · {} blocks · {} headings · {} min read",
-            counts.words,
-            counts.characters,
-            counts.blocks,
-            counts.headings,
-            counts.reading_minutes()
-        ));
+        self.toast(&tr!("{words} words · {characters} characters · {blocks} blocks · {headings} headings · {minutes} min read", words = counts.words, characters = counts.characters, blocks = counts.blocks, headings = counts.headings, minutes = counts.reading_minutes()));
     }
 
     /// Make the caret's block this kind, wearing this named paragraph style — `grind text kind`
@@ -1993,7 +1999,9 @@ impl Ui {
     /// user reports as broken.
     fn indent(self: &Rc<Self>, by: i32) {
         if !self.doc.indent(by) {
-            self.toast("Only a list item can be indented — make one first (Ctrl+L).");
+            self.toast(tr!(
+                "Only a list item can be indented — make one first (Ctrl+L)."
+            ));
         }
     }
 
@@ -2044,8 +2052,8 @@ impl Ui {
             .build();
         let dialog = adw::AlertDialog::new(Some(title), Some(body));
         dialog.set_extra_child(Some(&entry));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("ok", "OK");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("ok", tr!("OK"));
         dialog.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("ok"));
         dialog.set_close_response("cancel");
@@ -2068,8 +2076,8 @@ impl Ui {
     /// overlay on so it can be seen.
     fn add_bookmark(self: &Rc<Self>) {
         self.ask(
-            "Bookmark",
-            "A name for this paragraph, to go to by address (#name).",
+            tr!("Bookmark"),
+            tr!("A name for this paragraph, to go to by address (#name)."),
             "",
             |ui, name| {
                 let name = name.trim_start_matches('#').to_owned();
@@ -2077,7 +2085,7 @@ impl Ui {
                     return;
                 }
                 match ui.app.set_bookmark(&name, Some(ui.doc.caret().block)) {
-                    Ok(_) => ui.toast(&format!("#{name} anchored here")),
+                    Ok(_) => ui.toast(&tr!("#{name} anchored here", name = name)),
                     Err(error) => ui.toast(&error.to_string()),
                 }
             },
@@ -2086,10 +2094,14 @@ impl Ui {
 
     /// *Insert Footnote…* and *Insert Endnote…* — the note's text, cited at the caret.
     fn insert_note(self: &Rc<Self>, endnote: bool) {
-        let title = if endnote { "Endnote" } else { "Footnote" };
+        let title = if endnote {
+            tr!("Endnote")
+        } else {
+            tr!("Footnote")
+        };
         self.ask_lines(
             title,
-            "The note's text, a line per paragraph.",
+            tr!("The note's text, a line per paragraph."),
             "",
             move |ui, text| {
                 if let Err(error) = ui.app.insert_note(ui.doc.caret(), endnote, &text) {
@@ -2102,14 +2114,19 @@ impl Ui {
     /// *Edit Note…* — the text of the note cited at the caret or just before it.
     fn edit_note(self: &Rc<Self>) {
         let Some((mark, text)) = self.app.note_near(self.doc.caret()) else {
-            self.toast("No footnote or endnote is cited at the caret");
+            self.toast(tr!("No footnote or endnote is cited at the caret"));
             return;
         };
-        self.ask_lines("Note", "A line per paragraph.", &text, move |ui, text| {
-            if let Err(error) = ui.app.set_note_text(mark, &text) {
-                ui.toast(&error.to_string());
-            }
-        });
+        self.ask_lines(
+            tr!("Note"),
+            tr!("A line per paragraph."),
+            &text,
+            move |ui, text| {
+                if let Err(error) = ui.app.set_note_text(mark, &text) {
+                    ui.toast(&error.to_string());
+                }
+            },
+        );
     }
 
     /// [`Self::ask`] with a field of several lines, for a note's paragraphs.
@@ -2134,8 +2151,8 @@ impl Ui {
                 .has_frame(true)
                 .build(),
         ));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("ok", "OK");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("ok", tr!("OK"));
         dialog.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
         dialog.set_close_response("cancel");
         dialog.choose(
@@ -2165,8 +2182,8 @@ impl Ui {
             .and_then(|block| block.style.clone())
             .unwrap_or_default();
         self.ask(
-            "Paragraph Style",
-            "A style name, kept in the document and not interpreted. Empty removes it.",
+            tr!("Paragraph Style"),
+            tr!("A style name, kept in the document and not interpreted. Empty removes it."),
             &current,
             |ui, name| {
                 let touched = ui.touched();
@@ -2192,16 +2209,19 @@ impl Ui {
             .column_spacing(12)
             .margin_top(6)
             .build();
-        for (row, (label, spin)) in [("Rows", &rows), ("Columns", &columns)].iter().enumerate() {
+        for (row, (label, spin)) in [(tr!("Rows"), &rows), (tr!("Columns"), &columns)]
+            .iter()
+            .enumerate()
+        {
             let caption = gtk::Label::builder().label(*label).xalign(1.0).build();
             grid.attach(&caption, 0, row as i32, 1, 1);
             grid.attach(*spin, 1, row as i32, 1, 1);
         }
 
-        let dialog = adw::AlertDialog::new(Some("Insert Table"), None);
+        let dialog = adw::AlertDialog::new(Some(tr!("Insert Table")), None);
         dialog.set_extra_child(Some(&grid));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("insert", "Insert");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("insert", tr!("Insert"));
         dialog.set_response_appearance("insert", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("insert"));
         dialog.set_close_response("cancel");
@@ -2242,7 +2262,7 @@ impl Ui {
     /// then Insert does what it looks like.
     fn insert_image(self: &Rc<Self>) {
         let dialog = gtk::FileDialog::builder()
-            .title("Insert Picture")
+            .title(tr!("Insert Picture"))
             .filters(&image_filters())
             .build();
         dialog.open(
@@ -2280,10 +2300,10 @@ impl Ui {
     /// caret, which keeps its width and its alternative text.
     fn replace_picture(self: &Rc<Self>) {
         let Some((at, image)) = self.picture_here() else {
-            return self.toast("Put the caret beside a picture first");
+            return self.toast(tr!("Put the caret beside a picture first"));
         };
         let dialog = gtk::FileDialog::builder()
-            .title("Replace Picture")
+            .title(tr!("Replace Picture"))
             .filters(&image_filters())
             .build();
         dialog.open(
@@ -2299,8 +2319,11 @@ impl Ui {
                     let data = match std::fs::read(&path) {
                         Ok(data) => data,
                         Err(error) => {
-                            return ui
-                                .toast(&format!("Could not read {}: {error}", path.display()));
+                            return ui.toast(&tr!(
+                                "Could not read {file}: {error}",
+                                file = path.display(),
+                                error = error
+                            ));
                         }
                     };
                     let mime = image_mime(&path, &data);
@@ -2310,14 +2333,14 @@ impl Ui {
                         Ok(()) => {
                             let toast = adw::Toast::builder()
                                 .title(if image.title.is_some() {
-                                    "Picture replaced; its alt text was kept"
+                                    tr!("Picture replaced; its alt text was kept")
                                 } else {
-                                    "Picture replaced"
+                                    tr!("Picture replaced")
                                 })
                                 .button_label(if image.title.is_some() {
-                                    "Edit Alt Text"
+                                    tr!("Edit Alt Text")
                                 } else {
-                                    "Add Alt Text"
+                                    tr!("Add Alt Text")
                                 })
                                 .action_name("win.alt-text")
                                 .build();
@@ -2333,7 +2356,7 @@ impl Ui {
     /// *Alt Text…* — the window's `grind text alt`, in `alt.rs`'s dialog.
     fn edit_alt(self: &Rc<Self>) {
         let Some((at, image)) = self.picture_here() else {
-            return self.toast("Put the caret beside a picture first");
+            return self.toast(tr!("Put the caret beside a picture first"));
         };
         alt::present(
             &self.window,
@@ -2357,7 +2380,11 @@ impl Ui {
         let data = match std::fs::read(path) {
             Ok(data) => data,
             Err(error) => {
-                return self.toast(&format!("Could not read {}: {error}", path.display()));
+                return self.toast(&tr!(
+                    "Could not read {file}: {error}",
+                    file = path.display(),
+                    error = error
+                ));
             }
         };
         let mime = image_mime(path, &data);
@@ -2371,8 +2398,8 @@ impl Ui {
                 });
                 // The moment alt text is cheapest to write is the moment the picture went in.
                 let toast = adw::Toast::builder()
-                    .title("Picture inserted")
-                    .button_label("Add Alt Text")
+                    .title(tr!("Picture inserted"))
+                    .button_label(tr!("Add Alt Text"))
                     .action_name("win.alt-text")
                     .build();
                 self.toasts.add_toast(toast);
@@ -2431,7 +2458,7 @@ impl Ui {
             return;
         };
         if let Err(error) = open_guide(&application) {
-            self.toast(&format!("The user guide did not open: {error}"));
+            self.toast(&tr!("The user guide did not open: {error}", error = error));
         }
     }
 
@@ -2467,7 +2494,7 @@ impl Ui {
             .version(env!("CARGO_PKG_VERSION"))
             .website("https://github.com/fwilhe2/grind")
             .license_type(gtk::License::Agpl30)
-            .comments("A simple word processor.")
+            .comments(tr!("A simple word processor."))
             .debug_info(grind_core::build_info::describe(
                 "grind-text-gtk",
                 env!("CARGO_PKG_VERSION"),
@@ -2528,17 +2555,37 @@ struct Verb {
 /// read the list the wiring does. None writes to the document.
 const READINGS: [(&str, &str, &str, &str); 7] = [
     // F9, the HIG's sidebar key; Ctrl+Shift+O is Print Preview, as in LibreOffice Writer.
-    ("outline", "Outline", "View", "F9"),
+    ("outline", tr_later!("Outline"), tr_later!("View"), "F9"),
     // Alt+Return, the GNOME HIG's key for an item's properties.
-    ("details", "Details", "View", "<Alt>Return"),
-    ("focus", "Focus Mode", "View", "F11"),
-    ("show-names", "Show Bookmarks", "View", "<Control><Shift>n"),
-    ("show-source", "Show Source", "View", "<Control><Shift>u"),
-    ("check-grammar", "Check Grammar", "Spelling and Grammar", ""),
+    (
+        "details",
+        tr_later!("Details"),
+        tr_later!("View"),
+        "<Alt>Return",
+    ),
+    ("focus", tr_later!("Focus Mode"), tr_later!("View"), "F11"),
+    (
+        "show-names",
+        tr_later!("Show Bookmarks"),
+        tr_later!("View"),
+        "<Control><Shift>n",
+    ),
+    (
+        "show-source",
+        tr_later!("Show Source"),
+        tr_later!("View"),
+        "<Control><Shift>u",
+    ),
+    (
+        "check-grammar",
+        tr_later!("Check Grammar"),
+        tr_later!("Spelling and Grammar"),
+        "",
+    ),
     (
         "grammar-style",
-        "Style Suggestions",
-        "Spelling and Grammar",
+        tr_later!("Style Suggestions"),
+        tr_later!("Spelling and Grammar"),
         "",
     ),
 ];
@@ -2572,8 +2619,8 @@ fn palette_rows() -> &'static [palette::Row] {
                     .iter()
                     .map(|(name, title, group, accel)| palette::Row {
                         name,
-                        title,
-                        group,
+                        title: grind_core::said(title),
+                        group: grind_core::said(group),
                         accels: if accel.is_empty() {
                             &[]
                         } else {
@@ -2606,23 +2653,41 @@ fn actions() -> Vec<Verb> {
     }
     vec![
         // --- the document ---
-        verb("new", &["<Control>n"], "New Document", "Document", |ui| {
-            ui.new_document();
-        }),
-        verb("open", &["<Control>o"], "Open…", "Document", Ui::open),
-        verb("save", &["<Control>s"], "Save", "Document", Ui::save),
+        verb(
+            "new",
+            &["<Control>n"],
+            tr!("New Document"),
+            tr!("Document"),
+            |ui| {
+                ui.new_document();
+            },
+        ),
+        verb(
+            "open",
+            &["<Control>o"],
+            tr!("Open…"),
+            tr!("Document"),
+            Ui::open,
+        ),
+        verb(
+            "save",
+            &["<Control>s"],
+            tr!("Save"),
+            tr!("Document"),
+            Ui::save,
+        ),
         verb(
             "save-as",
             &["<Control><Shift>s"],
-            "Save As…",
-            "Document",
+            tr!("Save As…"),
+            tr!("Document"),
             Ui::save_as,
         ),
         verb(
             "import-markdown",
             &[],
-            "Import Markdown…",
-            "Document",
+            tr!("Import Markdown…"),
+            tr!("Document"),
             |ui| {
                 ui.import_markdown();
             },
@@ -2630,8 +2695,8 @@ fn actions() -> Vec<Verb> {
         verb(
             "export-markdown",
             &[],
-            "Export Markdown…",
-            "Document",
+            tr!("Export Markdown…"),
+            tr!("Document"),
             |ui| {
                 ui.export_markdown();
             },
@@ -2639,81 +2704,123 @@ fn actions() -> Vec<Verb> {
         verb(
             "save-markdown",
             &["<Control><Alt>s"],
-            "Save and Export Markdown",
-            "Document",
+            tr!("Save and Export Markdown"),
+            tr!("Document"),
             Ui::save_and_export_markdown,
         ),
         // The page, three ways (`doc/pdf-export.md`): one typesetting for all of them.
         verb(
             "export-pdf",
             &["<Control><Shift>e"],
-            "Export PDF…",
-            "Document",
+            tr!("Export PDF…"),
+            tr!("Document"),
             print::export_pdf,
         ),
         // LibreOffice Writer's key for it.
         verb(
             "print-preview",
             &["<Control><Shift>o"],
-            "Print Preview",
-            "Document",
+            tr!("Print Preview"),
+            tr!("Document"),
             |ui| {
                 print::preview(ui);
             },
         ),
-        verb("print", &["<Control>p"], "Print…", "Document", print::print),
-        verb("page-setup", &[], "Page Setup…", "Document", |ui| {
-            let told = ui.clone();
-            page_setup::present(&ui.window, &ui.app, move |message| told.toast(&message));
-        }),
+        verb(
+            "print",
+            &["<Control>p"],
+            tr!("Print…"),
+            tr!("Document"),
+            print::print,
+        ),
+        verb(
+            "page-setup",
+            &[],
+            tr!("Page Setup…"),
+            tr!("Document"),
+            |ui| {
+                let told = ui.clone();
+                page_setup::present(&ui.window, &ui.app, move |message| told.toast(&message));
+            },
+        ),
         verb(
             "properties",
             &[],
-            "Document Properties…",
-            "Document",
+            tr!("Document Properties…"),
+            tr!("Document"),
             |ui| {
                 let edited = ui.clone();
                 report::properties(&ui.app.meta(), move |changes| {
                     if let Err(error) = edited.app.set_meta(&changes) {
-                        edited.toast(&format!("Could not set the properties: {error}"));
+                        edited.toast(&tr!("Could not set the properties: {error}", error = error));
                     }
                 })
                 .present(Some(&ui.window));
             },
         ),
-        verb("import-report", &[], "Import Report", "Document", |ui| {
-            ui.import_report();
-        }),
-        verb("undo", &["<Control>z"], "Undo", "Document", |ui| {
-            ui.step_back(true);
-        }),
+        verb(
+            "import-report",
+            &[],
+            tr!("Import Report"),
+            tr!("Document"),
+            |ui| {
+                ui.import_report();
+            },
+        ),
+        verb(
+            "undo",
+            &["<Control>z"],
+            tr!("Undo"),
+            tr!("Document"),
+            |ui| {
+                ui.step_back(true);
+            },
+        ),
         verb(
             "redo",
             &["<Control><Shift>z", "<Control>y"],
-            "Redo",
-            "Document",
+            tr!("Redo"),
+            tr!("Document"),
             |ui| ui.step_back(false),
         ),
-        verb("find", &["<Control>f"], "Find…", "Document", |ui| {
-            ui.find.open();
-        }),
+        verb(
+            "find",
+            &["<Control>f"],
+            tr!("Find…"),
+            tr!("Document"),
+            |ui| {
+                ui.find.open();
+            },
+        ),
         verb(
             "goto",
             &["<Control>g"],
-            "Go to Address…",
-            "Document",
+            tr!("Go to Address…"),
+            tr!("Document"),
             |ui| {
                 ui.goto.popup();
             },
         ),
-        verb("words", &[], "Word Count", "Document", Ui::word_count),
+        verb(
+            "words",
+            &[],
+            tr!("Word Count"),
+            tr!("Document"),
+            Ui::word_count,
+        ),
         // F8, the same key as `grind-sheet-gtk`'s.
-        verb("lint", &["F8"], "Check Document", "Document", Ui::lint),
+        verb(
+            "lint",
+            &["F8"],
+            tr!("Check Document"),
+            tr!("Document"),
+            Ui::lint,
+        ),
         verb(
             "personal-dictionary",
             &[],
-            "Personal Dictionary…",
-            "Spelling and Grammar",
+            tr!("Personal Dictionary…"),
+            tr!("Spelling and Grammar"),
             |ui| {
                 let again = ui.clone();
                 words::present(&ui.window, move || again.check_spelling());
@@ -2723,165 +2830,297 @@ fn actions() -> Vec<Verb> {
         //
         // The clipboard. Plain text both ways — see `Doc::copy` — and the three keys every
         // other application uses, so nothing here needs learning.
-        verb("cut", &["<Control>x"], "Cut", "Edit", |ui| {
+        verb("cut", &["<Control>x"], tr!("Cut"), tr!("Edit"), |ui| {
             ui.doc.cut();
         }),
-        verb("copy", &["<Control>c"], "Copy", "Edit", |ui| {
+        verb("copy", &["<Control>c"], tr!("Copy"), tr!("Edit"), |ui| {
             ui.doc.copy();
         }),
-        verb("paste", &["<Control>v"], "Paste", "Edit", |ui| {
+        verb("paste", &["<Control>v"], tr!("Paste"), tr!("Edit"), |ui| {
             ui.doc.paste();
         }),
-        verb("select-all", &["<Control>a"], "Select All", "Edit", |ui| {
-            ui.doc.select_all();
-        }),
+        verb(
+            "select-all",
+            &["<Control>a"],
+            tr!("Select All"),
+            tr!("Edit"),
+            |ui| {
+                ui.doc.select_all();
+            },
+        ),
         // Whole paragraphs: the touched blocks swapped past their neighbour or deleted
         // (`grind_text::blocks`), and a bookmark anchored on the caret's block. No
         // accelerators: Alt+Up is the toolkit's.
-        verb("paragraph-up", &[], "Move Paragraph Up", "Edit", |ui| {
-            ui.shift_paragraphs(true);
-        }),
-        verb("paragraph-down", &[], "Move Paragraph Down", "Edit", |ui| {
-            ui.shift_paragraphs(false);
-        }),
-        verb("paragraph-delete", &[], "Delete Paragraph", "Edit", |ui| {
-            ui.delete_paragraphs();
-        }),
-        verb("bookmark", &[], "Bookmark Here…", "Edit", |ui| {
+        verb(
+            "paragraph-up",
+            &[],
+            tr!("Move Paragraph Up"),
+            tr!("Edit"),
+            |ui| {
+                ui.shift_paragraphs(true);
+            },
+        ),
+        verb(
+            "paragraph-down",
+            &[],
+            tr!("Move Paragraph Down"),
+            tr!("Edit"),
+            |ui| {
+                ui.shift_paragraphs(false);
+            },
+        ),
+        verb(
+            "paragraph-delete",
+            &[],
+            tr!("Delete Paragraph"),
+            tr!("Edit"),
+            |ui| {
+                ui.delete_paragraphs();
+            },
+        ),
+        verb("bookmark", &[], tr!("Bookmark Here…"), tr!("Edit"), |ui| {
             ui.add_bookmark();
         }),
-        verb("edit-note", &[], "Edit Note…", "Edit", Ui::edit_note),
+        verb(
+            "edit-note",
+            &[],
+            tr!("Edit Note…"),
+            tr!("Edit"),
+            Ui::edit_note,
+        ),
         verb(
             "alt-text",
             &["<Control><Alt>a"],
-            "Picture Alt Text…",
-            "Edit",
+            tr!("Picture Alt Text…"),
+            tr!("Edit"),
             Ui::edit_alt,
         ),
-        verb("replace-picture", &[], "Replace Picture…", "Edit", |ui| {
-            ui.replace_picture();
-        }),
+        verb(
+            "replace-picture",
+            &[],
+            tr!("Replace Picture…"),
+            tr!("Edit"),
+            |ui| {
+                ui.replace_picture();
+            },
+        ),
         verb(
             "image",
             &["<Control><Shift>i"],
-            "Insert Picture…",
-            "Insert",
+            tr!("Insert Picture…"),
+            tr!("Insert"),
             Ui::insert_image,
         ),
         verb(
             "table",
             &["<Control><Shift>t"],
-            "Insert Table…",
-            "Insert",
+            tr!("Insert Table…"),
+            tr!("Insert"),
             Ui::insert_table,
         ),
-        verb("header-row", &[], "Repeat Header Row", "Edit", |ui| {
-            let block = ui.doc.caret().block;
-            match grind_text::table::toggle_header_row(&ui.app, block) {
-                Ok(said) => ui.toast(said),
-                Err(error) => ui.toast(&error.to_string()),
-            }
-        }),
-        verb("equal-columns", &[], "Equal Column Widths", "Edit", |ui| {
-            if let Err(error) = ui.app.equal_columns(ui.doc.caret().block) {
-                ui.toast(&error.to_string());
-            }
-        }),
-        verb("merge-cells", &[], "Merge Cells", "Edit", |ui| {
+        verb(
+            "header-row",
+            &[],
+            tr!("Repeat Header Row"),
+            tr!("Edit"),
+            |ui| {
+                let block = ui.doc.caret().block;
+                match grind_text::table::toggle_header_row(&ui.app, block) {
+                    Ok(said) => ui.toast(said),
+                    Err(error) => ui.toast(&error.to_string()),
+                }
+            },
+        ),
+        verb(
+            "equal-columns",
+            &[],
+            tr!("Equal Column Widths"),
+            tr!("Edit"),
+            |ui| {
+                if let Err(error) = ui.app.equal_columns(ui.doc.caret().block) {
+                    ui.toast(&error.to_string());
+                }
+            },
+        ),
+        verb("merge-cells", &[], tr!("Merge Cells"), tr!("Edit"), |ui| {
             ui.doc.edit(Editor::merge_cells);
         }),
-        verb("unmerge-cells", &[], "Unmerge Cells", "Edit", |ui| {
-            ui.doc.edit(Editor::unmerge_cells);
-        }),
-        verb("insert-rows", &[], "Insert Rows Above", "Edit", |ui| {
-            ui.doc
-                .edit(|editor, app| editor.insert_table_lines(app, Axis::Rows, false));
-        }),
+        verb(
+            "unmerge-cells",
+            &[],
+            tr!("Unmerge Cells"),
+            tr!("Edit"),
+            |ui| {
+                ui.doc.edit(Editor::unmerge_cells);
+            },
+        ),
+        verb(
+            "insert-rows",
+            &[],
+            tr!("Insert Rows Above"),
+            tr!("Edit"),
+            |ui| {
+                ui.doc
+                    .edit(|editor, app| editor.insert_table_lines(app, Axis::Rows, false));
+            },
+        ),
         verb(
             "insert-rows-below",
             &[],
-            "Insert Rows Below",
-            "Edit",
+            tr!("Insert Rows Below"),
+            tr!("Edit"),
             |ui| {
                 ui.doc
                     .edit(|editor, app| editor.insert_table_lines(app, Axis::Rows, true));
             },
         ),
-        verb("insert-cols", &[], "Insert Columns Left", "Edit", |ui| {
-            ui.doc
-                .edit(|editor, app| editor.insert_table_lines(app, Axis::Columns, false));
-        }),
+        verb(
+            "insert-cols",
+            &[],
+            tr!("Insert Columns Left"),
+            tr!("Edit"),
+            |ui| {
+                ui.doc
+                    .edit(|editor, app| editor.insert_table_lines(app, Axis::Columns, false));
+            },
+        ),
         verb(
             "insert-cols-right",
             &[],
-            "Insert Columns Right",
-            "Edit",
+            tr!("Insert Columns Right"),
+            tr!("Edit"),
             |ui| {
                 ui.doc
                     .edit(|editor, app| editor.insert_table_lines(app, Axis::Columns, true));
             },
         ),
-        verb("delete-rows", &[], "Delete Rows", "Edit", |ui| {
+        verb("delete-rows", &[], tr!("Delete Rows"), tr!("Edit"), |ui| {
             ui.doc
                 .edit(|editor, app| editor.delete_table_lines(app, Axis::Rows));
         }),
-        verb("delete-cols", &[], "Delete Columns", "Edit", |ui| {
-            ui.doc
-                .edit(|editor, app| editor.delete_table_lines(app, Axis::Columns));
-        }),
-        verb("link", &["<Control>k"], "Insert Link…", "Insert", |ui| {
-            ui.link.open();
-        }),
-        verb("footnote", &[], "Insert Footnote…", "Insert", |ui| {
-            ui.insert_note(false);
-        }),
-        verb("endnote", &[], "Insert Endnote…", "Insert", |ui| {
-            ui.insert_note(true);
-        }),
+        verb(
+            "delete-cols",
+            &[],
+            tr!("Delete Columns"),
+            tr!("Edit"),
+            |ui| {
+                ui.doc
+                    .edit(|editor, app| editor.delete_table_lines(app, Axis::Columns));
+            },
+        ),
+        verb(
+            "link",
+            &["<Control>k"],
+            tr!("Insert Link…"),
+            tr!("Insert"),
+            |ui| {
+                ui.link.open();
+            },
+        ),
+        verb(
+            "footnote",
+            &[],
+            tr!("Insert Footnote…"),
+            tr!("Insert"),
+            |ui| {
+                ui.insert_note(false);
+            },
+        ),
+        verb(
+            "endnote",
+            &[],
+            tr!("Insert Endnote…"),
+            tr!("Insert"),
+            |ui| {
+                ui.insert_note(true);
+            },
+        ),
         // The three keys every word processor has, over the same call the bar's toggles make —
         // on when the selection (or the caret's pending style) is not already, off when it is.
-        verb("bold", &["<Control>b"], "Bold", "Format", |ui| {
+        verb("bold", &["<Control>b"], tr!("Bold"), tr!("Format"), |ui| {
             let on = !ui.style_here().is_bold();
             ui.apply_char_style(format::Change::Bold(on));
         }),
-        verb("italic", &["<Control>i"], "Italic", "Format", |ui| {
-            let on = !ui.style_here().is_italic();
-            ui.apply_char_style(format::Change::Italic(on));
-        }),
-        verb("underline", &["<Control>u"], "Underline", "Format", |ui| {
-            let on = !ui.style_here().is_underlined();
-            ui.apply_char_style(format::Change::Underline(on));
-        }),
-        verb("paragraph", &["<Control>0"], "Paragraph", "Format", |ui| {
-            ui.set_kind(BlockKind::Paragraph, None);
-        }),
-        verb("heading-1", &["<Control>1"], "Heading 1", "Format", |ui| {
-            ui.heading(1);
-        }),
-        verb("heading-2", &["<Control>2"], "Heading 2", "Format", |ui| {
-            ui.heading(2);
-        }),
-        verb("heading-3", &["<Control>3"], "Heading 3", "Format", |ui| {
-            ui.heading(3);
-        }),
+        verb(
+            "italic",
+            &["<Control>i"],
+            tr!("Italic"),
+            tr!("Format"),
+            |ui| {
+                let on = !ui.style_here().is_italic();
+                ui.apply_char_style(format::Change::Italic(on));
+            },
+        ),
+        verb(
+            "underline",
+            &["<Control>u"],
+            tr!("Underline"),
+            tr!("Format"),
+            |ui| {
+                let on = !ui.style_here().is_underlined();
+                ui.apply_char_style(format::Change::Underline(on));
+            },
+        ),
+        verb(
+            "paragraph",
+            &["<Control>0"],
+            tr!("Paragraph"),
+            tr!("Format"),
+            |ui| {
+                ui.set_kind(BlockKind::Paragraph, None);
+            },
+        ),
+        verb(
+            "heading-1",
+            &["<Control>1"],
+            tr!("Heading 1"),
+            tr!("Format"),
+            |ui| {
+                ui.heading(1);
+            },
+        ),
+        verb(
+            "heading-2",
+            &["<Control>2"],
+            tr!("Heading 2"),
+            tr!("Format"),
+            |ui| {
+                ui.heading(2);
+            },
+        ),
+        verb(
+            "heading-3",
+            &["<Control>3"],
+            tr!("Heading 3"),
+            tr!("Format"),
+            |ui| {
+                ui.heading(3);
+            },
+        ),
         // Four to six have no accelerator: Ctrl+4…6 are free here, and a key for a level
         // nobody reaches for is a key somebody hits by accident.
-        verb("heading-4", &[], "Heading 4", "Format", |ui| ui.heading(4)),
-        verb("heading-5", &[], "Heading 5", "Format", |ui| ui.heading(5)),
-        verb("heading-6", &[], "Heading 6", "Format", |ui| ui.heading(6)),
+        verb("heading-4", &[], tr!("Heading 4"), tr!("Format"), |ui| {
+            ui.heading(4);
+        }),
+        verb("heading-5", &[], tr!("Heading 5"), tr!("Format"), |ui| {
+            ui.heading(5);
+        }),
+        verb("heading-6", &[], tr!("Heading 6"), tr!("Format"), |ui| {
+            ui.heading(6);
+        }),
         // The two named paragraph styles this window can both apply and draw
         // (`grind_text::look::TITLE_SCALE`), and the only two it will ever apply — see `set_kind`.
-        verb("title", &[], "Title", "Format", |ui| {
+        verb("title", &[], tr!("Title"), tr!("Format"), |ui| {
             ui.set_kind(BlockKind::Paragraph, Some("Title"));
         }),
-        verb("subtitle", &[], "Subtitle", "Format", |ui| {
+        verb("subtitle", &[], tr!("Subtitle"), tr!("Format"), |ui| {
             ui.set_kind(BlockKind::Paragraph, Some("Subtitle"));
         }),
         verb(
             "bulleted-list",
             &["<Control>l"],
-            "Bulleted List",
-            "Format",
+            tr!("Bulleted List"),
+            tr!("Format"),
             |ui| {
                 ui.list(false);
             },
@@ -2889,17 +3128,21 @@ fn actions() -> Vec<Verb> {
         verb(
             "numbered-list",
             &["<Control><Shift>l"],
-            "Numbered List",
-            "Format",
+            tr!("Numbered List"),
+            tr!("Format"),
             |ui| ui.list(true),
         ),
-        verb("indent", &[], "Indent", "Format", |ui| ui.indent(1)),
-        verb("outdent", &[], "Outdent", "Format", |ui| ui.indent(-1)),
+        verb("indent", &[], tr!("Indent"), tr!("Format"), |ui| {
+            ui.indent(1);
+        }),
+        verb("outdent", &[], tr!("Outdent"), tr!("Format"), |ui| {
+            ui.indent(-1);
+        }),
         verb(
             "style-name",
             &[],
-            "Paragraph Style Name…",
-            "Format",
+            tr!("Paragraph Style Name…"),
+            tr!("Format"),
             |ui| {
                 ui.name_style();
             },
@@ -2910,45 +3153,61 @@ fn actions() -> Vec<Verb> {
         verb(
             "zoom-in",
             &["<Control>plus", "<Control>equal"],
-            "Zoom In",
-            "View",
+            tr!("Zoom In"),
+            tr!("View"),
             |ui| ui.doc.zoom_step(true),
         ),
-        verb("zoom-out", &["<Control>minus"], "Zoom Out", "View", |ui| {
-            ui.doc.zoom_step(false);
-        }),
-        verb("zoom-fit", &[], "Fit Width", "View", |ui| {
+        verb(
+            "zoom-out",
+            &["<Control>minus"],
+            tr!("Zoom Out"),
+            tr!("View"),
+            |ui| {
+                ui.doc.zoom_step(false);
+            },
+        ),
+        verb("zoom-fit", &[], tr!("Fit Width"), tr!("View"), |ui| {
             ui.doc.fit_width();
         }),
-        verb("zoom-page", &[], "Fit Page", "View", |ui| ui.doc.fit_page()),
-        verb("zoom-reset", &[], "Actual Size", "View", |ui| {
+        verb("zoom-page", &[], tr!("Fit Page"), tr!("View"), |ui| {
+            ui.doc.fit_page();
+        }),
+        verb("zoom-reset", &[], tr!("Actual Size"), tr!("View"), |ui| {
             ui.doc.set_zoom(1.0, None);
         }),
         // --- the window ---
         //
         // Ctrl+Shift+P, since Ctrl+K is Insert Link here as in every word processor. The
         // palette cannot list itself: a row that opens the box it is read in does nothing.
-        verb("palette", &["<Control><Shift>p"], "", "Window", |ui| {
+        verb("palette", &["<Control><Shift>p"], "", tr!("Window"), |ui| {
             palette::present(&ui.window, palette_rows(), "text");
         }),
-        verb("user-guide", &["F1"], "User Guide", "Window", |ui| {
-            ui.user_guide();
-        }),
+        verb(
+            "user-guide",
+            &["F1"],
+            tr!("User Guide"),
+            tr!("Window"),
+            |ui| {
+                ui.user_guide();
+            },
+        ),
         verb(
             "preferences",
             &["<Control>comma"],
-            "Preferences",
-            "Window",
+            tr!("Preferences"),
+            tr!("Window"),
             |ui| preferences::present(&ui.window),
         ),
         verb(
             "shortcuts",
             &["<Control>question"],
-            "Keyboard Shortcuts",
-            "Window",
+            tr!("Keyboard Shortcuts"),
+            tr!("Window"),
             |ui| ui.shortcuts(),
         ),
-        verb("about", &[], "About Text", "Window", |ui| ui.about()),
+        verb("about", &[], tr!("About Text"), tr!("Window"), |ui| {
+            ui.about();
+        }),
     ]
 }
 
@@ -2959,76 +3218,76 @@ type ShortcutGroup = (&'static str, Vec<(&'static str, &'static str)>);
 fn shortcut_rows() -> Vec<ShortcutGroup> {
     vec![
         (
-            "Document",
+            tr!("Document"),
             vec![
-                ("New", "<Control>n"),
-                ("Open", "<Control>o"),
-                ("Save", "<Control>s"),
-                ("Save As", "<Control><Shift>s"),
-                ("Save and export Markdown", "<Control><Alt>s"),
-                ("Export PDF", "<Control><Shift>e"),
-                ("Print preview", "<Control><Shift>o"),
-                ("Print", "<Control>p"),
-                ("Undo", "<Control>z"),
-                ("Redo", "<Control><Shift>z <Control>y"),
-                ("Find", "<Control>f"),
-                ("Go to an address", "<Control>g"),
-                ("Show or hide the outline", "F9"),
-                ("Show or hide the details", "<Alt>Return"),
-                ("Open the main menu", "F10"),
-                ("Find a command", "<Control><Shift>p"),
-                ("Check the document", "F8"),
-                ("Show bookmarks", "<Control><Shift>n"),
-                ("Show the source", "<Control><Shift>u"),
-                ("Focus mode", "F11"),
-                ("Zoom in", "<Control>plus <Control>equal"),
-                ("Zoom out", "<Control>minus"),
-                ("Insert a picture", "<Control><Shift>i"),
-                ("Alt text for the picture", "<Control><Alt>a"),
-                ("Insert a table", "<Control><Shift>t"),
-                ("Insert or edit a link", "<Control>k"),
-                ("User guide", "F1"),
-                ("Keyboard shortcuts", "<Control>question"),
-                ("Preferences", "<Control>comma"),
+                (tr!("New"), "<Control>n"),
+                (tr!("Open"), "<Control>o"),
+                (tr!("Save"), "<Control>s"),
+                (tr!("Save As"), "<Control><Shift>s"),
+                (tr!("Save and export Markdown"), "<Control><Alt>s"),
+                (tr!("Export PDF"), "<Control><Shift>e"),
+                (tr!("Print preview"), "<Control><Shift>o"),
+                (tr!("Print"), "<Control>p"),
+                (tr!("Undo"), "<Control>z"),
+                (tr!("Redo"), "<Control><Shift>z <Control>y"),
+                (tr!("Find"), "<Control>f"),
+                (tr!("Go to an address"), "<Control>g"),
+                (tr!("Show or hide the outline"), "F9"),
+                (tr!("Show or hide the details"), "<Alt>Return"),
+                (tr!("Open the main menu"), "F10"),
+                (tr!("Find a command"), "<Control><Shift>p"),
+                (tr!("Check the document"), "F8"),
+                (tr!("Show bookmarks"), "<Control><Shift>n"),
+                (tr!("Show the source"), "<Control><Shift>u"),
+                (tr!("Focus mode"), "F11"),
+                (tr!("Zoom in"), "<Control>plus <Control>equal"),
+                (tr!("Zoom out"), "<Control>minus"),
+                (tr!("Insert a picture"), "<Control><Shift>i"),
+                (tr!("Alt text for the picture"), "<Control><Alt>a"),
+                (tr!("Insert a table"), "<Control><Shift>t"),
+                (tr!("Insert or edit a link"), "<Control>k"),
+                (tr!("User guide"), "F1"),
+                (tr!("Keyboard shortcuts"), "<Control>question"),
+                (tr!("Preferences"), "<Control>comma"),
             ],
         ),
         (
-            "Moving and selecting",
+            tr!("Moving and selecting"),
             vec![
-                ("By character, by line", "Left Right Up Down"),
-                ("By word", "<Control>Left <Control>Right"),
-                ("To the start or end of the line", "Home End"),
+                (tr!("By character, by line"), "Left Right Up Down"),
+                (tr!("By word"), "<Control>Left <Control>Right"),
+                (tr!("To the start or end of the line"), "Home End"),
                 (
-                    "To the start or end of the document",
+                    tr!("To the start or end of the document"),
                     "<Control>Home <Control>End",
                 ),
                 (
-                    "Extend the selection",
+                    tr!("Extend the selection"),
                     "<Shift>Left <Shift>Right <Shift>Up <Shift>Down",
                 ),
-                ("Select all", "<Control>a"),
+                (tr!("Select all"), "<Control>a"),
             ],
         ),
         (
-            "Editing",
+            tr!("Editing"),
             vec![
-                ("Cut, copy, paste", "<Control>x <Control>c <Control>v"),
-                ("Erase a word", "<Control>BackSpace <Control>Delete"),
-                ("New paragraph", "Return"),
-                ("Nest or un-nest a list item", "Tab <Shift>Tab"),
+                (tr!("Cut, copy, paste"), "<Control>x <Control>c <Control>v"),
+                (tr!("Erase a word"), "<Control>BackSpace <Control>Delete"),
+                (tr!("New paragraph"), "Return"),
+                (tr!("Nest or un-nest a list item"), "Tab <Shift>Tab"),
             ],
         ),
         (
-            "Formatting",
+            tr!("Formatting"),
             vec![
                 (
-                    "Bold, italic, underline",
+                    tr!("Bold, italic, underline"),
                     "<Control>b <Control>i <Control>u",
                 ),
-                ("Paragraph", "<Control>0"),
-                ("Heading 1, 2, 3", "<Control>1 <Control>2 <Control>3"),
-                ("Bulleted list", "<Control>l"),
-                ("Numbered list", "<Control><Shift>l"),
+                (tr!("Paragraph"), "<Control>0"),
+                (tr!("Heading 1, 2, 3"), "<Control>1 <Control>2 <Control>3"),
+                (tr!("Bulleted list"), "<Control>l"),
+                (tr!("Numbered list"), "<Control><Shift>l"),
             ],
         ),
     ]
@@ -3049,7 +3308,7 @@ impl Observer for Bridge {
 /// matter.
 fn text_filters() -> gio::ListStore {
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some("OpenDocument Text"));
+    filter.set_name(Some(tr!("OpenDocument Text")));
     filter.add_pattern("*.fodt");
     filter.add_pattern("*.odt");
     // `App::open_bytes` sniffs a projection, but a file a dialog filters out cannot be reached, so
@@ -3058,7 +3317,7 @@ fn text_filters() -> gio::ListStore {
 
     // A markdown file opens as a document of its own (`open_path`), so Open has to reach one.
     let markdown = gtk::FileFilter::new();
-    markdown.set_name(Some("Markdown"));
+    markdown.set_name(Some(tr!("Markdown")));
     markdown.add_pattern("*.md");
     markdown.add_pattern("*.markdown");
 
@@ -3067,7 +3326,7 @@ fn text_filters() -> gio::ListStore {
     filters.append(&markdown);
     // A Word document opens imported (`open_path`).
     let word = gtk::FileFilter::new();
-    word.set_name(Some("Word Document"));
+    word.set_name(Some(tr!("Word Document")));
     for pattern in ["*.docx", "*.docm", "*.dotx"] {
         word.add_pattern(pattern);
     }
@@ -3078,7 +3337,7 @@ fn text_filters() -> gio::ListStore {
 /// What Import and Export Markdown show.
 fn markdown_filters() -> gio::ListStore {
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some("Markdown"));
+    filter.set_name(Some(tr!("Markdown")));
     for pattern in ["*.md", "*.markdown", "*.mdown", "*.txt"] {
         filter.add_pattern(pattern);
     }
@@ -3093,10 +3352,10 @@ fn markdown_filters() -> gio::ListStore {
 fn text_save_filters(first: Form) -> gio::ListStore {
     let filters = gio::ListStore::new::<gtk::FileFilter>();
     let mut forms = [
-        ("OpenDocument Text (flat XML)", "*.fodt"),
-        ("OpenDocument Text (package)", "*.odt"),
-        ("Grind projection", "*.grind"),
-        ("Markdown", "*.md"),
+        (tr!("OpenDocument Text (flat XML)"), "*.fodt"),
+        (tr!("OpenDocument Text (package)"), "*.odt"),
+        (tr!("Grind projection"), "*.grind"),
+        (tr!("Markdown"), "*.md"),
     ];
     if first == Form::Package {
         forms.swap(0, 1);
@@ -3114,7 +3373,7 @@ fn text_save_filters(first: Form) -> gio::ListStore {
 /// a picture this window cannot decode is one it would embed and then draw as nothing.
 fn image_filters() -> gio::ListStore {
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some("Images"));
+    filter.set_name(Some(tr!("Images")));
     for pattern in [
         "*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.tif", "*.tiff",
     ] {
@@ -3163,7 +3422,7 @@ async fn open_on_worker(path: &Path) -> Result<Opened, Unopened> {
         .await
         .unwrap_or_else(|_| {
             Err(Unopened::Failed(
-                "the file was too much for the reader".to_owned(),
+                tr!("the file was too much for the reader").to_owned(),
             ))
         })
 }
@@ -3191,7 +3450,7 @@ fn read(path: &Path) -> Result<(App, Option<Imported>), Unopened> {
 
 fn document_name(path: Option<&Path>) -> String {
     path.and_then(|p| p.file_name()).map_or_else(
-        || "Untitled".to_owned(),
+        || tr!("Untitled").to_owned(),
         |name| name.to_string_lossy().into_owned(),
     )
 }
@@ -3200,24 +3459,38 @@ fn document_name(path: Option<&Path>) -> String {
 /// words selected`; a selection without a word is counted in characters.
 fn length(counts: grind_text::Counts, selected: grind_text::Counts) -> String {
     let words = match (counts.words, counts.reading_minutes()) {
-        (_, 0) => "0 words".to_owned(),
-        (1, minutes) => format!("1 word  ·  {minutes} min read"),
-        (n, minutes) => format!("{n} words  ·  {minutes} min read"),
+        (_, 0) => tr!("0 words").to_owned(),
+        (n, minutes) => tr_n!(
+            "{count} word  ·  {minutes} min read",
+            "{count} words  ·  {minutes} min read",
+            n,
+            minutes = minutes
+        ),
     };
     match (selected.words, selected.characters) {
         (_, 0) => words,
-        (0, 1) => format!("{words}  ·  1 character selected"),
-        (0, n) => format!("{words}  ·  {n} characters selected"),
-        (1, _) => format!("{words}  ·  1 word selected"),
-        (n, _) => format!("{words}  ·  {n} words selected"),
+        (0, n) => tr_n!(
+            "{words}  ·  {count} character selected",
+            "{words}  ·  {count} characters selected",
+            n,
+            words = words
+        ),
+        (n, _) => tr_n!(
+            "{words}  ·  {count} word selected",
+            "{words}  ·  {count} words selected",
+            n,
+            words = words
+        ),
     }
 }
 
 fn describe_kind(kind: &BlockKind, style: Option<&str>) -> String {
     let name = match (kind, style) {
-        (BlockKind::Paragraph, Some(named @ ("Title" | "Subtitle"))) => return named.to_owned(),
-        (BlockKind::Paragraph, _) => "Paragraph".to_owned(),
-        (BlockKind::Heading { level }, _) => format!("Heading {level}"),
+        (BlockKind::Paragraph, Some(named @ ("Title" | "Subtitle"))) => {
+            return grind_core::said(named).to_owned();
+        }
+        (BlockKind::Paragraph, _) => tr!("Paragraph").to_owned(),
+        (BlockKind::Heading { level }, _) => tr!("Heading {level}", level = level),
         (BlockKind::ListItem { depth, numbered }, _) => BlockKind::item_name(*depth, *numbered),
     };
     match style {
@@ -3265,7 +3538,7 @@ fn move_bar(bar: &gtk::ScrolledWindow, from: &gtk::Box, to: &gtk::Box) {
 fn save_name(path: Option<&Path>, imported: Option<&str>, form: Form) -> String {
     match path {
         Some(_) => document_name(path),
-        None => grind_open::save_name(imported.unwrap_or("Untitled"), KIND, form),
+        None => grind_open::save_name(imported.unwrap_or(tr!("Untitled")), KIND, form),
     }
 }
 

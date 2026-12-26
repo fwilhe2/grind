@@ -11,6 +11,7 @@
 //! then its bytes — beside `<id>.lock`, locked by the process that writes it for as long as that
 //! lives. The system lets go of a lock with its process, so a copy nobody holds is left behind.
 
+use grind_core::{tr, tr_n};
 use std::fs::{self, File, TryLockError};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -45,12 +46,12 @@ pub fn recovery_pause(took: Duration) -> Duration {
 /// How long ago `minutes` was, as a person says it.
 #[must_use]
 pub fn ago(minutes: u64) -> String {
-    let some = |n: u64, what: &str| format!("{n} {what}{} ago", if n == 1 { "" } else { "s" });
+    let some = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);
     match minutes {
-        0 => "just now".to_owned(),
-        1..60 => some(minutes, "minute"),
-        60..1440 => some(minutes / 60, "hour"),
-        _ => some(minutes / 1440, "day"),
+        0 => tr!("just now").to_owned(),
+        1..60 => tr_n!("{count} minute ago", "{count} minutes ago", some(minutes)),
+        60..1440 => tr_n!("{count} hour ago", "{count} hours ago", some(minutes / 60)),
+        _ => tr_n!("{count} day ago", "{count} days ago", some(minutes / 1440)),
     }
 }
 

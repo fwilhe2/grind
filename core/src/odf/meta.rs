@@ -7,6 +7,7 @@
 //! setting the file carries (`doc/metadata.md`). Everything else stays the file's own bytes.
 //! **\[GENERIC\]**
 
+use crate::tr_later;
 use std::fmt::Write as _;
 use std::io::{Cursor, Write as _};
 use std::ops::Range;
@@ -54,19 +55,19 @@ impl Meta {
     #[must_use]
     pub fn rows(&self) -> Vec<(&'static str, String)> {
         [
-            ("Title", self.title.clone()),
-            ("Subject", self.subject.clone()),
-            ("Description", self.description.clone()),
+            (tr_later!("Title"), self.title.clone()),
+            (tr_later!("Subject"), self.subject.clone()),
+            (tr_later!("Description"), self.description.clone()),
             (
-                "Keywords",
+                tr_later!("Keywords"),
                 (!self.keywords.is_empty()).then(|| self.keywords.join(", ")),
             ),
-            ("Language", self.language.clone()),
-            ("Author", self.initial_creator.clone()),
-            ("Saved by", self.creator.clone()),
-            ("Created", self.created.clone()),
-            ("Modified", self.modified.clone()),
-            ("Generator", self.generator.clone()),
+            (tr_later!("Language"), self.language.clone()),
+            (tr_later!("Author"), self.initial_creator.clone()),
+            (tr_later!("Saved by"), self.creator.clone()),
+            (tr_later!("Created"), self.created.clone()),
+            (tr_later!("Modified"), self.modified.clone()),
+            (tr_later!("Generator"), self.generator.clone()),
         ]
         .into_iter()
         .filter_map(|(label, value)| Some((label, value?)))
@@ -106,11 +107,14 @@ impl Meta {
     pub fn editable(&self) -> [(&'static str, String); 5] {
         let field = |value: &Option<String>| value.clone().unwrap_or_default();
         [
-            ("Title", field(&self.title)),
-            ("Subject", field(&self.subject)),
-            ("Description", field(&self.description)),
-            ("Keywords", self.keywords.join(", ")),
-            ("Author", self.author().unwrap_or_default().to_owned()),
+            (tr_later!("Title"), field(&self.title)),
+            (tr_later!("Subject"), field(&self.subject)),
+            (tr_later!("Description"), field(&self.description)),
+            (tr_later!("Keywords"), self.keywords.join(", ")),
+            (
+                tr_later!("Author"),
+                self.author().unwrap_or_default().to_owned(),
+            ),
         ]
     }
 

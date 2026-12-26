@@ -8,6 +8,7 @@
 //! format bar, the View menu and the sheet tab's menu; the fourth, the command palette, is
 //! [`crate::palette`].
 
+use grind_core::tr;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -57,7 +58,9 @@ pub fn formula_bar(grid: &Grid, app: &Arc<App>, friendly: bool) -> Rc<FormulaBar
     let name_box = gtk::Entry::builder()
         .width_chars(10)
         .max_width_chars(14)
-        .tooltip_text("Go to a cell, a range or a defined name — or name the selection")
+        .tooltip_text(tr!(
+            "Go to a cell, a range or a defined name — or name the selection"
+        ))
         .build();
     name_box.connect_activate(glib::clone!(
         #[weak]
@@ -99,7 +102,7 @@ pub fn formula_bar(grid: &Grid, app: &Arc<App>, friendly: bool) -> Rc<FormulaBar
     let entry = gtk::Entry::builder()
         .buffer(&grid.buffer())
         .hexpand(true)
-        .placeholder_text("Value or formula")
+        .placeholder_text(tr!("Value or formula"))
         .build();
     // Typing in the formula bar edits the cell, so the session has to exist before the
     // first character lands — but the focus stays here rather than jumping to the cell.
@@ -149,7 +152,7 @@ pub fn formula_bar(grid: &Grid, app: &Arc<App>, friendly: bool) -> Rc<FormulaBar
         .child(&friendly_label)
         .has_frame(false)
         .hexpand(true)
-        .tooltip_text("Click to edit the formula this build stores")
+        .tooltip_text(tr!("Click to edit the formula this build stores"))
         .build();
     friendly_view.connect_clicked(glib::clone!(
         #[weak]
@@ -167,7 +170,7 @@ pub fn formula_bar(grid: &Grid, app: &Arc<App>, friendly: bool) -> Rc<FormulaBar
         .child(&named_label)
         .has_frame(false)
         .hexpand(true)
-        .tooltip_text("Click to edit the formula this build stores")
+        .tooltip_text(tr!("Click to edit the formula this build stores"))
         .build();
     named_view.connect_clicked(glib::clone!(
         #[weak]
@@ -185,7 +188,7 @@ pub fn formula_bar(grid: &Grid, app: &Arc<App>, friendly: bool) -> Rc<FormulaBar
     explain_label.add_css_class("monospace");
     let explain = gtk::MenuButton::builder()
         .icon_name("dialog-information-symbolic")
-        .tooltip_text("Explain Formula")
+        .tooltip_text(tr!("Explain Formula"))
         .build();
     explain.add_css_class("flat");
     explain.set_popover(Some(
@@ -213,13 +216,13 @@ pub fn formula_bar(grid: &Grid, app: &Arc<App>, friendly: bool) -> Rc<FormulaBar
         move |_| explain_label.set_label(&explanation(&app, &grid))
     ));
 
-    let accept = icon_button("object-select-symbolic", "Accept (Enter)");
+    let accept = icon_button("object-select-symbolic", tr!("Accept (Enter)"));
     accept.connect_clicked(glib::clone!(
         #[weak]
         grid,
         move |_| grid.commit(None)
     ));
-    let reject = icon_button("window-close-symbolic", "Cancel (Escape)");
+    let reject = icon_button("window-close-symbolic", tr!("Cancel (Escape)"));
     reject.connect_clicked(glib::clone!(
         #[weak]
         grid,
@@ -362,7 +365,10 @@ pub fn formula_bar(grid: &Grid, app: &Arc<App>, friendly: bool) -> Rc<FormulaBar
                                 false,
                             ),
                             Err(error) => (
-                                format!("Not finished: {}", error.message.replace('`', "")),
+                                tr!(
+                                    "Not finished: {error}",
+                                    error = error.message.replace('`', "")
+                                ),
                                 true,
                             ),
                         };
@@ -485,7 +491,7 @@ fn explanation(app: &App, grid: &Grid) -> String {
             Ok(explained) => explained,
             Err(error) => error.to_string(),
         },
-        Ok(None) => "This cell has no formula.".to_owned(),
+        Ok(None) => tr!("This cell has no formula.").to_owned(),
         Err(error) => error.to_string(),
     }
 }
@@ -527,7 +533,7 @@ pub fn name_box_text(app: &App, sheet: usize, selection: Selection) -> String {
 /// refusing.
 fn name_selection(app: &App, grid: &Grid, name: &str) -> Result<(), String> {
     if name.is_empty() {
-        return Err("Type a cell, a range, or a name for the selection".to_owned());
+        return Err(tr!("Type a cell, a range, or a name for the selection").to_owned());
     }
     let sheet = grid.sheet();
     let (start, end) = grid.selection().rect();
@@ -571,19 +577,19 @@ pub fn view_menu(grid: &Grid) -> gtk::MenuButton {
     let out = gtk::Button::builder()
         .icon_name("zoom-out-symbolic")
         .action_name("win.zoom-out")
-        .tooltip_text("Zoom Out")
+        .tooltip_text(tr!("Zoom Out"))
         .build();
     let level = gtk::Button::builder()
         .label("100 %")
         .action_name("win.zoom-reset")
-        .tooltip_text("Back to normal size")
+        .tooltip_text(tr!("Back to normal size"))
         .hexpand(true)
         .build();
     level.add_css_class("numeric");
     let in_ = gtk::Button::builder()
         .icon_name("zoom-in-symbolic")
         .action_name("win.zoom-in")
-        .tooltip_text("Zoom In")
+        .tooltip_text(tr!("Zoom In"))
         .build();
     grid.connect_zoom_changed(glib::clone!(
         #[weak]
@@ -609,7 +615,9 @@ pub fn view_menu(grid: &Grid) -> gtk::MenuButton {
     debug_assert!(placed, "the View menu has no custom slot called `zoom`");
     gtk::MenuButton::builder()
         .icon_name("view-reveal-symbolic")
-        .tooltip_text("How this document is shown — zoom, and what the cells are coloured by")
+        .tooltip_text(tr!(
+            "How this document is shown — zoom, and what the cells are coloured by"
+        ))
         .popover(&popover)
         .build()
 }
@@ -624,26 +632,29 @@ pub fn view_menu_model() -> gio::Menu {
     let slot = gio::MenuItem::new(None, None);
     slot.set_attribute_value("custom", Some(&"zoom".to_variant()));
     sizing.append_item(&slot);
-    sizing.append(Some("Fit Content to Cells"), Some("win.autofit-all"));
-    sizing.append(Some("Fit on Open"), Some("win.fit-on-open"));
-    sizing.append(Some("Keep These Sizes"), Some("win.keep-fit"));
-    sizing.append(Some("Freeze Rows and Columns"), Some("win.freeze"));
+    sizing.append(Some(tr!("Fit Content to Cells")), Some("win.autofit-all"));
+    sizing.append(Some(tr!("Fit on Open")), Some("win.fit-on-open"));
+    sizing.append(Some(tr!("Keep These Sizes")), Some("win.keep-fit"));
+    sizing.append(Some(tr!("Freeze Rows and Columns")), Some("win.freeze"));
     model.append_section(None, &sizing);
 
     // The readings, plus the formula bar's own. Every one of them writes nothing —
     // `doc/view-modes.md` §9 — which is exactly why they can sit in a menu with no
     // confirmation, no dirty flag and no undo entry behind them.
     let readings = gio::Menu::new();
-    readings.append(Some("Show Where Names Live"), Some("win.show-names"));
-    readings.append(Some("Show What Each Cell Is"), Some("win.show-roles"));
-    readings.append(Some("Mark Cells with Findings"), Some("win.show-findings"));
-    readings.append(Some("Show Formulas"), Some("win.show-formulas"));
-    readings.append(Some("Show the Source"), Some("win.show-source"));
+    readings.append(Some(tr!("Show Where Names Live")), Some("win.show-names"));
+    readings.append(Some(tr!("Show What Each Cell Is")), Some("win.show-roles"));
+    readings.append(
+        Some(tr!("Mark Cells with Findings")),
+        Some("win.show-findings"),
+    );
+    readings.append(Some(tr!("Show Formulas")), Some("win.show-formulas"));
+    readings.append(Some(tr!("Show the Source")), Some("win.show-source"));
     model.append_section(None, &readings);
 
     let formulas = gio::Menu::new();
     formulas.append(
-        Some("Read Formulas as Sentences"),
+        Some(tr!("Read Formulas as Sentences")),
         Some("win.friendly-formulas"),
     );
     model.append_section(None, &formulas);
@@ -651,10 +662,10 @@ pub fn view_menu_model() -> gio::Menu {
     // Spelling is a reading too — it underlines and never writes — and the one whose choice
     // outlives the window: off here is off in every spreadsheet until it is turned back on.
     let spelling = gio::Menu::new();
-    spelling.append(Some("Check Spelling"), Some("win.spell-check"));
-    spelling.append_submenu(Some("Spelling Language"), &spelling_menu_model());
+    spelling.append(Some(tr!("Check Spelling")), Some("win.spell-check"));
+    spelling.append_submenu(Some(tr!("Spelling Language")), &spelling_menu_model());
     spelling.append(
-        Some("Personal Dictionary…"),
+        Some(tr!("Personal Dictionary…")),
         Some("win.personal-dictionary"),
     );
     model.append_section(None, &spelling);
@@ -877,10 +888,10 @@ impl Drop for Tabs {
 /// selects the tab first. A free function so `main.rs`'s check can walk the model.
 pub fn tab_menu_model() -> gio::Menu {
     let model = gio::Menu::new();
-    model.append(Some("Rename…"), Some("win.sheet-rename"));
-    model.append(Some("Hide"), Some("win.sheet-hide"));
-    model.append(Some("Show Hidden Sheet…"), Some("win.sheet-show"));
-    model.append(Some("Delete"), Some("win.sheet-delete"));
+    model.append(Some(tr!("Rename…")), Some("win.sheet-rename"));
+    model.append(Some(tr!("Hide")), Some("win.sheet-hide"));
+    model.append(Some(tr!("Show Hidden Sheet…")), Some("win.sheet-show"));
+    model.append(Some(tr!("Delete")), Some("win.sheet-delete"));
     model
 }
 
@@ -907,9 +918,9 @@ pub fn status_bar(
     label.add_css_class("numeric");
     let totals = gio::Menu::new();
     for (title, action) in [
-        ("Insert Sum Below", "win.insert-sum"),
-        ("Insert Count Below", "win.insert-count"),
-        ("Insert Average Below", "win.insert-average"),
+        (tr!("Insert Sum Below"), "win.insert-sum"),
+        (tr!("Insert Count Below"), "win.insert-count"),
+        (tr!("Insert Average Below"), "win.insert-average"),
     ] {
         totals.append(Some(title), Some(action));
     }
@@ -918,7 +929,7 @@ pub fn status_bar(
         .menu_model(&totals)
         .direction(gtk::ArrowType::Up)
         .action_name("win.copy-total")
-        .tooltip_text("Copy the total")
+        .tooltip_text(tr!("Copy the total"))
         .halign(gtk::Align::End)
         .hexpand(true)
         .margin_start(12)
@@ -928,7 +939,7 @@ pub fn status_bar(
     // A selected error cell's cause, pressed: the cursor goes to the cell named.
     let cause = gtk::Button::builder()
         .visible(false)
-        .tooltip_text("Go to the cell that caused the error")
+        .tooltip_text(tr!("Go to the cell that caused the error"))
         .build();
     cause.add_css_class("flat");
     let cause_at: Rc<Cell<Option<(usize, grind_sheet::Pos)>>> = Rc::new(Cell::new(None));
@@ -964,7 +975,7 @@ pub fn status_bar(
     // with a zoom you can see is put it back.
     let zoom = gtk::Button::builder()
         .visible(false)
-        .tooltip_text("Zoom — click for normal size")
+        .tooltip_text(tr!("Zoom — click for normal size"))
         .build();
     zoom.add_css_class("flat");
     zoom.add_css_class("numeric");
@@ -989,11 +1000,11 @@ pub fn status_bar(
     let modes = gtk::Button::builder()
         .visible(false)
         .action_name("win.show-roles")
-        .tooltip_text(
+        .tooltip_text(tr!(
             "Cell colours say what each cell is, not what the document chose — \
-                       click to go back",
-        )
-        .label("Roles")
+                       click to go back"
+        ))
+        .label(tr!("Roles"))
         .build();
     modes.add_css_class("flat");
     grid.connect_overlays_changed(glib::clone!(
@@ -1046,7 +1057,9 @@ pub fn status_bar(
 pub fn number_badge() -> gtk::Button {
     let badge = gtk::Button::builder()
         .action_name("win.document-settings")
-        .tooltip_text("How this document writes numbers — click to change its locale")
+        .tooltip_text(tr!(
+            "How this document writes numbers — click to change its locale"
+        ))
         .build();
     badge.add_css_class("flat");
     badge.add_css_class("numeric");
@@ -1062,7 +1075,7 @@ pub fn spelling_picker() -> gtk::MenuButton {
     menu.append_section(None, &spelling_menu_model());
     let words = gio::Menu::new();
     words.append(
-        Some("Personal Dictionary…"),
+        Some(tr!("Personal Dictionary…")),
         Some("win.personal-dictionary"),
     );
     menu.append_section(None, &words);

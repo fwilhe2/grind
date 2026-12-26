@@ -5,6 +5,7 @@
 //! Insert ▸ Link… (Ctrl+K) — one entry in a popover at the caret. What it links is
 //! `App::link_span`'s, fixed as it opens; the write is `App::link_here`.
 
+use grind_core::tr;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -30,12 +31,12 @@ pub struct Editor {
 impl Editor {
     pub fn new(app: &Arc<App>, doc: &Doc) -> Rc<Self> {
         let entry = gtk::Entry::builder()
-            .placeholder_text("https://\u{2026} or #bookmark")
+            .placeholder_text(tr!("https://… or #bookmark"))
             .width_chars(32)
             .build();
-        let apply = gtk::Button::with_label("Link");
+        let apply = gtk::Button::with_label(tr!("Link"));
         apply.add_css_class("suggested-action");
-        let remove = gtk::Button::with_label("Remove");
+        let remove = gtk::Button::with_label(tr!("Remove"));
         remove.add_css_class("destructive-action");
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         row.append(&entry);
@@ -115,7 +116,7 @@ impl Editor {
     /// Link what the popover opened on to `href` — the entry's Enter, without the entry.
     pub(crate) fn link_to(&self, href: &str) -> Result<(), String> {
         if href.is_empty() {
-            return Err("A link needs somewhere to point".to_owned());
+            return Err(tr!("A link needs somewhere to point").to_owned());
         }
         let (from, to) = self.span.get();
         let end = self

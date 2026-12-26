@@ -5,6 +5,7 @@
 //! The window's menus, each a function returning its `gio::Menu` so a test walks it without a
 //! display. Which verb goes in which is `doc/text-shell.md`, "Four surfaces".
 
+use grind_core::tr;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
@@ -29,51 +30,54 @@ pub fn primary_menu_folding_view() -> gio::Menu {
 fn primary_menu_with(view: Option<gio::Menu>) -> gio::Menu {
     let menu = gio::Menu::new();
     let files = gio::Menu::new();
-    files.append(Some("New"), Some("win.new"));
-    files.append_submenu(Some("New from Starter"), &starters());
-    files.append(Some("Open…"), Some("win.open"));
-    files.append(Some("Save"), Some("win.save"));
-    files.append(Some("Save As…"), Some("win.save-as"));
+    files.append(Some(tr!("New")), Some("win.new"));
+    files.append_submenu(Some(tr!("New from Starter")), &starters());
+    files.append(Some(tr!("Open…")), Some("win.open"));
+    files.append(Some(tr!("Save")), Some("win.save"));
+    files.append(Some(tr!("Save As…")), Some("win.save-as"));
     menu.append_section(None, &files);
 
     let document = gio::Menu::new();
     let exchange = gio::Menu::new();
-    exchange.append(Some("Import Markdown…"), Some("win.import-markdown"));
-    exchange.append(Some("Export Markdown…"), Some("win.export-markdown"));
-    exchange.append(Some("Save and Export Markdown"), Some("win.save-markdown"));
-    exchange.append(Some("Export PDF…"), Some("win.export-pdf"));
-    document.append_submenu(Some("Import and Export"), &exchange);
-    document.append(Some("Print…"), Some("win.print"));
-    document.append(Some("Page Setup…"), Some("win.page-setup"));
-    document.append(Some("Document Properties…"), Some("win.properties"));
+    exchange.append(Some(tr!("Import Markdown…")), Some("win.import-markdown"));
+    exchange.append(Some(tr!("Export Markdown…")), Some("win.export-markdown"));
+    exchange.append(
+        Some(tr!("Save and Export Markdown")),
+        Some("win.save-markdown"),
+    );
+    exchange.append(Some(tr!("Export PDF…")), Some("win.export-pdf"));
+    document.append_submenu(Some(tr!("Import and Export")), &exchange);
+    document.append(Some(tr!("Print…")), Some("win.print"));
+    document.append(Some(tr!("Page Setup…")), Some("win.page-setup"));
+    document.append(Some(tr!("Document Properties…")), Some("win.properties"));
     menu.append_section(None, &document);
 
     let tools = gio::Menu::new();
     if let Some(view) = &view {
-        tools.append_submenu(Some("View"), view);
+        tools.append_submenu(Some(tr!("View")), view);
     }
-    tools.append(Some("Find a Command…"), Some("win.palette"));
-    tools.append(Some("Check Document"), Some("win.lint"));
+    tools.append(Some(tr!("Find a Command…")), Some("win.palette"));
+    tools.append(Some(tr!("Check Document")), Some("win.lint"));
     let spelling = spelling_menu();
     let words = gio::Menu::new();
     words.append(
-        Some("Personal Dictionary…"),
+        Some(tr!("Personal Dictionary…")),
         Some("win.personal-dictionary"),
     );
     spelling.append_section(None, &words);
-    tools.append_submenu(Some("Spelling"), &spelling);
+    tools.append_submenu(Some(tr!("Spelling")), &spelling);
     let grammar = gio::Menu::new();
-    grammar.append(Some("Check Grammar"), Some("win.check-grammar"));
-    grammar.append(Some("Style Suggestions"), Some("win.grammar-style"));
-    tools.append_submenu(Some("Grammar"), &grammar);
-    tools.append(Some("Word Count"), Some("win.words"));
+    grammar.append(Some(tr!("Check Grammar")), Some("win.check-grammar"));
+    grammar.append(Some(tr!("Style Suggestions")), Some("win.grammar-style"));
+    tools.append_submenu(Some(tr!("Grammar")), &grammar);
+    tools.append(Some(tr!("Word Count")), Some("win.words"));
     menu.append_section(None, &tools);
 
     let rest = gio::Menu::new();
-    rest.append(Some("Preferences"), Some("win.preferences"));
-    rest.append(Some("Keyboard Shortcuts"), Some("win.shortcuts"));
-    rest.append(Some("User Guide"), Some("win.user-guide"));
-    rest.append(Some("About Text"), Some("win.about"));
+    rest.append(Some(tr!("Preferences")), Some("win.preferences"));
+    rest.append(Some(tr!("Keyboard Shortcuts")), Some("win.shortcuts"));
+    rest.append(Some(tr!("User Guide")), Some("win.user-guide"));
+    rest.append(Some(tr!("About Text")), Some("win.about"));
     menu.append_section(None, &rest);
     menu
 }
@@ -82,14 +86,14 @@ fn primary_menu_with(view: Option<gio::Menu>) -> gio::Menu {
 /// menu's Insert submenu, which leaves out `link` because Link… is that menu's own item.
 pub fn insert_menu_model(link: bool) -> gio::Menu {
     let menu = gio::Menu::new();
-    menu.append(Some("Picture…"), Some("win.image"));
-    menu.append(Some("Table…"), Some("win.table"));
+    menu.append(Some(tr!("Picture…")), Some("win.image"));
+    menu.append(Some(tr!("Table…")), Some("win.table"));
     if link {
-        menu.append(Some("Link…"), Some("win.link"));
+        menu.append(Some(tr!("Link…")), Some("win.link"));
     }
     let notes = gio::Menu::new();
-    notes.append(Some("Footnote…"), Some("win.footnote"));
-    notes.append(Some("Endnote…"), Some("win.endnote"));
+    notes.append(Some(tr!("Footnote…")), Some("win.footnote"));
+    notes.append(Some(tr!("Endnote…")), Some("win.endnote"));
     menu.append_section(None, &notes);
     menu
 }
@@ -99,7 +103,7 @@ pub fn insert_menu_model(link: bool) -> gio::Menu {
 pub fn insert_menu() -> gtk::MenuButton {
     gtk::MenuButton::builder()
         .icon_name("list-add-symbolic")
-        .tooltip_text("Insert")
+        .tooltip_text(tr!("Insert"))
         .menu_model(&insert_menu_model(true))
         .build()
 }
@@ -110,19 +114,19 @@ pub fn view_menu(doc: &Doc) -> gtk::MenuButton {
     let out = gtk::Button::builder()
         .icon_name("zoom-out-symbolic")
         .action_name("win.zoom-out")
-        .tooltip_text("Zoom Out")
+        .tooltip_text(tr!("Zoom Out"))
         .build();
     let level = gtk::Button::builder()
         .label(zoom_label(doc.zoom()))
         .action_name("win.zoom-reset")
-        .tooltip_text("Actual Size")
+        .tooltip_text(tr!("Actual Size"))
         .hexpand(true)
         .build();
     level.add_css_class("numeric");
     let in_ = gtk::Button::builder()
         .icon_name("zoom-in-symbolic")
         .action_name("win.zoom-in")
-        .tooltip_text("Zoom In")
+        .tooltip_text(tr!("Zoom In"))
         .build();
     doc.connect_zoomed(glib::clone!(
         #[weak]
@@ -147,7 +151,7 @@ pub fn view_menu(doc: &Doc) -> gtk::MenuButton {
     debug_assert!(placed, "the View menu has no custom slot called `zoom`");
     gtk::MenuButton::builder()
         .icon_name("view-reveal-symbolic")
-        .tooltip_text("View")
+        .tooltip_text(tr!("View"))
         .popover(&popover)
         .build()
 }
@@ -168,23 +172,23 @@ fn view_items(zoom_row: bool) -> gio::Menu {
         slot.set_attribute_value("custom", Some(&"zoom".to_variant()));
         sizing.append_item(&slot);
     } else {
-        sizing.append(Some("Zoom In"), Some("win.zoom-in"));
-        sizing.append(Some("Zoom Out"), Some("win.zoom-out"));
-        sizing.append(Some("Actual Size"), Some("win.zoom-reset"));
+        sizing.append(Some(tr!("Zoom In")), Some("win.zoom-in"));
+        sizing.append(Some(tr!("Zoom Out")), Some("win.zoom-out"));
+        sizing.append(Some(tr!("Actual Size")), Some("win.zoom-reset"));
     }
-    sizing.append(Some("Fit Width"), Some("win.zoom-fit"));
-    sizing.append(Some("Fit Page"), Some("win.zoom-page"));
+    sizing.append(Some(tr!("Fit Width")), Some("win.zoom-fit"));
+    sizing.append(Some(tr!("Fit Page")), Some("win.zoom-page"));
     model.append_section(None, &sizing);
 
     let panes = gio::Menu::new();
-    panes.append(Some("Outline"), Some("win.outline"));
-    panes.append(Some("Details"), Some("win.details"));
-    panes.append(Some("Focus Mode"), Some("win.focus"));
+    panes.append(Some(tr!("Outline")), Some("win.outline"));
+    panes.append(Some(tr!("Details")), Some("win.details"));
+    panes.append(Some(tr!("Focus Mode")), Some("win.focus"));
     model.append_section(None, &panes);
 
     let readings = gio::Menu::new();
-    readings.append(Some("Show Bookmarks"), Some("win.show-names"));
-    readings.append(Some("Show Source"), Some("win.show-source"));
+    readings.append(Some(tr!("Show Bookmarks")), Some("win.show-names"));
+    readings.append(Some(tr!("Show Source")), Some("win.show-source"));
     model.append_section(None, &readings);
     model
 }
@@ -193,13 +197,13 @@ fn view_items(zoom_row: bool) -> gio::Menu {
 pub fn zoom_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let steps = gio::Menu::new();
-    steps.append(Some("Zoom In"), Some("win.zoom-in"));
-    steps.append(Some("Zoom Out"), Some("win.zoom-out"));
+    steps.append(Some(tr!("Zoom In")), Some("win.zoom-in"));
+    steps.append(Some(tr!("Zoom Out")), Some("win.zoom-out"));
     menu.append_section(None, &steps);
     let sizes = gio::Menu::new();
-    sizes.append(Some("Fit Width"), Some("win.zoom-fit"));
-    sizes.append(Some("Fit Page"), Some("win.zoom-page"));
-    sizes.append(Some("Actual Size"), Some("win.zoom-reset"));
+    sizes.append(Some(tr!("Fit Width")), Some("win.zoom-fit"));
+    sizes.append(Some(tr!("Fit Page")), Some("win.zoom-page"));
+    sizes.append(Some(tr!("Actual Size")), Some("win.zoom-reset"));
     menu.append_section(None, &sizes);
     menu
 }
@@ -248,7 +252,7 @@ pub fn spelling_picker() -> gtk::MenuButton {
     menu.append_section(None, &spelling_menu());
     let words = gio::Menu::new();
     words.append(
-        Some("Personal Dictionary…"),
+        Some(tr!("Personal Dictionary…")),
         Some("win.personal-dictionary"),
     );
     menu.append_section(None, &words);

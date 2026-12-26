@@ -1,6 +1,7 @@
 [Desktop Entry]
 Name=Sheet
 Comment=A simple spreadsheet
+Comment[de]=Eine einfache Tabellenkalkulation
 Exec=grind-sheet-gtk %f
 Icon=io.github.fwilhe2.Sheet
 Terminal=false
@@ -8,4 +9,5 @@ Type=Application
 Categories=Office;Spreadsheet;GTK;
 MimeType=application/vnd.oasis.opendocument.spreadsheet;application/vnd.oasis.opendocument.spreadsheet-flat-xml;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-excel.sheet.macroEnabled.12;text/csv;text/tab-separated-values;
 Keywords=spreadsheet;ODF;ods;Excel;xlsx;CSV;TSV;
+Keywords[de]=Tabelle;Tabellenkalkulation;ODF;ods;Excel;xlsx;CSV;TSV;
 StartupNotify=true

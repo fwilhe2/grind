@@ -11,6 +11,7 @@
 //! under heading 3.2" is a range computed from levels. Positions are 0-based; `loc.rs` is the one
 //! conversion.
 
+use grind_core::tr;
 use std::collections::BTreeMap;
 
 use crate::style::CharStyle;
@@ -63,14 +64,11 @@ impl BlockKind {
     /// What a status line calls a list item: `List item`, `Numbered item, level 2`.
     #[must_use]
     pub fn item_name(depth: u32, numbered: bool) -> String {
-        let name = if numbered {
-            "Numbered item"
-        } else {
-            "List item"
-        };
-        match depth {
-            1 => name.to_owned(),
-            _ => format!("{name}, level {depth}"),
+        match (numbered, depth) {
+            (true, 1) => tr!("Numbered item").to_owned(),
+            (false, 1) => tr!("List item").to_owned(),
+            (true, _) => tr!("Numbered item, level {depth}", depth = depth),
+            (false, _) => tr!("List item, level {depth}", depth = depth),
         }
     }
 }

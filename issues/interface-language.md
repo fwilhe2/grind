@@ -41,7 +41,7 @@ a `.po` file, the core looks it up, and one client after another is moved over.
 - [ ] Someone who works in German reads `po/de.po` through.
 - [ ] The language Windows and macOS are set to, for a window and for the CLI there.
 - [ ] The sentences the core crates hand to clients.
-- [ ] GNOME, both windows.
+- [x] GNOME, both windows. A core crate's error messages stay English in them until the box above.
 - [ ] Windows.
 - [ ] Mac.
 - [ ] Browser.

@@ -27,6 +27,7 @@ pub mod text;
 pub mod view;
 
 use grind_core::page::PageGeometry;
+use grind_core::tr_later;
 use grind_text::App;
 use std::fmt::Write as _;
 
@@ -70,9 +71,9 @@ impl Properties {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Properties::All => "Every property: title, author, date and the rest",
-            Properties::Anonymous => "Anonymous: no author, and a fixed date",
-            Properties::Without => "No properties, and a fixed date",
+            Properties::All => tr_later!("Every property: title, author, date and the rest"),
+            Properties::Anonymous => tr_later!("Anonymous: no author, and a fixed date"),
+            Properties::Without => tr_later!("No properties, and a fixed date"),
         }
     }
 

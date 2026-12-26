@@ -5,6 +5,7 @@
 //! Editing by block: inserting, deleting, moving and retyping blocks, and the tables, pictures
 //! and Markdown that arrive as blocks.
 
+use grind_core::tr_later;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -508,7 +509,7 @@ impl App {
             let mut batch = vec![Action::SetTable {
                 look: look.cloned().map(Box::new),
                 table: area.table.clone(),
-                name: "Merge Cells",
+                name: tr_later!("Merge Cells"),
             }];
             batch.extend(changes(was, now, table.start));
             Self::commit(state, Action::Batch(batch))?;
@@ -561,7 +562,7 @@ impl App {
             let mut batch = vec![Action::SetTable {
                 look: look.cloned().map(Box::new),
                 table: cell.table,
-                name: "Unmerge Cells",
+                name: tr_later!("Unmerge Cells"),
             }];
             let was = &state.doc.blocks[table.clone()];
             batch.extend(changes(was, now, table.start));

@@ -6,6 +6,7 @@
 //! word added by mistake can be taken back and one added before it is typed. `grind words` is the
 //! same list from a terminal. Both GNOME windows compile this one file (`#[path]`, `doc/suite.md`).
 
+use grind_core::tr;
 use std::rc::Rc;
 
 use libadwaita as adw;
@@ -17,18 +18,18 @@ use libadwaita::prelude::*;
 pub fn present(parent: &impl IsA<gtk::Widget>, changed: impl Fn() + 'static) {
     let changed: Rc<dyn Fn()> = Rc::new(changed);
     let dialog = adw::AlertDialog::new(
-        Some("Personal Dictionary"),
-        Some(
+        Some(tr!("Personal Dictionary")),
+        Some(tr!(
             "Words spelling accepts in every document and every language. Yours, kept on this \
-             computer and never written into a document.",
-        ),
+             computer and never written into a document."
+        )),
     );
 
     let entry = gtk::Entry::builder()
-        .placeholder_text("Add a word")
+        .placeholder_text(tr!("Add a word"))
         .hexpand(true)
         .build();
-    let add = gtk::Button::with_label("Add");
+    let add = gtk::Button::with_label(tr!("Add"));
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     row.append(&entry);
     row.append(&add);
@@ -40,7 +41,7 @@ pub fn present(parent: &impl IsA<gtk::Widget>, changed: impl Fn() + 'static) {
         .selection_mode(gtk::SelectionMode::None)
         .build();
     list.add_css_class("boxed-list");
-    list.set_placeholder(Some(&gtk::Label::new(Some("No words yet"))));
+    list.set_placeholder(Some(&gtk::Label::new(Some(tr!("No words yet")))));
     let scroller = gtk::ScrolledWindow::builder()
         .child(&list)
         .min_content_height(220)
@@ -52,7 +53,7 @@ pub fn present(parent: &impl IsA<gtk::Widget>, changed: impl Fn() + 'static) {
     body.append(&error);
     body.append(&scroller);
     dialog.set_extra_child(Some(&body));
-    dialog.add_response("close", "Close");
+    dialog.add_response("close", tr!("Close"));
     dialog.set_close_response("close");
 
     fill(&list, &error, &changed);
@@ -91,7 +92,7 @@ fn fill(list: &gtk::ListBox, error: &gtk::Label, changed: &Rc<dyn Fn()>) {
         let row = adw::ActionRow::builder().title(&word).build();
         let remove = gtk::Button::builder()
             .icon_name("user-trash-symbolic")
-            .tooltip_text("Remove from your dictionary")
+            .tooltip_text(tr!("Remove from your dictionary"))
             .valign(gtk::Align::Center)
             .build();
         remove.add_css_class("flat");

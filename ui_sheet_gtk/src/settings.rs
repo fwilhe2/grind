@@ -8,6 +8,7 @@
 //! subtitle is a sample — `1.234.567,89 · 1234,5`, rendered by the core — the two things a locale
 //! decides.
 
+use grind_core::tr;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -35,7 +36,7 @@ pub fn choices(current: Option<&Locale>) -> Vec<Option<Locale>> {
 
 /// How a choice reads in a list: its name, its tag when it has none, and "None" for no locale.
 pub fn label(choice: Option<&Locale>) -> String {
-    choice.map_or_else(|| "None".to_owned(), label_of)
+    choice.map_or_else(|| tr!("None").to_owned(), label_of)
 }
 
 /// How a locale reads in a list: its name, or its tag when it has none here.
@@ -61,7 +62,7 @@ pub fn present(window: &impl IsA<gtk::Widget>, app: &Arc<App>) {
     let model = gtk::StringList::new(&labels.iter().map(String::as_str).collect::<Vec<_>>());
 
     let row = adw::ComboRow::builder()
-        .title("Locale")
+        .title(tr!("Locale"))
         .model(&model)
         .enable_search(true)
         .subtitle(sample(current.as_ref()))
@@ -88,21 +89,21 @@ pub fn present(window: &impl IsA<gtk::Widget>, app: &Arc<App>) {
     });
 
     let group = adw::PreferencesGroup::builder()
-        .title("Numbers")
-        .description(
+        .title(tr!("Numbers"))
+        .description(tr!(
             "How this document spells a number with no format, or with a format that names no \
              locale of its own — and how a number typed into it is read. A format with a locale \
-             of its own keeps it.",
-        )
+             of its own keeps it."
+        ))
         .build();
     group.add(&row);
     let page = adw::PreferencesPage::builder()
-        .title("Document")
+        .title(tr!("Document"))
         .icon_name("x-office-spreadsheet-symbolic")
         .build();
     page.add(&group);
     let dialog = adw::PreferencesDialog::builder()
-        .title("Document Settings")
+        .title(tr!("Document Settings"))
         .search_enabled(false)
         .build();
     dialog.add(&page);

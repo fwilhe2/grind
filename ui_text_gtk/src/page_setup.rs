@@ -6,6 +6,7 @@
 //! through `App::set_page` as `grind text page-setup` sets them. The papers are ISO 216's A sizes
 //! (`doc/pdf-export.md` decision 7); a page of another size is offered as itself.
 
+use grind_core::tr;
 use std::sync::Arc;
 
 use grind_core::page::PageGeometry;
@@ -49,7 +50,7 @@ fn paper_of(page: &PageGeometry) -> Option<usize> {
 /// Open the dialog over `parent`, set on `app`'s page; `refused` hears a page the core refused.
 pub fn present(parent: &impl IsA<gtk::Widget>, app: &Arc<App>, refused: impl Fn(String) + 'static) {
     let page = app.page().unwrap_or_default();
-    let dialog = adw::AlertDialog::new(Some("Page Setup"), None);
+    let dialog = adw::AlertDialog::new(Some(tr!("Page Setup")), None);
 
     let mut names: Vec<String> = PAPERS.iter().map(|name| (*name).to_owned()).collect();
     let own = paper_of(&page);
@@ -64,7 +65,7 @@ pub fn present(parent: &impl IsA<gtk::Widget>, app: &Arc<App>, refused: impl Fn(
     let paper = gtk::DropDown::from_strings(&names);
     paper.set_selected(own.unwrap_or(PAPERS.len()) as u32);
 
-    let landscape = gtk::CheckButton::with_label("Landscape");
+    let landscape = gtk::CheckButton::with_label(tr!("Landscape"));
     landscape.set_active(page.width > page.height);
 
     let margin = |label: &str, mm: f64| {
@@ -82,16 +83,16 @@ pub fn present(parent: &impl IsA<gtk::Widget>, app: &Arc<App>, refused: impl Fn(
         row.append(&gtk::Label::new(Some("mm")));
         (row, spin)
     };
-    let (top_row, top) = margin("Top", page.top);
-    let (right_row, right) = margin("Right", page.right);
-    let (bottom_row, bottom) = margin("Bottom", page.bottom);
-    let (left_row, left) = margin("Left", page.left);
+    let (top_row, top) = margin(tr!("Top"), page.top);
+    let (right_row, right) = margin(tr!("Right"), page.right);
+    let (bottom_row, bottom) = margin(tr!("Bottom"), page.bottom);
+    let (left_row, left) = margin(tr!("Left"), page.left);
 
     let body = gtk::Box::new(gtk::Orientation::Vertical, 8);
     let paper_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     paper_row.append(
         &gtk::Label::builder()
-            .label("Paper")
+            .label(tr!("Paper"))
             .xalign(0.0)
             .hexpand(true)
             .build(),
@@ -99,13 +100,18 @@ pub fn present(parent: &impl IsA<gtk::Widget>, app: &Arc<App>, refused: impl Fn(
     paper_row.append(&paper);
     body.append(&paper_row);
     body.append(&landscape);
-    body.append(&gtk::Label::builder().label("Margins").xalign(0.0).build());
+    body.append(
+        &gtk::Label::builder()
+            .label(tr!("Margins"))
+            .xalign(0.0)
+            .build(),
+    );
     for row in [&top_row, &right_row, &bottom_row, &left_row] {
         body.append(row);
     }
     dialog.set_extra_child(Some(&body));
-    dialog.add_response("cancel", "Cancel");
-    dialog.add_response("set", "Set");
+    dialog.add_response("cancel", tr!("Cancel"));
+    dialog.add_response("set", tr!("Set"));
     dialog.set_response_appearance("set", adw::ResponseAppearance::Suggested);
     dialog.set_default_response(Some("set"));
     dialog.set_close_response("cancel");
@@ -120,7 +126,7 @@ pub fn present(parent: &impl IsA<gtk::Widget>, app: &Arc<App>, refused: impl Fn(
             [top.value(), right.value(), bottom.value(), left.value()],
         );
         if !chosen.has_room() {
-            refused("The margins leave no room on the page.".to_owned());
+            refused(tr!("The margins leave no room on the page.").to_owned());
             return;
         }
         if let Err(error) = app.set_page(chosen) {

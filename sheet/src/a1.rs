@@ -13,6 +13,7 @@
 
 use crate::formula::lex::{self, Reference, Token};
 use crate::{App, Error, Pos, Result};
+use grind_core::tr;
 
 /// A user's address as a reference. Each end gets the leading `.` a same-sheet ODF reference
 /// needs, unless it names a sheet, so `Data.B2:C3` becomes `[Data.B2:.C3]` and the second end
@@ -211,17 +212,19 @@ pub fn place(footprint: &crate::Footprint) -> String {
     let span = |a: String, b: String| if a == b { a } else { format!("{a}–{b}") };
     if start.col == 0 && end.col >= crate::MAX_COLS - 1 {
         let rows = span((start.row + 1).to_string(), (end.row + 1).to_string());
-        let noun = if start.row == end.row { "row" } else { "rows" };
-        return format!("{noun} {rows}");
+        return if start.row == end.row {
+            tr!("row {row}", row = rows)
+        } else {
+            tr!("rows {rows}", rows = rows)
+        };
     }
     if start.row == 0 && end.row >= crate::MAX_ROWS - 1 {
         let cols = span(lex::column_name(start.col), lex::column_name(end.col));
-        let noun = if start.col == end.col {
-            "column"
+        return if start.col == end.col {
+            tr!("column {column}", column = cols)
         } else {
-            "columns"
+            tr!("columns {columns}", columns = cols)
         };
-        return format!("{noun} {cols}");
     }
     if start == end {
         format(None, start)

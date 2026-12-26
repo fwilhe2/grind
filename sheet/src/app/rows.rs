@@ -13,6 +13,7 @@ use crate::{
     Action, App, CellValue, Document, Error, MAX_COLS, MAX_EDITED_CELLS, MAX_ROWS, Pos, RecalcMode,
     Result, Sheet, State, at_most, commit_after, conditions_rewritten, formula, rule,
 };
+use grind_core::tr;
 
 impl App {
     /// `count` empty rows before row `at` of `sheet`, everything below moved down with its row
@@ -73,10 +74,12 @@ impl App {
 
     fn delete_lines(&self, sheet: usize, line: Line, at: u32, count: u32) -> Result<()> {
         self.remove_lines(sheet, line, at, count)?;
-        if count > 0
-            && let Some(name) = self.undo_name()
-        {
-            self.offer_undo(name.replacen("Delete", "Deleted", 1));
+        if count > 0 {
+            let gone = match line {
+                Line::Row => crate::Footprint::rows(sheet, at, count),
+                Line::Col => crate::Footprint::cols(sheet, at, count),
+            };
+            self.offer_undo(tr!("Deleted {place}", place = crate::a1::place(&gone)));
         }
         Ok(())
     }

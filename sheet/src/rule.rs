@@ -13,6 +13,7 @@
 //! style in the range, applying a named style from `office:styles`; LibreOffice's `calcext:` copy
 //! is neither needed nor written.
 
+use grind_core::tr_later;
 use serde::{Deserialize, Serialize};
 
 use crate::formula::eval::{Address, Engine};
@@ -259,14 +260,14 @@ impl Look {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Look::RedFill => "Light red fill",
-            Look::YellowFill => "Yellow fill",
-            Look::GreenFill => "Green fill",
-            Look::BlueFill => "Blue fill",
-            Look::RedText => "Red text",
-            Look::GreenText => "Green text",
-            Look::Bold => "Bold",
-            Look::Strike => "Strikethrough",
+            Look::RedFill => tr_later!("Light red fill"),
+            Look::YellowFill => tr_later!("Yellow fill"),
+            Look::GreenFill => tr_later!("Green fill"),
+            Look::BlueFill => tr_later!("Blue fill"),
+            Look::RedText => tr_later!("Red text"),
+            Look::GreenText => tr_later!("Green text"),
+            Look::Bold => tr_later!("Bold"),
+            Look::Strike => tr_later!("Strikethrough"),
         }
     }
 

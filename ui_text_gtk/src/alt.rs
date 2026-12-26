@@ -9,6 +9,7 @@
 //! picture and a multi-line field; it becomes a bottom sheet on a narrow window. Which picture is
 //! `picture::at`'s answer and the write is `picture::set_alt`, as `grind text alt` does.
 
+use grind_core::tr;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -28,7 +29,7 @@ pub fn present(
     done: impl Fn(Option<String>) + 'static,
 ) {
     let title = adw::EntryRow::builder()
-        .title("Alt text")
+        .title(tr!("Alt text"))
         .text(image.title.as_deref().unwrap_or(""))
         .show_apply_button(false)
         .build();
@@ -48,7 +49,7 @@ pub fn present(
     note.append(&advice);
     note.append(&count);
     let short = adw::PreferencesGroup::builder()
-        .description("What a screen reader says in the picture's place.")
+        .description(tr!("What a screen reader says in the picture's place."))
         .build();
     short.add(&title);
 
@@ -63,14 +64,16 @@ pub fn present(
         .build();
     long.buffer()
         .set_text(image.description.as_deref().unwrap_or(""));
-    long.update_property(&[gtk::accessible::Property::Label("Long description")]);
+    long.update_property(&[gtk::accessible::Property::Label(tr!("Long description"))]);
     let frame = gtk::Frame::builder()
         .child(&long)
         .css_classes(["card"])
         .build();
     let detail = adw::PreferencesGroup::builder()
-        .title("Long Description")
-        .description("Optional — for a chart or a diagram whose detail a sentence cannot hold.")
+        .title(tr!("Long Description"))
+        .description(tr!(
+            "Optional — for a chart or a diagram whose detail a sentence cannot hold."
+        ))
         .build();
     detail.add(&frame);
 
@@ -109,9 +112,9 @@ pub fn present(
         .child(&clamp)
         .build();
 
-    let cancel = gtk::Button::with_label("Cancel");
+    let cancel = gtk::Button::with_label(tr!("Cancel"));
     let save = gtk::Button::builder()
-        .label("Save")
+        .label(tr!("Save"))
         .css_classes(["suggested-action"])
         .build();
     let header = adw::HeaderBar::builder()
@@ -124,7 +127,7 @@ pub fn present(
     view.add_top_bar(&header);
 
     let dialog = adw::Dialog::builder()
-        .title("Alt Text")
+        .title(tr!("Alt Text"))
         .content_width(480)
         .child(&view)
         .default_widget(&save)

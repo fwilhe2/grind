@@ -6,6 +6,7 @@
 //! overlaying the page when the window is narrow, off at first. It says what is selected and what
 //! `grind_text::inspect` found in it, as boxed lists.
 
+use grind_core::tr;
 use std::cell::RefCell;
 
 use adw::prelude::*;
@@ -25,25 +26,29 @@ pub struct Words {
 /// The words for `seen`.
 pub fn words(seen: &Inspection) -> Words {
     let title = match seen.subject {
-        Subject::Caret => "Insertion Point",
-        Subject::Text => "Selected Text",
-        Subject::Picture => "Picture",
+        Subject::Caret => tr!("Insertion Point"),
+        Subject::Text => tr!("Selected Text"),
+        Subject::Picture => tr!("Picture"),
     };
     let mut contents = Vec::new();
     for fact in &seen.facts {
         match fact {
-            Fact::Kind(kind) => contents.push(("Paragraph", crate::describe_kind(kind, None))),
+            Fact::Kind(kind) => contents.push((tr!("Paragraph"), crate::describe_kind(kind, None))),
             Fact::Counted { words, characters } => {
-                contents.push(("Words", words.to_string()));
-                contents.push(("Characters", characters.to_string()));
+                contents.push((tr!("Words"), words.to_string()));
+                contents.push((tr!("Characters"), characters.to_string()));
             }
-            Fact::Blocks(n) => contents.push(("Paragraphs", n.to_string())),
+            Fact::Blocks(n) => contents.push((tr!("Paragraphs"), n.to_string())),
             Fact::InTable { row, column } => contents.push((
-                "Table Cell",
-                format!("Row {}, column {}", row + 1, column + 1),
+                tr!("Table Cell"),
+                tr!(
+                    "Row {row}, column {column}",
+                    row = row + 1,
+                    column = column + 1
+                ),
             )),
-            Fact::Link(href) => contents.push(("Link", href.clone())),
-            Fact::Description(text) => contents.push(("Description", text.clone())),
+            Fact::Link(href) => contents.push((tr!("Link"), href.clone())),
+            Fact::Description(text) => contents.push((tr!("Description"), text.clone())),
         }
     }
     let formatting: Vec<(&'static str, String)> = seen
@@ -51,19 +56,19 @@ pub fn words(seen: &Inspection) -> Words {
         .iter()
         .map(|(emphasis, state)| {
             let value = match state {
-                State::On => "On",
-                State::Off => "Off",
-                State::Mixed => "Some Text",
+                State::On => tr!("On"),
+                State::Off => tr!("Off"),
+                State::Mixed => tr!("Some Text"),
             };
             (emphasis_name(*emphasis), value.to_owned())
         })
         .collect();
     let mut groups = Vec::new();
     if !contents.is_empty() {
-        groups.push(("Contents", contents));
+        groups.push((tr!("Contents"), contents));
     }
     if !formatting.is_empty() {
-        groups.push(("Formatting", formatting));
+        groups.push((tr!("Formatting"), formatting));
     }
     Words { title, groups }
 }
@@ -71,11 +76,11 @@ pub fn words(seen: &Inspection) -> Words {
 /// An emphasis by the format bar's tooltip for it.
 fn emphasis_name(emphasis: Emphasis) -> &'static str {
     match emphasis {
-        Emphasis::Bold => "Bold",
-        Emphasis::Italic => "Italic",
-        Emphasis::Underline => "Underline",
-        Emphasis::Strike => "Strikethrough",
-        Emphasis::Code => "Code",
+        Emphasis::Bold => tr!("Bold"),
+        Emphasis::Italic => tr!("Italic"),
+        Emphasis::Underline => tr!("Underline"),
+        Emphasis::Strike => tr!("Strikethrough"),
+        Emphasis::Code => tr!("Code"),
     }
 }
 

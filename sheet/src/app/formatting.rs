@@ -4,6 +4,7 @@
 //! How cells and tracks look: number formats, cell styles, column widths, row heights, and
 //! hidden tracks.
 
+use grind_core::tr_n;
 use std::sync::Arc;
 
 use crate::{
@@ -264,8 +265,10 @@ impl App {
     pub fn fit(&self, sheet: usize, plan: fit::Plan) -> Result<usize> {
         let fitted = self.fit_tracks(sheet, plan)?;
         if fitted > 0 {
-            self.offer_undo(format!(
-                "Fitted {fitted} row(s) and column(s) to their content"
+            self.offer_undo(tr_n!(
+                "Fitted {count} row or column to its content",
+                "Fitted {count} rows and columns to their content",
+                fitted
             ));
         }
         Ok(fitted)

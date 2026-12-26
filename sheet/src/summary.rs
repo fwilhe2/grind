@@ -8,6 +8,7 @@
 
 use crate::model::CellValue;
 use crate::{App, Pos, a1};
+use grind_core::tr;
 
 /// What a range holding something adds up to.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,11 +49,17 @@ pub(crate) fn status_text(app: &App, sheet: usize, start: Pos, end: Pos) -> Stri
     };
     let mut parts = vec![address];
     if let Some((sum, _)) = summary.totals {
-        parts.push(format!("Sum {}", app.display_number(sum)));
+        parts.push(tr!("Sum {number}", number = app.display_number(sum)));
     }
-    parts.push(format!("Count {}", app.display_number(summary.count)));
+    parts.push(tr!(
+        "Count {number}",
+        number = app.display_number(summary.count)
+    ));
     if let Some((_, average)) = summary.totals {
-        parts.push(format!("Average {}", app.display_number(average)));
+        parts.push(tr!(
+            "Average {number}",
+            number = app.display_number(average)
+        ));
     }
     parts.join("  \u{00b7}  ")
 }

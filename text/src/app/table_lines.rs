@@ -5,6 +5,7 @@
 //! Rows and columns put into a table and taken out of it, as Writer does but for what it loses
 //! (`doc/odt-format.md` §5c fact 104).
 
+use grind_core::tr_later;
 use std::ops::Range;
 
 use super::structure::{changes, column_widths};
@@ -86,8 +87,8 @@ impl App {
                 .collect();
             let headed = heading(at);
             let name = match axis {
-                Axis::Rows => "Insert Row",
-                Axis::Columns => "Insert Column",
+                Axis::Rows => tr_later!("Insert Row"),
+                Axis::Columns => tr_later!("Insert Column"),
             };
             edit.commit(state, now, lines, headed, at, name)
         })
@@ -101,8 +102,8 @@ impl App {
             let mut edit = Edit::of(state, axis, from, to)?;
             let gone = edit.asked.clone();
             let name = match axis {
-                Axis::Rows => "Delete Row",
-                Axis::Columns => "Delete Column",
+                Axis::Rows => tr_later!("Delete Row"),
+                Axis::Columns => tr_later!("Delete Column"),
             };
             if gone == (0..edit.count) {
                 return edit.delete_table(state, name);

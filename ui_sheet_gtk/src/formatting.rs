@@ -17,6 +17,7 @@
 //! The strip holds no formatting state and re-reads the active cell whenever the selection moves;
 //! `updating` guards that, since setting a `GtkToggleButton` fires the signal a click does.
 
+use grind_core::{tr, tr_later};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -36,17 +37,17 @@ use crate::grid::{Grid, Notice};
 
 /// The number formats as a menu offers them.
 const KINDS: [(&str, Preset); 11] = [
-    ("General", Preset::General),
-    ("Number", Preset::Number),
-    ("Percent", Preset::Percent),
-    ("Currency", Preset::Currency),
-    ("Date", Preset::Date),
-    ("Date and time", Preset::DateTime),
-    ("Time", Preset::Time),
-    ("Duration", Preset::Duration),
-    ("Fraction", Preset::Fraction),
-    ("Boolean", Preset::Boolean),
-    ("Text", Preset::Text),
+    (tr_later!("General"), Preset::General),
+    (tr_later!("Number"), Preset::Number),
+    (tr_later!("Percent"), Preset::Percent),
+    (tr_later!("Currency"), Preset::Currency),
+    (tr_later!("Date"), Preset::Date),
+    (tr_later!("Date and time"), Preset::DateTime),
+    (tr_later!("Time"), Preset::Time),
+    (tr_later!("Duration"), Preset::Duration),
+    (tr_later!("Fraction"), Preset::Fraction),
+    (tr_later!("Boolean"), Preset::Boolean),
+    (tr_later!("Text"), Preset::Text),
 ];
 
 /// Where "Currency" sits in [`KINDS`] — what a currency button selects before it writes.
@@ -90,32 +91,32 @@ pub fn strip(grid: &Grid, app: &Arc<App>) -> Rc<Strip> {
         }
     };
 
-    let bold = toggle("format-text-bold-symbolic", "Bold");
-    let italic = toggle("format-text-italic-symbolic", "Italic");
-    let underline = toggle("format-text-underline-symbolic", "Underline");
-    let strike = toggle("format-text-strikethrough-symbolic", "Strikethrough");
+    let bold = toggle("format-text-bold-symbolic", tr!("Bold"));
+    let italic = toggle("format-text-italic-symbolic", tr!("Italic"));
+    let underline = toggle("format-text-underline-symbolic", tr!("Underline"));
+    let strike = toggle("format-text-strikethrough-symbolic", tr!("Strikethrough"));
     let emphasis = linked(&[&bold, &italic, &underline, &strike]);
 
-    let left = toggle("format-justify-left-symbolic", "Align Left");
-    let center = toggle("format-justify-center-symbolic", "Align Center");
-    let right = toggle("format-justify-right-symbolic", "Align Right");
+    let left = toggle("format-justify-left-symbolic", tr!("Align Left"));
+    let center = toggle("format-justify-center-symbolic", tr!("Align Center"));
+    let right = toggle("format-justify-right-symbolic", tr!("Align Right"));
     // Indent by whole levels (`format::indented`) — the oracle's own step, so an indent set here
     // lands where an imported workbook's already are.
     let outdent = gtk::Button::from_icon_name("format-indent-less-symbolic");
-    outdent.set_tooltip_text(Some("Decrease Indent"));
+    outdent.set_tooltip_text(Some(tr!("Decrease Indent")));
     let indent = gtk::Button::from_icon_name("format-indent-more-symbolic");
-    indent.set_tooltip_text(Some("Increase Indent"));
+    indent.set_tooltip_text(Some(tr!("Increase Indent")));
     let align = linked(&[&left, &center, &right]);
     let indents = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     indents.add_css_class("linked");
     indents.append(&outdent);
     indents.append(&indent);
 
-    let wrap = toggle("format-justify-fill-symbolic", "Wrap Text");
+    let wrap = toggle("format-justify-fill-symbolic", tr!("Wrap Text"));
     // `format::ROTATIONS`, the four turns every window offers, and level again.
     let rotation = gtk::MenuButton::builder()
         .icon_name("object-rotate-left-symbolic")
-        .tooltip_text("Text Rotation")
+        .tooltip_text(tr!("Text Rotation"))
         .build();
     let turns = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let rotations = gtk::Popover::builder().child(&turns).build();
@@ -123,7 +124,7 @@ pub fn strip(grid: &Grid, app: &Arc<App>) -> Rc<Strip> {
     // A hairline round every selected cell, or none: `format::bordered`, which the terminal, the
     // browser and the Mac's *All Borders* write too. Per-edge widths and colours are
     // `sheet style --border`'s.
-    let borders = toggle("view-grid-symbolic", "Borders");
+    let borders = toggle("view-grid-symbolic", tr!("Borders"));
 
     // The two colour buttons offer `style::PALETTE` — the palette a document written from
     // either shell uses — with a dialog behind "Custom…" for anything else.
@@ -131,7 +132,7 @@ pub fn strip(grid: &Grid, app: &Arc<App>) -> Rc<Strip> {
         let apply = field(grid, app, &updating);
         Swatches::new(
             &gtk::Label::new(Some("A")).upcast(),
-            "Text Colour",
+            tr!("Text Colour"),
             move |value| apply(&|style| format::coloured(style, false, value.clone())),
         )
     };
@@ -139,24 +140,24 @@ pub fn strip(grid: &Grid, app: &Arc<App>) -> Rc<Strip> {
         let apply = field(grid, app, &updating);
         Swatches::new(
             &gtk::Image::from_icon_name("color-select-symbolic").upcast(),
-            "Cell Background",
+            tr!("Cell Background"),
             move |value| apply(&|style| format::coloured(style, true, value.clone())),
         )
     };
 
     let clear = gtk::Button::from_icon_name("edit-clear-symbolic");
-    clear.set_tooltip_text(Some("Clear Formatting"));
+    clear.set_tooltip_text(Some(tr!("Clear Formatting")));
 
     let numbers = gtk::MenuButton::builder()
         .label("123")
-        .tooltip_text("Number Format")
+        .tooltip_text(tr!("Number Format"))
         .build();
     let picker = Picker::new();
     numbers.set_popover(Some(&picker.popover));
 
     let brush = toggle(
         "edit-paste-symbolic",
-        "Clone Formatting — then select where it goes",
+        tr!("Clone Formatting — then select where it goes"),
     );
     for widget in [
         brush.upcast_ref::<gtk::Widget>(),
@@ -442,7 +443,7 @@ pub(crate) fn palette_grid(
         choices.attach(&swatch, (index % 6) as i32, (index / 6) as i32, 1, 1);
     }
 
-    let automatic = gtk::Button::with_label("Automatic");
+    let automatic = gtk::Button::with_label(tr!("Automatic"));
     automatic.connect_clicked(glib::clone!(
         #[weak]
         popover,
@@ -455,7 +456,7 @@ pub(crate) fn palette_grid(
     ));
     choices.attach(&automatic, 0, 3, 3, 1);
 
-    let custom = gtk::Button::with_label("Custom…");
+    let custom = gtk::Button::with_label(tr!("Custom…"));
     custom.connect_clicked(glib::clone!(
         #[weak]
         popover,
@@ -536,11 +537,13 @@ struct Picker {
 
 impl Picker {
     fn new() -> Rc<Self> {
-        let labels: Vec<&str> = KINDS.iter().map(|(label, _)| *label).collect();
+        let labels: Vec<&str> = (KINDS.iter())
+            .map(|(label, _)| grind_core::said(label))
+            .collect();
         let kind = gtk::DropDown::from_strings(&labels);
         let decimals = gtk::SpinButton::with_range(0.0, 10.0, 1.0);
         decimals.set_value(2.0);
-        let grouping = gtk::CheckButton::with_label("Group thousands");
+        let grouping = gtk::CheckButton::with_label(tr!("Group thousands"));
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         row.add_css_class("linked");
         let currencies: Vec<gtk::ToggleButton> = numfmt::CURRENCIES[..QUICK]
@@ -548,7 +551,11 @@ impl Picker {
             .map(|(symbol, name)| {
                 let button = gtk::ToggleButton::builder()
                     .label(*symbol)
-                    .tooltip_text(format!("{name} — format as {symbol}"))
+                    .tooltip_text(tr!(
+                        "{currency} — format as {symbol}",
+                        currency = grind_core::said(name),
+                        symbol = symbol
+                    ))
                     .hexpand(true)
                     .build();
                 row.append(&button);
@@ -558,18 +565,18 @@ impl Picker {
         let other = gtk::ToggleButton::builder()
             .hexpand(true)
             .visible(false)
-            .tooltip_text("This cell's own currency")
+            .tooltip_text(tr!("This cell's own currency"))
             .build();
         row.append(&other);
         for button in currencies.iter().skip(1).chain([&other]) {
             button.set_group(Some(&currencies[0]));
         }
         currencies[0].set_active(true);
-        let names: Vec<String> = std::iter::once("More currencies".to_owned())
+        let names: Vec<String> = std::iter::once(tr!("More currencies").to_owned())
             .chain(
                 numfmt::CURRENCIES[QUICK..]
                     .iter()
-                    .map(|(symbol, name)| format!("{name} ({symbol})")),
+                    .map(|(symbol, name)| format!("{} ({symbol})", grind_core::said(name))),
             )
             .collect();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -585,13 +592,16 @@ impl Picker {
         sample.add_css_class("numeric");
         // Without a caption the sample is a bold line of the cell's own text at the top of a
         // popover, and it reads as the popover's title — `Category`, over a format menu.
-        let caption = gtk::Label::builder().label("Preview").xalign(0.5).build();
+        let caption = gtk::Label::builder()
+            .label(tr!("Preview"))
+            .xalign(0.5)
+            .build();
         caption.add_css_class("caption");
         caption.add_css_class("dim-label");
-        let apply = gtk::Button::with_label("Apply");
+        let apply = gtk::Button::with_label(tr!("Apply"));
         apply.add_css_class("suggested-action");
         let note = gtk::Label::builder()
-            .label("This cell's format is not one this picker can build")
+            .label(tr!("This cell's format is not one this picker can build"))
             .wrap(true)
             .max_width_chars(28)
             .visible(false)
@@ -606,16 +616,16 @@ impl Picker {
             .margin_start(6)
             .margin_end(6)
             .build();
-        let decimals_label = label("Decimals");
-        let locale_label = label("Locale");
+        let decimals_label = label(tr!("Decimals"));
+        let locale_label = label(tr!("Locale"));
         grid.attach(&caption, 0, 0, 2, 1);
         grid.attach(&sample, 0, 1, 2, 1);
-        grid.attach(&label("Format"), 0, 2, 1, 1);
+        grid.attach(&label(tr!("Format")), 0, 2, 1, 1);
         grid.attach(&kind, 1, 2, 1, 1);
         grid.attach(&decimals_label, 0, 3, 1, 1);
         grid.attach(&decimals, 1, 3, 1, 1);
         grid.attach(&grouping, 1, 4, 1, 1);
-        grid.attach(&label("Currency"), 0, 5, 1, 1);
+        grid.attach(&label(tr!("Currency")), 0, 5, 1, 1);
         grid.attach(&row, 1, 5, 1, 1);
         grid.attach(&more, 1, 6, 1, 1);
         grid.attach(&locale_label, 0, 7, 1, 1);
@@ -709,7 +719,7 @@ impl Picker {
         self.note.set_visible(preset.is_none());
         self.sensitivity();
         match preset {
-            Some(Preset::DateTime) => "Date".to_owned(),
+            Some(Preset::DateTime) => tr!("Date").to_owned(),
             Some(preset) if preset.fixed().is_some() => Preset::face(Some(format)),
             _ => face(Some(kind), &symbol),
         }
@@ -734,9 +744,9 @@ impl Picker {
         let labels: Vec<String> = locales
             .iter()
             .map(|choice| match choice {
-                None => format!(
-                    "Document — {}",
-                    document.map_or_else(|| "None".to_owned(), crate::settings::label_of)
+                None => tr!(
+                    "Document — {locale}",
+                    locale = crate::settings::label(document)
                 ),
                 Some(locale) => crate::settings::label_of(locale),
             })
@@ -934,9 +944,9 @@ fn face(kind: Option<Kind>, symbol: &str) -> String {
             "" => numfmt::DEFAULT_CURRENCY.to_owned(),
             symbol => symbol.to_owned(),
         },
-        Some(Kind::Date) => "Date".to_owned(),
-        Some(Kind::Time) => "Time".to_owned(),
-        Some(Kind::Boolean) => "T/F".to_owned(),
+        Some(Kind::Date) => tr!("Date").to_owned(),
+        Some(Kind::Time) => tr!("Time").to_owned(),
+        Some(Kind::Boolean) => tr!("T/F").to_owned(),
         Some(Kind::Text) => "Abc".to_owned(),
     }
 }

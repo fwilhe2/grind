@@ -9,6 +9,7 @@
 //!
 //! Both GNOME windows compile this one file (`#[path]`, `doc/suite.md`).
 
+use grind_core::tr;
 use libadwaita as adw;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
@@ -18,7 +19,7 @@ use grind_spell::preference::{Control, Preference, prefer, preferences};
 /// Open Preferences over `window`.
 pub fn present(window: &impl IsA<gtk::Widget>) {
     let dialog = adw::PreferencesDialog::builder()
-        .title("Preferences")
+        .title(tr!("Preferences"))
         .search_enabled(false)
         .build();
     let page = adw::PreferencesPage::new();
@@ -48,11 +49,11 @@ pub fn present(window: &impl IsA<gtk::Widget>) {
 /// settings with none.
 fn title(section: &str) -> &str {
     match section {
-        "" => "Documents",
-        "identity" => "You",
-        "spelling" => "Spelling",
-        "grammar" => "Grammar",
-        "view" => "View",
+        "" => tr!("Documents"),
+        "identity" => tr!("You"),
+        "spelling" => tr!("Spelling"),
+        "grammar" => tr!("Grammar"),
+        "view" => tr!("View"),
         other => other,
     }
 }
@@ -70,10 +71,11 @@ fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget 
     };
     if let Some(variable) = &preference.locked {
         return adw::ActionRow::builder()
-            .title(preference.about)
-            .subtitle(format!(
-                "{} \u{2014} {variable} is set and decides",
-                preference.value
+            .title(grind_core::said(preference.about))
+            .subtitle(tr!(
+                "{value} — {variable} is set and decides",
+                value = preference.value,
+                variable = variable
             ))
             .build()
             .upcast();
@@ -81,7 +83,7 @@ fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget 
     let row: gtk::Widget = match &preference.control {
         Control::Switch => {
             let row = adw::SwitchRow::builder()
-                .title(preference.about)
+                .title(grind_core::said(preference.about))
                 .active(preference.value == "on")
                 .build();
             row.connect_active_notify(move |row| {
@@ -90,13 +92,15 @@ fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget 
             row.upcast()
         }
         Control::Choice(choices) => {
-            let labels: Vec<&str> = choices.iter().map(|(_, label)| *label).collect();
+            let labels: Vec<&str> = (choices.iter())
+                .map(|(_, label)| grind_core::said(label))
+                .collect();
             let at = choices
                 .iter()
                 .position(|(value, _)| *value == preference.value)
                 .unwrap_or(0);
             let row = adw::ComboRow::builder()
-                .title(preference.about)
+                .title(grind_core::said(preference.about))
                 .model(&gtk::StringList::new(&labels))
                 .selected(u32::try_from(at).unwrap_or(0))
                 .build();
@@ -113,7 +117,7 @@ fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget 
         }
         Control::Text => {
             let row = adw::EntryRow::builder()
-                .title(preference.about)
+                .title(grind_core::said(preference.about))
                 .text(preference.value.as_str())
                 .show_apply_button(true)
                 .build();

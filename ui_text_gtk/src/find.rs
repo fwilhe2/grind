@@ -10,6 +10,7 @@
 //! *Appendix*. The hits are asked for again at every step, since the document may have changed
 //! between two presses of Enter; [`step`] decides which is next, and is pure.
 
+use grind_core::{tr, tr_n};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -35,7 +36,7 @@ pub struct Find {
 impl Find {
     pub fn new(app: &Arc<App>, doc: &Doc) -> Rc<Self> {
         let entry = gtk::SearchEntry::builder()
-            .placeholder_text("Find in the document")
+            .placeholder_text(tr!("Find in the document"))
             .hexpand(true)
             .build();
         // Wide where there is room and narrow where there is not: a fixed width here was the
@@ -47,11 +48,11 @@ impl Find {
         count.add_css_class("numeric");
         let previous = gtk::Button::builder()
             .icon_name("go-up-symbolic")
-            .tooltip_text("Previous (Shift+Enter)")
+            .tooltip_text(tr!("Previous (Shift+Enter)"))
             .build();
         let next = gtk::Button::builder()
             .icon_name("go-down-symbolic")
-            .tooltip_text("Next (Enter)")
+            .tooltip_text(tr!("Next (Enter)"))
             .build();
         let arrows = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         arrows.add_css_class("linked");
@@ -65,14 +66,14 @@ impl Find {
         // The second row: the replacement, and the one button that writes. `App::replace` is every
         // occurrence, exact in case, in one undo step, so "Replace All" is the whole vocabulary.
         let with = gtk::Entry::builder()
-            .placeholder_text("Replace with")
+            .placeholder_text(tr!("Replace with"))
             .hexpand(true)
             .width_chars(8)
             .build();
-        let replace_all = gtk::Button::with_label("Replace All");
-        replace_all.set_tooltip_text(Some(
-            "Replace every occurrence, exactly as typed (Ctrl+Z undoes it)",
-        ));
+        let replace_all = gtk::Button::with_label(tr!("Replace All"));
+        replace_all.set_tooltip_text(Some(tr!(
+            "Replace every occurrence, exactly as typed (Ctrl+Z undoes it)"
+        )));
         let second = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         second.append(&with);
         second.append(&replace_all);
@@ -208,11 +209,12 @@ impl Find {
         match self.app.replace(&needle, self.with.text().as_str()) {
             Ok(0) => {
                 self.entry.add_css_class("error");
-                self.count.set_text("No exact match");
+                self.count.set_text(tr!("No exact match"));
             }
-            Ok(n) => self.count.set_text(&format!(
-                "Replaced in {n} paragraph{}",
-                if n == 1 { "" } else { "s" }
+            Ok(n) => self.count.set_text(&tr_n!(
+                "Replaced in {count} paragraph",
+                "Replaced in {count} paragraphs",
+                n
             )),
             Err(error) => self.count.set_text(&error.to_string()),
         }
@@ -235,12 +237,12 @@ impl Find {
             .map_or_else(|| self.doc.caret(), |(from, _)| from);
         let Some(index) = step(&hits, at, towards) else {
             self.entry.add_css_class("error");
-            self.count.set_text("No results");
+            self.count.set_text(tr!("No results"));
             return;
         };
         let from = hits[index];
         self.doc.select(from, end_of(from, &needle));
         self.count
-            .set_text(&format!("{} of {}", index + 1, hits.len()));
+            .set_text(&tr!("{at} of {count}", at = index + 1, count = hits.len()));
     }
 }

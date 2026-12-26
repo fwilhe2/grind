@@ -17,6 +17,7 @@
 //! The pure half is [`grind_text::format::Change`] and [`grind_text::format::sizes`]; the widgets
 //! are exercised by `view.rs`'s harness.
 
+use grind_core::{tr, tr_later};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -37,17 +38,17 @@ const CODE_ICON: &str = "utilities-terminal-symbolic";
 /// — the same actions the keys (Ctrl+0…3, Ctrl+L) reach, so the picker adds no second way of
 /// making a heading, only a visible one.
 pub const BLOCK_STYLES: [(&str, &str); 11] = [
-    ("Paragraph", "win.paragraph"),
-    ("Title", "win.title"),
-    ("Subtitle", "win.subtitle"),
-    ("Heading 1", "win.heading-1"),
-    ("Heading 2", "win.heading-2"),
-    ("Heading 3", "win.heading-3"),
-    ("Heading 4", "win.heading-4"),
-    ("Heading 5", "win.heading-5"),
-    ("Heading 6", "win.heading-6"),
-    ("Bulleted List", "win.bulleted-list"),
-    ("Numbered List", "win.numbered-list"),
+    (tr_later!("Paragraph"), "win.paragraph"),
+    (tr_later!("Title"), "win.title"),
+    (tr_later!("Subtitle"), "win.subtitle"),
+    (tr_later!("Heading 1"), "win.heading-1"),
+    (tr_later!("Heading 2"), "win.heading-2"),
+    (tr_later!("Heading 3"), "win.heading-3"),
+    (tr_later!("Heading 4"), "win.heading-4"),
+    (tr_later!("Heading 5"), "win.heading-5"),
+    (tr_later!("Heading 6"), "win.heading-6"),
+    (tr_later!("Bulleted List"), "win.bulleted-list"),
+    (tr_later!("Numbered List"), "win.numbered-list"),
 ];
 
 /// Which of [`BLOCK_STYLES`] a block is: its kind, and for a paragraph the two named styles this
@@ -102,24 +103,30 @@ impl Bar {
         // the family drop-down because it is one in the notation: `` `ls -l` `` typed and this
         // button pressed are the same edit.
         let toggles: Vec<Toggle> = vec![
-            (toggle("format-text-bold-symbolic", "Bold"), Change::Bold),
             (
-                toggle("format-text-italic-symbolic", "Italic"),
+                toggle("format-text-bold-symbolic", tr!("Bold")),
+                Change::Bold,
+            ),
+            (
+                toggle("format-text-italic-symbolic", tr!("Italic")),
                 Change::Italic,
             ),
             (
-                toggle("format-text-underline-symbolic", "Underline"),
+                toggle("format-text-underline-symbolic", tr!("Underline")),
                 Change::Underline,
             ),
             (
-                toggle("format-text-strikethrough-symbolic", "Strikethrough"),
+                toggle("format-text-strikethrough-symbolic", tr!("Strikethrough")),
                 Change::Strike,
             ),
-            (toggle(CODE_ICON, "Monospace"), Change::Code),
+            (toggle(CODE_ICON, tr!("Monospace")), Change::Code),
         ];
-        let labels: Vec<&str> = BLOCK_STYLES.iter().map(|(label, _)| *label).collect();
+        let labels: Vec<&str> = BLOCK_STYLES
+            .iter()
+            .map(|(label, _)| grind_core::said(label))
+            .collect();
         let block = gtk::DropDown::from_strings(&labels);
-        block.set_tooltip_text(Some("Paragraph Style"));
+        block.set_tooltip_text(Some(tr!("Paragraph Style")));
         block.set_size_request(140, -1);
 
         let group = gtk::Box::new(gtk::Orientation::Horizontal, 0);
@@ -131,13 +138,13 @@ impl Bar {
         // Every family Pango can resolve, rather than a list this file curates: a curated one
         // ages, and a document written elsewhere names whatever font its author had. Sorted,
         // and searchable, because "every family installed" is a long list.
-        let families = gtk::StringList::new(&[DEFAULT]);
+        let families = gtk::StringList::new(&[grind_core::said(DEFAULT)]);
         for name in installed_families(context) {
             families.append(&name);
         }
         let family = gtk::DropDown::builder()
             .model(&families)
-            .tooltip_text("Font")
+            .tooltip_text(tr!("Font"))
             .enable_search(true)
             .expression(text_expression())
             .build();
@@ -145,17 +152,17 @@ impl Bar {
 
         let sizes = gtk::StringList::new(&[]);
         for size in self::sizes(None) {
-            sizes.append(&size);
+            sizes.append(grind_core::said(&size));
         }
         let size = gtk::DropDown::builder()
             .model(&sizes)
-            .tooltip_text("Font size")
+            .tooltip_text(tr!("Font size"))
             .build();
 
-        let color = Swatch::new("Text colour", true);
-        let highlight = Swatch::new("Highlight", false);
+        let color = Swatch::new(tr!("Text colour"), true);
+        let highlight = Swatch::new(tr!("Highlight"), false);
         let clear = gtk::Button::from_icon_name("edit-clear-symbolic");
-        clear.set_tooltip_text(Some("Clear Formatting"));
+        clear.set_tooltip_text(Some(tr!("Clear Formatting")));
 
         // The `toolbar` class is what makes the buttons in it flat, the way the spreadsheet's
         // format bar has always drawn — without it Clear Formatting was the one raised button
@@ -299,7 +306,8 @@ impl Bar {
         select(&self.family, &self.families, style.font_family.as_deref());
         // The document's own size may not be on the ladder, and it has to be selectable while
         // it is the selection's — so the list is rebuilt around it rather than the value lost.
-        let wanted = sizes(style.font_size.as_deref());
+        let mut wanted = sizes(style.font_size.as_deref());
+        grind_core::said(DEFAULT).clone_into(&mut wanted[0]);
         if list(&self.sizes) != wanted {
             self.sizes.splice(
                 0,
@@ -400,7 +408,7 @@ fn choices(popover: &gtk::Popover, pick: Rc<dyn Fn(Option<String>)>) -> gtk::Gri
         grid.attach(&swatch, (index % 6) as i32, (index / 6) as i32, 1, 1);
     }
 
-    let automatic = gtk::Button::with_label("Automatic");
+    let automatic = gtk::Button::with_label(tr!("Automatic"));
     automatic.connect_clicked(glib::clone!(
         #[weak]
         popover,
@@ -413,7 +421,7 @@ fn choices(popover: &gtk::Popover, pick: Rc<dyn Fn(Option<String>)>) -> gtk::Gri
     ));
     grid.attach(&automatic, 0, 3, 3, 1);
 
-    let custom = gtk::Button::with_label("Custom…");
+    let custom = gtk::Button::with_label(tr!("Custom…"));
     custom.connect_clicked(glib::clone!(
         #[weak]
         popover,
@@ -495,28 +503,23 @@ fn text_expression() -> gtk::Expression {
     .upcast()
 }
 
-/// What a drop-down currently has selected, as a document would store it — [`DEFAULT`] is
-/// `None`, which is the attribute being absent.
+/// What a drop-down currently has selected, as a document would store it — its first row,
+/// [`DEFAULT`], is `None`, which is the attribute being absent.
 fn chosen(drop_down: &gtk::DropDown) -> Option<String> {
+    if drop_down.selected() == 0 {
+        return None;
+    }
     let value = drop_down
         .selected_item()
-        .and_downcast::<gtk::StringObject>()?
-        .string()
-        .to_string();
-    (value != DEFAULT).then_some(value)
+        .and_downcast::<gtk::StringObject>()?;
+    Some(value.string().to_string())
 }
 
 /// Select `value` in `list`, falling back to [`DEFAULT`] where the document has none — or where
 /// it has one nothing offers, which for a family means a font this machine has not got.
 fn select(drop_down: &gtk::DropDown, list: &gtk::StringList, value: Option<&str>) {
-    let wanted = value.unwrap_or(DEFAULT);
-    let index = list
-        .iter::<glib::Object>()
-        .flatten()
-        .position(|item| {
-            item.downcast::<gtk::StringObject>()
-                .is_ok_and(|s| s.string() == wanted)
-        })
+    let index = value
+        .and_then(|wanted| self::list(list).iter().position(|item| item == wanted))
         .unwrap_or(0);
     drop_down.set_selected(index as u32);
 }

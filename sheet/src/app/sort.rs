@@ -4,6 +4,7 @@
 
 //! Sorting a range's rows (`doc/sort.md`): every moved cell set where it lands, one undo step.
 
+use grind_core::tr;
 use std::cmp::Ordering;
 
 use crate::sort::{collator, compare, has_header, moved_cell, sorts_as};
@@ -39,7 +40,7 @@ impl App {
                 start: sorted.start,
                 end: sorted.end,
             });
-            self.offer_undo(format!("Sorted {place}"));
+            self.offer_undo(tr!("Sorted {place}", place = place));
         }
         Ok(sorted)
     }

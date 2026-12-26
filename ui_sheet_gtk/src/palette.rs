@@ -19,6 +19,7 @@
 //!
 //! The ranking is [`grind_core::search::score`].
 
+use grind_core::tr;
 use std::fmt::Write as _;
 use std::rc::Rc;
 
@@ -116,7 +117,11 @@ pub fn keys(accels: &[&str]) -> String {
         key => key.to_owned(),
     };
     let mut label = String::new();
-    for (on, name) in [(shift, "Shift+"), (ctrl, "Ctrl+"), (alt, "Alt+")] {
+    for (on, name) in [
+        (shift, tr!("Shift+")),
+        (ctrl, tr!("Ctrl+")),
+        (alt, tr!("Alt+")),
+    ] {
         if on {
             label.push_str(name);
         }
@@ -144,17 +149,19 @@ fn markup(title: &str, hits: &[usize]) -> String {
 /// [`Lately::recall`], so each keeps its own list of what ran lately.
 pub fn present(window: &adw::ApplicationWindow, rows: &'static [Row], program: &'static str) {
     let search = gtk::SearchEntry::builder()
-        .placeholder_text("Find a command")
+        .placeholder_text(tr!("Find a command"))
         .build();
     let list = gtk::ListBox::builder()
         .selection_mode(gtk::SelectionMode::Single)
         .build();
     list.add_css_class("boxed-list");
-    let empty = gtk::Label::builder().label("No command matches").build();
+    let empty = gtk::Label::builder()
+        .label(tr!("No command matches"))
+        .build();
     empty.add_css_class("dim-label");
 
     let dialog = adw::Dialog::builder()
-        .title("Find a Command")
+        .title(tr!("Find a Command"))
         .content_width(520)
         .content_height(480)
         .build();
@@ -311,6 +318,22 @@ pub fn present(window: &adw::ApplicationWindow, rows: &'static [Row], program: &
     dialog.set_child(Some(&view));
     dialog.present(Some(window));
     search.grab_focus();
+}
+
+/// The Undo button's tooltip, with the step's `name` when there is one.
+pub fn undo(name: Option<&str>) -> String {
+    name.map_or_else(
+        || tr!("Undo").to_owned(),
+        |name| tr!("Undo {step}", step = grind_core::said(name)),
+    )
+}
+
+/// The Redo button's tooltip, with the step's `name` when there is one.
+pub fn redo(name: Option<&str>) -> String {
+    name.map_or_else(
+        || tr!("Redo").to_owned(),
+        |name| tr!("Redo {step}", step = grind_core::said(name)),
+    )
 }
 
 #[cfg(test)]

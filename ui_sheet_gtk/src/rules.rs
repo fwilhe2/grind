@@ -8,6 +8,7 @@
 //! looks on offer, how `=B2>0` becomes ODF, how one reads, what is refused — is
 //! `grind_sheet::rule`'s. Each add and removal is one undo step, so there is no OK.
 
+use grind_core::tr;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -32,10 +33,10 @@ pub fn present(
         .build();
     list.add_css_class("boxed-list");
     let empty = gtk::Label::builder()
-        .label(
+        .label(tr!(
             "No rules on this sheet. A rule draws a cell differently while a formula is true \
-             there — =B2>100 fills the cells over a hundred.",
-        )
+             there — =B2>100 fills the cells over a hundred."
+        ))
         .wrap(true)
         .xalign(0.0)
         .build();
@@ -71,7 +72,7 @@ pub fn present(
                     )))
                     .build();
                 let remove = gtk::Button::from_icon_name("user-trash-symbolic");
-                remove.set_tooltip_text(Some("Remove this rule"));
+                remove.set_tooltip_text(Some(tr!("Remove this rule")));
                 remove.set_valign(gtk::Align::Center);
                 remove.add_css_class("flat");
                 let (app, refresh) = (app.clone(), refresh.clone());
@@ -94,16 +95,18 @@ pub fn present(
 
     let (start, end) = selection;
     let ranges = adw::EntryRow::builder()
-        .title("Applies to")
+        .title(tr!("Applies to"))
         .text(rule::range_hint(start, end))
         .build();
     let condition = adw::EntryRow::builder()
-        .title("Condition, written for the first cell")
+        .title(tr!("Condition, written for the first cell"))
         .text(rule::condition_hint(start))
         .build();
-    let labels: Vec<&str> = Look::ALL.iter().map(|look| look.label()).collect();
+    let labels: Vec<&str> = (Look::ALL.iter())
+        .map(|look| grind_core::said(look.label()))
+        .collect();
     let look = adw::ComboRow::builder()
-        .title("Draw it with")
+        .title(tr!("Draw it with"))
         .model(&gtk::StringList::new(&labels))
         .build();
     let fields = gtk::ListBox::builder()
@@ -113,7 +116,7 @@ pub fn present(
     fields.append(&ranges);
     fields.append(&condition);
     fields.append(&look);
-    let add = gtk::Button::with_label("Add Rule");
+    let add = gtk::Button::with_label(tr!("Add Rule"));
     add.add_css_class("suggested-action");
     add.set_halign(gtk::Align::End);
     add.connect_clicked(glib::clone!(
@@ -132,7 +135,7 @@ pub fn present(
         move |_| {
             let chosen = Look::ALL[(look.selected() as usize).min(Look::ALL.len() - 1)];
             match rule::add_from_input(&app, sheet, &ranges.text(), &condition.text(), chosen) {
-                Ok((on, _)) if on != sheet => say("Added on the sheet the range names"),
+                Ok((on, _)) if on != sheet => say(tr!("Added on the sheet the range names")),
                 Ok(_) => rebuild(),
                 Err(error) => say(&error),
             }
@@ -145,7 +148,7 @@ pub fn present(
     ));
 
     let order = gtk::Label::builder()
-        .label("The first rule that holds at a cell is the one drawn.")
+        .label(tr!("The first rule that holds at a cell is the one drawn."))
         .wrap(true)
         .xalign(0.0)
         .build();
@@ -179,7 +182,7 @@ pub fn present(
     let view = adw::ToolbarView::builder().content(&toasts).build();
     view.add_top_bar(&adw::HeaderBar::new());
     let dialog = adw::Dialog::builder()
-        .title("Conditional Formatting")
+        .title(tr!("Conditional Formatting"))
         .content_width(520)
         .content_height(520)
         .child(&view)

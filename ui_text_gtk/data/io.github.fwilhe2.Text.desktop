@@ -1,6 +1,7 @@
 [Desktop Entry]
 Name=Text
 Comment=A simple word processor
+Comment[de]=Eine einfache Textverarbeitung
 Exec=grind-text-gtk %f
 Icon=io.github.fwilhe2.Text
 Terminal=false

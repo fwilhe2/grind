@@ -63,14 +63,15 @@ find_bin() {
     command -v "$name" || die "no $name in target/ or on PATH; build it or set its variable"
 }
 
-# The settings live in grind's config directory; an empty one keeps them out of the pictures, and GRIND_LOCALE=none keeps the machine's LANG out too.
+# The settings live in grind's config directory; an empty one keeps them out of the pictures;
+# GRIND_LOCALE and GRIND_LANGUAGE keep the machine's LANG out too.
 if [ "$platform" = windows ]; then
     XDG_CONFIG_HOME=$(cygpath -w "$work/config")
 else
     XDG_CONFIG_HOME="$work/config"
 fi
 export XDG_CONFIG_HOME
-export GRIND_LOCALE=none
+export GRIND_LOCALE=none GRIND_LANGUAGE=en
 
 GRIND=${GRIND:-$(find_bin grind)}
 sheet() { "$GRIND" sheet "$@" >/dev/null; }

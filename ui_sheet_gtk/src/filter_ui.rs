@@ -8,6 +8,7 @@
 //! offer a value that matches nothing. Read from the **document**, not from what is drawn: a value
 //! whose rows are hidden must stay in the list, or unchecking it would be a one-way door.
 
+use grind_core::{tr, tr_later};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 
@@ -26,7 +27,7 @@ const MAX_VALUES: usize = 500;
 
 /// What the empty cell is called in the list. A blank row would read as a rendering bug, and
 /// the value behind it really is the empty string (`core/src/filter.rs`).
-const EMPTY_LABEL: &str = "(empty)";
+const EMPTY_LABEL: &str = tr_later!("(empty)");
 
 /// The distinct values a field's column holds, in list order — [`grind_sheet::filter::offered`]'s,
 /// hidden values included, as every client lists them.
@@ -80,10 +81,10 @@ impl FilterMenu {
             .min_content_width(180)
             .build();
 
-        let all = gtk::CheckButton::with_label("Select all");
-        let clear = gtk::Button::with_label("Clear");
-        clear.set_tooltip_text(Some("Show every row again"));
-        let apply = gtk::Button::with_label("Apply");
+        let all = gtk::CheckButton::with_label(tr!("Select all"));
+        let clear = gtk::Button::with_label(tr!("Clear"));
+        clear.set_tooltip_text(Some(tr!("Show every row again")));
+        let apply = gtk::Button::with_label(tr!("Apply"));
         apply.add_css_class("suggested-action");
 
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -185,7 +186,7 @@ impl FilterMenu {
         let mut checks = Vec::with_capacity(values.len());
         for value in values {
             let label = if value.is_empty() {
-                EMPTY_LABEL
+                grind_core::said(EMPTY_LABEL)
             } else {
                 value.as_str()
             };
@@ -194,7 +195,7 @@ impl FilterMenu {
             if value.is_empty() {
                 // Italic, so "(empty)" cannot be confused with a cell that literally says it.
                 if let Some(label) = check.last_child().and_downcast::<gtk::Label>() {
-                    label.set_markup(&format!("<i>{EMPTY_LABEL}</i>"));
+                    label.set_markup(&format!("<i>{}</i>", grind_core::said(EMPTY_LABEL)));
                 }
             }
             check.set_margin_start(6);
@@ -255,7 +256,7 @@ impl FilterMenu {
         self.apply.set_tooltip_text(if any {
             None
         } else {
-            Some("Keep at least one value, or Clear to show every row")
+            Some(tr!("Keep at least one value, or Clear to show every row"))
         });
     }
 

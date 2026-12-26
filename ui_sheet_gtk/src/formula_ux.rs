@@ -8,6 +8,7 @@
 //! lacks. The popover does **not** autohide: an autohiding popover takes the input grab, and
 //! typing must carry on into the editor while the list narrows.
 
+use grind_core::tr;
 use std::cell::{Cell, RefCell};
 use std::ops::Range;
 
@@ -128,7 +129,7 @@ impl Completion {
             vec![Candidate {
                 insert: completion.to_owned(),
                 name: completion.to_owned(),
-                detail: "In this column".to_owned(),
+                detail: tr!("In this column").to_owned(),
             }],
             0..text.len(),
             at,

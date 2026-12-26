@@ -7,6 +7,7 @@
 //! what `grind_sheet::inspect` found in it, as boxed lists. Off at first, toggled from the header
 //! bar.
 
+use grind_core::{tr, tr_n};
 use std::cell::RefCell;
 
 use adw::prelude::*;
@@ -29,34 +30,48 @@ pub fn words(app: &App, selection: Selection, seen: &Inspection) -> Words {
     let (start, end) = selection.rect();
     let letter = grind_sheet::formula::lex::column_name;
     let title = match seen.subject {
-        Subject::Cell => format!("Cell {}", a1::format(None, start)),
-        Subject::Range => format!(
-            "Cells {}:{}",
-            a1::format(None, start),
-            a1::format(None, end)
+        Subject::Cell => tr!("Cell {cell}", cell = a1::format(None, start)),
+        Subject::Range => tr!(
+            "Cells {start}:{end}",
+            start = a1::format(None, start),
+            end = a1::format(None, end)
         ),
-        Subject::Columns if start.col == end.col => format!("Column {}", letter(start.col)),
-        Subject::Columns => format!("Columns {} to {}", letter(start.col), letter(end.col)),
-        Subject::Rows if start.row == end.row => format!("Row {}", start.row + 1),
-        Subject::Rows => format!("Rows {} to {}", start.row + 1, end.row + 1),
-        Subject::Sheet => "The Whole Sheet".to_owned(),
-        Subject::Chart(_) => "Chart".to_owned(),
+        Subject::Columns if start.col == end.col => {
+            tr!("Column {column}", column = letter(start.col))
+        }
+        Subject::Columns => tr!(
+            "Columns {first} to {last}",
+            first = letter(start.col),
+            last = letter(end.col)
+        ),
+        Subject::Rows if start.row == end.row => tr!("Row {row}", row = start.row + 1),
+        Subject::Rows => tr!(
+            "Rows {first} to {last}",
+            first = start.row + 1,
+            last = end.row + 1
+        ),
+        Subject::Sheet => tr!("The Whole Sheet").to_owned(),
+        Subject::Chart(_) => tr!("Chart").to_owned(),
     };
     let mut contents = Vec::new();
     for fact in &seen.facts {
         match fact {
             Fact::Size { cols, rows } => contents.push((
-                "Size",
-                format!("{} by {}", count(*cols, "column"), count(*rows, "row")),
+                tr!("Size"),
+                tr!(
+                    "{columns} by {rows}",
+                    columns = tr_n!("{count} column", "{count} columns", *cols as usize),
+                    rows = tr_n!("{count} row", "{count} rows", *rows as usize)
+                ),
             )),
-            Fact::Filled(n) => contents.push(("Filled Cells", app.display_number(*n))),
+            Fact::Filled(n) => contents.push((tr!("Filled Cells"), app.display_number(*n))),
             Fact::Totals { sum, average } => {
-                contents.push(("Sum", app.display_number(*sum)));
-                contents.push(("Average", app.display_number(*average)));
+                contents.push((tr!("Sum"), app.display_number(*sum)));
+                contents.push((tr!("Average"), app.display_number(*average)));
             }
-            Fact::Formulas(n) => contents.push(("Formulas", n.to_string())),
-            Fact::Merged => contents.push(("Merged", "Yes".to_owned())),
-            Fact::ChartKind(kind) => contents.push(("Kind", kind_name(*kind).to_owned())),
+            Fact::Formulas(n) => contents.push((tr!("Formulas"), n.to_string())),
+            Fact::Merged => contents.push((tr!("Merged"), tr!("Yes").to_owned())),
+            Fact::ChartKind(kind) => contents.push((tr!("Kind"), kind_name(*kind).to_owned())),
         }
     }
     let formatting: Vec<(&'static str, String)> = seen
@@ -64,51 +79,43 @@ pub fn words(app: &App, selection: Selection, seen: &Inspection) -> Words {
         .iter()
         .map(|(toggle, state)| {
             let value = match state {
-                State::On => "On",
-                State::Off => "Off",
-                State::Mixed => "Some Cells",
+                State::On => tr!("On"),
+                State::Off => tr!("Off"),
+                State::Mixed => tr!("Some Cells"),
             };
             (toggle_name(*toggle), value.to_owned())
         })
         .collect();
     let mut groups = Vec::new();
     if !contents.is_empty() {
-        groups.push(("Contents", contents));
+        groups.push((tr!("Contents"), contents));
     }
     if !formatting.is_empty() {
-        groups.push(("Formatting", formatting));
+        groups.push((tr!("Formatting"), formatting));
     }
     Words { title, groups }
 }
 
-fn count(n: u32, noun: &str) -> String {
-    if n == 1 {
-        format!("1 {noun}")
-    } else {
-        format!("{n} {noun}s")
-    }
-}
-
 fn kind_name(kind: ChartKind) -> &'static str {
     match kind {
-        ChartKind::Bar => "Bar",
-        ChartKind::Line => "Line",
-        ChartKind::Pie => "Pie",
-        ChartKind::Area => "Area",
+        ChartKind::Bar => tr!("Bar"),
+        ChartKind::Line => tr!("Line"),
+        ChartKind::Pie => tr!("Pie"),
+        ChartKind::Area => tr!("Area"),
     }
 }
 
 /// A toggle by the format bar's tooltip for it.
 fn toggle_name(toggle: Toggle) -> &'static str {
     match toggle {
-        Toggle::Bold => "Bold",
-        Toggle::Italic => "Italic",
-        Toggle::Underline => "Underline",
-        Toggle::Strike => "Strikethrough",
-        Toggle::Wrap => "Wrap Text",
-        Toggle::AlignStart => "Align Left",
-        Toggle::AlignCenter => "Center",
-        Toggle::AlignEnd => "Align Right",
+        Toggle::Bold => tr!("Bold"),
+        Toggle::Italic => tr!("Italic"),
+        Toggle::Underline => tr!("Underline"),
+        Toggle::Strike => tr!("Strikethrough"),
+        Toggle::Wrap => tr!("Wrap Text"),
+        Toggle::AlignStart => tr!("Align Left"),
+        Toggle::AlignCenter => tr!("Center"),
+        Toggle::AlignEnd => tr!("Align Right"),
     }
 }
 
@@ -132,27 +139,32 @@ pub fn trace_words(
     let lines = found.lines(app).unwrap_or_default();
     let mut groups = Vec::new();
     for (section, title) in [
-        (Section::Reads, "Reads"),
-        (Section::ReadBy, "Read By"),
-        (Section::Incomplete, "Possibly Incomplete"),
+        (Section::Reads, tr!("Reads")),
+        (Section::ReadBy, tr!("Read By")),
+        (Section::Incomplete, tr!("Possibly Incomplete")),
     ] {
         let mut rows: Vec<TraceRow> = Vec::new();
         for line in lines.iter().filter(|line| line.section == section) {
             let (title, subtitle) = match &line.listed {
-                Listed::Cell(shown) if shown.is_empty() => (line.place.clone(), "Empty".to_owned()),
+                Listed::Cell(shown) if shown.is_empty() => {
+                    (line.place.clone(), tr!("Empty").to_owned())
+                }
                 Listed::Cell(shown) => (line.place.clone(), shown.clone()),
                 Listed::Range => (line.place.clone(), "A range".to_owned()),
-                Listed::Cycle => (line.place.clone(), "Closes a cycle".to_owned()),
-                Listed::Broken => (line.place.clone(), "Refers to nothing".to_owned()),
+                Listed::Cycle => (line.place.clone(), tr!("Closes a cycle").to_owned()),
+                Listed::Broken => (line.place.clone(), tr!("Refers to nothing").to_owned()),
                 Listed::Rule(rule) => (
-                    format!("Conditional Format {}", rule.number + 1),
+                    tr!("Conditional Format {number}", number = rule.number + 1),
                     line.place.clone(),
                 ),
                 Listed::Validation(rule) => (
-                    format!("Validation {}", rule.number + 1),
+                    tr!("Validation {number}", number = rule.number + 1),
                     line.place.clone(),
                 ),
-                Listed::Chart(chart) => (format!("Chart {}", chart.number + 1), line.place.clone()),
+                Listed::Chart(chart) => (
+                    tr!("Chart {number}", number = chart.number + 1),
+                    line.place.clone(),
+                ),
                 Listed::Reason => (line.place.clone(), String::new()),
             };
             let row = TraceRow {
@@ -205,7 +217,7 @@ fn trace_row(row: &TraceRow, go: &std::rc::Rc<dyn Fn(usize, grind_sheet::Pos)>) 
         .build();
     let button = gtk::Button::builder()
         .icon_name("go-jump-symbolic")
-        .tooltip_text("Go to This Cell")
+        .tooltip_text(tr!("Go to This Cell"))
         .valign(gtk::Align::Center)
         .build();
     button.add_css_class("flat");
@@ -260,17 +272,19 @@ impl Utility {
         let mut made = Vec::new();
         if let Some((found, traced)) = trace {
             for (title, rows) in trace_words(app, found) {
-                let description = match title {
-                    "Reads" => format!("What {traced} takes its value from"),
-                    "Read By" => format!("What changes when {traced} does"),
-                    _ => String::new(),
+                let description = if title == tr!("Reads") {
+                    tr!("What {cell} takes its value from", cell = traced)
+                } else if title == tr!("Read By") {
+                    tr!("What changes when {cell} does", cell = traced)
+                } else {
+                    String::new()
                 };
                 let group = adw::PreferencesGroup::builder()
                     .title(title)
                     .description(description)
                     .build();
                 if rows.is_empty() {
-                    group.add(&adw::ActionRow::builder().title("Nothing").build());
+                    group.add(&adw::ActionRow::builder().title(tr!("Nothing")).build());
                 }
                 for row in &rows {
                     group.add(&trace_row(row, go));

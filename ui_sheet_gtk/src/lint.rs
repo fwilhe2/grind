@@ -10,6 +10,7 @@
 //! Both GNOME windows compile this one file (`#[path]`, `doc/suite.md`): each hands in how its
 //! document is checked, and how it goes to an address.
 
+use grind_core::{tr, tr_n};
 use std::rc::Rc;
 
 use grind_core::lint::{Diagnostic, Options, Report, Severity};
@@ -41,30 +42,20 @@ pub fn detail(diagnostic: &Diagnostic) -> String {
 /// The tally under the header — the same sentence the CLI prints, in a window.
 pub fn summary(report: &Report) -> String {
     if report.is_empty() {
-        return "No problems found".to_owned();
+        return tr!("No problems found").to_owned();
     }
     let count = |severity| {
-        report
-            .diagnostics
-            .iter()
-            .filter(|d| d.severity == severity)
-            .count()
+        let of_it = report.diagnostics.iter().filter(|d| d.severity == severity);
+        Some(of_it.count()).filter(|n| *n > 0)
     };
-    let mut parts = Vec::new();
-    for (severity, one, many) in [
-        (Severity::Error, "error", "errors"),
-        (Severity::Warning, "warning", "warnings"),
-        (Severity::Hint, "hint", "hints"),
-    ] {
-        match count(severity) {
-            0 => {}
-            1 => parts.push(format!("1 {one}")),
-            n => parts.push(format!("{n} {many}")),
-        }
-    }
-    let mut summary = parts.join(", ");
+    let parts = [
+        count(Severity::Error).map(|n| tr_n!("{count} error", "{count} errors", n)),
+        count(Severity::Warning).map(|n| tr_n!("{count} warning", "{count} warnings", n)),
+        count(Severity::Hint).map(|n| tr_n!("{count} hint", "{count} hints", n)),
+    ];
+    let mut summary = parts.into_iter().flatten().collect::<Vec<_>>().join(", ");
     if report.truncated {
-        summary.push_str(" (stopped counting)");
+        summary.push_str(tr!(" (stopped counting)"));
     }
     summary
 }
@@ -76,8 +67,8 @@ pub fn dialog(
     go_to: impl Fn(&str) -> bool + 'static,
 ) -> adw::Dialog {
     let hints = gtk::ToggleButton::builder()
-        .label("Hints")
-        .tooltip_text("Include house-style hints, which are off by default")
+        .label(tr!("Hints"))
+        .tooltip_text(tr!("Include house-style hints, which are off by default"))
         .build();
     let tally = gtk::Label::builder().wrap(true).xalign(0.0).build();
     tally.add_css_class("dim-label");
@@ -87,7 +78,7 @@ pub fn dialog(
     list.add_css_class("boxed-list");
 
     let dialog = adw::Dialog::builder()
-        .title("Check Document")
+        .title(tr!("Check Document"))
         .content_width(560)
         .content_height(520)
         .build();

@@ -2791,7 +2791,7 @@ fn a_fit_offers_its_undo_and_forgets_the_rows_it_gave_back() {
     assert_eq!(app.fit(0, plan()).unwrap(), 1);
     assert_eq!(
         app.undo_offer().map(|offer| offer.said).as_deref(),
-        Some("Fitted 1 row(s) and column(s) to their content")
+        Some("Fitted 1 row or column to its content")
     );
     app.set_cell(0, p(5, 5), 1.0).unwrap();
     assert_eq!(app.fit(0, plan()).unwrap(), 0);

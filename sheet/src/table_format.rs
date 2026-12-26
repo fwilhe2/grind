@@ -11,6 +11,7 @@
 //! ordinary edits, like LibreOffice's AutoFormat; once saved it is indistinguishable from
 //! formatting by hand, and there is no un-format.
 
+use grind_core::tr_later;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -98,14 +99,14 @@ impl TotalsFunction {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            TotalsFunction::Sum => "Sum",
-            TotalsFunction::Average => "Average",
-            TotalsFunction::Count => "Count",
-            TotalsFunction::CountNumbers => "Count numbers",
-            TotalsFunction::Min => "Minimum",
-            TotalsFunction::Max => "Maximum",
-            TotalsFunction::StdDev => "Standard deviation",
-            TotalsFunction::Var => "Variance",
+            TotalsFunction::Sum => tr_later!("Sum"),
+            TotalsFunction::Average => tr_later!("Average"),
+            TotalsFunction::Count => tr_later!("Count"),
+            TotalsFunction::CountNumbers => tr_later!("Count numbers"),
+            TotalsFunction::Min => tr_later!("Minimum"),
+            TotalsFunction::Max => tr_later!("Maximum"),
+            TotalsFunction::StdDev => tr_later!("Standard deviation"),
+            TotalsFunction::Var => tr_later!("Variance"),
         }
     }
 

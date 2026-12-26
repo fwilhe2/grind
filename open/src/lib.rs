@@ -26,6 +26,22 @@ pub use recovery::{
 
 pub use grind_text::commonmark::{Resolve, beside, nowhere};
 
+/// Say everything in `language` from now on, as the setting `language` names it. `false` for
+/// English, which is what the code says already.
+#[expect(
+    clippy::must_use_candidate,
+    reason = "a window says the same thing either way"
+)]
+pub fn speak(language: Option<&str>) -> bool {
+    let catalogue = match language {
+        Some("de") => include_str!("../../po/de.po"),
+        _ => return false,
+    };
+    // A test reads each catalogue, so one that is built in can be read.
+    grind_core::speak(grind_core::Catalogue::read(catalogue).unwrap_or_default());
+    true
+}
+
 /// A file imported to flat ODF, for `App::open_bytes`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Imported {

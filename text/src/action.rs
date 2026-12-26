@@ -10,6 +10,7 @@
 use crate::changes::Changed;
 use crate::model::{Block, Document};
 use crate::table_look::TableLook;
+use grind_core::tr_later;
 
 /// One change, carrying what it needs to be undone without the document, so a stack of inverses
 /// survives being saved.
@@ -81,27 +82,27 @@ impl Action {
                             .count()
                         };
                         if count(after, false) > count(before, false) {
-                            "Insert Footnote"
+                            tr_later!("Insert Footnote")
                         } else if count(after, true) > count(before, true) {
-                            "Insert Endnote"
+                            tr_later!("Insert Endnote")
                         } else if now.text() == block.text() && notes(now) == notes(block) {
-                            "Formatting"
+                            tr_later!("Formatting")
                         } else {
-                            "Typing"
+                            tr_later!("Typing")
                         }
                     }
-                    None => "Typing",
+                    None => tr_later!("Typing"),
                 }
             }
-            Self::InsertBlock { .. } if undoing => "Delete Paragraph",
-            Self::RemoveBlock { .. } if undoing => "New Paragraph",
-            Self::InsertBlock { .. } => "New Paragraph",
-            Self::RemoveBlock { .. } => "Delete Paragraph",
-            Self::SetPage { .. } => "Page Setup",
-            Self::SetHeaderRows { .. } => "Header Row",
-            Self::SetTableColumns { .. } => "Column Width",
+            Self::InsertBlock { .. } if undoing => tr_later!("Delete Paragraph"),
+            Self::RemoveBlock { .. } if undoing => tr_later!("New Paragraph"),
+            Self::InsertBlock { .. } => tr_later!("New Paragraph"),
+            Self::RemoveBlock { .. } => tr_later!("Delete Paragraph"),
+            Self::SetPage { .. } => tr_later!("Page Setup"),
+            Self::SetHeaderRows { .. } => tr_later!("Header Row"),
+            Self::SetTableColumns { .. } => tr_later!("Column Width"),
             Self::SetTable { name, .. } => name,
-            Self::SetMeta { .. } => "Properties",
+            Self::SetMeta { .. } => tr_later!("Properties"),
             Self::Batch(parts) => {
                 // A note counted again with the edit that moved it is named for that edit.
                 let recount = |part: &&Action| match part {
@@ -122,8 +123,8 @@ impl Action {
                 let all = |name| names.iter().all(|n| *n == name);
                 match names.first() {
                     Some(first) if all(*first) => first,
-                    _ if names.contains(&"Page Setup") => "Page Setup",
-                    _ => "Typing",
+                    _ if names.contains(&"Page Setup") => tr_later!("Page Setup"),
+                    _ => tr_later!("Typing"),
                 }
             }
         }

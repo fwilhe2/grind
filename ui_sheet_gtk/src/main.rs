@@ -45,6 +45,7 @@ mod unsaved;
 mod utility;
 mod words;
 
+use grind_core::{tr, tr_later, tr_n};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -76,6 +77,7 @@ const TEXT_APP: &str = "grind-text-gtk";
 const TEXT_ID: &str = "io.github.fwilhe2.Text";
 
 fn main() -> ExitCode {
+    grind_open::speak(grind_core::Settings::here().value("language"));
     let app = Arc::new(App::new());
 
     // The document is opened before the toolkit starts, so a bad path is a shell error
@@ -371,20 +373,20 @@ impl Ui {
         header.set_title_widget(Some(&title));
 
         let open = gtk::Button::from_icon_name("document-open-symbolic");
-        open.set_tooltip_text(Some("Open"));
+        open.set_tooltip_text(Some(tr!("Open")));
         open.set_action_name(Some("win.open"));
         header.pack_start(&open);
         let save = gtk::Button::from_icon_name("document-save-symbolic");
-        save.set_tooltip_text(Some("Save"));
+        save.set_tooltip_text(Some(tr!("Save")));
         save.set_action_name(Some("win.save"));
         header.pack_start(&save);
 
         let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
         undo.set_action_name(Some("win.undo"));
-        undo.set_tooltip_text(Some("Undo"));
+        undo.set_tooltip_text(Some(tr!("Undo")));
         let redo = gtk::Button::from_icon_name("edit-redo-symbolic");
         redo.set_action_name(Some("win.redo"));
-        redo.set_tooltip_text(Some("Redo"));
+        redo.set_tooltip_text(Some(tr!("Redo")));
         let history = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         history.add_css_class("linked");
         history.append(&undo);
@@ -397,7 +399,7 @@ impl Ui {
         let menu = gtk::MenuButton::builder()
             .icon_name("open-menu-symbolic")
             .menu_model(&primary_menu())
-            .tooltip_text("Main Menu")
+            .tooltip_text(tr!("Main Menu"))
             .primary(true)
             .build();
         header.pack_end(&menu);
@@ -405,7 +407,7 @@ impl Ui {
         // but opening it is a way of looking, like the View menu next to it.
         let details = gtk::ToggleButton::builder()
             .icon_name("sidebar-show-right-symbolic")
-            .tooltip_text("Details")
+            .tooltip_text(tr!("Details"))
             .build();
         header.pack_end(&details);
         header.pack_end(&chrome::view_menu(&grid));
@@ -415,7 +417,7 @@ impl Ui {
                 &gtk::Button::builder()
                     .icon_name(*icon)
                     .action_name(*action)
-                    .tooltip_text(*tooltip)
+                    .tooltip_text(grind_core::said(tooltip))
                     .build(),
             );
         }
@@ -424,7 +426,7 @@ impl Ui {
         let spelling_badge = chrome::number_badge();
         let spelling_picker = chrome::spelling_picker();
         let add_sheet = gtk::Button::from_icon_name("list-add-symbolic");
-        add_sheet.set_tooltip_text(Some("Add Sheet"));
+        add_sheet.set_tooltip_text(Some(tr!("Add Sheet")));
         add_sheet.set_action_name(Some("win.sheet-add"));
         add_sheet.add_css_class("flat");
         let tabs = chrome::Tabs::new(&grid, app, &add_sheet);
@@ -553,7 +555,9 @@ impl Ui {
     /// repeated across it (`App::clone_formatting`).
     fn paste_formatting(self: &Rc<Self>) {
         let (Some(source), Some(target)) = (self.format_source.get(), self.grid.target()) else {
-            self.toast("Copy Formatting first, from the cells whose look you want.");
+            self.toast(tr!(
+                "Copy Formatting first, from the cells whose look you want."
+            ));
             return;
         };
         if let Err(error) = self.app.clone_formatting(source, target) {
@@ -953,20 +957,16 @@ impl Ui {
     fn refresh(self: &Rc<Self>) {
         self.title.set_title(&self.name());
         self.title.set_subtitle(if self.dirty.get() {
-            "Unsaved changes"
+            tr!("Unsaved changes")
         } else {
             ""
         });
         self.undo.set_sensitive(self.app.can_undo());
         self.redo.set_sensitive(self.app.can_redo());
-        let said = |verb: &str, name: Option<&str>| match name {
-            Some(name) => format!("{verb} {name}"),
-            None => verb.to_owned(),
-        };
         self.undo
-            .set_tooltip_text(Some(&said("Undo", self.app.undo_name().as_deref())));
+            .set_tooltip_text(Some(&palette::undo(self.app.undo_name().as_deref())));
         self.redo
-            .set_tooltip_text(Some(&said("Redo", self.app.redo_name().as_deref())));
+            .set_tooltip_text(Some(&palette::redo(self.app.redo_name().as_deref())));
         match self.app.undo_offer() {
             Some(offer) if self.offered.borrow().as_ref().map(|(o, _)| o) != Some(&offer) => {
                 let toast = self.undo_toast(&offer.said);
@@ -1019,11 +1019,11 @@ impl Ui {
     fn keep_fit(&self) {
         let sheets = 0..self.app.sheet_count();
         if !sheets.clone().any(|sheet| self.app.shows_fit(sheet)) {
-            return self.toast("No fitted sizes to keep: turn on View ▸ Fit on Open");
+            return self.toast(tr!("No fitted sizes to keep: turn on View ▸ Fit on Open"));
         }
         for sheet in sheets {
             if let Err(error) = self.app.keep_fit(sheet) {
-                return self.toast(&format!("Could not keep them: {error}"));
+                return self.toast(&tr!("Could not keep them: {error}", error = error));
             }
         }
     }
@@ -1119,29 +1119,34 @@ impl Ui {
         self.settled.set(false);
         let setting = self.spelling.get();
         self.spelling_picker.set_label(setting.chip(true));
-        self.spelling_picker.set_tooltip_text(Some(&format!(
-            "Spelling: {} — click to choose",
-            setting.label()
+        self.spelling_picker.set_tooltip_text(Some(&tr!(
+            "Spelling: {language} — click to choose",
+            language = grind_core::said(setting.label())
         )));
         let outcome = setting.apply(&self.app);
         let speller = match outcome {
             Ok(Some((choice, speller))) => {
                 self.checked.set(Some(choice));
                 if say {
-                    self.toast(&format!("Checking spelling in {}", choice.describe()));
+                    self.toast(&tr!(
+                        "Checking spelling in {language}",
+                        language = choice.describe()
+                    ));
                 }
                 Some(speller)
             }
             Ok(None) => {
                 self.checked.set(None);
                 if say {
-                    self.toast("Spelling is off in every spreadsheet until it is turned back on");
+                    self.toast(tr!(
+                        "Spelling is off in every spreadsheet until it is turned back on"
+                    ));
                 }
                 None
             }
             Err(why) => {
                 self.checked.set(None);
-                self.toast(&format!("Spelling is not checked: {why}"));
+                self.toast(&tr!("Spelling is not checked: {why}", why = why));
                 None
             }
         };
@@ -1173,17 +1178,21 @@ impl Ui {
     /// the submenu sits two levels down in a popover, which is where nobody looks first.
     fn spelling_language_dialog(self: &Rc<Self>) {
         let settings = grind_spell::Setting::ALL;
-        let labels: Vec<&str> = settings.iter().map(|s| s.label()).collect();
+        let labels: Vec<&str> = (settings.iter())
+            .map(|s| grind_core::said(s.label()))
+            .collect();
         let choices = gtk::DropDown::from_strings(&labels);
         let current = self.spelling.get();
         choices.set_selected(settings.iter().position(|s| *s == current).unwrap_or(0) as u32);
         let dialog = adw::AlertDialog::new(
-            Some("Spelling Language"),
-            Some("Which dictionary checks spreadsheets. Remembered for every one."),
+            Some(tr!("Spelling Language")),
+            Some(tr!(
+                "Which dictionary checks spreadsheets. Remembered for every one."
+            )),
         );
         dialog.set_extra_child(Some(&choices));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("choose", "Choose");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("choose", tr!("Choose"));
         dialog.set_response_appearance("choose", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("choose"));
         dialog.set_close_response("cancel");
@@ -1239,7 +1248,7 @@ impl Ui {
     fn undo_toast(self: &Rc<Self>, text: &str) -> adw::Toast {
         let toast = adw::Toast::builder()
             .title(text)
-            .button_label("Undo")
+            .button_label(tr!("Undo"))
             .build();
         toast.connect_button_clicked(glib::clone!(
             #[strong(rename_to = ui)]
@@ -1266,7 +1275,9 @@ impl Ui {
 
     fn notice(self: &Rc<Self>, notice: Notice) {
         match notice {
-            Notice::BadFormula(message, _) => self.toast(&format!("Not a formula: {message}")),
+            Notice::BadFormula(message, _) => {
+                self.toast(&tr!("Not a formula: {message}", message = message));
+            }
             Notice::Refused(message) => self.toast(&message),
             // A toast with Undo: the entry landed, and taking it back is the other answer.
             Notice::Read(sentence) => self.undoable_toast(&sentence),
@@ -1274,16 +1285,15 @@ impl Ui {
             // event that happened, and it stays true until something recalculates.
             Notice::RecalcSkipped(spoiled) => {
                 self.handoff.borrow_mut().take();
-                self.banner.set_title(&match spoiled {
-                    1 => "1 formula uses a function this build does not have — \
-                          recalculating would replace its saved value"
-                        .to_owned(),
-                    n => format!(
-                        "{n} formulas use functions this build does not have — \
-                         recalculating would replace their saved values"
-                    ),
-                });
-                self.banner.set_button_label(Some("Recalculate Anyway"));
+                self.banner.set_title(&tr_n!(
+                    "{count} formula uses a function this build does not have — \
+                     recalculating would replace its saved value",
+                    "{count} formulas use functions this build does not have — \
+                     recalculating would replace their saved values",
+                    spoiled
+                ));
+                self.banner
+                    .set_button_label(Some(tr!("Recalculate Anyway")));
                 self.banner.set_revealed(true);
             }
             Notice::EditChart(index) => self.chart_dialog(Some(index)),
@@ -1336,7 +1346,7 @@ impl Ui {
             return;
         }
         let notice = adw::Toast::builder()
-            .title("Recalculating…")
+            .title(tr!("Recalculating…"))
             .timeout(0)
             .build();
         self.toasts.add_toast(notice.clone());
@@ -1363,7 +1373,7 @@ impl Ui {
                     let done = progress.0.load(std::sync::atomic::Ordering::Relaxed);
                     let total = progress.1.load(std::sync::atomic::Ordering::Relaxed);
                     if let Some(percent) = (done * 100).checked_div(total) {
-                        notice.set_title(&format!("Recalculating… {percent}%"));
+                        notice.set_title(&tr!("Recalculating… {percent}%", percent = percent));
                     }
                     glib::ControlFlow::Continue
                 }
@@ -1394,19 +1404,19 @@ impl Ui {
                         ui.grid.report(Notice::RecalcSkipped(recalc.spoiled));
                     }
                 }
-                Ok(Ok(Some(recalc))) if recalc.spoiled > 0 => ui.undoable_toast(&counted(
-                    recalc.spoiled,
-                    "cell became an error",
-                    "cells became errors",
+                Ok(Ok(Some(recalc))) if recalc.spoiled > 0 => ui.undoable_toast(&tr_n!(
+                    "{count} cell became an error",
+                    "{count} cells became errors",
+                    recalc.spoiled
                 )),
-                Ok(Ok(Some(recalc))) if recalc.changed > 0 => ui.toast(&counted(
-                    recalc.changed,
-                    "cell recalculated",
-                    "cells recalculated",
+                Ok(Ok(Some(recalc))) if recalc.changed > 0 => ui.toast(&tr_n!(
+                    "{count} cell recalculated",
+                    "{count} cells recalculated",
+                    recalc.changed
                 )),
-                Ok(Ok(Some(_))) => ui.toast("Already up to date"),
+                Ok(Ok(Some(_))) => ui.toast(tr!("Already up to date")),
                 Ok(Err(error)) => ui.toast(&error.to_string()),
-                Err(_) => ui.toast("Recalculation failed"),
+                Err(_) => ui.toast(tr!("Recalculation failed")),
             }
             ui.refresh();
             ui.grid.invalidate();
@@ -1487,7 +1497,7 @@ impl Ui {
             Err(error) => {
                 // A failed save cancels the close, or the work is gone.
                 self.closing.set(false);
-                self.toast(&format!("Could not save: {error}"));
+                self.toast(&tr!("Could not save: {error}", error = error));
             }
         }
     }
@@ -1495,7 +1505,7 @@ impl Ui {
     fn save_as(self: &Rc<Self>) {
         let form = grind_core::Settings::here().document_form();
         let dialog = gtk::FileDialog::builder()
-            .title("Save As")
+            .title(tr!("Save As"))
             .filters(&spreadsheet_save_filters(form))
             .initial_name(save_name(
                 self.path.borrow().as_deref(),
@@ -1524,7 +1534,7 @@ impl Ui {
             self,
             move || {
                 let dialog = gtk::FileDialog::builder()
-                    .title("Open")
+                    .title(tr!("Open"))
                     .filters(&spreadsheet_filters())
                     .build();
                 dialog.open(
@@ -1574,7 +1584,11 @@ impl Ui {
         let bytes = match std::fs::read(path) {
             Ok(bytes) => bytes,
             Err(error) => {
-                return self.toast(&format!("Could not read {}: {error}", path.display()));
+                return self.toast(&tr!(
+                    "Could not read {file}: {error}",
+                    file = path.display(),
+                    error = error
+                ));
             }
         };
         let name = path.display().to_string();
@@ -1598,12 +1612,12 @@ impl Ui {
     /// finished document over happens here.
     fn load_then(self: &Rc<Self>, path: &Path, done: impl FnOnce(&Rc<Self>) + 'static) {
         if self.opening.replace(true) {
-            return self.toast("Still opening another file");
+            return self.toast(tr!("Still opening another file"));
         }
         let notice = adw::Toast::builder()
-            .title(format!(
-                "Opening {} — a large file takes a while…",
-                path.file_name().unwrap_or_default().to_string_lossy()
+            .title(tr!(
+                "Opening {file} — a large file takes a while…",
+                file = path.file_name().unwrap_or_default().to_string_lossy()
             ))
             .timeout(0)
             .build();
@@ -1672,12 +1686,12 @@ impl Ui {
                         }
                         Err(error) => {
                             ui.loading.set(false);
-                            ui.toast(&format!("Could not open: {error}"));
+                            ui.toast(&tr!("Could not open: {error}", error = error));
                         }
                     }
                 }
-                Ok(Err(error)) => ui.toast(&format!("Could not open: {error}")),
-                Err(_) => ui.toast("Could not open: the file was too much for the reader"),
+                Ok(Err(error)) => ui.toast(&tr!("Could not open: {error}", error = error)),
+                Err(_) => ui.toast(tr!("Could not open: the file was too much for the reader")),
             }
             done(&ui);
         });
@@ -1706,7 +1720,7 @@ impl Ui {
     /// Show what `left` holds: unsaved, and going on with its copy.
     fn recover(self: &Rc<Self>, left: grind_open::Left) {
         if self.opening.replace(true) {
-            return self.toast("Still opening another file");
+            return self.toast(tr!("Still opening another file"));
         }
         self.set_busy(true);
         let ui = self.clone();
@@ -1717,8 +1731,10 @@ impl Ui {
             ui.opening.set(false);
             match opened {
                 Ok(Ok(opened)) => ui.show_recovered(&left, opened),
-                Ok(Err(error)) => ui.toast(&format!("Could not recover: {error}")),
-                Err(_) => ui.toast("Could not recover: the work was too much for the reader"),
+                Ok(Err(error)) => ui.toast(&tr!("Could not recover: {error}", error = error)),
+                Err(_) => ui.toast(tr!(
+                    "Could not recover: the work was too much for the reader"
+                )),
             }
             ui.refresh();
         });
@@ -1733,7 +1749,7 @@ impl Ui {
             return;
         };
         if let Err(error) = self.app.open_document(*document) {
-            return self.toast(&format!("Could not recover: {error}"));
+            return self.toast(&tr!("Could not recover: {error}", error = error));
         }
         let copier = grind_open::copy_sheet(self.app.clone());
         self.recovery.resume(taken, copier);
@@ -1752,8 +1768,8 @@ impl Ui {
         *self.handoff.borrow_mut() = Some(path.to_owned());
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         self.banner
-            .set_title(&format!("{name} is a text document."));
-        self.banner.set_button_label(Some("Open in Text"));
+            .set_title(&tr!("{name} is a text document.", name = name));
+        self.banner.set_button_label(Some(tr!("Open in Text")));
         self.banner.set_revealed(true);
     }
 
@@ -1772,7 +1788,7 @@ impl Ui {
             {
                 // Saying plainly that the sibling is not installed — a button that silently
                 // does nothing is the alternative.
-                ui.toast(&format!("{TEXT_APP} is not installed"));
+                ui.toast(&tr!("{program} is not installed", program = TEXT_APP));
             }
         });
     }
@@ -1791,7 +1807,7 @@ impl Ui {
             let toast = adw::Toast::builder()
                 .title(&warning)
                 .timeout(0)
-                .button_label("Details")
+                .button_label(tr!("Details"))
                 .action_name("win.import-report")
                 .build();
             self.toasts.add_toast(toast);
@@ -1801,8 +1817,10 @@ impl Ui {
     /// *Import Report*: everything the import carried and did not.
     fn import_report(self: &Rc<Self>) {
         match &*self.import_report.borrow() {
-            Some(report) => report::dialog("Import Report", report).present(Some(&self.window)),
-            None => self.toast("This document was not imported"),
+            Some(report) => {
+                report::dialog(tr!("Import Report"), report).present(Some(&self.window));
+            }
+            None => self.toast(tr!("This document was not imported")),
         }
     }
 
@@ -1824,12 +1842,12 @@ impl Ui {
             .activates_default(true)
             .build();
         let dialog = adw::AlertDialog::new(
-            Some("Import CSV with Options"),
-            Some("Leave empty to let the file decide the delimiter."),
+            Some(tr!("Import CSV with Options")),
+            Some(tr!("Leave empty to let the file decide the delimiter.")),
         );
         dialog.set_extra_child(Some(&entry));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("choose", "Choose File…");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("choose", tr!("Choose File…"));
         dialog.set_response_appearance("choose", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("choose"));
         dialog.set_close_response("cancel");
@@ -1850,7 +1868,7 @@ impl Ui {
 
     fn pick_csv(self: &Rc<Self>, words: String) {
         let dialog = gtk::FileDialog::builder()
-            .title("Import CSV")
+            .title(tr!("Import CSV"))
             .filters(&csv_filters())
             .build();
         dialog.open(
@@ -1892,10 +1910,11 @@ impl Ui {
                 if let Some(recalc) = outcome.recalc.filter(|recalc| recalc.spoiled > 0) {
                     self.grid.report(Notice::RecalcSkipped(recalc.spoiled));
                 }
-                self.toast(&format!(
-                    "{} imported at {}",
-                    counted(outcome.cells, "cell", "cells"),
-                    a1::format(None, at)
+                self.toast(&tr_n!(
+                    "{count} cell imported at {place}",
+                    "{count} cells imported at {place}",
+                    outcome.cells,
+                    place = a1::format(None, at)
                 ));
             }
             Err(error) => self.toast(&error.to_string()),
@@ -1911,10 +1930,10 @@ impl Ui {
             None => "Untitled.csv".to_owned(),
         };
         let dialog = gtk::FileDialog::builder()
-            .title("Export CSV")
+            .title(tr!("Export CSV"))
             .filters(&save_filters(&[
-                ("Comma-separated values", "*.csv"),
-                ("Tab-separated values", "*.tsv"),
+                (tr!("Comma-separated values"), "*.csv"),
+                (tr!("Tab-separated values"), "*.tsv"),
             ]))
             .initial_name(suggested)
             .build();
@@ -1939,10 +1958,10 @@ impl Ui {
         // One cell is a cursor, not a range — the same reading `Format as Table` gives it.
         if start == end {
             let Ok((rows, cols)) = self.app.used_extent(sheet) else {
-                return self.toast("No such sheet");
+                return self.toast(tr!("No such sheet"));
             };
             if rows == 0 || cols == 0 {
-                return self.toast("There is nothing in this sheet to export");
+                return self.toast(tr!("There is nothing in this sheet to export"));
             }
             (start, end) = (
                 grind_sheet::Pos::new(0, 0),
@@ -1961,12 +1980,13 @@ impl Ui {
             .and_then(|text| {
                 grind_core::atomic::write(path, text).map_err(|error| error.to_string())
             }) {
-            Ok(()) => self.toast(&format!(
-                "{}:{} exported to {name}",
-                a1::format(None, start),
-                a1::format(None, end)
+            Ok(()) => self.toast(&tr!(
+                "{start}:{end} exported to {file}",
+                start = a1::format(None, start),
+                end = a1::format(None, end),
+                file = name
             )),
-            Err(why) => self.toast(&format!("Could not export: {why}")),
+            Err(why) => self.toast(&tr!("Could not export: {why}", why = why)),
         }
     }
 
@@ -2067,15 +2087,18 @@ impl Ui {
         let at = self.grid.selection().active;
         let here = a1::format(None, at);
         let Some(formula) = self.app.formula(sheet, at).ok().flatten() else {
-            return self.toast(&format!("{here} holds no formula to take a number out of"));
+            return self.toast(&tr!(
+                "{here} holds no formula to take a number out of",
+                here = here
+            ));
         };
         let shown = grind_sheet::formula::display::to_display(&formula).unwrap_or(formula);
         let number = gtk::Entry::builder()
-            .placeholder_text("The number, as the formula writes it: 0.19")
+            .placeholder_text(tr!("The number, as the formula writes it: 0.19"))
             .activates_default(true)
             .build();
         let name = gtk::Entry::builder()
-            .placeholder_text("Its name: vat")
+            .placeholder_text(tr!("Its name: vat"))
             .activates_default(true)
             .build();
         let target = gtk::Entry::builder()
@@ -2083,15 +2106,15 @@ impl Ui {
             .activates_default(true)
             .build();
         let nth = gtk::Entry::builder()
-            .placeholder_text("Which one, if it is there twice: 2")
+            .placeholder_text(tr!("Which one, if it is there twice: 2"))
             .activates_default(true)
             .build();
         let fields = gtk::Box::new(gtk::Orientation::Vertical, 6);
         for (label, entry) in [
-            ("Number", &number),
-            ("Name", &name),
-            ("Into the empty cell", &target),
-            ("Occurrence", &nth),
+            (tr!("Number"), &number),
+            (tr!("Name"), &name),
+            (tr!("Into the empty cell"), &target),
+            (tr!("Occurrence"), &nth),
         ] {
             let caption = gtk::Label::builder().label(label).xalign(0.0).build();
             caption.add_css_class("caption-heading");
@@ -2099,12 +2122,12 @@ impl Ui {
             fields.append(entry);
         }
         let dialog = adw::AlertDialog::new(
-            Some("Extract a Number into a Named Cell"),
+            Some(tr!("Extract a Number into a Named Cell")),
             Some(&format!("{here}: {shown}")),
         );
         dialog.set_extra_child(Some(&fields));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("extract", "Extract");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("extract", tr!("Extract"));
         dialog.set_response_appearance("extract", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("extract"));
         dialog.set_close_response("cancel");
@@ -2122,7 +2145,7 @@ impl Ui {
                         .and_then(|reference| a1::resolve_in(&ui.app, sheet, &reference));
                     let into = match into {
                         Ok((into_sheet, into, _)) if into_sheet == sheet => into,
-                        Ok(_) => return ui.toast("The cell has to be on the same sheet"),
+                        Ok(_) => return ui.toast(tr!("The cell has to be on the same sheet")),
                         Err(error) => return ui.toast(&error.to_string()),
                     };
                     let which = nth.text().trim().parse().ok();
@@ -2134,7 +2157,11 @@ impl Ui {
                         into,
                         name.text().trim(),
                     ) {
-                        Ok(()) => ui.toast(&format!("{} now reads {}", here, name.text().trim())),
+                        Ok(()) => ui.toast(&tr!(
+                            "{cell} now reads {name}",
+                            cell = here,
+                            name = name.text().trim()
+                        )),
                         Err(error) => ui.toast(&error.to_string()),
                     }
                 }
@@ -2153,7 +2180,9 @@ impl Ui {
             .build();
         list.add_css_class("boxed-list");
         let empty = gtk::Label::builder()
-            .label("No names yet. Name a range to use it in a formula: SUM(expenses).")
+            .label(tr!(
+                "No names yet. Name a range to use it in a formula: SUM(expenses)."
+            ))
             .wrap(true)
             .xalign(0.0)
             .build();
@@ -2175,9 +2204,9 @@ impl Ui {
         } else {
             format!("{}:{}", a1::format(None, start), a1::format(None, end))
         };
-        let new_name = adw::EntryRow::builder().title("Name").build();
+        let new_name = adw::EntryRow::builder().title(tr!("Name")).build();
         let new_definition = adw::EntryRow::builder()
-            .title("Definition")
+            .title(tr!("Definition"))
             .text(&selected)
             .build();
         let add_list = gtk::ListBox::builder()
@@ -2186,7 +2215,7 @@ impl Ui {
         add_list.add_css_class("boxed-list");
         add_list.append(&new_name);
         add_list.append(&new_definition);
-        let add = gtk::Button::with_label("Add");
+        let add = gtk::Button::with_label(tr!("Add"));
         add.add_css_class("suggested-action");
         add.set_halign(gtk::Align::End);
 
@@ -2264,7 +2293,7 @@ impl Ui {
         let view = adw::ToolbarView::builder().content(&toasts).build();
         view.add_top_bar(&adw::HeaderBar::new());
         let dialog = adw::Dialog::builder()
-            .title("Names")
+            .title(tr!("Names"))
             .content_width(480)
             .content_height(420)
             .child(&view)
@@ -2281,7 +2310,7 @@ impl Ui {
     /// `App::calculations` walks formulas already in memory.
     fn explore_calculations(self: &Rc<Self>) {
         let search = gtk::SearchEntry::builder()
-            .placeholder_text("Search formulas, addresses, functions")
+            .placeholder_text(tr!("Search formulas, addresses, functions"))
             .build();
         let summary = gtk::Label::builder().wrap(true).xalign(0.0).build();
         summary.add_css_class("dim-label");
@@ -2291,7 +2320,7 @@ impl Ui {
         list.add_css_class("boxed-list");
 
         let dialog = adw::Dialog::builder()
-            .title("Calculations")
+            .title(tr!("Calculations"))
             .content_width(560)
             .content_height(520)
             .build();
@@ -2377,10 +2406,11 @@ impl Ui {
         let used = self.app.used_extent(self.grid.sheet()).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(self.grid.selection(), used);
         match grind_sheet::verbs::formulas_to_values(&self.app, self.grid.sheet(), start, end) {
-            Ok(0) => self.toast("There was no formula in the selection."),
-            Ok(n) => self.toast(&format!(
-                "{} now plain values.",
-                counted(n, "formula is", "formulas are")
+            Ok(0) => self.toast(tr!("There was no formula in the selection.")),
+            Ok(n) => self.toast(&tr_n!(
+                "{count} formula is now a plain value.",
+                "{count} formulas are now plain values.",
+                n
             )),
             Err(error) => self.toast(&error.to_string()),
         }
@@ -2392,9 +2422,9 @@ impl Ui {
         match grind_sheet::inspect::copied(&self.app, self.grid.sheet(), start, end) {
             Some(number) => {
                 self.window.clipboard().set_text(&number);
-                self.toast(&format!("Copied {number}"));
+                self.toast(&tr!("Copied {number}", number = number));
             }
-            None => self.toast("Nothing in the selection to add up"),
+            None => self.toast(tr!("Nothing in the selection to add up")),
         }
     }
 
@@ -2403,7 +2433,7 @@ impl Ui {
         let (start, end) = self.grid.selection().rect();
         match grind_sheet::inspect::insert_below(&self.app, self.grid.sheet(), start, end, total) {
             Ok(Some(at)) => self.grid.set_selection(keymap::Selection::at(at)),
-            Ok(None) => self.toast("Nothing in the selection to add up"),
+            Ok(None) => self.toast(tr!("Nothing in the selection to add up")),
             Err(error) => self.toast(&error.to_string()),
         }
     }
@@ -2426,14 +2456,14 @@ impl Ui {
     /// an edit in the active cell seeded `=NAME(`.
     fn explore_functions(self: &Rc<Self>) {
         let search = gtk::SearchEntry::builder()
-            .placeholder_text("Search functions by name or plain-English name")
+            .placeholder_text(tr!("Search functions by name or plain-English name"))
             .build();
         let list = gtk::ListBox::builder()
             .selection_mode(gtk::SelectionMode::None)
             .build();
         list.add_css_class("boxed-list");
         let dialog = adw::Dialog::builder()
-            .title("Functions")
+            .title(tr!("Functions"))
             .content_width(560)
             .content_height(520)
             .build();
@@ -2529,14 +2559,14 @@ impl Ui {
         let sheet = self.grid.sheet();
         let charts = self.app.charts(sheet).unwrap_or_default();
         match charts.len() {
-            0 => self.toast("There is no chart on this sheet"),
+            0 => self.toast(tr!("There is no chart on this sheet")),
             1 => self.chart_dialog(Some(0)),
             _ => {
                 let list = gtk::ListBox::builder()
                     .selection_mode(gtk::SelectionMode::None)
                     .build();
                 list.add_css_class("boxed-list");
-                let dialog = adw::AlertDialog::new(Some("Edit a Chart"), None);
+                let dialog = adw::AlertDialog::new(Some(tr!("Edit a Chart")), None);
                 for (index, chart) in charts.iter().enumerate() {
                     let row = adw::ActionRow::builder()
                         .title(glib::markup_escape_text(&chart_name(chart)))
@@ -2558,7 +2588,7 @@ impl Ui {
                     list.append(&row);
                 }
                 dialog.set_extra_child(Some(&list));
-                dialog.add_response("cancel", "Cancel");
+                dialog.add_response("cancel", tr!("Cancel"));
                 dialog.set_close_response("cancel");
                 dialog.present(Some(&self.window));
             }
@@ -2572,10 +2602,10 @@ impl Ui {
     fn export_chart(self: &Rc<Self>, index: usize) {
         let sheet = self.grid.sheet();
         let dialog = gtk::FileDialog::builder()
-            .title("Export Chart")
+            .title(tr!("Export Chart"))
             .filters(&save_filters(&[
-                ("PNG picture", "*.png"),
-                ("SVG drawing", "*.svg"),
+                (tr!("PNG picture"), "*.png"),
+                (tr!("SVG drawing"), "*.svg"),
             ]))
             .initial_name(grind_print::chart_name(&self.app, sheet, index))
             .build();
@@ -2596,8 +2626,8 @@ impl Ui {
                             grind_core::atomic::write(&path, bytes).map_err(|e| e.to_string())
                         });
                     ui.toast(&match written {
-                        Ok(()) => format!("Chart exported to {name}"),
-                        Err(why) => format!("Could not export: {why}"),
+                        Ok(()) => tr!("Chart exported to {name}", name = name),
+                        Err(why) => tr!("Could not export: {why}", why = why),
                     });
                 }
             ),
@@ -2606,7 +2636,7 @@ impl Ui {
 
     fn delete_chart(self: &Rc<Self>, index: usize) {
         match self.app.remove_chart(self.grid.sheet(), index) {
-            Ok(()) => self.undoable_toast("Deleted chart"),
+            Ok(()) => self.undoable_toast(tr!("Deleted chart")),
             Err(error) => self.toast(&error.to_string()),
         }
     }
@@ -2630,10 +2660,10 @@ impl Ui {
             .text(&current)
             .activates_default(true)
             .build();
-        let dialog = adw::AlertDialog::new(Some("Rename Sheet"), None);
+        let dialog = adw::AlertDialog::new(Some(tr!("Rename Sheet")), None);
         dialog.set_extra_child(Some(&entry));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("rename", "Rename");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("rename", tr!("Rename"));
         dialog.set_response_appearance("rename", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("rename"));
         dialog.set_close_response("cancel");
@@ -2653,7 +2683,11 @@ impl Ui {
                     match ui.app.rename_sheet(sheet, entry.text().trim()) {
                         Ok(0) => {}
                         Ok(rewritten) => {
-                            ui.toast(&format!("{rewritten} reference(s) rewritten"));
+                            ui.toast(&tr_n!(
+                                "{count} reference rewritten",
+                                "{count} references rewritten",
+                                rewritten
+                            ));
                         }
                         Err(error) => ui.toast(&error.to_string()),
                     }
@@ -2667,7 +2701,10 @@ impl Ui {
         let (sheet, at) = (self.grid.sheet(), self.grid.selection().active);
         let was = grind_sheet::verbs::comment_at(&self.app, sheet, at);
         self.ask_line(
-            &format!("Comment on {}", grind_sheet::a1::format(None, at)),
+            &tr!(
+                "Comment on {cell}",
+                cell = grind_sheet::a1::format(None, at)
+            ),
             None,
             &was.map_or_default(|comment| comment.text),
             move |app, text| grind_sheet::verbs::comment_on(app, sheet, at, text),
@@ -2678,8 +2715,10 @@ impl Ui {
     fn link_dialog(self: &Rc<Self>) {
         let (sheet, at) = (self.grid.sheet(), self.grid.selection().active);
         self.ask_line(
-            &format!("Link {}", grind_sheet::a1::format(None, at)),
-            Some("A web or mail address, or #Sheet1.A1 for a cell of this spreadsheet"),
+            &tr!("Link {cell}", cell = grind_sheet::a1::format(None, at)),
+            Some(tr!(
+                "A web or mail address, or #Sheet1.A1 for a cell of this spreadsheet"
+            )),
             &grind_sheet::verbs::link_at(&self.app, sheet, at).unwrap_or_default(),
             move |app, text| grind_sheet::verbs::link_on(app, sheet, at, text),
         );
@@ -2689,7 +2728,7 @@ impl Ui {
     fn accept_dialog(self: &Rc<Self>) {
         let (sheet, selection) = (self.grid.sheet(), self.grid.selection());
         self.ask_line(
-            "Accepted Entries",
+            tr!("Accepted Entries"),
             Some(grind_sheet::validation::LINE_HELP),
             &grind_sheet::validation::accepted_line(&self.app, sheet, selection),
             move |app, text| grind_sheet::validation::accept(app, sheet, selection, text),
@@ -2710,8 +2749,8 @@ impl Ui {
             .build();
         let dialog = adw::AlertDialog::new(Some(title), detail);
         dialog.set_extra_child(Some(&entry));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("set", "Set");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("set", tr!("Set"));
         dialog.set_response_appearance("set", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("set"));
         dialog.set_close_response("cancel");
@@ -2752,7 +2791,7 @@ impl Ui {
                     self,
                     move |result| {
                         if let Err(error) = result {
-                            ui.toast(&format!("Could not open the link: {error}"));
+                            ui.toast(&tr!("Could not open the link: {error}", error = error));
                         }
                     }
                 ),
@@ -2776,32 +2815,32 @@ impl Ui {
             end = grind_sheet::Pos::new(rows.saturating_sub(1), cols.saturating_sub(1));
         }
         if end.row <= start.row {
-            return self.toast("Select the rows to format, including their headings");
+            return self.toast(tr!("Select the rows to format, including their headings"));
         }
 
         // A boxed list of Adwaita rows, the shape every other dialog in this window has — a
         // switch, a choice and an entry, each a row a reader can take in at a glance.
         let header = adw::SwitchRow::builder()
-            .title("Header row")
-            .subtitle("The first row names the columns")
+            .title(tr!("Header row"))
+            .subtitle(tr!("The first row names the columns"))
             .active(true)
             .build();
         // The totals row's aggregate, "None" first — one dropdown, since "no totals row" is one
         // more entry. The labels are `TotalsFunction::label`.
-        let mut totals_labels = vec!["None".to_owned()];
+        let mut totals_labels = vec![tr!("None").to_owned()];
         totals_labels.extend(
             grind_sheet::TotalsFunction::ALL
                 .iter()
-                .map(|f| f.label().to_owned()),
+                .map(|f| grind_core::said(f.label()).to_owned()),
         );
         let totals = adw::ComboRow::builder()
-            .title("Totals row")
+            .title(tr!("Totals row"))
             .model(&gtk::StringList::new(
                 &totals_labels.iter().map(String::as_str).collect::<Vec<_>>(),
             ))
             .build();
         let name = adw::EntryRow::builder()
-            .title("Name (optional)")
+            .title(tr!("Name (optional)"))
             .activates_default(true)
             .build();
         let body = gtk::ListBox::builder()
@@ -2812,10 +2851,10 @@ impl Ui {
         body.append(&totals);
         body.append(&name);
 
-        let dialog = adw::AlertDialog::new(Some("Format as Table"), None);
+        let dialog = adw::AlertDialog::new(Some(tr!("Format as Table")), None);
         dialog.set_extra_child(Some(&body));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("format", "Format");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("format", tr!("Format"));
         dialog.set_response_appearance("format", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("format"));
         dialog.set_close_response("cancel");
@@ -2840,7 +2879,9 @@ impl Ui {
                         name: (!typed.trim().is_empty()).then(|| typed.trim().to_owned()),
                     };
                     match ui.app.format_table(sheet, start, end, options) {
-                        Ok(settled) => ui.toast(&format!("Formatted as table “{settled}”")),
+                        Ok(settled) => {
+                            ui.toast(&tr!("Formatted as table “{settled}”", settled = settled));
+                        }
                         Err(error) => ui.toast(&error.to_string()),
                     }
                 }
@@ -2856,7 +2897,7 @@ impl Ui {
         match self.app.remove_sheet(sheet) {
             Ok(()) => {
                 self.grid.set_sheet(sheet.saturating_sub(1));
-                self.undoable_toast(&format!("Deleted “{name}”"));
+                self.undoable_toast(&tr!("Deleted “{name}”", name = name));
             }
             Err(error) => self.toast(&error.to_string()),
         }
@@ -2874,7 +2915,7 @@ impl Ui {
                     .or_else(|| (0..sheet).rev().find(shown))
                     .unwrap_or(0);
                 self.grid.set_sheet(next);
-                self.undoable_toast(&format!("Hid “{name}”"));
+                self.undoable_toast(&tr!("Hid “{name}”", name = name));
             }
             Err(error) => self.toast(&error.to_string()),
         }
@@ -2886,7 +2927,7 @@ impl Ui {
             .filter(|&i| self.app.sheet_hidden(i).unwrap_or(false))
             .collect();
         if hidden.is_empty() {
-            self.toast("No sheet is hidden");
+            self.toast(tr!("No sheet is hidden"));
             return;
         }
         let names: Vec<String> = hidden
@@ -2897,10 +2938,10 @@ impl Ui {
         let choice = gtk::DropDown::builder()
             .model(&gtk::StringList::new(&names))
             .build();
-        let dialog = adw::AlertDialog::new(Some("Show Sheet"), None);
+        let dialog = adw::AlertDialog::new(Some(tr!("Show Sheet")), None);
         dialog.set_extra_child(Some(&choice));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("show", "Show");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("show", tr!("Show"));
         dialog.set_response_appearance("show", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("show"));
         dialog.set_close_response("cancel");
@@ -3008,7 +3049,7 @@ impl Ui {
                 .spawn()
                 .is_err()
             {
-                ui.toast(&format!("{TEXT_APP} is not installed"));
+                ui.toast(&tr!("{program} is not installed", program = TEXT_APP));
             }
         });
     }
@@ -3019,7 +3060,7 @@ impl Ui {
             .modal(true)
             .build();
 
-        let group = gtk::ShortcutsGroup::builder().title("General").build();
+        let group = gtk::ShortcutsGroup::builder().title(tr!("General")).build();
         // Everything with a key and a name, in the table's own order. A verb reached only
         // from a menu has no row here, which is what `accels.is_empty()` says.
         for row in palette_rows() {
@@ -3034,29 +3075,29 @@ impl Ui {
             );
         }
         let navigation = gtk::ShortcutsGroup::builder()
-            .title("Navigation & Editing")
+            .title(tr!("Navigation & Editing"))
             .build();
         for (accelerator, title) in [
-            ("Left Right Up Down", "Move selection"),
+            ("Left Right Up Down", tr!("Move selection")),
             (
                 "<Control>Left <Control>Right <Control>Up <Control>Down",
-                "Jump to data edge",
+                tr!("Jump to data edge"),
             ),
             (
                 "<Shift>Left <Shift>Right <Shift>Up <Shift>Down",
-                "Extend selection",
+                tr!("Extend selection"),
             ),
-            ("<Control>a", "Select all"),
-            ("Tab ISO_Left_Tab", "Move within a row"),
-            ("Return <Shift>Return", "Move within a column"),
-            ("Delete BackSpace", "Clear selection"),
-            ("F2", "Edit cell"),
-            ("F4", "Cycle $ in a reference"),
-            ("Escape", "Cancel edit"),
-            ("<Control>c <Control>x <Control>v", "Copy, cut, paste"),
-            ("<Control><Shift>c", "Copy value"),
-            ("<Control>d", "Fill down"),
-            ("<Control>r", "Fill right"),
+            ("<Control>a", tr!("Select all")),
+            ("Tab ISO_Left_Tab", tr!("Move within a row")),
+            ("Return <Shift>Return", tr!("Move within a column")),
+            ("Delete BackSpace", tr!("Clear selection")),
+            ("F2", tr!("Edit cell")),
+            ("F4", tr!("Cycle $ in a reference")),
+            ("Escape", tr!("Cancel edit")),
+            ("<Control>c <Control>x <Control>v", tr!("Copy, cut, paste")),
+            ("<Control><Shift>c", tr!("Copy value")),
+            ("<Control>d", tr!("Fill down")),
+            ("<Control>r", tr!("Fill right")),
         ] {
             navigation.add_shortcut(
                 &gtk::ShortcutsShortcut::builder()
@@ -3083,7 +3124,7 @@ impl Ui {
             .version(env!("CARGO_PKG_VERSION"))
             .website("https://github.com/fwilhe2/grind")
             .license_type(gtk::License::Agpl30)
-            .comments("A simple spreadsheet.")
+            .comments(tr!("A simple spreadsheet."))
             .debug_info(grind_sheet::build_info::describe(
                 "grind-sheet-gtk",
                 env!("CARGO_PKG_VERSION"),
@@ -3117,19 +3158,39 @@ struct Verb {
 const READINGS: [(&str, &str, &str); 8] = [
     (
         "friendly-formulas",
-        "Read Formulas as Sentences",
+        tr_later!("Read Formulas as Sentences"),
         "", // No accelerator: it is a preference, not a gesture.
     ),
-    ("show-names", "Show Where Names Live", "<Control><Shift>n"),
-    ("show-roles", "Show What Each Cell Is", "<Control><Shift>r"),
+    (
+        "show-names",
+        tr_later!("Show Where Names Live"),
+        "<Control><Shift>n",
+    ),
+    (
+        "show-roles",
+        tr_later!("Show What Each Cell Is"),
+        "<Control><Shift>r",
+    ),
     // Beside F8, Check the Document: the same findings, on the cells rather than in a list.
-    ("show-findings", "Mark Cells with Findings", "<Shift>F8"),
-    ("show-formulas", "Show Formulas Instead of Results", ""),
-    ("show-source", "Show the Source", "<Control><Shift>u"),
+    (
+        "show-findings",
+        tr_later!("Mark Cells with Findings"),
+        "<Shift>F8",
+    ),
+    (
+        "show-formulas",
+        tr_later!("Show Formulas Instead of Results"),
+        "",
+    ),
+    (
+        "show-source",
+        tr_later!("Show the Source"),
+        "<Control><Shift>u",
+    ),
     // Shift+F7 is *Automatic Spell Checking* in LibreOffice, so the key a person already has
     // in their fingers turns it off here too.
-    ("spell-check", "Check Spelling", "<Shift>F7"),
-    ("fit-on-open", "Fit on Open", ""),
+    ("spell-check", tr_later!("Check Spelling"), "<Shift>F7"),
+    ("fit-on-open", tr_later!("Fit on Open"), ""),
 ];
 
 /// The actions a menu reaches **with a target** — the Spelling Language submenu's radio items,
@@ -3165,8 +3226,8 @@ fn palette_rows() -> &'static [palette::Row] {
             })
             .chain(READINGS.iter().map(|(name, title, accel)| palette::Row {
                 name,
-                title,
-                group: "View",
+                title: grind_core::said(title),
+                group: tr!("View"),
                 // A slice of one, or none — the same shape `Verb::accels` has, built from the
                 // single accelerator a reading carries.
                 accels: if accel.is_empty() {
@@ -3212,7 +3273,7 @@ fn name_row(
     ));
 
     let rename = gtk::Button::from_icon_name("document-edit-symbolic");
-    rename.set_tooltip_text(Some("Rename, carrying every use"));
+    rename.set_tooltip_text(Some(tr!("Rename, carrying every use")));
     rename.set_valign(gtk::Align::Center);
     rename.add_css_class("flat");
     rename.connect_clicked(glib::clone!(
@@ -3229,11 +3290,11 @@ fn name_row(
                 .text(current.borrow().as_str())
                 .activates_default(true)
                 .build();
-            let dialog = adw::AlertDialog::new(Some("Rename Name"), None);
-            dialog.set_body("Every formula and name that uses it follows.");
+            let dialog = adw::AlertDialog::new(Some(tr!("Rename Name")), None);
+            dialog.set_body(tr!("Every formula and name that uses it follows."));
             dialog.set_extra_child(Some(&entry));
-            dialog.add_response("cancel", "Cancel");
-            dialog.add_response("rename", "Rename");
+            dialog.add_response("cancel", tr!("Cancel"));
+            dialog.add_response("rename", tr!("Rename"));
             dialog.set_response_appearance("rename", adw::ResponseAppearance::Suggested);
             dialog.set_default_response(Some("rename"));
             dialog.set_close_response("cancel");
@@ -3258,7 +3319,11 @@ fn name_row(
                             Ok(uses) => {
                                 to.trim().clone_into(&mut current.borrow_mut());
                                 row.set_title(to.trim());
-                                say(&format!("Renamed — {uses} use(s) rewritten"));
+                                say(&tr_n!(
+                                    "Renamed — {count} use rewritten",
+                                    "Renamed — {count} uses rewritten",
+                                    uses
+                                ));
                             }
                             Err(error) => say(&error.to_string()),
                         }
@@ -3270,7 +3335,7 @@ fn name_row(
     row.add_suffix(&rename);
 
     let inline = gtk::Button::from_icon_name("go-jump-symbolic");
-    inline.set_tooltip_text(Some("Inline into every use, then delete the name"));
+    inline.set_tooltip_text(Some(tr!("Inline into every use, then delete the name")));
     inline.set_valign(gtk::Align::Center);
     inline.add_css_class("flat");
     inline.connect_clicked(glib::clone!(
@@ -3290,7 +3355,11 @@ fn name_row(
                     list.remove(&row);
                 }
                 sync_empty();
-                say(&format!("Inlined — {uses} use(s) rewritten"));
+                say(&tr_n!(
+                    "Inlined — {count} use rewritten",
+                    "Inlined — {count} uses rewritten",
+                    uses
+                ));
             }
             Err(error) => say(&error.to_string()),
         }
@@ -3298,7 +3367,7 @@ fn name_row(
     row.add_suffix(&inline);
 
     let delete = gtk::Button::from_icon_name("user-trash-symbolic");
-    delete.set_tooltip_text(Some("Delete"));
+    delete.set_tooltip_text(Some(tr!("Delete")));
     delete.set_valign(gtk::Align::Center);
     delete.add_css_class("flat");
     delete.connect_clicked(glib::clone!(
@@ -3326,19 +3395,19 @@ fn name_row(
 
 /// A chart as a list names it: its own title, or what kind of chart of what it is.
 fn chart_name(chart: &grind_sheet::Chart) -> String {
-    match &chart.title {
-        Some(title) => title.clone(),
-        None => format!(
-            "{} chart of {}",
-            chart.kind.name(),
-            chart
-                .series
-                .iter()
-                .map(|s| s.values.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
+    if let Some(title) = &chart.title {
+        return title.clone();
     }
+    tr!(
+        "{kind} chart of {data}",
+        kind = grind_core::said(chart.kind.name()),
+        data = chart
+            .series
+            .iter()
+            .map(|s| s.values.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
 }
 
 /// What a calculation's row says first: the friendly rendering of its formula, else the formula —
@@ -3348,24 +3417,12 @@ fn headline(calc: &grind_sheet::Calculation) -> String {
     chrome::friendly_line(&calc.formula).unwrap_or_else(|| calc.formula.clone())
 }
 
-/// `1 cell became an error` / `3 cells became errors` — the two spellings, by count.
-/// "1 cell(s)" is the one string shape that reads like the printf that made it.
-fn counted(n: usize, one: &str, many: &str) -> String {
-    match n {
-        1 => format!("1 {one}"),
-        n => format!("{n} {many}"),
-    }
-}
-
 /// The line above the list: how many were found, and which functions they call.
 fn tally(found: &[grind_sheet::Calculation]) -> String {
     if found.is_empty() {
-        return "Nothing here is calculated. A cell starting with = is.".to_owned();
+        return tr!("Nothing here is calculated. A cell starting with = is.").to_owned();
     }
-    let counted = match found.len() {
-        1 => "1 calculation".to_owned(),
-        n => format!("{n} calculations"),
-    };
+    let counted = tr_n!("{count} calculation", "{count} calculations", found.len());
     let functions = grind_sheet::function_tally(found);
     if functions.is_empty() {
         counted
@@ -3402,7 +3459,7 @@ fn row_named(list: &gtk::ListBox, name: &str) -> Option<adw::EntryRow> {
 fn define(app: &App, name: &str, target: &str) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("A name is needed".to_owned());
+        return Err(tr!("A name is needed").to_owned());
     }
     let expression = a1::definition(app, target).map_err(|e| e.to_string())?;
     app.set_name(name, &expression)
@@ -3465,153 +3522,235 @@ fn actions() -> Vec<Verb> {
     }
     vec![
         // --- the document ---
-        verb("new", &["<Control>n"], "New Document", "Document", |ui| {
-            ui.new_document();
-        }),
-        verb("open", &["<Control>o"], "Open…", "Document", |ui| {
-            ui.open();
-        }),
-        verb("save", &["<Control>s"], "Save", "Document", Ui::save),
+        verb(
+            "new",
+            &["<Control>n"],
+            tr!("New Document"),
+            tr!("Document"),
+            |ui| {
+                ui.new_document();
+            },
+        ),
+        verb(
+            "open",
+            &["<Control>o"],
+            tr!("Open…"),
+            tr!("Document"),
+            |ui| {
+                ui.open();
+            },
+        ),
+        verb(
+            "save",
+            &["<Control>s"],
+            tr!("Save"),
+            tr!("Document"),
+            Ui::save,
+        ),
         verb(
             "import-report",
             &[],
-            "Import Report",
-            "Document",
+            tr!("Import Report"),
+            tr!("Document"),
             Ui::import_report,
         ),
-        verb("properties", &[], "Document Properties", "Document", |ui| {
-            let edited = ui.clone();
-            report::properties(&ui.app.meta(), move |changes| {
-                if let Err(error) = edited.app.set_meta(&changes) {
-                    edited.toast(&format!("Could not set the properties: {error}"));
-                }
-            })
-            .present(Some(&ui.window));
-        }),
+        verb(
+            "properties",
+            &[],
+            tr!("Document Properties"),
+            tr!("Document"),
+            |ui| {
+                let edited = ui.clone();
+                report::properties(&ui.app.meta(), move |changes| {
+                    if let Err(error) = edited.app.set_meta(&changes) {
+                        edited.toast(&tr!("Could not set the properties: {error}", error = error));
+                    }
+                })
+                .present(Some(&ui.window));
+            },
+        ),
         verb(
             "save-as",
             &["<Control><Shift>s"],
-            "Save As…",
-            "Document",
+            tr!("Save As…"),
+            tr!("Document"),
             Ui::save_as,
         ),
         // The one non-ODF format (`doc/not-doing.md` §2), and the only interchange this suite
         // has. No accelerator: neither is a verb anybody presses twice a minute, and the
         // palette is the growth valve this window put verbs in.
-        verb("csv-import", &[], "Import CSV…", "Document", |ui| {
-            ui.import_csv();
-        }),
+        verb(
+            "csv-import",
+            &[],
+            tr!("Import CSV…"),
+            tr!("Document"),
+            |ui| {
+                ui.import_csv();
+            },
+        ),
         verb(
             "csv-import-with",
             &[],
-            "Import CSV with Options…",
-            "Document",
+            tr!("Import CSV with Options…"),
+            tr!("Document"),
             Ui::import_csv_with,
         ),
-        verb("csv-export", &[], "Export CSV…", "Document", |ui| {
-            ui.export_csv();
-        }),
+        verb(
+            "csv-export",
+            &[],
+            tr!("Export CSV…"),
+            tr!("Document"),
+            |ui| {
+                ui.export_csv();
+            },
+        ),
         // No accelerator: the word processor's Ctrl+Shift+E is taken here.
         verb(
             "export-pdf",
             &[],
-            "Export PDF…",
-            "Document",
+            tr!("Export PDF…"),
+            tr!("Document"),
             print::export_pdf,
         ),
         verb(
             "print-preview",
             &["<Control><Shift>o"],
-            "Print Preview",
-            "Document",
+            tr!("Print Preview"),
+            tr!("Document"),
             |ui| {
                 print::preview(ui);
             },
         ),
-        verb("print", &["<Control>p"], "Print…", "Document", print::print),
+        verb(
+            "print",
+            &["<Control>p"],
+            tr!("Print…"),
+            tr!("Document"),
+            print::print,
+        ),
         verb(
             "print-range",
             &[],
-            "Print Only the Selection, or the Whole Sheet Again",
-            "Document",
+            tr!("Print Only the Selection, or the Whole Sheet Again"),
+            tr!("Document"),
             |ui| ui.say_printed(grind_sheet::verbs::toggle_print_range),
         ),
         verb(
             "print-repeat",
             &[],
-            "Repeat Rows or Columns on Every Printed Page",
-            "Document",
+            tr!("Repeat Rows or Columns on Every Printed Page"),
+            tr!("Document"),
             |ui| ui.say_printed(grind_sheet::verbs::toggle_print_repeat),
         ),
-        verb("undo", &["<Control>z"], "Undo", "Document", |ui| {
-            match ui.open_tape_dialog() {
+        verb(
+            "undo",
+            &["<Control>z"],
+            tr!("Undo"),
+            tr!("Document"),
+            |ui| match ui.open_tape_dialog() {
                 Some(tape) => tape.step(true),
                 None => ui.step_back(true),
-            }
-        }),
+            },
+        ),
         verb(
             "redo",
             &["<Control><Shift>z", "<Control>y"],
-            "Redo",
-            "Document",
+            tr!("Redo"),
+            tr!("Document"),
             |ui| match ui.open_tape_dialog() {
                 Some(tape) => tape.step(false),
                 None => ui.step_back(false),
             },
         ),
-        verb("recalc", &["F9"], "Recalculate", "Document", |ui| {
-            ui.recalculate();
-        }),
+        verb(
+            "recalc",
+            &["F9"],
+            tr!("Recalculate"),
+            tr!("Document"),
+            |ui| {
+                ui.recalculate();
+            },
+        ),
         // F8 is the "next problem" key every IDE has; nothing in the grid's own key map
         // claims it. `doc/dsl.md` §4.3 — the rules are the core's, this is a list in front
         // of them.
-        verb("lint", &["F8"], "Check the Document", "Document", |ui| {
-            let (checked, app, grid) = (ui.app.clone(), ui.app.clone(), ui.grid.clone());
-            lint::dialog(
-                move |options| checked.lint(options),
-                move |address| go_to_finding(&app, &grid, address),
-            )
-            .present(Some(&ui.window));
-        }),
+        verb(
+            "lint",
+            &["F8"],
+            tr!("Check the Document"),
+            tr!("Document"),
+            |ui| {
+                let (checked, app, grid) = (ui.app.clone(), ui.app.clone(), ui.grid.clone());
+                lint::dialog(
+                    move |options| checked.lint(options),
+                    move |address| go_to_finding(&app, &grid, address),
+                )
+                .present(Some(&ui.window));
+            },
+        ),
         // Ctrl+F and Ctrl+H, the two keys every spreadsheet gives them — Ctrl+H is the same
         // bar with its replace row already open, not a second dialog.
-        verb("find", &["<Control>f"], "Find…", "Document", |ui| {
-            ui.find.open(false);
-        }),
+        verb(
+            "find",
+            &["<Control>f"],
+            tr!("Find…"),
+            tr!("Document"),
+            |ui| {
+                ui.find.open(false);
+            },
+        ),
         verb(
             "find-replace",
             &["<Control>h"],
-            "Find and Replace…",
-            "Document",
+            tr!("Find and Replace…"),
+            tr!("Document"),
             |ui| ui.find.open(true),
         ),
         verb(
             "calculations",
             &["<Control><Shift>f"],
-            "Find a Calculation…",
-            "Document",
+            tr!("Find a Calculation…"),
+            tr!("Document"),
             Ui::explore_calculations,
         ),
-        verb("names", &[], "Names…", "Document", Ui::manage_names),
+        verb(
+            "names",
+            &[],
+            tr!("Names…"),
+            tr!("Document"),
+            Ui::manage_names,
+        ),
         verb(
             "extract-constant",
             &[],
-            "Extract a Number into a Named Cell…",
-            "Selection",
+            tr!("Extract a Number into a Named Cell…"),
+            tr!("Selection"),
             Ui::extract_constant,
         ),
-        verb("tape", &[], "Scratch Calculator", "Window", Ui::open_tape),
+        verb(
+            "tape",
+            &[],
+            tr!("Scratch Calculator"),
+            tr!("Window"),
+            Ui::open_tape,
+        ),
         // Alt+Return, the GNOME HIG's key for an item's properties.
-        verb("details", &["<Alt>Return"], "Details", "Window", |ui| {
-            ui.split.set_show_sidebar(!ui.split.shows_sidebar());
-        }),
+        verb(
+            "details",
+            &["<Alt>Return"],
+            tr!("Details"),
+            tr!("Window"),
+            |ui| {
+                ui.split.set_show_sidebar(!ui.split.shows_sidebar());
+            },
+        ),
         // A palette verb rather than a format-bar control: a rule is something the sheet has,
         // not a property of the selection (`doc/conditional-format.md` §4).
         verb(
             "conditional-formats",
             &[],
-            "Conditional Formatting…",
-            "Document",
+            tr!("Conditional Formatting…"),
+            tr!("Document"),
             |ui| {
                 rules::present(
                     &ui.window,
@@ -3626,32 +3765,38 @@ fn actions() -> Vec<Verb> {
         verb(
             "formulas-to-values",
             &[],
-            "Replace Formulas with Values",
-            "Document",
+            tr!("Replace Formulas with Values"),
+            tr!("Document"),
             Ui::formulas_to_values,
         ),
         verb(
             "normalize-locale",
             &[],
-            "Normalize Number Locale",
-            "Document",
+            tr!("Normalize Number Locale"),
+            tr!("Document"),
             Ui::normalize_locale,
         ),
-        verb("functions", &[], "Functions…", "Document", |ui| {
-            ui.explore_functions();
-        }),
+        verb(
+            "functions",
+            &[],
+            tr!("Functions…"),
+            tr!("Document"),
+            |ui| {
+                ui.explore_functions();
+            },
+        ),
         verb(
             "spelling-language",
             &[],
-            "Spelling Language…",
-            "View",
+            tr!("Spelling Language…"),
+            tr!("View"),
             Ui::spelling_language_dialog,
         ),
         verb(
             "personal-dictionary",
             &[],
-            "Personal Dictionary…",
-            "View",
+            tr!("Personal Dictionary…"),
+            tr!("View"),
             |ui| {
                 let again = ui.clone();
                 words::present(&ui.window, move || again.check_spelling(false));
@@ -3660,8 +3805,8 @@ fn actions() -> Vec<Verb> {
         verb(
             "document-settings",
             &[],
-            "Document Settings…",
-            "Document",
+            tr!("Document Settings…"),
+            tr!("Document"),
             |ui| settings::present(&ui.window, &ui.app),
         ),
         // --- the selection ---
@@ -3669,26 +3814,36 @@ fn actions() -> Vec<Verb> {
         // The clipboard four have no accelerator here: `keymap.rs` owns Ctrl+C/X/V and Delete in
         // the grid, and two bindings for one key is how a shortcut does two things. They are
         // `win.` actions so the context menu and the palette reach them.
-        verb("copy", &[], "Copy", "Selection", |ui| ui.grid.copy(false)),
-        verb("cut", &[], "Cut", "Selection", |ui| ui.grid.copy(true)),
-        verb("paste", &[], "Paste", "Selection", |ui| {
+        verb("copy", &[], tr!("Copy"), tr!("Selection"), |ui| {
+            ui.grid.copy(false);
+        }),
+        verb("cut", &[], tr!("Cut"), tr!("Selection"), |ui| {
+            ui.grid.copy(true);
+        }),
+        verb("paste", &[], tr!("Paste"), tr!("Selection"), |ui| {
             ui.grid.paste(false);
         }),
         verb(
             "paste-transposed",
             &[],
-            "Paste Transposed",
-            "Selection",
+            tr!("Paste Transposed"),
+            tr!("Selection"),
             |ui| ui.grid.paste(true),
         ),
-        verb("paste-add", &[], "Paste Adding", "Selection", |ui| {
-            ui.grid.paste_operation(Operation::Add);
-        }),
+        verb(
+            "paste-add",
+            &[],
+            tr!("Paste Adding"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.paste_operation(Operation::Add);
+            },
+        ),
         verb(
             "paste-subtract",
             &[],
-            "Paste Subtracting",
-            "Selection",
+            tr!("Paste Subtracting"),
+            tr!("Selection"),
             |ui| {
                 ui.grid.paste_operation(Operation::Subtract);
             },
@@ -3696,87 +3851,129 @@ fn actions() -> Vec<Verb> {
         verb(
             "paste-multiply",
             &[],
-            "Paste Multiplying",
-            "Selection",
+            tr!("Paste Multiplying"),
+            tr!("Selection"),
             |ui| {
                 ui.grid.paste_operation(Operation::Multiply);
             },
         ),
-        verb("paste-divide", &[], "Paste Dividing", "Selection", |ui| {
-            ui.grid.paste_operation(Operation::Divide);
-        }),
+        verb(
+            "paste-divide",
+            &[],
+            tr!("Paste Dividing"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.paste_operation(Operation::Divide);
+            },
+        ),
         verb(
             "copy-formatting",
             &[],
-            "Copy Formatting",
-            "Selection",
+            tr!("Copy Formatting"),
+            tr!("Selection"),
             Ui::copy_formatting,
         ),
         verb(
             "paste-formatting",
             &[],
-            "Paste Formatting",
-            "Selection",
+            tr!("Paste Formatting"),
+            tr!("Selection"),
             Ui::paste_formatting,
         ),
-        verb("copy-value", &[], "Copy Value", "Selection", |ui| {
-            ui.grid.copy_value();
-        }),
-        verb("clear", &[], "Clear Contents", "Selection", |ui| {
-            ui.grid.clear();
-        }),
-        verb("merge", &[], "Merge Cells", "Selection", |ui| {
+        verb(
+            "copy-value",
+            &[],
+            tr!("Copy Value"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.copy_value();
+            },
+        ),
+        verb(
+            "clear",
+            &[],
+            tr!("Clear Contents"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.clear();
+            },
+        ),
+        verb("merge", &[], tr!("Merge Cells"), tr!("Selection"), |ui| {
             ui.grid.merge(true);
         }),
-        verb("unmerge", &[], "Unmerge Cells", "Selection", |ui| {
-            ui.grid.merge(false);
-        }),
+        verb(
+            "unmerge",
+            &[],
+            tr!("Unmerge Cells"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.merge(false);
+            },
+        ),
         verb(
             "comment",
             &[],
-            "Comment on This Cell…",
-            "Selection",
+            tr!("Comment on This Cell…"),
+            tr!("Selection"),
             Ui::comment_dialog,
         ),
         verb(
             "choose",
             &["<Alt>Down"],
-            "Choose from List",
-            "Selection",
+            tr!("Choose from List"),
+            tr!("Selection"),
             |ui| {
                 if !ui.grid.choose() {
-                    ui.toast("No list for this cell");
+                    ui.toast(tr!("No list for this cell"));
                 }
             },
         ),
         verb(
             "accept",
             &[],
-            "Accepted Entries…",
-            "Selection",
+            tr!("Accepted Entries…"),
+            tr!("Selection"),
             Ui::accept_dialog,
         ),
-        verb("link", &[], "Link This Cell…", "Selection", Ui::link_dialog),
-        verb("follow-link", &[], "Open Link", "Selection", |ui| {
-            if !ui.follow_link(ui.grid.selection().active) {
-                ui.toast("No link in this cell");
-            }
-        }),
+        verb(
+            "link",
+            &[],
+            tr!("Link This Cell…"),
+            tr!("Selection"),
+            Ui::link_dialog,
+        ),
+        verb(
+            "follow-link",
+            &[],
+            tr!("Open Link"),
+            tr!("Selection"),
+            |ui| {
+                if !ui.follow_link(ui.grid.selection().active) {
+                    ui.toast(tr!("No link in this cell"));
+                }
+            },
+        ),
         verb(
             "select-all",
             &[],
-            "Select the Whole Sheet",
-            "Selection",
+            tr!("Select the Whole Sheet"),
+            tr!("Selection"),
             |ui| ui.grid.select_all(),
         ),
-        verb("sort-ascending", &[], "Sort Ascending", "Selection", |ui| {
-            ui.grid.sort(false);
-        }),
+        verb(
+            "sort-ascending",
+            &[],
+            tr!("Sort Ascending"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.sort(false);
+            },
+        ),
         verb(
             "sort-descending",
             &[],
-            "Sort Descending",
-            "Selection",
+            tr!("Sort Descending"),
+            tr!("Selection"),
             |ui| {
                 ui.grid.sort(true);
             },
@@ -3785,107 +3982,179 @@ fn actions() -> Vec<Verb> {
         verb(
             "insert-rows",
             &["<Alt><Shift>Up"],
-            "Insert Rows Above",
-            "Selection",
+            tr!("Insert Rows Above"),
+            tr!("Selection"),
             |ui| ui.grid.insert_lines(keymap::Dir::Up),
         ),
         verb(
             "insert-rows-below",
             &["<Alt><Shift>Down"],
-            "Insert Rows Below",
-            "Selection",
+            tr!("Insert Rows Below"),
+            tr!("Selection"),
             |ui| ui.grid.insert_lines(keymap::Dir::Down),
         ),
         verb(
             "insert-cols",
             &["<Alt><Shift>Left"],
-            "Insert Columns Left",
-            "Selection",
+            tr!("Insert Columns Left"),
+            tr!("Selection"),
             |ui| ui.grid.insert_lines(keymap::Dir::Left),
         ),
         verb(
             "insert-cols-right",
             &["<Alt><Shift>Right"],
-            "Insert Columns Right",
-            "Selection",
+            tr!("Insert Columns Right"),
+            tr!("Selection"),
             |ui| ui.grid.insert_lines(keymap::Dir::Right),
         ),
-        verb("delete-rows", &[], "Delete Rows", "Selection", |ui| {
-            ui.grid.delete_lines(false);
-        }),
-        verb("delete-cols", &[], "Delete Columns", "Selection", |ui| {
-            ui.grid.delete_lines(true);
-        }),
-        verb("hide-rows", &[], "Hide Rows", "Selection", |ui| {
+        verb(
+            "delete-rows",
+            &[],
+            tr!("Delete Rows"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.delete_lines(false);
+            },
+        ),
+        verb(
+            "delete-cols",
+            &[],
+            tr!("Delete Columns"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.delete_lines(true);
+            },
+        ),
+        verb("hide-rows", &[], tr!("Hide Rows"), tr!("Selection"), |ui| {
             ui.grid.hide_lines(false, true);
         }),
-        verb("show-rows", &[], "Show Hidden Rows", "Selection", |ui| {
-            ui.grid.hide_lines(false, false);
-        }),
-        verb("hide-cols", &[], "Hide Columns", "Selection", |ui| {
-            ui.grid.hide_lines(true, true);
-        }),
-        verb("show-cols", &[], "Show Hidden Columns", "Selection", |ui| {
-            ui.grid.hide_lines(true, false);
-        }),
-        verb("fill-down", &[], "Fill Down", "Selection", |ui| {
+        verb(
+            "show-rows",
+            &[],
+            tr!("Show Hidden Rows"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.hide_lines(false, false);
+            },
+        ),
+        verb(
+            "hide-cols",
+            &[],
+            tr!("Hide Columns"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.hide_lines(true, true);
+            },
+        ),
+        verb(
+            "show-cols",
+            &[],
+            tr!("Show Hidden Columns"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.hide_lines(true, false);
+            },
+        ),
+        verb("fill-down", &[], tr!("Fill Down"), tr!("Selection"), |ui| {
             ui.grid.fill(keymap::Dir::Down);
         }),
-        verb("fill-right", &[], "Fill Right", "Selection", |ui| {
-            ui.grid.fill(keymap::Dir::Right);
-        }),
+        verb(
+            "fill-right",
+            &[],
+            tr!("Fill Right"),
+            tr!("Selection"),
+            |ui| {
+                ui.grid.fill(keymap::Dir::Right);
+            },
+        ),
         // Ctrl+Shift+L is the filter key both other spreadsheets use, and nothing in the
         // grid's own key map claims it.
         verb(
             "filter",
             &["<Control><Shift>l"],
-            "Filter Rows",
-            "Selection",
+            tr!("Filter Rows"),
+            tr!("Selection"),
             |ui| ui.grid.toggle_filter(),
         ),
-        verb("chart-insert", &[], "Insert a Chart…", "Selection", |ui| {
-            ui.chart_dialog(None);
-        }),
-        verb("chart-edit", &[], "Edit a Chart…", "Selection", |ui| {
-            ui.choose_chart();
-        }),
+        verb(
+            "chart-insert",
+            &[],
+            tr!("Insert a Chart…"),
+            tr!("Selection"),
+            |ui| {
+                ui.chart_dialog(None);
+            },
+        ),
+        verb(
+            "chart-edit",
+            &[],
+            tr!("Edit a Chart…"),
+            tr!("Selection"),
+            |ui| {
+                ui.choose_chart();
+            },
+        ),
         verb(
             "format-table",
             &[],
-            "Format as Table…",
-            "Selection",
+            tr!("Format as Table…"),
+            tr!("Selection"),
             Ui::format_table_dialog,
         ),
         verb(
             "trace-dependencies",
             &[],
-            "Trace Dependencies",
-            "Selection",
+            tr!("Trace Dependencies"),
+            tr!("Selection"),
             |ui| ui.toggle_trace(),
         ),
         verb(
             "explain-formula",
             &["<Control><Shift>e"],
-            "Explain This Formula",
-            "Selection",
+            tr!("Explain This Formula"),
+            tr!("Selection"),
             |ui| ui.formula_bar.explain.popup(),
         ),
         // --- the sheets ---
-        verb("sheet-add", &[], "Add a Sheet", "Sheets", |ui| {
+        verb("sheet-add", &[], tr!("Add a Sheet"), tr!("Sheets"), |ui| {
             ui.add_sheet();
         }),
-        verb("sheet-rename", &[], "Rename This Sheet…", "Sheets", |ui| {
-            ui.rename_sheet();
-        }),
-        verb("sheet-delete", &[], "Delete This Sheet", "Sheets", |ui| {
-            ui.delete_sheet();
-        }),
-        verb("sheet-hide", &[], "Hide This Sheet", "Sheets", |ui| {
-            ui.hide_sheet();
-        }),
-        verb("sheet-show", &[], "Show Hidden Sheet…", "Sheets", |ui| {
-            ui.show_sheet();
-        }),
+        verb(
+            "sheet-rename",
+            &[],
+            tr!("Rename This Sheet…"),
+            tr!("Sheets"),
+            |ui| {
+                ui.rename_sheet();
+            },
+        ),
+        verb(
+            "sheet-delete",
+            &[],
+            tr!("Delete This Sheet"),
+            tr!("Sheets"),
+            |ui| {
+                ui.delete_sheet();
+            },
+        ),
+        verb(
+            "sheet-hide",
+            &[],
+            tr!("Hide This Sheet"),
+            tr!("Sheets"),
+            |ui| {
+                ui.hide_sheet();
+            },
+        ),
+        verb(
+            "sheet-show",
+            &[],
+            tr!("Show Hidden Sheet…"),
+            tr!("Sheets"),
+            |ui| {
+                ui.show_sheet();
+            },
+        ),
         // --- the view ---
         //
         // Both spellings of the key, because a keyboard's `+` is `plus` with Shift and
@@ -3894,61 +4163,97 @@ fn actions() -> Vec<Verb> {
         verb(
             "zoom-in",
             &["<Control>plus", "<Control>equal", "<Control>KP_Add"],
-            "Zoom In",
-            "View",
+            tr!("Zoom In"),
+            tr!("View"),
             |ui| ui.grid.set_zoom(ui.grid.zoom() * grid::ZOOM_STEP),
         ),
         verb(
             "zoom-out",
             &["<Control>minus", "<Control>KP_Subtract"],
-            "Zoom Out",
-            "View",
+            tr!("Zoom Out"),
+            tr!("View"),
             |ui| ui.grid.set_zoom(ui.grid.zoom() / grid::ZOOM_STEP),
         ),
         verb(
             "zoom-reset",
             &["<Control>0", "<Control>KP_0"],
-            "Normal Size",
-            "View",
+            tr!("Normal Size"),
+            tr!("View"),
             |ui| ui.grid.set_zoom(1.0),
         ),
-        verb("freeze", &[], "Freeze Rows and Columns", "View", |ui| {
-            ui.toggle_freeze();
-        }),
-        verb("autofit-all", &[], "Fit Content to Cells", "View", |ui| {
-            ui.grid.autofit_all();
-        }),
-        verb("keep-fit", &[], "Keep These Sizes", "View", |ui| {
-            ui.keep_fit();
-        }),
+        verb(
+            "freeze",
+            &[],
+            tr!("Freeze Rows and Columns"),
+            tr!("View"),
+            |ui| {
+                ui.toggle_freeze();
+            },
+        ),
+        verb(
+            "autofit-all",
+            &[],
+            tr!("Fit Content to Cells"),
+            tr!("View"),
+            |ui| {
+                ui.grid.autofit_all();
+            },
+        ),
+        verb(
+            "keep-fit",
+            &[],
+            tr!("Keep These Sizes"),
+            tr!("View"),
+            |ui| {
+                ui.keep_fit();
+            },
+        ),
         verb(
             "copy-total",
             &[],
-            "Copy the Selection's Total",
-            "Edit",
+            tr!("Copy the Selection's Total"),
+            tr!("Edit"),
             |ui| {
                 ui.copy_total();
             },
         ),
-        verb("insert-sum", &[], "Insert Sum Below", "Edit", |ui| {
-            ui.insert_total(grind_sheet::inspect::Total::Sum);
-        }),
-        verb("insert-count", &[], "Insert Count Below", "Edit", |ui| {
-            ui.insert_total(grind_sheet::inspect::Total::Count);
-        }),
+        verb(
+            "insert-sum",
+            &[],
+            tr!("Insert Sum Below"),
+            tr!("Edit"),
+            |ui| {
+                ui.insert_total(grind_sheet::inspect::Total::Sum);
+            },
+        ),
+        verb(
+            "insert-count",
+            &[],
+            tr!("Insert Count Below"),
+            tr!("Edit"),
+            |ui| {
+                ui.insert_total(grind_sheet::inspect::Total::Count);
+            },
+        ),
         verb(
             "insert-average",
             &[],
-            "Insert Average Below",
-            "Edit",
+            tr!("Insert Average Below"),
+            tr!("Edit"),
             |ui| {
                 ui.insert_total(grind_sheet::inspect::Total::Average);
             },
         ),
-        verb("fit-cols", &[], "Fit Column Width", "View", |ui| {
-            ui.grid.fit_selection(false);
-        }),
-        verb("fit-rows", &[], "Fit Row Height", "View", |ui| {
+        verb(
+            "fit-cols",
+            &[],
+            tr!("Fit Column Width"),
+            tr!("View"),
+            |ui| {
+                ui.grid.fit_selection(false);
+            },
+        ),
+        verb("fit-rows", &[], tr!("Fit Row Height"), tr!("View"), |ui| {
             ui.grid.fit_selection(true);
         }),
         // --- the window ---
@@ -3961,17 +4266,23 @@ fn actions() -> Vec<Verb> {
             "palette",
             &["<Control>k", "<Control><Shift>p"],
             "",
-            "Window",
+            tr!("Window"),
             |ui| palette::present(&ui.window, palette_rows(), "sheet"),
         ),
-        verb("user-guide", &["F1"], "User Guide", "Window", |ui| {
-            ui.user_guide();
-        }),
+        verb(
+            "user-guide",
+            &["F1"],
+            tr!("User Guide"),
+            tr!("Window"),
+            |ui| {
+                ui.user_guide();
+            },
+        ),
         verb(
             "preferences",
             &["<Control>comma"],
-            "Preferences",
-            "Window",
+            tr!("Preferences"),
+            tr!("Window"),
             |ui| {
                 preferences::present(&ui.window);
             },
@@ -3979,11 +4290,13 @@ fn actions() -> Vec<Verb> {
         verb(
             "shortcuts",
             &["<Control>question"],
-            "Keyboard Shortcuts",
-            "Window",
+            tr!("Keyboard Shortcuts"),
+            tr!("Window"),
             |ui| ui.shortcuts(),
         ),
-        verb("about", &[], "About Sheet", "Window", |ui| ui.about()),
+        verb("about", &[], tr!("About Sheet"), tr!("Window"), |ui| {
+            ui.about();
+        }),
     ]
 }
 
@@ -3994,12 +4307,12 @@ const HEADER_BUTTONS: &[(&str, &str, &str)] = &[
     (
         "system-search-symbolic",
         "win.palette",
-        "Find a command (Ctrl+K)",
+        tr_later!("Find a command (Ctrl+K)"),
     ),
     (
         "accessories-calculator-symbolic",
         "win.tape",
-        "Scratch Calculator",
+        tr_later!("Scratch Calculator"),
     ),
 ];
 
@@ -4011,50 +4324,59 @@ const HEADER_BUTTONS: &[(&str, &str, &str)] = &[
 fn primary_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let files = gio::Menu::new();
-    files.append(Some("New"), Some("win.new"));
-    files.append_submenu(Some("New from Starter"), &starters());
-    files.append(Some("Open…"), Some("win.open"));
-    files.append(Some("Save"), Some("win.save"));
-    files.append(Some("Save As…"), Some("win.save-as"));
+    files.append(Some(tr!("New")), Some("win.new"));
+    files.append_submenu(Some(tr!("New from Starter")), &starters());
+    files.append(Some(tr!("Open…")), Some("win.open"));
+    files.append(Some(tr!("Save")), Some("win.save"));
+    files.append(Some(tr!("Save As…")), Some("win.save-as"));
     menu.append_section(None, &files);
 
     // CSV is a *file* verb and belongs in this menu for the same reason the four above do —
     // its own section, because importing is not another way of saving the document.
     let interchange = gio::Menu::new();
-    interchange.append(Some("Import CSV…"), Some("win.csv-import"));
-    interchange.append(Some("Export CSV…"), Some("win.csv-export"));
-    interchange.append(Some("Export PDF…"), Some("win.export-pdf"));
-    interchange.append(Some("Import Report"), Some("win.import-report"));
+    interchange.append(Some(tr!("Import CSV…")), Some("win.csv-import"));
+    interchange.append(Some(tr!("Export CSV…")), Some("win.csv-export"));
+    interchange.append(Some(tr!("Export PDF…")), Some("win.export-pdf"));
+    interchange.append(Some(tr!("Import Report")), Some("win.import-report"));
     menu.append_section(None, &interchange);
 
     let paper = gio::Menu::new();
-    paper.append(Some("Print Preview"), Some("win.print-preview"));
-    paper.append(Some("Print…"), Some("win.print"));
-    paper.append(Some("Print Only the Selection"), Some("win.print-range"));
-    paper.append(Some("Repeat Rows on Every Page"), Some("win.print-repeat"));
+    paper.append(Some(tr!("Print Preview")), Some("win.print-preview"));
+    paper.append(Some(tr!("Print…")), Some("win.print"));
+    paper.append(
+        Some(tr!("Print Only the Selection")),
+        Some("win.print-range"),
+    );
+    paper.append(
+        Some(tr!("Repeat Rows on Every Page")),
+        Some("win.print-repeat"),
+    );
     menu.append_section(None, &paper);
 
     let document = gio::Menu::new();
-    document.append(Some("Find and Replace…"), Some("win.find-replace"));
-    document.append(Some("Recalculate"), Some("win.recalc"));
-    document.append(Some("Check the Document"), Some("win.lint"));
+    document.append(Some(tr!("Find and Replace…")), Some("win.find-replace"));
+    document.append(Some(tr!("Recalculate")), Some("win.recalc"));
+    document.append(Some(tr!("Check the Document")), Some("win.lint"));
     document.append(
-        Some("Normalize Number Locale"),
+        Some(tr!("Normalize Number Locale")),
         Some("win.normalize-locale"),
     );
-    document.append(Some("Find a Calculation…"), Some("win.calculations"));
-    document.append(Some("Names…"), Some("win.names"));
-    document.append(Some("Scratch Calculator"), Some("win.tape"));
-    document.append(Some("Document Settings…"), Some("win.document-settings"));
-    document.append(Some("Document Properties"), Some("win.properties"));
+    document.append(Some(tr!("Find a Calculation…")), Some("win.calculations"));
+    document.append(Some(tr!("Names…")), Some("win.names"));
+    document.append(Some(tr!("Scratch Calculator")), Some("win.tape"));
+    document.append(
+        Some(tr!("Document Settings…")),
+        Some("win.document-settings"),
+    );
+    document.append(Some(tr!("Document Properties")), Some("win.properties"));
     menu.append_section(None, &document);
 
     let rest = gio::Menu::new();
-    rest.append(Some("Find a Command…"), Some("win.palette"));
-    rest.append(Some("Preferences"), Some("win.preferences"));
-    rest.append(Some("User Guide"), Some("win.user-guide"));
-    rest.append(Some("Keyboard Shortcuts"), Some("win.shortcuts"));
-    rest.append(Some("About Sheet"), Some("win.about"));
+    rest.append(Some(tr!("Find a Command…")), Some("win.palette"));
+    rest.append(Some(tr!("Preferences")), Some("win.preferences"));
+    rest.append(Some(tr!("User Guide")), Some("win.user-guide"));
+    rest.append(Some(tr!("Keyboard Shortcuts")), Some("win.shortcuts"));
+    rest.append(Some(tr!("About Sheet")), Some("win.about"));
     menu.append_section(None, &rest);
     menu
 }
@@ -4064,7 +4386,7 @@ fn primary_menu() -> gio::Menu {
 /// are one document to everyone but the writer.
 fn spreadsheet_filters() -> gio::ListStore {
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some("OpenDocument Spreadsheet"));
+    filter.set_name(Some(tr!("OpenDocument Spreadsheet")));
     filter.add_pattern("*.fods");
     filter.add_pattern("*.ods");
     // The third physical form (`doc/dsl.md` §9). The window needed no other change to open
@@ -4079,21 +4401,21 @@ fn spreadsheet_filters() -> gio::ListStore {
     let mut patterns = vec!["*.fods", "*.ods", "*.grind"];
     let mut imports = Vec::new();
     let workbooks = gtk::FileFilter::new();
-    workbooks.set_name(Some("Excel Workbook"));
+    workbooks.set_name(Some(tr!("Excel Workbook")));
     for pattern in ["*.xlsx", "*.xlsm"] {
         workbooks.add_pattern(pattern);
         patterns.push(pattern);
     }
     imports.push(workbooks);
     let delimited = gtk::FileFilter::new();
-    delimited.set_name(Some("CSV and TSV"));
+    delimited.set_name(Some(tr!("CSV and TSV")));
     for pattern in ["*.csv", "*.tsv", "*.tab"] {
         delimited.add_pattern(pattern);
         patterns.push(pattern);
     }
     imports.push(delimited);
     let everything = gtk::FileFilter::new();
-    everything.set_name(Some("All Spreadsheets"));
+    everything.set_name(Some(tr!("All Spreadsheets")));
     for pattern in patterns {
         everything.add_pattern(pattern);
     }
@@ -4110,7 +4432,7 @@ fn spreadsheet_filters() -> gio::ListStore {
 /// the content.
 fn csv_filters() -> gio::ListStore {
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some("Delimited text"));
+    filter.set_name(Some(tr!("Delimited text")));
     for pattern in ["*.csv", "*.tsv", "*.tab", "*.txt"] {
         filter.add_pattern(pattern);
     }
@@ -4138,9 +4460,9 @@ fn save_filters(kinds: &[(&str, &str)]) -> gio::ListStore {
 pub(crate) fn spreadsheet_save_filters(first: Form) -> gio::ListStore {
     let filters = gio::ListStore::new::<gtk::FileFilter>();
     let mut forms = [
-        ("OpenDocument Spreadsheet (flat XML)", "*.fods"),
-        ("OpenDocument Spreadsheet (package)", "*.ods"),
-        ("Grind projection", "*.grind"),
+        (tr!("OpenDocument Spreadsheet (flat XML)"), "*.fods"),
+        (tr!("OpenDocument Spreadsheet (package)"), "*.ods"),
+        (tr!("Grind projection"), "*.grind"),
     ];
     if first == Form::Package {
         forms.swap(0, 1);
@@ -4202,7 +4524,7 @@ fn fresh_document() -> Vec<u8> {
 /// The document's name, or what an unsaved one is called until it has one.
 fn document_name(path: Option<&Path>) -> String {
     path.and_then(|p| p.file_name()).map_or_else(
-        || "Untitled".to_owned(),
+        || tr!("Untitled").to_owned(),
         |name| name.to_string_lossy().into_owned(),
     )
 }
@@ -4212,7 +4534,7 @@ fn document_name(path: Option<&Path>) -> String {
 fn save_name(path: Option<&Path>, imported: Option<&str>, form: Form) -> String {
     match path {
         Some(_) => document_name(path),
-        None => grind_open::save_name(imported.unwrap_or("Untitled"), KIND, form),
+        None => grind_open::save_name(imported.unwrap_or(tr!("Untitled")), KIND, form),
     }
 }
 

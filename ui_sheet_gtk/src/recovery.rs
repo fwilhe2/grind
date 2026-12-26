@@ -6,6 +6,7 @@
 //! windows compile this one file (`#[path]`, `doc/suite.md`); putting the document into a window
 //! stays with the window.
 
+use grind_core::tr;
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
@@ -61,9 +62,9 @@ impl Recovery {
 /// What to say once `left` is in a window.
 pub fn said(left: &Left) -> &'static str {
     if left.is_overtaken() {
-        "Recovered. The file was changed since, so Save asks for a new name"
+        tr!("Recovered. The file was changed since, so Save asks for a new name")
     } else {
-        "Recovered. Save to keep it"
+        tr!("Recovered. Save to keep it")
     }
 }
 
@@ -86,8 +87,8 @@ pub fn offer(
             let left = found.swap_remove(0);
             let ago = left.ago(SystemTime::now());
             let toast = adw::Toast::builder()
-                .title(format!("Unsaved work on this file was kept {ago}"))
-                .button_label("Recover")
+                .title(tr!("Unsaved work on this file was kept {ago}", ago = ago))
+                .button_label(tr!("Recover"))
                 .timeout(0)
                 .build();
             toast.connect_button_clicked(move |_| recover(left.clone()));
@@ -99,10 +100,12 @@ pub fn offer(
 /// The dialog: a row for each, which opens it, with a button that discards it.
 fn list(found: Vec<Left>, recover: impl Fn(Left) + 'static) -> adw::AlertDialog {
     let dialog = adw::AlertDialog::new(
-        Some("Recover Unsaved Work?"),
-        Some("grind ended before this was saved. Choose a document to go on with it."),
+        Some(tr!("Recover Unsaved Work?")),
+        Some(tr!(
+            "grind ended before this was saved. Choose a document to go on with it."
+        )),
     );
-    dialog.add_response("later", "Later");
+    dialog.add_response("later", tr!("Later"));
     dialog.set_close_response("later");
     let rows = gtk::ListBox::builder()
         .selection_mode(gtk::SelectionMode::None)
@@ -118,7 +121,7 @@ fn list(found: Vec<Left>, recover: impl Fn(Left) + 'static) -> adw::AlertDialog 
             .build();
         let discard = gtk::Button::builder()
             .icon_name("user-trash-symbolic")
-            .tooltip_text(format!("Discard {}", left.name()))
+            .tooltip_text(tr!("Discard {name}", name = left.name()))
             .valign(gtk::Align::Center)
             .css_classes(["flat"])
             .build();
@@ -160,9 +163,11 @@ fn list(found: Vec<Left>, recover: impl Fn(Left) + 'static) -> adw::AlertDialog 
 }
 
 fn confirm(over: &adw::AlertDialog, then: impl FnOnce() + 'static) {
-    let dialog =
-        adw::AlertDialog::new(Some("Discard This Work?"), Some("It is kept nowhere else."));
-    dialog.add_responses(&[("cancel", "Cancel"), ("discard", "Discard")]);
+    let dialog = adw::AlertDialog::new(
+        Some(tr!("Discard This Work?")),
+        Some(tr!("It is kept nowhere else.")),
+    );
+    dialog.add_responses(&[("cancel", tr!("Cancel")), ("discard", tr!("Discard"))]);
     dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
     dialog.set_close_response("cancel");
     dialog.choose(Some(over), gio::Cancellable::NONE, move |response| {

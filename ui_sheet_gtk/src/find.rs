@@ -14,6 +14,7 @@
 //! changed; which is next is `grind_sheet::find::step`. The bar is transient, so it is none of the
 //! four surfaces.
 
+use grind_core::{tr, tr_n};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -52,7 +53,7 @@ pub struct Find {
 impl Find {
     pub fn new(app: &Arc<App>, grid: &Grid) -> Rc<Self> {
         let entry = gtk::SearchEntry::builder()
-            .placeholder_text("Find in every sheet")
+            .placeholder_text(tr!("Find in every sheet"))
             .hexpand(true)
             .build();
         let count = gtk::Label::new(None);
@@ -60,11 +61,11 @@ impl Find {
         count.add_css_class("numeric");
         let previous = gtk::Button::builder()
             .icon_name("go-up-symbolic")
-            .tooltip_text("Previous (Shift+Enter)")
+            .tooltip_text(tr!("Previous (Shift+Enter)"))
             .build();
         let next = gtk::Button::builder()
             .icon_name("go-down-symbolic")
-            .tooltip_text("Next (Enter)")
+            .tooltip_text(tr!("Next (Enter)"))
             .build();
         let arrows = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         arrows.add_css_class("linked");
@@ -74,11 +75,11 @@ impl Find {
         // The two ways a search narrows, as the CLI's `--match-case` and `--whole-cell`.
         let match_case = gtk::ToggleButton::builder()
             .label("Aa")
-            .tooltip_text("Match Case")
+            .tooltip_text(tr!("Match Case"))
             .build();
         let whole_cell = gtk::ToggleButton::builder()
-            .label("Whole Cell")
-            .tooltip_text("The whole cell, not a piece of it")
+            .label(tr!("Whole Cell"))
+            .tooltip_text(tr!("The whole cell, not a piece of it"))
             .build();
         let options = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         options.add_css_class("linked");
@@ -87,7 +88,7 @@ impl Find {
 
         let replacing = gtk::ToggleButton::builder()
             .icon_name("edit-find-replace-symbolic")
-            .tooltip_text("Replace (Ctrl+H)")
+            .tooltip_text(tr!("Replace (Ctrl+H)"))
             .build();
 
         let find_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -98,13 +99,13 @@ impl Find {
         find_row.append(&replacing);
 
         let with = gtk::Entry::builder()
-            .placeholder_text("Replace with")
+            .placeholder_text(tr!("Replace with"))
             .hexpand(true)
             .build();
-        let one = gtk::Button::with_label("Replace");
-        one.set_tooltip_text(Some("Replace in this cell, then find the next"));
-        let all = gtk::Button::with_label("Replace All");
-        all.set_tooltip_text(Some("Every cell in every sheet, in one undo step"));
+        let one = gtk::Button::with_label(tr!("Replace"));
+        one.set_tooltip_text(Some(tr!("Replace in this cell, then find the next")));
+        let all = gtk::Button::with_label(tr!("Replace All"));
+        all.set_tooltip_text(Some(tr!("Every cell in every sheet, in one undo step")));
         let replace_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         replace_row.append(&with);
         replace_row.append(&one);
@@ -326,12 +327,12 @@ impl Find {
         };
         let Some(index) = step(&hits, self.here(), towards) else {
             self.entry.add_css_class("error");
-            self.count.set_text("No results");
+            self.count.set_text(tr!("No results"));
             return;
         };
         self.select(hits[index]);
         self.count
-            .set_text(&format!("{} of {}", index + 1, hits.len()));
+            .set_text(&tr!("{at} of {count}", at = index + 1, count = hits.len()));
     }
 
     /// *Replace*: the cell under the cursor, when it is a hit, then on to the next one — and
@@ -381,19 +382,21 @@ impl Find {
         if let Some((hit, reason)) = done.refused.first() {
             // A refusal is always said, even for one cell: the button was pressed and the cell
             // did not change, and silence would read as a bug.
-            self.grid.report(Notice::Refused(format!(
-                "{} left as it was — the formula would not parse: {reason}",
-                hit.address()
+            self.grid.report(Notice::Refused(tr!(
+                "{cell} left as it was — the formula would not parse: {reason}",
+                cell = hit.address(),
+                reason = reason
             )));
         }
         if announce
             && done.cells > 0
             && let Some(said) = self.said.borrow().as_ref()
         {
-            said(&match done.cells {
-                1 => "Replaced in 1 cell".to_owned(),
-                n => format!("Replaced in {n} cells"),
-            });
+            said(&tr_n!(
+                "Replaced in {count} cell",
+                "Replaced in {count} cells",
+                done.cells
+            ));
         }
     }
 }

@@ -10,6 +10,7 @@
 //!
 //! Both GNOME windows compile this one file (`#[path]`, `doc/suite.md`).
 
+use grind_core::tr;
 use libadwaita as adw;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
@@ -23,18 +24,19 @@ const URI: &str = "grind:third-party";
 
 /// Put the index on `about`'s Legal page, with a link to every text.
 pub fn add_to(about: &adw::AboutDialog) {
-    let mut index = String::from(
-        "Grind is built from the third-party components below, each under its own licence.\n\n",
-    );
+    let mut index = String::from(tr!(
+        "Grind is built from the third-party components below, each under its own licence.\n\n"
+    ));
     for component in third_party::components() {
         let _ = writeln!(index, "{}  ({})", component.title(), component.licence);
     }
     let markup = format!(
-        "{}\n<a href=\"{URI}\">Show every licence text</a>",
-        glib::markup_escape_text(&index)
+        "{}\n<a href=\"{URI}\">{}</a>",
+        glib::markup_escape_text(&index),
+        glib::markup_escape_text(tr!("Show every licence text"))
     );
     about.add_legal_section(
-        "Third-Party Components",
+        tr!("Third-Party Components"),
         None,
         gtk::License::Custom,
         Some(&markup),
@@ -86,10 +88,10 @@ fn show(about: &adw::AboutDialog) {
         .vexpand(true)
         .child(&clamp)
         .build();
-    navigation.add(&page("Third-Party Licences", &scrolled));
+    navigation.add(&page(tr!("Third-Party Licences"), &scrolled));
 
     let dialog = adw::Dialog::builder()
-        .title("Third-Party Licences")
+        .title(tr!("Third-Party Licences"))
         .content_width(640)
         .content_height(600)
         .child(&navigation)

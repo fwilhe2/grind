@@ -7,6 +7,7 @@
 //! it keeps the tape for the next time. Every decision is the tape's; this holds the widgets and
 //! redraws them after each call.
 
+use grind_core::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -51,16 +52,18 @@ pub fn new(locale: Option<Locale>, open_as_sheet: Rc<dyn Fn(Document)>) -> Rc<Ta
         .build();
     list.add_css_class("boxed-list");
     let hint = match locale.as_ref() {
-        Some(locale) => format!(
+        Some(locale) => tr!(
             "Type a formula without its =, as in a cell, and press Enter.\n\
              #2 reads line 2; vat = 0.19 names a line so others can write vat.\n\
-             Numbers are written as {} spells them: {}.",
-            locale.tag(),
-            grind_sheet::locale::sample(Some(locale))
+             Numbers are written as {locale} spells them: {sample}.",
+            locale = locale.tag(),
+            sample = grind_sheet::locale::sample(Some(locale))
         ),
-        None => "Type a formula without its =, as in a cell, and press Enter.\n\
+        None => tr!(
+            "Type a formula without its =, as in a cell, and press Enter.\n\
                  #2 reads line 2; vat = 0.19 names a line so others can write vat."
-            .to_owned(),
+        )
+        .to_owned(),
     };
     let empty = gtk::Label::builder()
         .label(hint)
@@ -109,21 +112,21 @@ pub fn new(locale: Option<Locale>, open_as_sheet: Rc<dyn Fn(Document)>) -> Rc<Ta
     bottom.append(&band);
 
     let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
-    undo.set_tooltip_text(Some("Undo (Ctrl+Z)"));
+    undo.set_tooltip_text(Some(tr!("Undo (Ctrl+Z)")));
     let redo = gtk::Button::from_icon_name("edit-redo-symbolic");
-    redo.set_tooltip_text(Some("Redo (Ctrl+Shift+Z)"));
-    let open = gtk::Button::with_label("Open as Spreadsheet");
+    redo.set_tooltip_text(Some(tr!("Redo (Ctrl+Shift+Z)")));
+    let open = gtk::Button::with_label(tr!("Open as Spreadsheet"));
     open.add_css_class("suggested-action");
-    open.set_tooltip_text(Some(
-        "One row per line in the window: its name in A, its number or formula in B",
-    ));
+    open.set_tooltip_text(Some(tr!(
+        "One row per line in the window: its name in A, its number or formula in B"
+    )));
     let save = gtk::Button::from_icon_name("document-save-as-symbolic");
-    save.set_tooltip_text(Some("Save as Spreadsheet…"));
+    save.set_tooltip_text(Some(tr!("Save as Spreadsheet…")));
     let reopen = gtk::Button::from_icon_name("document-open-symbolic");
-    reopen.set_tooltip_text(Some("Open a Saved Tape…"));
+    reopen.set_tooltip_text(Some(tr!("Open a Saved Tape…")));
 
     let header = adw::HeaderBar::new();
-    header.set_title_widget(Some(&adw::WindowTitle::new("Scratch Calculator", "")));
+    header.set_title_widget(Some(&adw::WindowTitle::new(tr!("Scratch Calculator"), "")));
     header.pack_start(&undo);
     header.pack_start(&redo);
     header.pack_end(&open);
@@ -133,7 +136,7 @@ pub fn new(locale: Option<Locale>, open_as_sheet: Rc<dyn Fn(Document)>) -> Rc<Ta
     view.add_top_bar(&header);
     view.add_bottom_bar(&bottom);
     let dialog = adw::Dialog::builder()
-        .title("Scratch Calculator")
+        .title(tr!("Scratch Calculator"))
         // As wide as a window allows up to this, so a long formula and its name stay in view;
         // adw::Dialog shrinks it to fit a narrower one.
         .content_width(880)
@@ -341,9 +344,9 @@ impl TapeDialog {
         if pieces.is_empty() {
             self.band.set_markup(&format!(
                 "<span alpha=\"60%\">{}</span>",
-                glib::markup_escape_text(
-                    "Enter: add the line  \u{b7}  Tab: complete a name or a function"
-                )
+                glib::markup_escape_text(tr!(
+                    "Enter: add the line  ·  Tab: complete a name or a function"
+                ))
             ));
             return;
         }
@@ -390,8 +393,9 @@ impl TapeDialog {
         let circles = tape.circles();
         self.banner.set_revealed(circles.is_some());
         if let Some(circles) = circles {
-            self.banner.set_title(&format!(
-                "{circles}: #NUM! until the circle is broken, and no spreadsheet before then"
+            self.banner.set_title(&tr!(
+                "{circles}: #NUM! until the circle is broken, and no spreadsheet before then",
+                circles = circles
             ));
         }
         self.undo.set_sensitive(tape.can_undo());
@@ -440,8 +444,8 @@ impl TapeDialog {
         value.add_css_class(if line.error { "error" } else { "heading" });
         row.add_suffix(&value);
 
-        let extract = gtk::Button::with_label("Name…");
-        extract.set_tooltip_text(Some("Name a number in this line"));
+        let extract = gtk::Button::with_label(tr!("Name…"));
+        extract.set_tooltip_text(Some(tr!("Name a number in this line")));
         extract.set_valign(gtk::Align::Center);
         extract.add_css_class("flat");
         extract.connect_clicked(glib::clone!(
@@ -452,7 +456,7 @@ impl TapeDialog {
         row.add_suffix(&extract);
 
         let delete = gtk::Button::from_icon_name("user-trash-symbolic");
-        delete.set_tooltip_text(Some("Delete the Line"));
+        delete.set_tooltip_text(Some(tr!("Delete the Line")));
         delete.set_valign(gtk::Align::Center);
         delete.add_css_class("flat");
         delete.connect_clicked(glib::clone!(
@@ -473,15 +477,15 @@ impl TapeDialog {
     /// *Name a Number…*: the number and a name for it asked, then `Tape::extract`.
     fn extract(self: &Rc<Self>, at: usize) {
         let number = gtk::Entry::builder()
-            .placeholder_text("The number, as the line writes it: 0.19")
+            .placeholder_text(tr!("The number, as the line writes it: 0.19"))
             .activates_default(true)
             .build();
         let name = gtk::Entry::builder()
-            .placeholder_text("Its name: vat")
+            .placeholder_text(tr!("Its name: vat"))
             .activates_default(true)
             .build();
         let nth = gtk::Entry::builder()
-            .placeholder_text("Which one, if it is there twice: 2")
+            .placeholder_text(tr!("Which one, if it is there twice: 2"))
             .activates_default(true)
             .build();
         let fields = gtk::Box::new(gtk::Orientation::Vertical, 6);
@@ -489,12 +493,14 @@ impl TapeDialog {
         fields.append(&name);
         fields.append(&nth);
         let dialog = adw::AlertDialog::new(
-            Some("Name a Number"),
-            Some("It becomes a named line just before this one, and this line reads the name."),
+            Some(tr!("Name a Number")),
+            Some(tr!(
+                "It becomes a named line just before this one, and this line reads the name."
+            )),
         );
         dialog.set_extra_child(Some(&fields));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("name", "Name It");
+        dialog.add_response("cancel", tr!("Cancel"));
+        dialog.add_response("name", tr!("Name It"));
         dialog.set_response_appearance("name", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("name"));
         dialog.set_close_response("cancel");
@@ -527,14 +533,14 @@ impl TapeDialog {
     /// A tape saved as a spreadsheet, over this one; Undo brings these lines back.
     fn open_saved(self: &Rc<Self>) {
         let filter = gtk::FileFilter::new();
-        filter.set_name(Some("Saved Tape"));
+        filter.set_name(Some(tr!("Saved Tape")));
         for pattern in ["*.fods", "*.ods", "*.grind"] {
             filter.add_pattern(pattern);
         }
         let filters = gio::ListStore::new::<gtk::FileFilter>();
         filters.append(&filter);
         let dialog = gtk::FileDialog::builder()
-            .title("Open a Saved Tape")
+            .title(tr!("Open a Saved Tape"))
             .filters(&filters)
             .build();
         let parent = self.dialog.root().and_downcast::<gtk::Window>();
@@ -552,9 +558,9 @@ impl TapeDialog {
                         Ok(opened) => {
                             this.tape.borrow_mut().replace(opened);
                             this.refresh();
-                            this.say(&format!(
-                                "Opened {}",
-                                path.file_name().unwrap_or_default().to_string_lossy()
+                            this.say(&tr!(
+                                "Opened {file}",
+                                file = path.file_name().unwrap_or_default().to_string_lossy()
                             ));
                         }
                         Err(error) => this.say(&error.to_string()),
@@ -567,7 +573,7 @@ impl TapeDialog {
     fn save(self: &Rc<Self>) {
         let form = grind_core::Settings::here().document_form();
         let dialog = gtk::FileDialog::builder()
-            .title("Save as Spreadsheet")
+            .title(tr!("Save as Spreadsheet"))
             .filters(&crate::spreadsheet_save_filters(form))
             .initial_name(grind_open::save_name(
                 "tape",
@@ -591,9 +597,9 @@ impl TapeDialog {
                         .borrow()
                         .save(&path, grind_core::Settings::here().document_form());
                     match saved {
-                        Ok(()) => this.say(&format!(
-                            "Saved {}",
-                            path.file_name().unwrap_or_default().to_string_lossy()
+                        Ok(()) => this.say(&tr!(
+                            "Saved {file}",
+                            file = path.file_name().unwrap_or_default().to_string_lossy()
                         )),
                         Err(error) => this.say(&error.to_string()),
                     }

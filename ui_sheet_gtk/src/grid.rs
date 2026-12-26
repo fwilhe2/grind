@@ -20,6 +20,7 @@
 //! The selection lives here, as presentation state — an anchor and an active cell, moved by
 //! [`crate::keymap`]'s rules.
 
+use grind_core::tr;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::sync::Arc;
 
@@ -773,58 +774,67 @@ mod tests {
 pub fn cell_menu_model() -> gio::Menu {
     let model = gio::Menu::new();
     let clipboard = gio::Menu::new();
-    clipboard.append(Some("Cut"), Some("win.cut"));
-    clipboard.append(Some("Copy"), Some("win.copy"));
-    clipboard.append(Some("Copy Value"), Some("win.copy-value"));
-    clipboard.append(Some("Paste"), Some("win.paste"));
-    clipboard.append(Some("Copy Formatting"), Some("win.copy-formatting"));
-    clipboard.append(Some("Paste Formatting"), Some("win.paste-formatting"));
+    clipboard.append(Some(tr!("Cut")), Some("win.cut"));
+    clipboard.append(Some(tr!("Copy")), Some("win.copy"));
+    clipboard.append(Some(tr!("Copy Value")), Some("win.copy-value"));
+    clipboard.append(Some(tr!("Paste")), Some("win.paste"));
+    clipboard.append(Some(tr!("Copy Formatting")), Some("win.copy-formatting"));
+    clipboard.append(Some(tr!("Paste Formatting")), Some("win.paste-formatting"));
     let special = gio::Menu::new();
-    special.append(Some("Transposed"), Some("win.paste-transposed"));
-    special.append(Some("Adding"), Some("win.paste-add"));
-    special.append(Some("Subtracting"), Some("win.paste-subtract"));
-    special.append(Some("Multiplying"), Some("win.paste-multiply"));
-    special.append(Some("Dividing"), Some("win.paste-divide"));
-    clipboard.append_submenu(Some("Paste Special"), &special);
+    special.append(Some(tr!("Transposed")), Some("win.paste-transposed"));
+    special.append(Some(tr!("Adding")), Some("win.paste-add"));
+    special.append(Some(tr!("Subtracting")), Some("win.paste-subtract"));
+    special.append(Some(tr!("Multiplying")), Some("win.paste-multiply"));
+    special.append(Some(tr!("Dividing")), Some("win.paste-divide"));
+    clipboard.append_submenu(Some(tr!("Paste Special")), &special);
     model.append_section(None, &clipboard);
 
     let edits = gio::Menu::new();
-    edits.append(Some("Clear Contents"), Some("win.clear"));
-    edits.append(Some("Fill Down"), Some("win.fill-down"));
-    edits.append(Some("Fill Right"), Some("win.fill-right"));
+    edits.append(Some(tr!("Clear Contents")), Some("win.clear"));
+    edits.append(Some(tr!("Fill Down")), Some("win.fill-down"));
+    edits.append(Some(tr!("Fill Right")), Some("win.fill-right"));
     model.append_section(None, &edits);
 
     let rows = gio::Menu::new();
-    rows.append(Some("Insert Rows Above"), Some("win.insert-rows"));
-    rows.append(Some("Insert Rows Below"), Some("win.insert-rows-below"));
-    rows.append(Some("Delete Rows"), Some("win.delete-rows"));
-    rows.append(Some("Insert Columns Left"), Some("win.insert-cols"));
-    rows.append(Some("Insert Columns Right"), Some("win.insert-cols-right"));
-    rows.append(Some("Delete Columns"), Some("win.delete-cols"));
+    rows.append(Some(tr!("Insert Rows Above")), Some("win.insert-rows"));
+    rows.append(
+        Some(tr!("Insert Rows Below")),
+        Some("win.insert-rows-below"),
+    );
+    rows.append(Some(tr!("Delete Rows")), Some("win.delete-rows"));
+    rows.append(Some(tr!("Insert Columns Left")), Some("win.insert-cols"));
+    rows.append(
+        Some(tr!("Insert Columns Right")),
+        Some("win.insert-cols-right"),
+    );
+    rows.append(Some(tr!("Delete Columns")), Some("win.delete-cols"));
     model.append_section(None, &rows);
 
     let range = gio::Menu::new();
-    range.append(Some("Merge Cells"), Some("win.merge"));
-    range.append(Some("Unmerge Cells"), Some("win.unmerge"));
-    range.append(Some("Comment on This Cell…"), Some("win.comment"));
-    range.append(Some("Choose from List"), Some("win.choose"));
-    range.append(Some("Accepted Entries…"), Some("win.accept"));
-    range.append(Some("Link This Cell…"), Some("win.link"));
-    range.append(Some("Open Link"), Some("win.follow-link"));
-    range.append(Some("Name This Range…"), Some("win.names"));
-    range.append(Some("Sort Ascending"), Some("win.sort-ascending"));
-    range.append(Some("Sort Descending"), Some("win.sort-descending"));
-    range.append(Some("Filter Rows"), Some("win.filter"));
-    range.append(Some("Format as Table…"), Some("win.format-table"));
+    range.append(Some(tr!("Merge Cells")), Some("win.merge"));
+    range.append(Some(tr!("Unmerge Cells")), Some("win.unmerge"));
+    range.append(Some(tr!("Comment on This Cell…")), Some("win.comment"));
+    range.append(Some(tr!("Choose from List")), Some("win.choose"));
+    range.append(Some(tr!("Accepted Entries…")), Some("win.accept"));
+    range.append(Some(tr!("Link This Cell…")), Some("win.link"));
+    range.append(Some(tr!("Open Link")), Some("win.follow-link"));
+    range.append(Some(tr!("Name This Range…")), Some("win.names"));
+    range.append(Some(tr!("Sort Ascending")), Some("win.sort-ascending"));
+    range.append(Some(tr!("Sort Descending")), Some("win.sort-descending"));
+    range.append(Some(tr!("Filter Rows")), Some("win.filter"));
+    range.append(Some(tr!("Format as Table…")), Some("win.format-table"));
     range.append(
-        Some("Conditional Formatting…"),
+        Some(tr!("Conditional Formatting…")),
         Some("win.conditional-formats"),
     );
-    range.append(Some("Insert Chart…"), Some("win.chart-insert"));
+    range.append(Some(tr!("Insert Chart…")), Some("win.chart-insert"));
     model.append_section(None, &range);
 
     let reading = gio::Menu::new();
-    reading.append(Some("Trace Dependencies"), Some("win.trace-dependencies"));
+    reading.append(
+        Some(tr!("Trace Dependencies")),
+        Some("win.trace-dependencies"),
+    );
     model.append_section(None, &reading);
     model
 }
@@ -835,39 +845,39 @@ pub fn header_menu_model(cols: bool) -> gio::Menu {
     let sections: &[&[(&str, &str)]] = if cols {
         &[
             &[
-                ("Insert Columns Left", "win.insert-cols"),
-                ("Insert Columns Right", "win.insert-cols-right"),
-                ("Delete Columns", "win.delete-cols"),
+                (tr!("Insert Columns Left"), "win.insert-cols"),
+                (tr!("Insert Columns Right"), "win.insert-cols-right"),
+                (tr!("Delete Columns"), "win.delete-cols"),
             ],
             &[
-                ("Hide Columns", "win.hide-cols"),
-                ("Show Hidden Columns", "win.show-cols"),
-                ("Fit Column Width", "win.fit-cols"),
+                (tr!("Hide Columns"), "win.hide-cols"),
+                (tr!("Show Hidden Columns"), "win.show-cols"),
+                (tr!("Fit Column Width"), "win.fit-cols"),
             ],
             &[
-                ("Sort Ascending", "win.sort-ascending"),
-                ("Sort Descending", "win.sort-descending"),
+                (tr!("Sort Ascending"), "win.sort-ascending"),
+                (tr!("Sort Descending"), "win.sort-descending"),
             ],
         ]
     } else {
         &[
             &[
-                ("Insert Rows Above", "win.insert-rows"),
-                ("Insert Rows Below", "win.insert-rows-below"),
-                ("Delete Rows", "win.delete-rows"),
+                (tr!("Insert Rows Above"), "win.insert-rows"),
+                (tr!("Insert Rows Below"), "win.insert-rows-below"),
+                (tr!("Delete Rows"), "win.delete-rows"),
             ],
             &[
-                ("Hide Rows", "win.hide-rows"),
-                ("Show Hidden Rows", "win.show-rows"),
-                ("Fit Row Height", "win.fit-rows"),
+                (tr!("Hide Rows"), "win.hide-rows"),
+                (tr!("Show Hidden Rows"), "win.show-rows"),
+                (tr!("Fit Row Height"), "win.fit-rows"),
             ],
         ]
     };
     let clipboard: &[(&str, &str)] = &[
-        ("Cut", "win.cut"),
-        ("Copy", "win.copy"),
-        ("Paste", "win.paste"),
-        ("Clear Contents", "win.clear"),
+        (tr!("Cut"), "win.cut"),
+        (tr!("Copy"), "win.copy"),
+        (tr!("Paste"), "win.paste"),
+        (tr!("Clear Contents"), "win.clear"),
     ];
     let model = gio::Menu::new();
     for section in sections.iter().copied().chain([clipboard]) {
@@ -902,11 +912,11 @@ pub fn spelling_menu_model(words: &[(String, Vec<String>)]) -> gio::Menu {
             section.append_item(&item);
         }
         if suggestions.is_empty() {
-            section.append(Some("No Suggestions"), Some("spell.none"));
+            section.append(Some(tr!("No Suggestions")), Some("spell.none"));
         }
         for (label, action) in [
-            ("Ignore All", "spell.ignore"),
-            ("Add to Dictionary", "spell.add"),
+            (tr!("Ignore All"), "spell.ignore"),
+            (tr!("Add to Dictionary"), "spell.add"),
         ] {
             let item = gio::MenuItem::new(Some(label), None);
             item.set_action_and_target_value(Some(action), Some(&index.to_string().to_variant()));
@@ -1437,18 +1447,18 @@ mod imp {
             // chart answers Return and Delete without the menu at all.
             for (label, key, notice) in [
                 (
-                    "Edit Chart…",
+                    tr!("Edit Chart…"),
                     "Return",
                     Notice::EditChart as fn(usize) -> Notice,
                 ),
                 (
-                    "Export Chart…",
+                    tr!("Export Chart…"),
                     "",
                     Notice::ExportChart as fn(usize) -> Notice,
                 ),
                 (
-                    "Delete Chart",
-                    "Delete",
+                    tr!("Delete Chart"),
+                    tr!("Delete"),
                     Notice::DeleteChart as fn(usize) -> Notice,
                 ),
             ] {
@@ -1465,7 +1475,7 @@ mod imp {
                 row.append(&shortcut);
                 let button = gtk::Button::builder().child(&row).build();
                 button.add_css_class("flat");
-                if label == "Delete Chart" {
+                if label == tr!("Delete Chart") {
                     button.add_css_class("destructive-action");
                 }
                 button.connect_clicked(glib::clone!(
@@ -3564,7 +3574,7 @@ mod imp {
             // A colour is a series (`doc/chart-format.md`, Colour), so a click on a bar colours
             // its whole series — and the bar with it, if it had one of its own. One bar alone is
             // a deliberate exception, and a check box says so. A pie's slice is always its own.
-            let only_this = gtk::CheckButton::with_label("Only this bar");
+            let only_this = gtk::CheckButton::with_label(tr!("Only this bar"));
             only_this.set_margin_start(6);
             only_this.set_margin_top(6);
             let bar = chart.kind == grind_sheet::ChartKind::Bar && point.is_some();
@@ -4353,19 +4363,19 @@ mod imp {
                     };
                     if let Some(role) = viewport.role(pos.row, pos.col) {
                         message.push_str(", ");
-                        message.push_str(role.name());
+                        message.push_str(grind_core::said(role.name()));
                     }
                     if let Some(name) = viewport.name_at(pos.row, pos.col) {
-                        message.push_str(", named ");
-                        message.push_str(name);
+                        message.push_str(", ");
+                        message.push_str(&tr!("named {name}", name = name));
                     }
                     if let Some(comment) = viewport.comment(pos.row, pos.col) {
-                        message.push_str(". Comment: ");
-                        message.push_str(&comment.text);
+                        message.push_str(". ");
+                        message.push_str(&tr!("Comment: {text}", text = comment.text));
                     }
                     for link in viewport.links(pos.row, pos.col) {
-                        message.push_str(". Link to ");
-                        message.push_str(&link.href);
+                        message.push_str(". ");
+                        message.push_str(&tr!("Link to {address}", address = link.href));
                     }
                     if let Some(help) = grind_sheet::place::help(&app, self.sheet.get(), pos) {
                         message.push_str(". ");
