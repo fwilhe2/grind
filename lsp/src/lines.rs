@@ -14,13 +14,13 @@ use lsp_types::{Position, Range as LspRange};
 
 /// A text and where each of its lines starts — built once per version of a document, since
 /// every request asks for several positions.
-pub struct Lines<'a> {
+pub(crate) struct Lines<'a> {
     text: &'a str,
     starts: Vec<usize>,
 }
 
 impl<'a> Lines<'a> {
-    pub fn new(text: &'a str) -> Self {
+    pub(crate) fn new(text: &'a str) -> Self {
         let mut starts = vec![0];
         starts.extend(text.match_indices('\n').map(|(at, _)| at + 1));
         Lines { text, starts }
@@ -42,7 +42,7 @@ impl<'a> Lines<'a> {
     }
 
     /// Where a byte offset is, as the protocol counts. Past the end is the end.
-    pub fn position(&self, byte: usize) -> Position {
+    pub(crate) fn position(&self, byte: usize) -> Position {
         let byte = byte.min(self.text.len());
         let line = self.line_of(byte);
         let start = self.starts[line];
@@ -54,7 +54,7 @@ impl<'a> Lines<'a> {
 
     /// The byte offset of a protocol position. A line past the end is the end of the text; a
     /// character past the end of its line is the end of that line.
-    pub fn offset(&self, position: Position) -> usize {
+    pub(crate) fn offset(&self, position: Position) -> usize {
         let line = position.line as usize;
         if line >= self.starts.len() {
             return self.text.len();
@@ -62,7 +62,7 @@ impl<'a> Lines<'a> {
         self.starts[line] + utf16::byte_of(self.line_text(line), position.character as usize)
     }
 
-    pub fn range(&self, span: Range<usize>) -> LspRange {
+    pub(crate) fn range(&self, span: Range<usize>) -> LspRange {
         LspRange {
             start: self.position(span.start),
             end: self.position(span.end),
@@ -71,7 +71,7 @@ impl<'a> Lines<'a> {
 
     /// A position given as a 1-based line and a 1-based column counted in characters — what
     /// a parse error or `grind build` reports — as the protocol's.
-    pub fn at_line_column(&self, line: usize, column: usize) -> Position {
+    pub(crate) fn at_line_column(&self, line: usize, column: usize) -> Position {
         let line = line.saturating_sub(1).min(self.starts.len() - 1);
         let text = self.line_text(line);
         let byte = text
@@ -86,7 +86,7 @@ impl<'a> Lines<'a> {
 
     /// The word around a byte offset — letters, digits, `_` and `.` — and its span. What a
     /// hover or a completion is about.
-    pub fn word_at(&self, byte: usize) -> (Range<usize>, &'a str) {
+    pub(crate) fn word_at(&self, byte: usize) -> (Range<usize>, &'a str) {
         let byte = byte.min(self.text.len());
         let is_word = |c: char| c.is_alphanumeric() || c == '_';
         let start = self.text[..byte]
@@ -102,7 +102,7 @@ impl<'a> Lines<'a> {
         (start..end, &self.text[start..end])
     }
 
-    pub fn text(&self) -> &'a str {
+    pub(crate) fn text(&self) -> &'a str {
         self.text
     }
 }

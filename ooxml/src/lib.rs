@@ -8,6 +8,8 @@
 //! unrecognised element takes its subtree with it) and the **namespace and relationship tables**
 //! ([`names`], both flavours). Cells, formulas, paragraphs and runs stay in each filter.
 
+#![warn(unreachable_pub)]
+
 use std::fmt;
 
 mod mce;

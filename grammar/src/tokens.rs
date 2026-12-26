@@ -10,7 +10,7 @@ use std::ops::Range;
 use grind_core::grammar::{Finding, Kind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sort {
+pub(crate) enum Sort {
     Word,
     Space,
     /// One character that is neither: punctuation, a symbol, a line break.
@@ -21,7 +21,7 @@ pub enum Sort {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Token {
+pub(crate) struct Token {
     /// Characters into the paragraph.
     pub range: Range<usize>,
     pub sort: Sort,
@@ -29,21 +29,21 @@ pub struct Token {
 }
 
 impl Token {
-    pub fn is_word(&self) -> bool {
+    pub(crate) fn is_word(&self) -> bool {
         self.sort == Sort::Word
     }
 
     /// One or more spaces and nothing else — not a line break or a tab.
-    pub fn is_plain_space(&self) -> bool {
+    pub(crate) fn is_plain_space(&self) -> bool {
         self.sort == Sort::Space && self.text.chars().all(|c| c == ' ')
     }
 
-    pub fn lower(&self) -> String {
+    pub(crate) fn lower(&self) -> String {
         self.text.to_lowercase()
     }
 }
 
-pub fn tokens(text: &str, skip: &[Range<usize>]) -> Vec<Token> {
+pub(crate) fn tokens(text: &str, skip: &[Range<usize>]) -> Vec<Token> {
     let chars: Vec<char> = text.chars().collect();
     let skipped = |range: &Range<usize>| {
         skip.iter()
@@ -91,14 +91,14 @@ pub fn tokens(text: &str, skip: &[Range<usize>]) -> Vec<Token> {
 }
 
 /// The index of the word after `tokens[at]`, when one or two plain spaces are all between.
-pub fn next_word(tokens: &[Token], at: usize) -> Option<usize> {
+pub(crate) fn next_word(tokens: &[Token], at: usize) -> Option<usize> {
     let space = tokens.get(at + 1)?;
     let word = tokens.get(at + 2)?;
     (space.is_plain_space() && space.range.len() <= 2 && word.is_word()).then_some(at + 2)
 }
 
 /// The index of the word before `tokens[at]`, the same way.
-pub fn previous_word(tokens: &[Token], at: usize) -> Option<usize> {
+pub(crate) fn previous_word(tokens: &[Token], at: usize) -> Option<usize> {
     let space = tokens.get(at.checked_sub(1)?)?;
     let word = tokens.get(at.checked_sub(2)?)?;
     (space.is_plain_space() && space.range.len() <= 2 && word.is_word()).then_some(at - 2)
@@ -106,7 +106,7 @@ pub fn previous_word(tokens: &[Token], at: usize) -> Option<usize> {
 
 /// Whether `tokens[at]` starts a sentence: nothing but spaces and opening marks before it back
 /// to the paragraph's start or a sentence's end.
-pub fn starts_sentence(tokens: &[Token], at: usize) -> bool {
+pub(crate) fn starts_sentence(tokens: &[Token], at: usize) -> bool {
     for token in tokens[..at].iter().rev() {
         match token.sort {
             Sort::Space => {}
@@ -119,7 +119,7 @@ pub fn starts_sentence(tokens: &[Token], at: usize) -> bool {
 }
 
 /// `word` with its first letter as `like`'s: `An` for `an` after `A`.
-pub fn cased(word: &str, like: &str) -> String {
+pub(crate) fn cased(word: &str, like: &str) -> String {
     if like.chars().next().is_some_and(char::is_uppercase) {
         let mut chars = word.chars();
         chars
@@ -132,7 +132,7 @@ pub fn cased(word: &str, like: &str) -> String {
 
 /// Each word `first` followed by `second`, as `(index of first, index of second)`, both
 /// compared in lowercase.
-pub fn pairs<'a>(
+pub(crate) fn pairs<'a>(
     tokens: &'a [Token],
     first: &'a [&str],
     second: &'a [&str],
@@ -149,7 +149,13 @@ pub fn pairs<'a>(
     })
 }
 
-pub fn replace(rule: &str, token: &Token, with: &str, message: &str, out: &mut Vec<Finding>) {
+pub(crate) fn replace(
+    rule: &str,
+    token: &Token,
+    with: &str,
+    message: &str,
+    out: &mut Vec<Finding>,
+) {
     out.push(crate::finding(
         rule,
         Kind::Grammar,

@@ -177,7 +177,7 @@ pub struct Block {
 /// The attributes of a block's start tag minus the ones the writer produces from the model, sliced
 /// verbatim so they keep the document's prefixes.
 #[must_use]
-pub fn kept_attributes(start_tag: &[u8]) -> String {
+pub(crate) fn kept_attributes(start_tag: &[u8]) -> String {
     // What the writer always emits, and what would therefore appear twice.
     grind_core::odf::envelope::attributes_except(
         start_tag,

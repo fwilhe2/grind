@@ -29,14 +29,14 @@ use crate::lines::Lines;
 const NODES: &str = include_str!("../../.vscode/grind-projection.code-snippets");
 
 /// An opened document of either kind.
-pub enum Opened {
+pub(crate) enum Opened {
     Sheet(Box<grind_sheet::App>),
     Text(Box<grind_text::App>),
 }
 
 /// What one version of a `.grind` says: the document, if it read, where its addresses are, and
 /// what is wrong with it.
-pub struct Grind {
+pub(crate) struct Grind {
     pub opened: Option<Opened>,
     pub anchors: Vec<Anchor>,
     pub diagnostics: Vec<Diagnostic>,
@@ -45,7 +45,7 @@ pub struct Grind {
 /// Read a projection and check it. Spreadsheets are recalculated *after* linting — the lint
 /// is about the file as written, a stale cached value included, and the inline values are
 /// about what the formulas compute.
-pub fn analyse(name: &str, text: &str, host: &dyn Host) -> Grind {
+pub(crate) fn analyse(name: &str, text: &str, host: &dyn Host) -> Grind {
     let lines = Lines::new(text);
     let failed = |message: String| Grind {
         opened: None,
@@ -127,7 +127,7 @@ fn finding(lines: &Lines, anchors: &[Anchor], d: &grind_core::lint::Diagnostic) 
 /// spellings: the KDL parser's `line 4, column 13: …` and the readers' `` `cel` at offset 33: …``.
 /// Both are turned back into a position here, against the text that was read; anything else
 /// lands on the first line.
-pub fn located(lines: &Lines, message: &str) -> Diagnostic {
+pub(crate) fn located(lines: &Lines, message: &str) -> Diagnostic {
     let message = message.trim_prefix("projection: ");
     let number = |s: &str| -> Option<usize> {
         let digits: String = s.chars().take_while(char::is_ascii_digit).collect();
@@ -175,7 +175,7 @@ fn cell(app: &grind_sheet::App, address: &str) -> Option<(usize, grind_sheet::Po
 
 /// Hover over a cell: its formula as the formula bar reads it, and what it shows. Over a block:
 /// every address it answers to. Over a defined name: what it stands for.
-pub fn hover(grind: &Grind, lines: &Lines, at: Position) -> Option<Hover> {
+pub(crate) fn hover(grind: &Grind, lines: &Lines, at: Position) -> Option<Hover> {
     let opened = grind.opened.as_ref()?;
     let byte = lines.offset(at);
     let markdown = |value: String, span: Range<usize>| Hover {
@@ -234,7 +234,7 @@ pub fn hover(grind: &Grind, lines: &Lines, at: Position) -> Option<Hover> {
 }
 
 /// What every formula in view computes, at the end of its cell — shown, never written.
-pub fn inlay_hints(grind: &Grind, lines: &Lines, within: LspRange) -> Vec<InlayHint> {
+pub(crate) fn inlay_hints(grind: &Grind, lines: &Lines, within: LspRange) -> Vec<InlayHint> {
     let Some(Opened::Sheet(app)) = &grind.opened else {
         return Vec::new();
     };
@@ -262,7 +262,7 @@ pub fn inlay_hints(grind: &Grind, lines: &Lines, within: LspRange) -> Vec<InlayH
 }
 
 /// Where a defined name or a sheet is declared — its `name` or `sheet` node.
-pub fn definition(grind: &Grind, lines: &Lines, at: Position) -> Option<LspRange> {
+pub(crate) fn definition(grind: &Grind, lines: &Lines, at: Position) -> Option<LspRange> {
     let Some(Opened::Sheet(_)) = &grind.opened else {
         return None;
     };
@@ -287,7 +287,7 @@ pub fn definition(grind: &Grind, lines: &Lines, at: Position) -> Option<LspRange
 
 /// Inside a formula — a string that starts with `=` — the functions and the defined names;
 /// anywhere else, the projection's nodes.
-pub fn complete(grind: Option<&Grind>, lines: &Lines, at: Position) -> Vec<CompletionItem> {
+pub(crate) fn complete(grind: Option<&Grind>, lines: &Lines, at: Position) -> Vec<CompletionItem> {
     let byte = lines.offset(at);
     let before = lines.text()[..byte].rsplit('\n').next().unwrap_or_default();
     match open_string(before) {

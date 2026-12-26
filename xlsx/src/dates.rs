@@ -32,7 +32,7 @@
 /// and shows a date beside the one meant rather than a refusal. Negative serials are not dates in
 /// this system and are carried unchanged.
 #[must_use]
-pub fn correct(serial: f64) -> f64 {
+pub(crate) fn correct(serial: f64) -> f64 {
     if (0.0..60.0).contains(&serial) {
         serial + 1.0
     } else {

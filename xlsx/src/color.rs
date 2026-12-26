@@ -23,7 +23,7 @@ use crate::xml::{Attrs, Handled, Reader, Spreadsheet as _};
 
 /// A colour as the file spelled it, before anything is looked up.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Color {
+pub(crate) struct Color {
     pub spelling: Spelling,
     /// `tint`, −1 to 1: darker below zero, lighter above. Applies to every spelling, though
     /// Excel only writes it beside `theme`.
@@ -31,7 +31,7 @@ pub struct Color {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum Spelling {
+pub(crate) enum Spelling {
     /// `auto="1"`, or a `<color/>` that says nothing.
     #[default]
     Auto,
@@ -42,7 +42,7 @@ pub enum Spelling {
 
 /// What a colour turned out to be.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Resolved {
+pub(crate) enum Resolved {
     /// `#rrggbb`, lower-case — the spelling every writer in this workspace uses.
     Hex(String),
     /// The system's ink or paper: ODF's automatic colour, which the model spells as absent.
@@ -53,7 +53,7 @@ pub enum Resolved {
 
 /// Why a colour could not be resolved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Missing {
+pub(crate) enum Missing {
     /// A `theme` slot, and no theme part to look it up in — or a slot past the scheme's twelve.
     Theme,
     /// An `indexed` value past the palette.
@@ -64,7 +64,7 @@ impl Resolved {
     /// The colour a style carries: `None` for automatic, and for anything unresolved, which
     /// the caller has already counted.
     #[must_use]
-    pub fn hex(&self) -> Option<&str> {
+    pub(crate) fn hex(&self) -> Option<&str> {
         match self {
             Resolved::Hex(hex) => Some(hex),
             _ => None,
@@ -76,7 +76,7 @@ impl Resolved {
 /// one cell per index, converted by LibreOffice 26.8 (not CI's pinned 26.2) and read
 /// back, 2026-09-21 — `doc/xlsx-format.md` §4.1. The first eight repeat as the next eight;
 /// 64 and 65 are the system's foreground and background and are not in the table.
-pub const PALETTE: [[u8; 3]; 64] = [
+pub(crate) const PALETTE: [[u8; 3]; 64] = [
     [0x00, 0x00, 0x00],
     [0xFF, 0xFF, 0xFF],
     [0xFF, 0x00, 0x00],
@@ -146,7 +146,7 @@ pub const PALETTE: [[u8; 3]; 64] = [
 /// What one workbook's colours are looked up in: its palette (the legacy one unless
 /// `<colors><indexedColors>` replaces it) and its theme's twelve slots.
 #[derive(Clone, Debug)]
-pub struct Palette {
+pub(crate) struct Palette {
     pub indexed: Vec<[u8; 3]>,
     /// In **`theme` attribute order**, which is not the scheme's document order — see
     /// [`crate::theme`]. Empty when the workbook has no readable theme part.
@@ -164,7 +164,7 @@ impl Default for Palette {
 
 impl Palette {
     #[must_use]
-    pub fn resolve(&self, color: &Color) -> Resolved {
+    pub(crate) fn resolve(&self, color: &Color) -> Resolved {
         let base = match color.spelling {
             Spelling::Rgb(rgb) => rgb,
             // 64 and 65 are the system's foreground and background (§18.8.27): automatic,
@@ -186,7 +186,7 @@ impl Palette {
 /// Read a `<color>`-shaped element's attributes (`<color>`, `<fgColor>`, `<bgColor>` — one
 /// shape under three names). The first spelling present wins, in the order the spec lists
 /// them; [`Spelling::Auto`] when the element names no colour at all.
-pub fn read(attrs: &Attrs) -> Color {
+pub(crate) fn read(attrs: &Attrs) -> Color {
     let tint = attrs
         .plain("tint")
         .and_then(|t| t.trim().parse::<f64>().ok())
@@ -209,7 +209,7 @@ pub fn read(attrs: &Attrs) -> Color {
 /// `<colors><indexedColors><rgbColor rgb="…"/>…` — a workbook's own palette, which replaces
 /// the legacy one entry for entry. `None` when the element held no colour at all, so that an
 /// empty override does not empty the palette.
-pub fn read_indexed(reader: &mut Reader<'_>) -> crate::Result<Option<Vec<[u8; 3]>>> {
+pub(crate) fn read_indexed(reader: &mut Reader<'_>) -> crate::Result<Option<Vec<[u8; 3]>>> {
     let mut out = Vec::new();
     reader.children(|reader, name, _| {
         if !name.is("indexedColors") {
@@ -233,7 +233,7 @@ pub fn read_indexed(reader: &mut Reader<'_>) -> crate::Result<Option<Vec<[u8; 3]
 /// write (`styles/colors.xlsx` B5), and means the same colour with the alpha implied. The
 /// alpha is dropped either way — ODF's colour is six digits.
 #[must_use]
-pub fn argb(value: &str) -> Option<[u8; 3]> {
+pub(crate) fn argb(value: &str) -> Option<[u8; 3]> {
     let value = value.trim();
     // `get`, not an index: the attribute is the file's, and need not be ASCII.
     let rgb = match value.len() {
@@ -246,7 +246,7 @@ pub fn argb(value: &str) -> Option<[u8; 3]> {
 }
 
 #[must_use]
-pub fn hex([r, g, b]: [u8; 3]) -> String {
+pub(crate) fn hex([r, g, b]: [u8; 3]) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
@@ -259,7 +259,7 @@ pub fn hex([r, g, b]: [u8; 3]) -> String {
 /// six: the oracle quantises where the spec does not say to, and loop D names that rather than
 /// this imitating it.
 #[must_use]
-pub fn tint(rgb: [u8; 3], tint: f64) -> [u8; 3] {
+pub(crate) fn tint(rgb: [u8; 3], tint: f64) -> [u8; 3] {
     if tint == 0.0 {
         return rgb;
     }

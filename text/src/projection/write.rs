@@ -15,7 +15,7 @@ use crate::table_look::same_shares;
 
 /// Project a document: the text, and the token and span maps beside it.
 #[must_use]
-pub fn project(doc: &Document) -> Projection {
+pub(crate) fn project(doc: &Document) -> Projection {
     let mut out = Emitter::new();
     out.header(DocumentKind::Text);
     out.blank();
@@ -128,7 +128,7 @@ fn write_table(out: &mut Emitter, doc: &Document, range: std::ops::Range<usize>)
 /// means regenerate: the sequence moved, or an edited block sits nowhere the file spelled. A block
 /// is one node, so an edit is one patch; an image is dropped either way, having no spelling.
 #[must_use]
-pub fn splice(doc: &Document) -> Option<String> {
+pub(crate) fn splice(doc: &Document) -> Option<String> {
     let source = doc.projection_source.as_deref()?;
     // The sequence moved, so `p12` in the file is no longer `p12` in the model.
     if doc.edits.structural {

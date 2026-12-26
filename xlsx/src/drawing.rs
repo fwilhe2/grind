@@ -25,7 +25,7 @@ const DEFAULT_COL_MM: f64 = 64.0 * 25.4 / 96.0;
 
 /// Read every chart the worksheet `sheet_part`'s drawings anchor into `sheet`, which has its
 /// tracks sized already, so a chart lands over the cells it was anchored to.
-pub fn read(
+pub(crate) fn read(
     package: &mut Package,
     sheet_part: &str,
     sheet: &mut Sheet,

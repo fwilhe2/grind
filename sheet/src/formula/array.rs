@@ -201,7 +201,7 @@ pub(super) fn operand(matrix: Matrix) -> Operand {
 
 /// `expr` evaluated in array mode, as if it sat in cell `at`: the functions it calls take their
 /// arguments in array mode too.
-pub fn evaluate(engine: &mut Engine, expr: &Expr, at: Address) -> Matrix {
+pub(crate) fn evaluate(engine: &mut Engine, expr: &Expr, at: Address) -> Matrix {
     let array_mode = std::mem::replace(&mut engine.array_mode, true);
     engine.stacked += 1;
     let matrix = evaluated(engine, expr, at);

@@ -35,7 +35,7 @@ const MAX_MATERIALISED_CELLS: u64 = 4_000_000;
 use crate::MAX_TRACK_RUN;
 
 /// Everything the contexts share: the document under construction and the cursors into it.
-pub struct Builder {
+pub(super) struct Builder {
     pub doc: Document,
     /// The page styles being read.
     pub(super) pages: super::pages::Pages,
@@ -264,7 +264,7 @@ type Look = (
 
 impl Builder {
     #[must_use]
-    pub fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             // Sheets come from the file: a document declaring none stays empty rather than getting
             // "Sheet1".
@@ -342,7 +342,7 @@ impl Builder {
 
     /// Record the package this document is being read from, so a chart's `xlink:href` can
     /// later be resolved against it. Called from `odf::read` before parsing starts.
-    pub fn set_package(&mut self, bytes: Vec<u8>) {
+    pub(super) fn set_package(&mut self, bytes: Vec<u8>) {
         self.package = Some(bytes);
     }
 
@@ -783,7 +783,7 @@ type Ctx = Box<dyn Context<Builder>>;
 
 /// The document root: `office:document` (flat) and `office:document-content` (a package's
 /// `content.xml`) alike (§1.2).
-pub struct Root;
+pub(super) struct Root;
 
 impl Context<Builder> for Root {
     fn start_child(&mut self, name: &Name, _a: &Attrs, _b: &mut Builder) -> Option<Ctx> {

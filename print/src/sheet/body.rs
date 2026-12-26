@@ -35,14 +35,14 @@ pub(super) struct Body {
 }
 
 impl Body {
-    pub const EMPTY: Body = Body {
+    pub(super) const EMPTY: Body = Body {
         ops: Vec::new(),
         size: (0.0, 0.0),
         scale: 1.0,
     };
 
     /// Its ops where they go on the page: in the corner its margins and header leave, or centred.
-    pub fn placed(self, page: &PageStyle, room: &Room) -> impl Iterator<Item = Op> + use<> {
+    pub(super) fn placed(self, page: &PageStyle, room: &Room) -> impl Iterator<Item = Op> + use<> {
         let scale = self.scale;
         let (across, down) = room.body(scale);
         let free = |on: bool, all: f64, own: f64| {
@@ -119,7 +119,7 @@ pub(super) struct Look {
 }
 
 impl Look {
-    pub fn of(style: &CellStyle) -> Self {
+    pub(super) fn of(style: &CellStyle) -> Self {
         let own = style.color.as_deref().and_then(grind_core::color::parse);
         let (r, g, b) = document_ink(own, fill(style), WHITE, BLACK, false);
         Look {

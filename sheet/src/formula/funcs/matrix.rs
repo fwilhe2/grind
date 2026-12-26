@@ -16,7 +16,7 @@ type Answer = Result<Value, FormulaError>;
 pub(super) const ARRAYS: [&str; 5] = ["FREQUENCY", "MINVERSE", "MMULT", "MUNIT", "TRANSPOSE"];
 
 /// MDETERM, and an array function where one value is wanted: its top-left element.
-pub fn call(name: &str, args: &mut Args) -> Option<Answer> {
+pub(super) fn call(name: &str, args: &mut Args) -> Option<Answer> {
     if name == "MDETERM" {
         return Some(mdeterm(args));
     }

@@ -12,7 +12,7 @@ use crate::xml::{Handled, Reader, Word as _, WordAttrs as _};
 
 /// Which pages a header or footer reference applies to (§17.18.36, `ST_HdrFtr`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Which {
+pub(crate) enum Which {
     Default,
     First,
     Even,
@@ -20,7 +20,7 @@ pub enum Which {
 
 /// One section's page, in twips, as the file states it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Section {
+pub(crate) struct Section {
     pub width: Option<i64>,
     pub height: Option<i64>,
     pub landscape: bool,
@@ -56,7 +56,7 @@ pub struct Section {
 
 /// One side of `w:pgBorders`: ODF's line for it, its width and its `w:space`, in points.
 #[derive(Clone, Debug, PartialEq)]
-pub struct PageBorder {
+pub(crate) struct PageBorder {
     pub line: String,
     pub width: f64,
     pub space: f64,
@@ -68,20 +68,20 @@ impl Section {
     /// Whether this section starts on a new page — every kind but `continuous` and
     /// `nextColumn` does, and `nextPage` is what an absent `w:type` means (§17.6.22).
     #[must_use]
-    pub fn starts_a_page(&self) -> bool {
+    pub(crate) fn starts_a_page(&self) -> bool {
         !matches!(self.start.as_deref(), Some("continuous" | "nextColumn"))
     }
 
     /// ODF's `style:num-format` for its page numbers: `1` where it states none.
     #[must_use]
-    pub fn page_numbers(&self) -> &str {
+    pub(crate) fn page_numbers(&self) -> &str {
         crate::numbering::num_format(self.page_format.as_deref().unwrap_or("decimal"))
     }
 
     /// Whether two sections are set on the same page — the question a later section is
     /// asked, since the model has one page for the whole document.
     #[must_use]
-    pub fn same_page(&self, other: &Section) -> bool {
+    pub(crate) fn same_page(&self, other: &Section) -> bool {
         (
             self.width,
             self.height,
@@ -105,7 +105,7 @@ impl Section {
 }
 
 /// Read a `w:sectPr` the reader has just opened.
-pub fn read(r: &mut Reader) -> grind_ooxml::Result<Section> {
+pub(crate) fn read(r: &mut Reader) -> grind_ooxml::Result<Section> {
     let mut s = Section::default();
     r.children(|r, name, attrs| {
         if name.w("pgSz") {

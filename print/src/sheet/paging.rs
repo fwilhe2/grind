@@ -31,7 +31,7 @@ pub(super) struct Run {
 }
 
 impl Axis {
-    pub fn new(
+    pub(super) fn new(
         sizes: impl Iterator<Item = u32>,
         repeat: Option<(u32, u32)>,
         breaks: &BTreeSet<u32>,
@@ -49,21 +49,21 @@ impl Axis {
         }
     }
 
-    pub fn count(&self) -> u32 {
+    pub(super) fn count(&self) -> u32 {
         self.starts.len() as u32 - 1
     }
 
     /// Where line `line` starts, or the end of the last for one after it.
-    pub fn start(&self, line: u32) -> u32 {
+    pub(super) fn start(&self, line: u32) -> u32 {
         self.starts[(line as usize).min(self.starts.len() - 1)]
     }
 
-    pub fn size(&self, lines: &Range<u32>) -> u32 {
+    pub(super) fn size(&self, lines: &Range<u32>) -> u32 {
         self.start(lines.end) - self.start(lines.start)
     }
 
     /// The line `at` twips in, the last one for a place past them all.
-    pub fn line_at(&self, at: u32) -> u32 {
+    pub(super) fn line_at(&self, at: u32) -> u32 {
         let after = self.starts.partition_point(|start| *start <= at) as u32;
         after.saturating_sub(1).min(self.count().saturating_sub(1))
     }
@@ -80,7 +80,7 @@ impl Axis {
 
     /// `lines` cut into pages that hold `room` twips each, at the breaks as well if they `hold`. A
     /// line too big for a page has one of its own.
-    pub fn cut(&self, lines: Range<u32>, room: f64, hold: bool) -> Vec<Range<u32>> {
+    pub(super) fn cut(&self, lines: Range<u32>, room: f64, hold: bool) -> Vec<Range<u32>> {
         let mut pages = Vec::new();
         let mut from = None;
         let mut broken = false;

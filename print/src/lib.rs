@@ -6,6 +6,8 @@
 //! here and nowhere else: `grind-core` stays font-free (`doc/text-layout.md`, decision 2), and so
 //! does any build without this crate.
 
+#![warn(unreachable_pub)]
+
 mod chart;
 mod faces;
 pub mod fonts;

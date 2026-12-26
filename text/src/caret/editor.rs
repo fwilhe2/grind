@@ -99,7 +99,7 @@ pub trait Lines {
 
 /// The core's lines, through a `Faces` — what the tests move over.
 #[cfg(test)]
-pub struct Core<'a>(pub &'a App, pub &'a dyn crate::Faces);
+pub(super) struct Core<'a>(pub &'a App, pub &'a dyn crate::Faces);
 
 #[cfg(test)]
 impl Lines for Core<'_> {

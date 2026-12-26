@@ -20,7 +20,7 @@ use dib::{Dib, Source, clipped, dib, masked};
 
 /// A metafile as drawn: its picture's size in its own units, and its layers, first drawn first.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Metafile {
+pub(crate) struct Metafile {
     pub width: f64,
     pub height: f64,
     pub layers: Vec<Layer>,
@@ -28,7 +28,7 @@ pub struct Metafile {
 
 /// An SVG the picture's size, or a bitmap.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Layer {
+pub(crate) enum Layer {
     Svg(Vec<u8>),
     Bitmap(Bitmap),
 }
@@ -36,7 +36,7 @@ pub enum Layer {
 /// A bitmap a metafile holds, where it is drawn: `x`, `y`, `width` and `height` in the
 /// metafile's units, and the picture's bytes.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Bitmap {
+pub(crate) struct Bitmap {
     pub x: f64,
     pub y: f64,
     pub width: f64,
@@ -57,7 +57,7 @@ pub(crate) fn is_metafile(mime: &str) -> bool {
 /// The metafile in `data`, WMF or EMF by its bytes, its text set in the faces of `fonts` that
 /// its fonts resolve to, or `None` for anything else or one that draws nothing.
 #[must_use]
-pub fn read(data: &[u8], fonts: &Fonts) -> Option<Metafile> {
+pub(crate) fn read(data: &[u8], fonts: &Fonts) -> Option<Metafile> {
     if is_emf(data) {
         emf::emf(data, fonts)
     } else {
@@ -72,7 +72,7 @@ fn is_emf(data: &[u8]) -> bool {
 /// The font faces a metafile names, once each, and the text it shows, for the fonts a document
 /// is set in to include.
 #[must_use]
-pub fn wants(data: &[u8]) -> (Vec<String>, String) {
+pub(crate) fn wants(data: &[u8]) -> (Vec<String>, String) {
     /// More faces than any picture is set in: each is looked for among the installed ones.
     const FACES: usize = 64;
     let (faces, texts): (Vec<String>, Vec<String>) = if is_emf(data) {

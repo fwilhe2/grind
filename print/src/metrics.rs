@@ -20,7 +20,7 @@ use crate::fonts::{Data, FaceId, Fonts, Match, Resolved};
 use crate::kept::Held;
 
 /// The size a run gets when it states none: Writer's default body text.
-pub const DEFAULT_SIZE: f32 = 12.0;
+pub(crate) const DEFAULT_SIZE: f32 = 12.0;
 
 /// One shaped glyph, in points.
 #[derive(Clone, Debug, PartialEq)]

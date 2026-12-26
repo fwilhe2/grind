@@ -26,16 +26,16 @@ const EXTENSIONS: [(&str, DocumentKind, bool); 4] = [
     ("odt", DocumentKind::Text, true),
 ];
 
-pub const META: &str = ".grind";
+pub(crate) const META: &str = ".grind";
 
-pub struct Store {
+pub(crate) struct Store {
     root: PathBuf,
     git: Option<Git>,
 }
 
 /// A document as the library lists it.
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
-pub struct Entry {
+pub(crate) struct Entry {
     pub id: String,
     /// The path below the store, `/`-separated.
     pub name: String,
@@ -47,7 +47,7 @@ pub struct Entry {
 }
 
 /// A document to be read after the store is let go of.
-pub struct Document {
+pub(crate) struct Document {
     /// `None` for one read from a directory that is no store.
     pub id: Option<String>,
     pub name: String,
@@ -56,7 +56,7 @@ pub struct Document {
 
 impl Document {
     /// A symbolic link put here since the library was listed is refused, as [`walk`] would have.
-    pub fn read(&self) -> Result<Vec<u8>, String> {
+    pub(crate) fn read(&self) -> Result<Vec<u8>, String> {
         let meta = std::fs::symlink_metadata(&self.path).map_err(|e| e.to_string())?;
         if !meta.is_file() {
             return Err("not a file".to_owned());
@@ -66,7 +66,7 @@ impl Document {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Refusal {
+pub(crate) enum Refusal {
     NotFound,
     /// Somebody saved first; this is the version on disk now.
     Stale(String),
@@ -91,7 +91,7 @@ struct Index {
 
 impl Store {
     /// `root` must exist. Its `.grind/` is made, and ignored by git from inside.
-    pub fn open(root: &Path) -> Result<Store, String> {
+    pub(crate) fn open(root: &Path) -> Result<Store, String> {
         let root = root
             .canonicalize()
             .map_err(|e| format!("{}: {e}", root.display()))?;
@@ -108,12 +108,12 @@ impl Store {
         Ok(Store { root, git })
     }
 
-    pub fn root(&self) -> &Path {
+    pub(crate) fn root(&self) -> &Path {
         &self.root
     }
 
     /// Have a history even where `root` is in no git repository, by making it one.
-    pub fn keep_history(&mut self) -> Result<(), String> {
+    pub(crate) fn keep_history(&mut self) -> Result<(), String> {
         if self.git.is_none() {
             let git = Git::find_or_init(&self.root).map_err(|e| format!("no history: {e}"))?;
             self.git = Some(git);
@@ -121,11 +121,11 @@ impl Store {
         Ok(())
     }
 
-    pub fn has_history(&self) -> bool {
+    pub(crate) fn has_history(&self) -> bool {
         self.git.is_some()
     }
 
-    pub fn list(&self) -> Result<Vec<Entry>, Refusal> {
+    pub(crate) fn list(&self) -> Result<Vec<Entry>, Refusal> {
         let index = self.scan()?;
         let mut entries: Vec<Entry> = index
             .docs
@@ -137,7 +137,7 @@ impl Store {
     }
 
     /// Every document, by name, with none of them read.
-    pub fn documents(&self) -> Result<Vec<Document>, Refusal> {
+    pub(crate) fn documents(&self) -> Result<Vec<Document>, Refusal> {
         let mut documents: Vec<Document> = (self.scan()?.docs.into_iter())
             .map(|(id, name)| Document {
                 path: self.root.join(&name),
@@ -149,7 +149,7 @@ impl Store {
         Ok(documents)
     }
 
-    pub fn get(&self, id: &str) -> Result<(Entry, Vec<u8>), Refusal> {
+    pub(crate) fn get(&self, id: &str) -> Result<(Entry, Vec<u8>), Refusal> {
         let name = self.name_of(id)?;
         let bytes = std::fs::read(self.root.join(&name))?;
         Ok((self.entry(id, &name)?, bytes))
@@ -157,7 +157,7 @@ impl Store {
 
     /// Replace a document, if `if_match` is still the version on disk (`*` is any). Here as in
     /// every write, `by` is the commit's author.
-    pub fn put(
+    pub(crate) fn put(
         &self,
         id: &str,
         if_match: &str,
@@ -174,7 +174,12 @@ impl Store {
     }
 
     /// A new document at `name`, in a folder made for it when there is none.
-    pub fn create(&self, name: &str, bytes: &[u8], by: Option<&User>) -> Result<Entry, Refusal> {
+    pub(crate) fn create(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        by: Option<&User>,
+    ) -> Result<Entry, Refusal> {
         check_name(name)?;
         check_bytes(name, bytes)?;
         let path = self.free_place(name)?;
@@ -189,7 +194,7 @@ impl Store {
 
     /// Rename or move to `new`, which is a path as the library lists one. The extension stays:
     /// the form is in the bytes.
-    pub fn rename(
+    pub(crate) fn rename(
         &self,
         id: &str,
         if_match: Option<&str>,
@@ -219,7 +224,7 @@ impl Store {
     }
 
     /// Move a document into `.grind/trash/`, which keeps it when there is no history to.
-    pub fn delete(
+    pub(crate) fn delete(
         &self,
         id: &str,
         if_match: Option<&str>,
@@ -239,14 +244,14 @@ impl Store {
         Ok(())
     }
 
-    pub fn history(&self, id: &str) -> Result<Vec<Version>, Refusal> {
+    pub(crate) fn history(&self, id: &str) -> Result<Vec<Version>, Refusal> {
         let git = self.git.as_ref().ok_or(Refusal::NoHistory)?;
         let name = self.name_of(id)?;
         git.log(&name).map_err(Refusal::Failed)
     }
 
     /// The document's bytes at `rev`, one of its [`Store::history`]'s: nothing else reaches git.
-    pub fn at(&self, id: &str, rev: &str) -> Result<Vec<u8>, Refusal> {
+    pub(crate) fn at(&self, id: &str, rev: &str) -> Result<Vec<u8>, Refusal> {
         let git = self.git.as_ref().ok_or(Refusal::NoHistory)?;
         let version = self
             .history(id)?
@@ -258,7 +263,7 @@ impl Store {
     }
 
     /// Put the bytes of `rev` back as the current version — a save like any other.
-    pub fn restore(
+    pub(crate) fn restore(
         &self,
         id: &str,
         if_match: &str,
@@ -299,7 +304,7 @@ impl Store {
     /// The directory is walked for it, which reaches a document through no symbolic link: a save
     /// writes through a link, so one swapped for a document must not be written as the place it
     /// points to.
-    pub fn name_of(&self, id: &str) -> Result<String, Refusal> {
+    pub(crate) fn name_of(&self, id: &str) -> Result<String, Refusal> {
         self.scan()?.docs.remove(id).ok_or(Refusal::NotFound)
     }
 
@@ -399,7 +404,7 @@ fn kind_key(kind: DocumentKind) -> &'static str {
 }
 
 /// The id the store at `root` last listed the document `name` under.
-pub fn id_in(root: &Path, name: &str) -> Option<String> {
+pub(crate) fn id_in(root: &Path, name: &str) -> Option<String> {
     let bytes = std::fs::read(root.join(META).join("index.json")).ok()?;
     let index: Index = serde_json::from_slice(&bytes).ok()?;
     let mut docs = index.docs.into_iter();
@@ -407,7 +412,7 @@ pub fn id_in(root: &Path, name: &str) -> Option<String> {
 }
 
 /// The documents a library of `dir` would list, by name, with no store made of it.
-pub fn below(dir: &Path) -> std::io::Result<Vec<Document>> {
+pub(crate) fn below(dir: &Path) -> std::io::Result<Vec<Document>> {
     // The walk passes over a folder it may not read, which here would be an empty answer.
     std::fs::read_dir(dir)?;
     let mut names = BTreeSet::new();

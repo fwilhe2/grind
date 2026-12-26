@@ -48,12 +48,12 @@ pub(super) struct Changes {
 
 impl Changes {
     /// Whether the file's chart `index` is not in what this save writes.
-    pub fn rewrites(&self, index: usize) -> bool {
+    pub(super) fn rewrites(&self, index: usize) -> bool {
         matches!(self.fates[index], Fate::Write(_) | Fate::Remove)
     }
 
     /// The package's chart documents to replace, by path.
-    pub fn parts(self) -> impl Iterator<Item = (String, Vec<u8>)> {
+    pub(super) fn parts(self) -> impl Iterator<Item = (String, Vec<u8>)> {
         self.fates.into_iter().filter_map(|fate| match fate {
             Fate::Respell(_, part) => part,
             _ => None,

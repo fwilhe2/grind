@@ -10,7 +10,7 @@ use crate::names::{RelType, Seen};
 use crate::package::Package;
 use crate::report::{Dropped, Report};
 
-pub fn count(package: &mut Package, sheet_part: &str, report: &mut Report, seen: &mut Seen) {
+pub(crate) fn count(package: &mut Package, sheet_part: &str, report: &mut Report, seen: &mut Seen) {
     for rel in package.rels(sheet_part, seen) {
         if !rel.external && rel.kind == RelType::PivotTable {
             report.drop_one(Dropped::PivotTable);

@@ -30,7 +30,7 @@ use super::Args;
 
 /// What a conditional function does with the cells that matched.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
+pub(super) enum Mode {
     /// `COUNTIF` (§6.13.9) — how many matched, whatever they hold.
     Count,
     /// `SUMIF` (§6.16.62).
@@ -82,7 +82,7 @@ impl Tally {
 /// `COUNTIF`, `SUMIF` and `AVERAGEIF`, which differ only in [`Mode`]. The optional summed range is
 /// taken by geometry from its top-left cell (§6.16.62): `SUMIF([.A1:.A9];">2";[.C1])` sums nine
 /// cells of column C.
-pub fn conditional(args: &mut Args, mode: Mode) -> Result<Value, FormulaError> {
+pub(super) fn conditional(args: &mut Args, mode: Mode) -> Result<Value, FormulaError> {
     args.arity(if mode == Mode::Count { 2..=2 } else { 2..=3 })?;
     // "Does not accept constant values as the reference parameter" (§6.13.9 Constraints). A
     // reference list is a range of each of its areas, with nothing summed in place of its cells:
@@ -156,7 +156,7 @@ fn criterion_at(args: &mut Args, i: usize) -> Criterion {
 /// when every range's cell at it matches its criterion. Unlike `SUMIF`'s, the summed range comes
 /// first and must match the others in size; a constant where a range belongs, or a range without
 /// its criterion, is `#VALUE!`.
-pub fn several(args: &mut Args, mode: Mode) -> Result<Value, FormulaError> {
+pub(super) fn several(args: &mut Args, mode: Mode) -> Result<Value, FormulaError> {
     let first = usize::from(mode != Mode::Count);
     if args.len() < first + 2 || args.len() % 2 != first {
         return Err(FormulaError::Value);
@@ -201,7 +201,7 @@ pub fn several(args: &mut Args, mode: Mode) -> Result<Value, FormulaError> {
     tally.finish(mode)
 }
 
-pub struct Criterion {
+pub(super) struct Criterion {
     op: Op,
     /// [`Value::Empty`] when the criterion was a bare `"="` or `"<>"`, which is a matcher
     /// for blankness rather than a comparison against nothing.
@@ -209,7 +209,7 @@ pub struct Criterion {
 }
 
 impl Criterion {
-    pub fn new(value: Value) -> Self {
+    pub(super) fn new(value: Value) -> Self {
         let Value::Text(text) = &value else {
             // A Number or Logical criterion is an equality test (§4.11.8).
             return Criterion {
@@ -239,7 +239,7 @@ impl Criterion {
         }
     }
 
-    pub fn matches(&self, cell: &Value) -> bool {
+    pub(super) fn matches(&self, cell: &Value) -> bool {
         // An error in the data is not a match; it is also not a reason to stop counting.
         if cell.error().is_some() {
             return false;

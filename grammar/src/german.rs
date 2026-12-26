@@ -32,7 +32,7 @@ const TIME: &[&str] = &[
 
 /// `ihr seit` for `ihr seid`, and `seid gestern` for `seit gestern`. `ihr seit Jahren` is
 /// *her* friend *for* years, so not before a word of time.
-pub fn seid_seit(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn seid_seit(tokens: &[Token], out: &mut Vec<Finding>) {
     for (_, seit) in pairs(tokens, &["ihr"], &["seit"]) {
         let after = next_word(tokens, seit).map(|i| tokens[i].lower());
         if after.as_deref().is_some_and(|w| TIME.contains(&w)) {
@@ -60,7 +60,7 @@ pub fn seid_seit(tokens: &[Token], out: &mut Vec<Finding>) {
 /// A comma before `dass`, `weil` and `obwohl` where it is missing. Not after a word that joins
 /// the conjunction (`so dass`, `ohne dass`) or takes the comma in front of itself (`und dass`,
 /// `nur weil`, `gerade weil`), nor at a sentence's start.
-pub fn comma_before_conjunction(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn comma_before_conjunction(tokens: &[Token], out: &mut Vec<Finding>) {
     const BEFORE: &[&str] = &[
         "so",
         "als",

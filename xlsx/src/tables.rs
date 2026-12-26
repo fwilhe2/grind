@@ -47,7 +47,7 @@ pub struct Scope<'a> {
 
 /// Read one table part. `None` for anything that is not a table with a range and columns.
 #[must_use]
-pub fn read(bytes: &[u8], sheet: usize) -> Option<Table> {
+pub(crate) fn read(bytes: &[u8], sheet: usize) -> Option<Table> {
     let mut reader = Reader::new(bytes);
     let (root, attrs) = reader.root().ok()??;
     if !(root.ns == Ns::Spreadsheet && root.local == "table") {

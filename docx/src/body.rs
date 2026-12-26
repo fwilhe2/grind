@@ -30,7 +30,7 @@ use crate::xml::{Attrs, Handled, Name, Reader, Word as _, WordAttrs as _};
 
 /// A run's formatting, its character style and its hyperlink.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Run {
+pub(crate) struct Run {
     pub props: Props,
     /// A character style *id*.
     pub style: Option<String>,
@@ -40,7 +40,7 @@ pub struct Run {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Image {
+pub(crate) struct Image {
     pub data: Vec<u8>,
     pub mime: String,
     /// In EMU.
@@ -58,13 +58,13 @@ pub struct Image {
 /// One axis of a floating picture's place: the box `relativeFrom` names, as spelled, and how
 /// far into it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Axis {
+pub(crate) struct Axis {
     pub from: String,
     pub at: At,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum At {
+pub(crate) enum At {
     /// `wp:posOffset`, in EMU.
     Offset(i64),
     /// `wp:align`, as spelled.
@@ -72,7 +72,7 @@ pub enum At {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Inline {
+pub(crate) enum Inline {
     Text(String, Run),
     Tab(Run),
     Break(Run),
@@ -109,7 +109,7 @@ impl Inline {
     /// Whether it is a position rather than content: a bookmark, a comment's ends, a tracked
     /// change's marks.
     #[must_use]
-    pub fn is_mark(&self) -> bool {
+    pub(crate) fn is_mark(&self) -> bool {
         matches!(
             self,
             Inline::Bookmark(_)
@@ -123,7 +123,7 @@ impl Inline {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Para {
+pub(crate) struct Para {
     pub facts: ParaFacts,
     pub inlines: Vec<Inline>,
     /// Starts a page: a page break before it, or a section starting one.
@@ -136,7 +136,7 @@ pub struct Para {
 
 /// `w:vMerge` (§17.4.85): the cell that starts a vertical merge, or one it covers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum VMerge {
+pub(crate) enum VMerge {
     #[default]
     None,
     Restart,
@@ -144,7 +144,7 @@ pub enum VMerge {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Cell {
+pub(crate) struct Cell {
     pub span: u32,
     pub vmerge: VMerge,
     /// Its own fill, borders and vertical alignment.
@@ -154,7 +154,7 @@ pub struct Cell {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Row {
+pub(crate) struct Row {
     pub header: bool,
     /// `w:trHeight` in twips, and whether it is exact rather than a least height.
     pub height: Option<(i64, bool)>,
@@ -166,7 +166,7 @@ pub struct Row {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Table {
+pub(crate) struct Table {
     pub style: Option<String>,
     pub look: crate::styles::TableLook,
     /// `w:tblPr/w:jc`.
@@ -188,7 +188,7 @@ pub struct Table {
     clippy::struct_excessive_bools,
     reason = "one switch per condition, as the element has"
 )]
-pub struct Conditions {
+pub(crate) struct Conditions {
     pub first_row: bool,
     pub last_row: bool,
     pub first_column: bool,
@@ -246,7 +246,7 @@ impl Default for Conditions {
 }
 
 #[derive(Clone, Debug)]
-pub enum Block {
+pub(crate) enum Block {
     Para(Para),
     Table(Table),
 }
@@ -268,7 +268,7 @@ struct Field {
 }
 
 /// What reading a story needs beside the XML.
-pub struct Ctx<'p, 'a> {
+pub(crate) struct Ctx<'p, 'a> {
     pub package: &'p mut Package<'a>,
     pub fonts: &'p Fonts,
     pub report: &'p mut Report,
@@ -295,7 +295,7 @@ pub struct Ctx<'p, 'a> {
 }
 
 impl<'p, 'a> Ctx<'p, 'a> {
-    pub fn new(
+    pub(crate) fn new(
         package: &'p mut Package<'a>,
         fonts: &'p Fonts,
         report: &'p mut Report,
@@ -320,7 +320,7 @@ impl<'p, 'a> Ctx<'p, 'a> {
     }
 
     /// Point the context at a part: its relationships become the ones `r:id`s resolve in.
-    pub fn enter(&mut self, part: &str) {
+    pub(crate) fn enter(&mut self, part: &str) {
         self.rels = self
             .package
             .rels(part, self.seen)
@@ -396,7 +396,7 @@ fn by_extension(name: &str) -> &'static str {
 
 /// Read the story under the element the reader has just opened — `w:body`, `w:hdr`, `w:ftr`, a
 /// `w:footnote`, a `w:tc`.
-pub fn read_blocks(r: &mut Reader, ctx: &mut Ctx) -> grind_ooxml::Result<Vec<Block>> {
+pub(crate) fn read_blocks(r: &mut Reader, ctx: &mut Ctx) -> grind_ooxml::Result<Vec<Block>> {
     let mut out = Vec::new();
     blocks_into(r, ctx, &mut out)?;
     Ok(out)
@@ -404,7 +404,11 @@ pub fn read_blocks(r: &mut Reader, ctx: &mut Ctx) -> grind_ooxml::Result<Vec<Blo
 
 /// [`read_blocks`] into a list the caller holds — so that what was read before a damaged part
 /// stopped being XML is still there to keep.
-pub fn blocks_into(r: &mut Reader, ctx: &mut Ctx, out: &mut Vec<Block>) -> grind_ooxml::Result<()> {
+pub(crate) fn blocks_into(
+    r: &mut Reader,
+    ctx: &mut Ctx,
+    out: &mut Vec<Block>,
+) -> grind_ooxml::Result<()> {
     // A bookmark between paragraphs belongs to the next one.
     let mut pending: Vec<Inline> = Vec::new();
     r.children(|r, name, attrs| {
@@ -572,7 +576,7 @@ fn deleted_text(r: &mut Reader, out: &mut String) -> grind_ooxml::Result<()> {
 /// A tracked change (`w:ins`, `w:del`, `w:moveTo`, `w:moveFrom`): who, when, and for a
 /// deletion what it took out.
 #[derive(Clone, Debug, Default)]
-pub struct Change {
+pub(crate) struct Change {
     pub author: Option<String>,
     pub date: Option<String>,
     /// `None` for an insertion.
@@ -1411,7 +1415,7 @@ fn read_cell(r: &mut Reader, ctx: &mut Ctx) -> grind_ooxml::Result<Cell> {
 /// break element inside a paragraph (`doc/docx-format.md` §2.4). A break at a paragraph's very
 /// end starts the *next* block on a page; one at its very start, the paragraph itself.
 #[must_use]
-pub fn page_breaks(blocks: Vec<Block>) -> Vec<Block> {
+pub(crate) fn page_breaks(blocks: Vec<Block>) -> Vec<Block> {
     split_at_breaks(blocks).0
 }
 
@@ -1419,7 +1423,7 @@ pub fn page_breaks(blocks: Vec<Block>) -> Vec<Block> {
 /// page: the paragraph mark goes on to it, as an empty paragraph with the same properties
 /// (`doc/docx-format.md` §2.4).
 #[must_use]
-pub fn body_page_breaks(blocks: Vec<Block>) -> Vec<Block> {
+pub(crate) fn body_page_breaks(blocks: Vec<Block>) -> Vec<Block> {
     let (mut out, carry) = split_at_breaks(blocks);
     if carry && let Some(Block::Para(last)) = out.last_mut() {
         let mark = Para {

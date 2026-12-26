@@ -19,7 +19,7 @@
 
 /// What an element in the markup-compatibility namespace is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Alternative {
+pub(crate) enum Alternative {
     /// `<mc:AlternateContent>` — a wrapper holding the alternatives below.
     Wrapper,
     /// `<mc:Choice Requires="x14">` — content for a consumer that understands `x14`.
@@ -31,7 +31,7 @@ pub enum Alternative {
 }
 
 #[must_use]
-pub fn classify(local: &str) -> Alternative {
+pub(crate) fn classify(local: &str) -> Alternative {
     match local {
         "AlternateContent" => Alternative::Wrapper,
         "Choice" => Alternative::Choice,
@@ -43,13 +43,13 @@ pub fn classify(local: &str) -> Alternative {
 /// Do we satisfy a `Requires="…"`? When every prefix it names is one `understands` accepts;
 /// a reader understands none unless told ([`crate::xml::Reader::understand`]), so a `Choice`
 /// requiring `x14` is skipped for its `mc:Fallback`, which holds what we read.
-pub fn satisfies(requires: &str, understands: impl Fn(&str) -> bool) -> bool {
+pub(crate) fn satisfies(requires: &str, understands: impl Fn(&str) -> bool) -> bool {
     requires.split_whitespace().all(understands)
 }
 
 /// The namespace prefixes a `mc:MustUnderstand="x14 x15"` names, in order. The report carries
 /// URIs, resolved by `xml::uri_of` while the declaring element's scope is live.
-pub fn must_understand(value: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn must_understand(value: &str) -> impl Iterator<Item = &str> {
     value.split_whitespace()
 }
 

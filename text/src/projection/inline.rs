@@ -53,7 +53,7 @@ const BY_LENGTH: [Emphasis; 5] = [
 ];
 
 /// A block's runs as one string, plus whether it should be written as a **raw** KDL string.
-pub struct Inline {
+pub(crate) struct Inline {
     pub text: String,
     /// True when the string carries no notation and holds a character that would otherwise need
     /// escaping.
@@ -63,7 +63,7 @@ pub struct Inline {
 /// Spell a block's runs as one string, or `None` when a run has no spelling — an image, the text
 /// projection's named gap (`doc/projection-text.md`).
 #[must_use]
-pub fn write(runs: &[Run]) -> Option<Inline> {
+pub(crate) fn write(runs: &[Run]) -> Option<Inline> {
     let mut text = String::new();
     let plain = spell(runs, false, &mut text)?;
     // Not raw with a newline (a KDL multi-line string, with its own dedenting) or a tab (invisible
@@ -190,7 +190,7 @@ fn spell_note(note: &crate::marginal::Note, text: &mut String) -> Option<()> {
 /// Read a string back into runs. With `raw` (the KDL string was `#"…"#`) the notation is off, and
 /// only tab and line break become runs of their own.
 #[must_use]
-pub fn read(text: &str, raw: bool) -> Vec<Run> {
+pub(crate) fn read(text: &str, raw: bool) -> Vec<Run> {
     let chars: Vec<char> = text.chars().collect();
     let mut runs = Vec::new();
     let mut buffer = String::new();

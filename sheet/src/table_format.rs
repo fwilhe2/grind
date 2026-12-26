@@ -169,14 +169,14 @@ pub struct TableOptions {
 }
 
 /// What [`plan`] computed: the batch, and the name it settled on.
-pub struct TablePlan {
+pub(crate) struct TablePlan {
     pub actions: Vec<Action>,
     pub name: String,
 }
 
 /// Build the batch of edits. Pure: it reads `sheet` and `names` and applies nothing
 /// ([`crate::App::format_table`] does).
-pub fn plan(
+pub(crate) fn plan(
     sheet_index: usize,
     start: Pos,
     end: Pos,

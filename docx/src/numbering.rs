@@ -21,7 +21,7 @@ const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
 
 /// One level of a list.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Level {
+pub(crate) struct Level {
     /// `w:numFmt` — `decimal`, `bullet`, `lowerLetter`, … (§17.18.59).
     pub format: String,
     /// `w:lvlText` — `%1.`, `%1.%2.`, or the bullet character itself.
@@ -39,7 +39,7 @@ pub struct Level {
 
 /// One `numId`'s list: its nine levels.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct List {
+pub(crate) struct List {
     pub levels: Vec<Level>,
     /// The abstract definition it came from — two `numId`s sharing one are the same list to
     /// Word's eye, a fact recorded in `doc/docx-format.md` §4.2 and not yet acted on.
@@ -48,21 +48,21 @@ pub struct List {
 
 impl List {
     #[must_use]
-    pub fn level(&self, ilvl: usize) -> Option<&Level> {
+    pub(crate) fn level(&self, ilvl: usize) -> Option<&Level> {
         self.levels.get(ilvl)
     }
 
     /// Whether a paragraph at `ilvl` shows a number or bullet: a level that formats as `none`,
     /// or whose text is empty, shows nothing.
     #[must_use]
-    pub fn shows(&self, ilvl: usize) -> bool {
+    pub(crate) fn shows(&self, ilvl: usize) -> bool {
         self.level(ilvl)
             .is_some_and(|l| l.format != "none" && !l.text.is_empty())
     }
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Numbering {
+pub(crate) struct Numbering {
     pub lists: HashMap<i64, List>,
 }
 
@@ -71,7 +71,7 @@ type Overrides = HashMap<usize, (Option<Level>, Option<i64>)>;
 
 /// Read `word/numbering.xml`.
 #[must_use]
-pub fn read(bytes: &[u8], fonts: &Fonts) -> Numbering {
+pub(crate) fn read(bytes: &[u8], fonts: &Fonts) -> Numbering {
     let mut abstracts: HashMap<i64, Vec<Level>> = HashMap::new();
     // numId → (abstractNumId, overrides by level)
     let mut nums: Vec<(i64, i64, Overrides)> = Vec::new();
@@ -205,7 +205,7 @@ fn read_level(r: &mut Reader, fonts: &Fonts) -> grind_ooxml::Result<Level> {
 /// was, rather than a missing glyph. In those fonts a character below `U+0100` is the same
 /// glyph as the one `U+F000` above it: Wingdings' `§` is its square (§4.3).
 #[must_use]
-pub fn bullet(text: &str, font: Option<&str>) -> char {
+pub(crate) fn bullet(text: &str, font: Option<&str>) -> char {
     let symbolic = font.is_some_and(|font| {
         let font = font.trim_matches(['\'', '"']).to_ascii_lowercase();
         ["symbol", "wingdings", "webdings"]
@@ -233,7 +233,7 @@ pub fn bullet(text: &str, font: Option<&str>) -> char {
 /// decimal, which is what it counts in even when it does not look like it; a custom zero-padded
 /// one is its own spelling (`doc/docx-format.md` §4.8).
 #[must_use]
-pub fn num_format(format: &str) -> &str {
+pub(crate) fn num_format(format: &str) -> &str {
     match format {
         "lowerLetter" => "a",
         "upperLetter" => "A",
@@ -249,7 +249,7 @@ pub fn num_format(format: &str) -> &str {
 /// `w:lvlText` (`%1.%2.`) as ODF's prefix, suffix and how many levels the label shows: what
 /// comes before the first `%n`, what comes after the last, and how many `%n` there are.
 #[must_use]
-pub fn label_parts(text: &str) -> (String, String, usize) {
+pub(crate) fn label_parts(text: &str) -> (String, String, usize) {
     let bytes: Vec<char> = text.chars().collect();
     let mut first = None;
     let mut last = None;

@@ -8,6 +8,8 @@
 //! that owns nothing. Reads go through [`App::get_viewport`] — no getter hands out the whole
 //! document. `doc/ods-format.md` is the clean-room notes on the format.
 
+#![warn(unreachable_pub)]
+
 use std::fmt;
 use std::ops::Range;
 use std::path::Path;

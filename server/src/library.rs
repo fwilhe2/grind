@@ -15,7 +15,7 @@ use crate::store::{Document, below};
 
 /// `grind lint` over every document.
 #[derive(Serialize)]
-pub struct Checked {
+pub(crate) struct Checked {
     /// How many documents were read.
     checked: usize,
     /// The documents something was found in, and the ones that do not read.
@@ -34,7 +34,7 @@ struct Findings {
     error: Option<String>,
 }
 
-pub fn lint(documents: Vec<Document>) -> Checked {
+pub(crate) fn lint(documents: Vec<Document>) -> Checked {
     let mut checked = 0;
     let mut docs = Vec::new();
     for document in documents {

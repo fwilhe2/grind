@@ -32,11 +32,11 @@ use grind_core::odf::package::{self, SubDocument, VERSION, write_package};
 use grind_core::odf::xml::{self, esc};
 
 /// The media type, byte for byte; readers sniff it at a fixed offset in the package (§1.1).
-pub const MIMETYPE: &str = "application/vnd.oasis.opendocument.spreadsheet";
+pub(crate) const MIMETYPE: &str = "application/vnd.oasis.opendocument.spreadsheet";
 
-pub use grind_core::Form;
+pub(crate) use grind_core::Form;
 
-pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
+pub(crate) fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
     // The projection is not XML; it leaves here, at the crate's one door out (`doc/dsl.md` §9).
     if form == Form::Projection {
         return Ok(crate::projection::save(doc));

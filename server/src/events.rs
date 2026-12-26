@@ -34,7 +34,7 @@ struct Listeners {
 }
 
 #[derive(Default)]
-pub struct Events(Arc<Mutex<Listeners>>);
+pub(crate) struct Events(Arc<Mutex<Listeners>>);
 
 fn locked(listeners: &Mutex<Listeners>) -> std::sync::MutexGuard<'_, Listeners> {
     listeners
@@ -49,7 +49,7 @@ fn message(data: &serde_json::Value) -> String {
 
 impl Events {
     /// Tell whoever listens to the document `id`. Never waits for one of them.
-    pub fn tell(&self, id: &str, data: &serde_json::Value) {
+    pub(crate) fn tell(&self, id: &str, data: &serde_json::Value) {
         let text = message(data);
         locked(&self.0).all.retain(|listener| {
             listener.id.as_deref().is_some_and(|only| only != id)
@@ -58,7 +58,11 @@ impl Events {
     }
 
     /// Listen to one document, being told `first` how it is, or to all of them.
-    pub fn listen(&self, id: Option<String>, first: Option<&serde_json::Value>) -> Listening {
+    pub(crate) fn listen(
+        &self,
+        id: Option<String>,
+        first: Option<&serde_json::Value>,
+    ) -> Listening {
         let (tell, heard) = sync_channel(BEHIND);
         if let Some(first) = first {
             // It has room for one.

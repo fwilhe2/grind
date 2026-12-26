@@ -102,7 +102,7 @@ impl Block {
 /// typed as text) is a block per row, so blocks are found by binary search over where each ends.
 #[derive(Debug, Default, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(from = "Stored", into = "Stored")]
-pub struct Column {
+pub(crate) struct Column {
     blocks: Vec<Block>,
     /// One past the last row of each block, derived from `blocks`.
     ends: Vec<u32>,
@@ -135,18 +135,18 @@ impl From<Column> for Stored {
 impl Column {
     /// One past the last row holding a value; trailing empties are never stored.
     #[must_use]
-    pub fn len(&self) -> u32 {
+    pub(crate) fn len(&self) -> u32 {
         self.ends.last().copied().unwrap_or(0)
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.blocks.is_empty()
     }
 
     /// The rows holding a value, one range per non-empty block, in order — one step per block,
     /// where a million empty rows are one block.
-    pub fn occupied(&self) -> impl Iterator<Item = std::ops::Range<u32>> + '_ {
+    pub(crate) fn occupied(&self) -> impl Iterator<Item = std::ops::Range<u32>> + '_ {
         self.blocks
             .iter()
             .enumerate()
@@ -155,14 +155,14 @@ impl Column {
     }
 
     #[must_use]
-    pub fn get(&self, row: u32) -> CellValue {
+    pub(crate) fn get(&self, row: u32) -> CellValue {
         match self.find(row) {
             Some((bi, off)) => self.blocks[bi].get(off),
             None => CellValue::Empty,
         }
     }
 
-    pub fn set(&mut self, row: u32, value: CellValue) {
+    pub(crate) fn set(&mut self, row: u32, value: CellValue) {
         let Some((bi, off)) = self.find(row) else {
             // Past the end: clearing writes nothing; otherwise pad with one empty run and append.
             if value.is_empty() {
@@ -216,7 +216,7 @@ impl Column {
 
     /// `count` empty rows before row `at`, everything from there down moved. One block split, not
     /// a move per cell.
-    pub fn insert_rows(&mut self, at: u32, count: u32) {
+    pub(crate) fn insert_rows(&mut self, at: u32, count: u32) {
         if at >= self.len() {
             return;
         }
@@ -226,7 +226,7 @@ impl Column {
     }
 
     /// Rows `at..at + count` taken out, everything after them moved up.
-    pub fn remove_rows(&mut self, at: u32, count: u32) {
+    pub(crate) fn remove_rows(&mut self, at: u32, count: u32) {
         if at >= self.len() {
             return;
         }

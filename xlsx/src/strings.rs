@@ -22,7 +22,7 @@ pub struct Item {
 /// Read the table. A part that stops parsing partway keeps what it had: an index past the end
 /// then reads as an empty string rather than failing the workbook.
 #[must_use]
-pub fn read(bytes: &[u8]) -> Vec<Item> {
+pub(crate) fn read(bytes: &[u8]) -> Vec<Item> {
     let mut reader = Reader::new(bytes);
     let mut out = Vec::new();
     if !matches!(reader.root(), Ok(Some((ref root, _))) if root.is("sst")) {
@@ -41,7 +41,7 @@ pub fn read(bytes: &[u8]) -> Vec<Item> {
 /// The children of one `<si>` or `<is>` — the same content model (`CT_Rst`, §18.4.13). **`<rPh>`
 /// is not text**: a phonetic reading (furigana) with a `<t>` of its own, which concatenating every
 /// text node would splice into the string.
-pub fn item(reader: &mut Reader<'_>) -> crate::Result<Item> {
+pub(crate) fn item(reader: &mut Reader<'_>) -> crate::Result<Item> {
     let mut text = String::new();
     let mut runs = 0usize;
     reader.children(|reader, name, _| {
@@ -71,7 +71,7 @@ pub fn item(reader: &mut Reader<'_>) -> crate::Result<Item> {
 /// `ST_Xstring`'s `_xHHHH_` escapes decoded, as the oracle does (`doc/xlsx-format.md` §2.6): a
 /// UTF-16 code unit each, pairs joined, control characters but tab, LF and CR dropped, as is an
 /// unpaired surrogate, CR LF one line break, and anything malformed left as written.
-pub fn unescape(text: &str) -> String {
+pub(crate) fn unescape(text: &str) -> String {
     if !text.contains("_x") {
         return text.to_owned();
     }

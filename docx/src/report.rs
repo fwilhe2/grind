@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-pub use grind_ooxml::Flavour;
+pub(crate) use grind_ooxml::Flavour;
 
 /// A construct the conversion did not carry: something the output — the ODF this filter writes,
 /// read by `grind_text` — does not express, never something this filter has not got to yet.

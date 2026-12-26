@@ -28,7 +28,7 @@ type Area = (Pos, Pos);
 
 /// The rules read so far, and which cells of the sheet being read name them.
 #[derive(Default)]
-pub struct Read {
+pub(super) struct Read {
     rules: Vec<NamedValidation>,
     by_name: HashMap<String, usize>,
     cells: BTreeMap<usize, Vec<Area>>,
@@ -66,7 +66,7 @@ impl Builder {
 }
 
 /// `table:content-validations`.
-pub struct Validations;
+pub(super) struct Validations;
 
 impl Context<Builder> for Validations {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {

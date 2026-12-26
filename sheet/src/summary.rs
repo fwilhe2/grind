@@ -41,7 +41,7 @@ pub fn summarise(app: &App, sheet: usize, start: Pos, end: Pos) -> Option<Summar
 /// `B2:C4  ·  Sum 21215.51  ·  Count 6  ·  Average 3535.9`, or the address alone for a range
 /// holding nothing, with numbers spelled the document's way ([`App::display_number`]). Whether one
 /// cell gets a sentence is the shell's decision.
-pub fn status_text(app: &App, sheet: usize, start: Pos, end: Pos) -> String {
+pub(crate) fn status_text(app: &App, sheet: usize, start: Pos, end: Pos) -> String {
     let address = format!("{}:{}", a1::format(None, start), a1::format(None, end));
     let Some(summary) = summarise(app, sheet, start, end) else {
         return address;
@@ -124,7 +124,7 @@ pub fn insert_below(
 /// The rectangle `start..=end` cut to what the sheet uses, or `None` when they do not overlap.
 /// `rows` and `cols` are one past the last used track; an empty sheet gives zero for both.
 #[must_use]
-pub fn clamp(start: Pos, end: Pos, rows: u32, cols: u32) -> Option<(Pos, Pos)> {
+pub(crate) fn clamp(start: Pos, end: Pos, rows: u32, cols: u32) -> Option<(Pos, Pos)> {
     let end = Pos::new(
         end.row.min(rows.checked_sub(1)?),
         end.col.min(cols.checked_sub(1)?),

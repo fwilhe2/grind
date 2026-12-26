@@ -6,6 +6,8 @@
 //! address and nowhere else (`doc/server.md`, `doc/local-only.md`). The page probes
 //! `api/v1/hello` and is the static page it always was when nothing answers.
 
+#![warn(unreachable_pub)]
+
 mod events;
 mod git;
 pub mod http;

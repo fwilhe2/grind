@@ -16,6 +16,8 @@
 //! A run carries **direct** formatting only ([`style`]): an automatic style is resolved onto
 //! the run, a named style such as `Emphasis` stays a name.
 
+#![warn(unreachable_pub)]
+
 mod app;
 
 // The document and what changes it.

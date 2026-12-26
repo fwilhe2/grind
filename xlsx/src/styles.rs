@@ -340,7 +340,7 @@ struct Part {
 /// styles part that will not parse leaves every cell a plain number with no look, and losing one
 /// part is no reason to refuse a workbook.
 #[must_use]
-pub fn read(bytes: &[u8], theme: &[[u8; 3]]) -> Styles {
+pub(crate) fn read(bytes: &[u8], theme: &[[u8; 3]]) -> Styles {
     let mut reader = Reader::new(bytes);
     if !matches!(reader.root(), Ok(Some((ref root, _))) if root.is("styleSheet")) {
         return Styles::default();

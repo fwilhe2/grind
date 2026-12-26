@@ -12,12 +12,12 @@ const LONGEST: usize = 200;
 
 /// A name fit to be a commit's author.
 #[derive(Debug, PartialEq, Eq)]
-pub struct User(String);
+pub(crate) struct User(String);
 
 impl User {
     /// The user `header` names, or why it names none. Nothing is cleaned: a value git would
     /// change or misread is refused.
-    pub fn of(request: &Request, header: &str) -> Result<User, String> {
+    pub(crate) fn of(request: &Request, header: &str) -> Result<User, String> {
         let mut values = request
             .headers
             .iter()
@@ -45,12 +45,12 @@ impl User {
         Ok(User(value.to_owned()))
     }
 
-    pub fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         &self.0
     }
 
     /// `Name <email>`, as `git commit --author` takes it.
-    pub fn author(&self) -> String {
+    pub(crate) fn author(&self) -> String {
         let name = &self.0;
         if is_address(name) {
             format!("{name} <{name}>")
@@ -68,7 +68,7 @@ fn is_address(text: &str) -> bool {
 
 /// Whether `header` can carry a user: the name of a header, and none that carries a password or a
 /// session, which would end up in the history.
-pub fn check_header(header: &str) -> Result<(), String> {
+pub(crate) fn check_header(header: &str) -> Result<(), String> {
     let token = |b: u8| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b);
     if header.is_empty() || !header.bytes().all(token) {
         return Err(format!("{header:?} is not the name of a header"));

@@ -53,7 +53,7 @@ fn same(a: char, b: char) -> bool {
 
 /// Does `text`, in its entirety, match `pattern`?
 #[must_use]
-pub fn matches(pattern: &str, text: &str) -> bool {
+pub(crate) fn matches(pattern: &str, text: &str) -> bool {
     let text: Vec<char> = text.chars().collect();
     walk(&tokens(pattern), &text)
 }
@@ -96,7 +96,7 @@ fn walk(tokens: &[Token], text: &[char]) -> bool {
 /// unanchored question: [`matches()`] against a prefix, with a `*` appended. Positions count
 /// characters.
 #[must_use]
-pub fn find(pattern: &str, text: &str, from: usize) -> Option<usize> {
+pub(crate) fn find(pattern: &str, text: &str, from: usize) -> Option<usize> {
     let mut open = tokens(pattern);
     open.push(Token::Star);
     let text: Vec<char> = text.chars().collect();

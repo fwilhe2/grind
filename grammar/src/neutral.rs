@@ -25,7 +25,7 @@ fn doubled(language: Option<Language>, word: &str) -> bool {
 
 /// `the the`: a word, plain spaces, the same word again. Covers the second word and the space
 /// before it, so taking the replacement deletes both.
-pub fn repeated_word(tokens: &[Token], language: Option<Language>, out: &mut Vec<Finding>) {
+pub(crate) fn repeated_word(tokens: &[Token], language: Option<Language>, out: &mut Vec<Finding>) {
     for window in tokens.windows(3) {
         let [first, space, second] = window else {
             continue;
@@ -59,7 +59,7 @@ pub fn repeated_word(tokens: &[Token], language: Option<Language>, out: &mut Vec
 /// `word ,`: plain spaces between a word and the punctuation after it. French sets a space
 /// before `;:!?`, an ellipsis may stand apart, `.50` is a number, `.xlsx` a name and ` :)` a
 /// smiley.
-pub fn space_before_punctuation(
+pub(crate) fn space_before_punctuation(
     tokens: &[Token],
     language: Option<Language>,
     out: &mut Vec<Finding>,
@@ -98,7 +98,7 @@ pub fn space_before_punctuation(
 /// Exactly two spaces between two words. More is a line laid out by hand (a form's `Day
 /// Month Year`), and two after a sentence's end is a typing convention, so that one is a style
 /// finding (`picky`).
-pub fn double_space(tokens: &[Token], picky: bool, out: &mut Vec<Finding>) {
+pub(crate) fn double_space(tokens: &[Token], picky: bool, out: &mut Vec<Finding>) {
     for (at, window) in tokens.windows(3).enumerate() {
         let [before, space, after] = window else {
             continue;
@@ -128,7 +128,7 @@ pub fn double_space(tokens: &[Token], picky: bool, out: &mut Vec<Finding>) {
 
 /// `!!`, `,,`, `??`: the same mark twice or more. An ellipsis is three dots on purpose, and
 /// `?!` is two different marks.
-pub fn repeated_punctuation(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn repeated_punctuation(tokens: &[Token], out: &mut Vec<Finding>) {
     let mut at = 0;
     while at < tokens.len() {
         let first = &tokens[at];
@@ -173,7 +173,7 @@ fn letters_only(word: &str) -> bool {
 /// `ended.Then`, `red,green`: no space after a mark between two words. A full stop counts only
 /// before a capital and after a word of two letters or more, so `e.g.`, `z.B.`, `lib.rs` and
 /// `www.example.org` are left alone; nothing in an address, a path or a number counts.
-pub fn missing_space_after(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn missing_space_after(tokens: &[Token], out: &mut Vec<Finding>) {
     for (at, window) in tokens.windows(3).enumerate() {
         let [before, mark, after] = window else {
             continue;
@@ -267,7 +267,7 @@ fn abbreviated(language: Option<Language>, word: &str) -> bool {
 
 /// `It rained. then`: a lowercase word after a sentence's end. Not after what is
 /// [`abbreviated`] or an ellipsis, nor a word with a capital inside (`iPhone`).
-pub fn sentence_start_lowercase(
+pub(crate) fn sentence_start_lowercase(
     tokens: &[Token],
     language: Option<Language>,
     out: &mut Vec<Finding>,
@@ -317,7 +317,7 @@ pub fn sentence_start_lowercase(
 
 /// A `(` never closed, or a `)` never opened, in one paragraph. Not a list label (`a)`, `1)`
 /// starting the paragraph) and not a smiley (`:)`).
-pub fn unpaired_bracket(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn unpaired_bracket(tokens: &[Token], out: &mut Vec<Finding>) {
     let mut open: Vec<&Token> = Vec::new();
     for (at, token) in tokens.iter().enumerate() {
         let smiley = at > 0 && matches!(tokens[at - 1].text.as_str(), ":" | ";");

@@ -10,6 +10,8 @@
 //! a reader, a writer and an `App`. There is no trait over those `App`s yet; `observer.rs` says
 //! why. `tests/generic.rs` checks R8.
 
+#![warn(unreachable_pub)]
+
 use std::fmt;
 
 pub mod atomic;

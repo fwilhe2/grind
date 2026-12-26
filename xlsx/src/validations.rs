@@ -18,7 +18,7 @@ use crate::xml::{Attrs, Handled, Reader};
 
 /// `<dataValidations>`, or the `x14` one of the same name for formulas that name another sheet,
 /// where the cells are an element and a formula is one deeper.
-pub fn read(
+pub(crate) fn read(
     reader: &mut Reader<'_>,
     context: &Context<'_>,
     index: usize,

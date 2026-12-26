@@ -21,10 +21,10 @@ use crate::strings;
 use crate::xml::{Handled, Reader, Spreadsheet as _};
 
 /// The people a workbook's threads name, by id.
-pub type Persons = HashMap<String, String>;
+pub(crate) type Persons = HashMap<String, String>;
 
 /// The persons part of the workbook part `workbook`.
-pub fn persons(package: &mut Package, workbook: &str, seen: &mut Seen) -> Persons {
+pub(crate) fn persons(package: &mut Package, workbook: &str, seen: &mut Seen) -> Persons {
     let mut out = Persons::new();
     let Some(bytes) = package
         .rel_of(workbook, RelType::Person, seen)
@@ -48,7 +48,7 @@ pub fn persons(package: &mut Package, workbook: &str, seen: &mut Seen) -> Person
 }
 
 /// Read every comment of the worksheet `sheet_part` into `sheet`.
-pub fn read(
+pub(crate) fn read(
     package: &mut Package,
     sheet_part: &str,
     persons: &Persons,

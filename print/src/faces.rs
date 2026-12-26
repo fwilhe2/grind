@@ -20,11 +20,11 @@ use grind_text::table_look::TableLook;
 use crate::metrics::Typesetter;
 
 /// The body's size in points: Writer's default.
-pub const BODY_PT: f64 = 12.0;
+pub(crate) const BODY_PT: f64 = 12.0;
 
 /// How a printed page is spaced, in points. Writer's numbers where it has an obvious one — a list
 /// level indents a quarter inch (0.635 cm) — and round ones where it does not.
-pub const SPACING: Spacing = Spacing {
+pub(crate) const SPACING: Spacing = Spacing {
     top: 0.0,
     gap: 6.0,
     heading: 12.0,
@@ -35,7 +35,7 @@ pub const SPACING: Spacing = Spacing {
 /// One block's face on paper: a [`Metrics`] that sets a run in its own formatting where it has
 /// some, in its paragraph style's where the run says nothing (`stated`), and in the role's
 /// where neither does.
-pub struct RoleFace<'a> {
+pub(crate) struct RoleFace<'a> {
     setter: &'a Typesetter,
     role: Role,
     /// What the block's paragraph style states — family, size, weight, slant — resolved down its
@@ -47,7 +47,7 @@ pub struct RoleFace<'a> {
 
 /// `fo:line-height` (`doc/odt-format.md` §5c, fact 10).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum LineRule {
+pub(crate) enum LineRule {
     /// A share of the face's natural line, the extra below the text.
     Proportional(f32),
     /// A line exactly this many points tall.
@@ -57,7 +57,7 @@ pub enum LineRule {
 impl LineRule {
     /// `"150%"` or a length; `normal`, anything unreadable or nothing at all is the natural line.
     #[must_use]
-    pub fn parse(value: Option<&str>) -> Option<LineRule> {
+    pub(crate) fn parse(value: Option<&str>) -> Option<LineRule> {
         let value = value?.trim();
         match share(value) {
             Some(share) => Some(LineRule::Proportional(share as f32)),
@@ -87,12 +87,12 @@ impl<'a> RoleFace<'a> {
         }
     }
 
-    pub fn new(setter: &'a Typesetter, role: Role) -> Self {
+    pub(crate) fn new(setter: &'a Typesetter, role: Role) -> Self {
         RoleFace::stating(setter, role, TextStyle::default())
     }
 
     /// A role's face under what a paragraph style states.
-    pub fn stating(setter: &'a Typesetter, role: Role, stated: TextStyle) -> Self {
+    pub(crate) fn stating(setter: &'a Typesetter, role: Role, stated: TextStyle) -> Self {
         RoleFace {
             setter,
             role,
@@ -102,13 +102,13 @@ impl<'a> RoleFace<'a> {
     }
 
     #[must_use]
-    pub fn setter(&self) -> &'a Typesetter {
+    pub(crate) fn setter(&self) -> &'a Typesetter {
         self.setter
     }
 
     /// What a run formatted `run` is really set in, in a block of this role: every property the
     /// run leaves unsaid filled in from the role, and a percentage size made absolute.
-    pub fn style(&self, run: &TextStyle) -> TextStyle {
+    pub(crate) fn style(&self, run: &TextStyle) -> TextStyle {
         let role = BODY_PT * self.role.scale();
         let of = |style: &TextStyle, base: f64| {
             let size = style.font_size.as_deref()?;
@@ -247,7 +247,7 @@ pub(crate) fn role_faces(setter: &Typesetter) -> Vec<RoleFace<'_>> {
 /// Tables' looks as a [`grind_text::Faces`] for the parts of one that are about tables — what
 /// `grind_text::flow::across_with` lays cells out by before the page's own [`Column`] exists.
 /// Every length in points.
-pub struct TableLooks<'a>(pub &'a HashMap<String, TableLook>);
+pub(crate) struct TableLooks<'a>(pub &'a HashMap<String, TableLook>);
 
 impl grind_text::Faces for TableLooks<'_> {
     fn of(&self, _: usize, _: &BlockKind, _: Option<&str>) -> (f32, &dyn Metrics) {
@@ -315,7 +315,7 @@ impl grind_text::Faces for TableLooks<'_> {
 /// The room a declared paragraph style gives its block on paper, in points: the flow's
 /// [`grind_text::flow::Space`], and the right margin, which only narrows the measure.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Room {
+pub(crate) struct Room {
     pub space: grind_text::flow::Space,
     pub right: f64,
 }
@@ -340,11 +340,11 @@ pub(crate) fn face_for<'a>(
 
 /// A paragraph's alignment, how a justified one sets its last line, and whether it spreads
 /// a line of one word (`grind_core::layout::Setting`).
-pub type Aligned = (grind_core::layout::Align, grind_core::layout::Align, bool);
+pub(crate) type Aligned = (grind_core::layout::Align, grind_core::layout::Align, bool);
 
 /// The page's [`grind_text::Faces`]. The cell map is built before this is, because
 /// `Faces::of` is called while `App` holds its read lock ([`grind_text::flow::across`]).
-pub struct Column<'a> {
+pub(crate) struct Column<'a> {
     pub faces: &'a [RoleFace<'a>],
     /// A face of its own for each block whose paragraph style states something about its text,
     /// by block index; every other block is set in its role's face.
@@ -386,7 +386,12 @@ pub struct Column<'a> {
 impl Column<'_> {
     /// The face the block at `index`, of `kind` and `style`, is set in.
     #[must_use]
-    pub fn face(&self, index: usize, kind: &BlockKind, style: Option<&str>) -> &RoleFace<'_> {
+    pub(crate) fn face(
+        &self,
+        index: usize,
+        kind: &BlockKind,
+        style: Option<&str>,
+    ) -> &RoleFace<'_> {
         face_for(self.faces, self.blocks, index, kind, style)
     }
 }

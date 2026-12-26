@@ -28,6 +28,8 @@
 //! [`build`] hands back an `App` rather than a `Document`, since a generated document is nearly
 //! always recalculated, linted or tested before it is written; [`test`](mod@test) is `grind test`.
 
+#![warn(unreachable_pub)]
+
 pub mod chart;
 pub mod data;
 pub mod engine;

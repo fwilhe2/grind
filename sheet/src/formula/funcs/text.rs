@@ -12,7 +12,7 @@ use super::Args;
 
 type Answer = Result<Value, FormulaError>;
 
-pub fn call(name: &str, args: &mut Args) -> Option<Answer> {
+pub(super) fn call(name: &str, args: &mut Args) -> Option<Answer> {
     Some(match name {
         "LEN" => len(args),
         "LOWER" => map(args, str::to_lowercase),

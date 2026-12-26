@@ -27,7 +27,7 @@ pub struct Link {
 }
 
 /// Put the links read from the worksheet `sheet_part` on the cells of `sheet`.
-pub fn place(
+pub(crate) fn place(
     links: Vec<Link>,
     package: &mut Package,
     sheet_part: &str,

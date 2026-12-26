@@ -23,7 +23,7 @@ use crate::{Error, Result, a1, filter, formula, locale, style};
 /// Read a projection, with a `Source` beside it (`grind_core::projection::source`): the text and
 /// where every cell sits in it, so saving one edited cell rewrites one value and keeps comments,
 /// blank lines and alignment.
-pub fn read(text: &str) -> Result<Document> {
+pub(super) fn read(text: &str) -> Result<Document> {
     let (kind, body) = grind_core::projection::parse(text)?;
     if kind != grind_core::DocumentKind::Spreadsheet {
         return Err(Error::Odf(grind_core::Error::UnsupportedKind(Some(kind))));

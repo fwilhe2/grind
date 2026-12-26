@@ -23,7 +23,7 @@ use crate::xml::{Handled, Reader};
 const MM_PER_PX: f64 = 25.4 / 96.0;
 
 /// Read every checkbox of the worksheet `sheet_part` into `sheet`.
-pub fn read(
+pub(crate) fn read(
     package: &mut Package,
     sheet_part: &str,
     sheet: &mut Sheet,

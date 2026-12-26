@@ -101,7 +101,7 @@ pub(crate) fn skipped(block: &Block) -> Vec<Range<usize>> {
 /// Every word of one block to check, as `(range, word)` — [`grind_core::spell::candidates`] less
 /// the block's non-prose runs.
 #[must_use]
-pub fn candidates(block: &Block) -> Vec<(Range<usize>, String)> {
+pub(crate) fn candidates(block: &Block) -> Vec<(Range<usize>, String)> {
     grind_core::spell::candidates(&block.text(), &skipped(block))
 }
 
@@ -142,7 +142,7 @@ pub(crate) fn check_notes(doc: &crate::model::Document, lexicon: &dyn Lexicon) -
 }
 
 /// The first [`GUESS_SAMPLE`] checkable words of `blocks`, for a guess at the language.
-pub fn sample<'a>(blocks: impl IntoIterator<Item = &'a Block>) -> Vec<String> {
+pub(crate) fn sample<'a>(blocks: impl IntoIterator<Item = &'a Block>) -> Vec<String> {
     blocks
         .into_iter()
         .flat_map(|block| candidates(block).into_iter().map(|(_, word)| word))

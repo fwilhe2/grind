@@ -11,6 +11,8 @@
 //! A workbook and a Word document are known by their bytes; CSV and Markdown, being plain text
 //! with no signature, by their name, asked only after the bytes have said they are not ODF.
 
+#![warn(unreachable_pub)]
+
 use grind_core::{DocumentKind, Form};
 use std::path::Path;
 

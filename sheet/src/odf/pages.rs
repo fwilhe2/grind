@@ -24,7 +24,7 @@ const MARGIN: &str = "2cm";
 
 /// What is read of them on the way to a document's page styles.
 #[derive(Default)]
-pub struct Pages {
+pub(super) struct Pages {
     /// Each page layout by name, its headers without their text.
     layouts: HashMap<String, PageStyle>,
     /// Each `text` style by name, for the spans of a header.
@@ -34,7 +34,7 @@ pub struct Pages {
 }
 
 /// `style:style style:family="text"`: how a span of a header looks.
-pub struct TextStyle {
+pub(super) struct TextStyle {
     pub name: String,
 }
 
@@ -62,7 +62,7 @@ impl Context<Builder> for TextStyle {
 }
 
 /// `style:page-layout`.
-pub struct PageLayout {
+pub(super) struct PageLayout {
     pub name: String,
 }
 
@@ -184,7 +184,7 @@ impl Context<Builder> for MarginalStyle {
 }
 
 /// `office:master-styles`.
-pub struct MasterStyles;
+pub(super) struct MasterStyles;
 
 impl Context<Builder> for MasterStyles {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {

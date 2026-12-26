@@ -24,6 +24,8 @@
 //! Full-document sync, one document at a time, everything recomputed per change: these files are
 //! written by hand, and a person types slower than a projection reads.
 
+#![warn(unreachable_pub)]
+
 mod grind;
 mod lines;
 mod script;

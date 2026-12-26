@@ -7,12 +7,12 @@
 //! (`doc/docx-format.md` §1.4). `attrs.plain("val")` on a Word element finds nothing — the mistake
 //! every reader of both vocabularies makes once.
 
-pub use grind_ooxml::xml::*;
+pub(crate) use grind_ooxml::xml::*;
 
 use grind_ooxml::names::Ns;
 
 /// `name.w("p")`: is this `<w:p>`, in either flavour?
-pub trait Word {
+pub(crate) trait Word {
     fn w(&self, local: &str) -> bool;
 }
 
@@ -23,7 +23,7 @@ impl Word for Name {
 }
 
 /// Word's attribute readers.
-pub trait WordAttrs {
+pub(crate) trait WordAttrs {
     /// `w:local` — a WordprocessingML attribute, which is namespaced.
     fn w(&self, local: &str) -> Option<&str>;
     /// `w:val`.

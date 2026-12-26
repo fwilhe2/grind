@@ -36,7 +36,7 @@ pub(super) struct Filled<'a> {
 }
 
 impl Room {
-    pub fn of(page: &PageStyle, face: &Face) -> Self {
+    pub(super) fn of(page: &PageStyle, face: &Face) -> Self {
         let g = page.geometry;
         let takes = |marginal: &Option<Marginal>| {
             marginal.as_ref().map_or(0.0, |marginal| {
@@ -67,13 +67,19 @@ impl Room {
     }
 
     /// What is left for the cells, across and down, at a scale.
-    pub fn body(&self, scale: f64) -> (f64, f64) {
+    pub(super) fn body(&self, scale: f64) -> (f64, f64) {
         let down = self.height - (self.header + self.footer) * scale;
         (self.width.max(1.0), down.max(1.0))
     }
 
     /// The header and the footer of one page.
-    pub fn draw(&self, page: &PageStyle, face: &Face, filled: &Filled, scale: f64) -> Vec<Op> {
+    pub(super) fn draw(
+        &self,
+        page: &PageStyle,
+        face: &Face,
+        filled: &Filled,
+        scale: f64,
+    ) -> Vec<Op> {
         let foot = self.top + self.height - self.footer * scale;
         let mut out = Vec::new();
         for (marginal, all, top, gap) in [

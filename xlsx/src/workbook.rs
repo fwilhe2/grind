@@ -27,7 +27,7 @@ use crate::{Error, Result};
 
 /// One `<sheet>` of `<sheets>`, before its part has been read.
 #[derive(Clone, Debug)]
-pub struct SheetEntry {
+pub(crate) struct SheetEntry {
     pub name: String,
     /// The relationship id naming this sheet's part. `None` for a `<sheet>` with no `r:id`,
     /// which is a sheet whose content cannot be found — it still gets a name and an empty
@@ -41,7 +41,7 @@ pub struct SheetEntry {
 
 /// One `<definedName>`.
 #[derive(Clone, Debug)]
-pub struct DefinedName {
+pub(crate) struct DefinedName {
     pub name: String,
     /// The expression, in Excel's syntax.
     pub text: String,
@@ -51,7 +51,7 @@ pub struct DefinedName {
 
 /// What `xl/workbook.xml` said.
 #[derive(Debug, Default)]
-pub struct Workbook {
+pub(crate) struct Workbook {
     pub sheets: Vec<SheetEntry>,
     /// `workbookPr/@date1904`.
     pub date_1904: bool,
@@ -80,7 +80,7 @@ fn null_date_1904() -> i64 {
 
 /// Find the workbook part, following `_rels/.rels`; the conventional path only when the package
 /// declares no relationship at all, so a package that says where its workbook is gets followed.
-pub fn find_part(package: &mut Package, seen: &mut Seen) -> Result<String> {
+pub(crate) fn find_part(package: &mut Package, seen: &mut Seen) -> Result<String> {
     if let Some(rel) = package.rel_of("", RelType::OfficeDocument, seen) {
         return Ok(rel.target);
     }
@@ -90,7 +90,7 @@ pub fn find_part(package: &mut Package, seen: &mut Seen) -> Result<String> {
         .ok_or(Error::NotSpreadsheet)
 }
 
-pub fn read(bytes: &[u8], report: &mut Report) -> Result<Workbook> {
+pub(crate) fn read(bytes: &[u8], report: &mut Report) -> Result<Workbook> {
     let mut reader = Reader::new(bytes);
     let mut out = Workbook::default();
 
@@ -176,7 +176,7 @@ pub fn read(bytes: &[u8], report: &mut Report) -> Result<Workbook> {
 
 /// Resolve each sheet's `r:id`, and find the string table and the styles, against the
 /// workbook's own relationships.
-pub fn resolve_parts(
+pub(crate) fn resolve_parts(
     workbook: &mut Workbook,
     package: &mut Package,
     workbook_part: &str,
@@ -204,7 +204,7 @@ pub fn resolve_parts(
 }
 
 /// Turn the skeleton into a `Document`, through the model's public API only.
-pub fn document(workbook: &Workbook, report: &mut Report) -> Document {
+pub(crate) fn document(workbook: &Workbook, report: &mut Report) -> Document {
     let mut sheets: Vec<Sheet> = Vec::with_capacity(workbook.sheets.len());
     for entry in &workbook.sheets {
         let name = unique_name(&keepable(&entry.name), &sheets);
@@ -268,7 +268,7 @@ impl Names {
 ///   `odf/read.rs` stores one: lower-case key, OpenFormula text with no `=`. One that will not
 ///   translate, or is not one identifier to the core's lexer (§5.11), is listed in
 ///   `Report::names_lost`.
-pub fn names(workbook: &Workbook, document: &mut Document, report: &mut Report) -> Names {
+pub(crate) fn names(workbook: &Workbook, document: &mut Document, report: &mut Report) -> Names {
     let mut out = Names {
         local: vec![BTreeSet::new(); document.sheets.len()],
         printed: BTreeSet::new(),
@@ -325,7 +325,7 @@ pub fn names(workbook: &Workbook, document: &mut Document, report: &mut Report) 
 /// `expr` with every renamed sheet's references following it — `formula::rename`, the core's
 /// AST substitution that a sheet rename already uses, so no string surgery happens here.
 #[must_use]
-pub fn renamed(expr: &Expr, renames: &[(String, String)]) -> Expr {
+pub(crate) fn renamed(expr: &Expr, renames: &[(String, String)]) -> Expr {
     renames.iter().fold(expr.clone(), |expr, (from, to)| {
         rename::rename(&expr, from, to)
     })
@@ -334,7 +334,7 @@ pub fn renamed(expr: &Expr, renames: &[(String, String)]) -> Expr {
 /// A sheet name LibreOffice will keep: each of `[ ] * ? : / \` becomes `_`, and so does an
 /// apostrophe at either end. Everything else — spaces, CJK, 31 characters — is left alone.
 #[must_use]
-pub fn keepable(name: &str) -> String {
+pub(crate) fn keepable(name: &str) -> String {
     let last = name.chars().count().saturating_sub(1);
     name.chars()
         .enumerate()

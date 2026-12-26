@@ -57,6 +57,21 @@ const PUB_MODS: &[(&str, usize)] = &[
     ("xlsx", 5),
 ];
 
+/// The compiler holds the rest of rule 4, in each library crate that asks it to. Not in
+/// `[workspace.lints]`: in a binary every `pub` is unreachable.
+#[test]
+fn every_library_crate_asks_for_unreachable_pub() {
+    for (krate, _) in PUB_MODS {
+        let lib = root().join(krate).join("src/lib.rs");
+        let text = std::fs::read_to_string(&lib).unwrap();
+        assert!(
+            text.contains("\n#![warn(unreachable_pub)]\n"),
+            "{} lacks `#![warn(unreachable_pub)]`",
+            lib.display()
+        );
+    }
+}
+
 #[test]
 fn public_modules_only_get_fewer() {
     let mut wrong = Vec::new();

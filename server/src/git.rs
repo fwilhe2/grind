@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 
 use serde::Serialize;
 
-pub struct Git {
+pub(crate) struct Git {
     dir: PathBuf,
     /// `-c user.name=…` and `-c user.email=…` for what the repository does not set itself.
     identity: Vec<String>,
@@ -18,7 +18,7 @@ pub struct Git {
 
 /// One commit that touched a document.
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
-pub struct Version {
+pub(crate) struct Version {
     pub rev: String,
     pub author: String,
     /// ISO 8601, as git writes it.
@@ -32,7 +32,7 @@ pub struct Version {
 impl Git {
     /// `dir`'s work tree, or why there is none: it is in no repository, git is not installed, or
     /// git does not trust the directory's owner.
-    pub fn find(dir: &Path) -> Result<Git, String> {
+    pub(crate) fn find(dir: &Path) -> Result<Git, String> {
         let mut git = Git {
             dir: dir.to_owned(),
             identity: Vec::new(),
@@ -55,7 +55,7 @@ impl Git {
     }
 
     /// `dir`'s work tree, which is made in `dir` itself when it is in none.
-    pub fn find_or_init(dir: &Path) -> Result<Git, String> {
+    pub(crate) fn find_or_init(dir: &Path) -> Result<Git, String> {
         Git::find(dir).or_else(|_| {
             let git = Git {
                 dir: dir.to_owned(),
@@ -91,7 +91,7 @@ impl Git {
     /// Commit `paths` (relative to the store) as they are on disk now, and nothing else that
     /// happens to be staged. Nothing changed is no commit. `author` is `Name <email>`; without
     /// one the author is the committer, the server's own identity.
-    pub fn commit(
+    pub(crate) fn commit(
         &self,
         paths: &[&str],
         message: &str,
@@ -114,7 +114,7 @@ impl Git {
     }
 
     /// Every commit that touched `path`, newest first, following renames.
-    pub fn log(&self, path: &str) -> Result<Vec<Version>, String> {
+    pub(crate) fn log(&self, path: &str) -> Result<Vec<Version>, String> {
         // `git log` fails in a repository without a commit, where there is simply nothing to list.
         if self.run(&["rev-parse", "-q", "--verify", "HEAD"]).is_err() {
             return Ok(Vec::new());
@@ -145,7 +145,7 @@ impl Git {
     }
 
     /// The bytes of `path` (relative to the top of the work tree) at `rev`.
-    pub fn show(&self, rev: &str, path: &str) -> Result<Vec<u8>, String> {
+    pub(crate) fn show(&self, rev: &str, path: &str) -> Result<Vec<u8>, String> {
         self.run(&["show", &format!("{rev}:{path}")])
     }
 }

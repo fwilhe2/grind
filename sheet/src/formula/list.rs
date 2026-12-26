@@ -24,13 +24,13 @@ const COLUMN: u32 = 1;
 /// One expression: canonical OpenFormula without its `of:=`, reading another entry as `[.Bn]` or
 /// by its name.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Entry {
+pub(crate) struct Entry {
     pub name: Option<String>,
     pub formula: String,
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct ExprList {
+pub(crate) struct ExprList {
     entries: Vec<Entry>,
     values: Vec<Value>,
     cycles: Vec<Vec<usize>>,
@@ -38,25 +38,25 @@ pub struct ExprList {
 
 impl ExprList {
     #[must_use]
-    pub fn entries(&self) -> &[Entry] {
+    pub(crate) fn entries(&self) -> &[Entry] {
         &self.entries
     }
 
     #[must_use]
-    pub fn values(&self) -> &[Value] {
+    pub(crate) fn values(&self) -> &[Value] {
         &self.values
     }
 
     /// Every circular group of entries, each in ascending order. Each member evaluates to `#NUM!`,
     /// as a circular reference in a sheet does.
     #[must_use]
-    pub fn cycles(&self) -> &[Vec<usize>] {
+    pub(crate) fn cycles(&self) -> &[Vec<usize>] {
         &self.cycles
     }
 
     /// The entry a name belongs to, case-insensitively.
     #[must_use]
-    pub fn index_of(&self, name: &str) -> Option<usize> {
+    pub(crate) fn index_of(&self, name: &str) -> Option<usize> {
         self.entries.iter().position(|e| {
             e.name
                 .as_deref()
@@ -66,13 +66,18 @@ impl ExprList {
 
     /// How a formula in the list spells a reference to entry `i`.
     #[must_use]
-    pub fn reference(i: usize) -> String {
+    pub(crate) fn reference(i: usize) -> String {
         format!("[.B{}]", i + 1)
     }
 
     /// Put an entry at `at`, moving the ones from there down and every reference to them. Returns
     /// the entries whose value changed.
-    pub fn insert(&mut self, at: usize, name: Option<&str>, formula: &str) -> Result<Vec<usize>> {
+    pub(crate) fn insert(
+        &mut self,
+        at: usize,
+        name: Option<&str>,
+        formula: &str,
+    ) -> Result<Vec<usize>> {
         if at > self.entries.len() {
             return Err(Error::Formula(format!("there is no position {}", at + 1)));
         }
@@ -113,7 +118,12 @@ impl ExprList {
 
     /// Change what entry `at` says, and what it is called. Uses of an old name move to the new
     /// one, or to a reference when the name goes.
-    pub fn set(&mut self, at: usize, name: Option<&str>, formula: &str) -> Result<Vec<usize>> {
+    pub(crate) fn set(
+        &mut self,
+        at: usize,
+        name: Option<&str>,
+        formula: &str,
+    ) -> Result<Vec<usize>> {
         let Some(old) = self.entries.get(at).map(|e| e.name.clone()) else {
             return Err(Error::Formula(format!("there is no position {}", at + 1)));
         };
@@ -138,7 +148,7 @@ impl ExprList {
     }
 
     /// Remove entry `at`. What read it reads `#REF!`; what read it by name, `#NAME?`.
-    pub fn remove(&mut self, at: usize) -> Result<Vec<usize>> {
+    pub(crate) fn remove(&mut self, at: usize) -> Result<Vec<usize>> {
         if at >= self.entries.len() {
             return Err(Error::Formula(format!("there is no position {}", at + 1)));
         }
@@ -157,7 +167,7 @@ impl ExprList {
     /// The list as a sheet: every entry a formula in column B with its value cached, every name a
     /// named range over its cell.
     #[must_use]
-    pub fn document(&self) -> Document {
+    pub(crate) fn document(&self) -> Document {
         let mut doc = Document::default();
         for (i, entry) in self.entries.iter().enumerate() {
             let pos = Pos::new(row(i), COLUMN);

@@ -22,7 +22,7 @@ use crate::xml::{Handled, Reader, Word as _, WordAttrs as _};
 
 /// Which kind of style (`w:type`, §17.18.83).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
+pub(crate) enum Kind {
     Paragraph,
     Character,
     Table,
@@ -31,7 +31,7 @@ pub enum Kind {
 
 /// What a table style says about a table built from it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct TableLook {
+pub(crate) struct TableLook {
     /// `w:tblBorders`: `top`, `left`, `bottom`, `right`, `insideH`, `insideV`, as ODF lines.
     pub borders: BTreeMap<&'static str, Option<String>>,
     /// `w:tblCellMar`, in twips: `top`, `left`, `bottom`, `right`.
@@ -50,7 +50,7 @@ pub struct TableLook {
 /// What a `w:tcPr` says about a cell's look, and — in a table style's condition — the
 /// paragraph and run properties the cells it picks out give their text.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct CellLook {
+pub(crate) struct CellLook {
     pub props: ParaProps,
     pub fill: Option<String>,
     /// `w:tcBorders`, by side — `top`, `bottom`, `left`, `right`, and in a condition `insideH`
@@ -62,7 +62,7 @@ pub struct CellLook {
 
 impl CellLook {
     /// Lay `over` on top: what it states replaces this one's.
-    pub fn layer(&mut self, over: &CellLook) {
+    pub(crate) fn layer(&mut self, over: &CellLook) {
         self.props.layer(&over.props);
         if over.fill.is_some() {
             self.fill.clone_from(&over.fill);
@@ -77,7 +77,7 @@ impl CellLook {
 }
 
 #[derive(Clone, Debug)]
-pub struct Style {
+pub(crate) struct Style {
     pub id: String,
     pub kind: Kind,
     /// `w:name`, as Word spells it — `heading 1`, `Normal`.
@@ -93,7 +93,7 @@ pub struct Style {
 
 /// Every style in the document, and the defaults under them.
 #[derive(Clone, Debug, Default)]
-pub struct Styles {
+pub(crate) struct Styles {
     pub by_id: HashMap<String, Style>,
     /// The ids in the order the file declares them, so the output is too.
     pub order: Vec<String>,
@@ -109,14 +109,14 @@ pub struct Styles {
 
 impl Styles {
     #[must_use]
-    pub fn get(&self, id: &str) -> Option<&Style> {
+    pub(crate) fn get(&self, id: &str) -> Option<&Style> {
         self.by_id.get(id)
     }
 
     /// The chain from `id` up through `w:basedOn`, nearest first, stopping at a cycle — a
     /// style based on itself is a malformed file that must still load.
     #[must_use]
-    pub fn chain(&self, id: &str) -> Vec<&Style> {
+    pub(crate) fn chain(&self, id: &str) -> Vec<&Style> {
         let mut out = Vec::new();
         let mut seen = HashSet::new();
         let mut at = Some(id);
@@ -141,7 +141,7 @@ impl Styles {
     /// oracle (§3.2); Word itself writes the level into every heading style it saves, so the
     /// name is never needed for a document Word wrote.
     #[must_use]
-    pub fn outline(&self, id: &str) -> Option<i64> {
+    pub(crate) fn outline(&self, id: &str) -> Option<i64> {
         self.stated_outline(id)
             .filter(|level| (0..9).contains(level))
     }
@@ -162,7 +162,7 @@ impl Styles {
     /// A style at body level stated below a heading style gets none of that heading's
     /// numbering (§4.6).
     #[must_use]
-    pub fn numbering(&self, id: &str) -> Option<(Option<i64>, Option<i64>)> {
+    pub(crate) fn numbering(&self, id: &str) -> Option<(Option<i64>, Option<i64>)> {
         let chain = self.chain(id);
         let from = chain
             .iter()
@@ -178,7 +178,7 @@ impl Styles {
 
     /// A table style's look, its own over what it is based on.
     #[must_use]
-    pub fn table_look(&self, id: &str) -> TableLook {
+    pub(crate) fn table_look(&self, id: &str) -> TableLook {
         let mut look = TableLook::default();
         for style in self.chain(id).into_iter().rev() {
             for (k, v) in &style.table.borders {
@@ -200,7 +200,7 @@ impl Styles {
     }
 
     /// The ODF name of a paragraph or character style, by id.
-    pub fn odf_name(&self, id: &str) -> Option<&str> {
+    pub(crate) fn odf_name(&self, id: &str) -> Option<&str> {
         self.odf_names.get(id).map(String::as_str)
     }
 }
@@ -209,7 +209,7 @@ impl Styles {
 /// its built-in styles lower-case (`heading 1`, `toc 1`) and shows them capitalised, and it is
 /// the shown name a person searches for.
 #[must_use]
-pub fn display_name(style: &Style) -> String {
+pub(crate) fn display_name(style: &Style) -> String {
     let name = style.name.clone().unwrap_or_else(|| style.id.clone());
     let mut chars = name.chars();
     match chars.next() {
@@ -222,7 +222,7 @@ pub fn display_name(style: &Style) -> String {
 /// written as `_xx_` in hex — the spelling LibreOffice uses (`Heading 1` → `Heading_20_1`), so a
 /// style imported here and one LibreOffice wrote have the same name.
 #[must_use]
-pub fn encode(display: &str) -> String {
+pub(crate) fn encode(display: &str) -> String {
     let mut out = String::new();
     for (i, c) in display.chars().enumerate() {
         let ok = c.is_ascii_alphabetic()
@@ -242,7 +242,7 @@ pub fn encode(display: &str) -> String {
 
 /// Read `word/styles.xml`.
 #[must_use]
-pub fn read(bytes: &[u8], fonts: &Fonts) -> Styles {
+pub(crate) fn read(bytes: &[u8], fonts: &Fonts) -> Styles {
     let mut styles = Styles::default();
     let mut reader = Reader::new(bytes);
     if !matches!(reader.root(), Ok(Some(_))) {
@@ -353,7 +353,7 @@ pub fn read(bytes: &[u8], fonts: &Fonts) -> Styles {
 }
 
 /// `w:tblPr`'s borders and cell margins.
-pub fn read_table_look(r: &mut Reader, look: &mut TableLook) -> grind_ooxml::Result<()> {
+pub(crate) fn read_table_look(r: &mut Reader, look: &mut TableLook) -> grind_ooxml::Result<()> {
     r.children(|r, name, attrs| {
         Ok(if table_look_child(r, name, attrs, look)? {
             Handled::Yes
@@ -404,7 +404,7 @@ fn read_condition(r: &mut Reader, fonts: &Fonts) -> grind_ooxml::Result<CellLook
 }
 
 /// A `w:tcPr` that has just been opened: its fill, borders and vertical alignment.
-pub fn read_cell_look(r: &mut Reader, look: &mut CellLook) -> grind_ooxml::Result<()> {
+pub(crate) fn read_cell_look(r: &mut Reader, look: &mut CellLook) -> grind_ooxml::Result<()> {
     r.children(|r, name, attrs| {
         Ok(if cell_look_child(r, name, attrs, look)? {
             Handled::Yes
@@ -416,7 +416,7 @@ pub fn read_cell_look(r: &mut Reader, look: &mut CellLook) -> grind_ooxml::Resul
 
 /// One child of a `w:tcPr` that has just been opened, if it is `w:shd`, `w:vAlign` or
 /// `w:tcBorders` — whether it was. Shared by a cell and a table style's conditions.
-pub fn cell_look_child(
+pub(crate) fn cell_look_child(
     r: &mut Reader,
     name: &crate::xml::Name,
     attrs: &grind_ooxml::xml::Attrs,
@@ -471,7 +471,7 @@ fn read_borders(
 /// One child of a `w:tblPr` that has just been opened, if it is `w:tblBorders`,
 /// `w:tblCellMar` or a band size — whether it was. Shared by a table style's `w:tblPr` and a
 /// table's own.
-pub fn table_look_child(
+pub(crate) fn table_look_child(
     r: &mut Reader,
     name: &crate::xml::Name,
     attrs: &grind_ooxml::xml::Attrs,
@@ -546,7 +546,7 @@ fn name_styles(styles: &mut Styles) {
 
 /// Read the theme's major and minor fonts.
 #[must_use]
-pub fn read_fonts(bytes: &[u8]) -> Fonts {
+pub(crate) fn read_fonts(bytes: &[u8]) -> Fonts {
     use grind_ooxml::names::Ns;
     let mut fonts = Fonts::default();
     let mut reader = Reader::new(bytes);
@@ -586,7 +586,7 @@ pub fn read_fonts(bytes: &[u8]) -> Fonts {
 /// the first five are ODF's own words for the same classes (rng:10418). What a printer falls back
 /// on when the family is not installed (`grind_text::Document::font_generics`).
 #[must_use]
-pub fn read_font_table(bytes: &[u8]) -> Vec<(String, &'static str)> {
+pub(crate) fn read_font_table(bytes: &[u8]) -> Vec<(String, &'static str)> {
     let mut out = Vec::new();
     let mut reader = Reader::new(bytes);
     if !matches!(reader.root(), Ok(Some(_))) {
@@ -626,7 +626,7 @@ pub fn read_font_table(bytes: &[u8]) -> Vec<(String, &'static str)> {
 /// Paragraph and text properties a style resolves to through its whole chain — used for a
 /// table style, which ODF cannot name, and for nothing else: every other style stays a name.
 #[must_use]
-pub fn resolved(styles: &Styles, id: &str) -> ParaProps {
+pub(crate) fn resolved(styles: &Styles, id: &str) -> ParaProps {
     let mut out = ParaProps::default();
     for style in styles.chain(id).into_iter().rev() {
         out.layer(&style.props);

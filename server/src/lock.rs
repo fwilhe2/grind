@@ -32,7 +32,7 @@ struct Note {
 }
 
 /// The server's side: which page has which document open.
-pub struct Open {
+pub(crate) struct Open {
     meta: PathBuf,
     /// By page, the document's id and until when its word holds. A page shows one document.
     pages: BTreeMap<String, (String, u64)>,
@@ -42,7 +42,7 @@ pub struct Open {
 
 impl Open {
     /// The notes of `root`'s documents. Those a server left that is gone are cleared.
-    pub fn new(root: &Path) -> Open {
+    pub(crate) fn new(root: &Path) -> Open {
         let meta = root.join(META);
         if !is_served(&meta) {
             let _ = std::fs::remove_dir_all(meta.join("open"));
@@ -65,7 +65,7 @@ impl Open {
     }
 
     /// `page` has the document `id` open, and no other.
-    pub fn hold(&mut self, page: &str, id: &str, server: &str) -> std::io::Result<()> {
+    pub(crate) fn hold(&mut self, page: &str, id: &str, server: &str) -> std::io::Result<()> {
         let now = now();
         let until = now + LEASE;
         let over = |_: &String, (_, until): &mut (String, u64)| *until <= now;
@@ -86,7 +86,7 @@ impl Open {
     }
 
     /// `page` closed `id`; one it does not have open is nothing to close.
-    pub fn close(&mut self, page: &str, id: &str) {
+    pub(crate) fn close(&mut self, page: &str, id: &str) {
         if self.pages.get(page).is_some_and(|(open, _)| open == id) {
             self.pages.remove(page);
             self.settle(id);
@@ -94,7 +94,7 @@ impl Open {
     }
 
     /// The document is gone, whoever had it open.
-    pub fn forget(&mut self, id: &str) {
+    pub(crate) fn forget(&mut self, id: &str) {
         self.pages.retain(|_, (open, _)| open != id);
         self.settle(id);
     }

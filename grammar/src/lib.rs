@@ -6,6 +6,8 @@
 //! function over a paragraph's tokens. A rule that is not right nine times in ten does not run
 //! by default.
 
+#![warn(unreachable_pub)]
+
 mod english;
 mod german;
 mod neutral;

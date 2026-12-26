@@ -29,6 +29,8 @@
 //! shell opens a workbook through [`open`], [`suggested_name`], [`Report::warning`] and
 //! [`Report::log`].
 
+#![warn(unreachable_pub)]
+
 use std::path::Path;
 
 use grind_sheet::model::Document;

@@ -12,7 +12,7 @@ use std::sync::LazyLock;
 
 /// One language's patterns.
 #[derive(Debug)]
-pub struct Patterns {
+pub(crate) struct Patterns {
     /// Each pattern's letters, and the digit before each letter and after the last.
     values: HashMap<Box<str>, Box<[u8]>>,
     /// The fewest letters a break leaves before it and after it.
@@ -27,7 +27,7 @@ impl Patterns {
     /// read, and a non-standard pattern (one that changes letters, with `/`) is left out.
     #[cfg(feature = "bundled-hyphenation")]
     #[must_use]
-    pub fn parse(bytes: &[u8]) -> Patterns {
+    pub(crate) fn parse(bytes: &[u8]) -> Patterns {
         let first = bytes
             .iter()
             .position(|&b| b == b'\n')
@@ -86,7 +86,7 @@ impl Patterns {
     /// least `head` letters before it and `tail` after it — and at least what the patterns' own
     /// minimums ask.
     #[must_use]
-    pub fn points(&self, word: &str, head: usize, tail: usize) -> Vec<usize> {
+    pub(crate) fn points(&self, word: &str, head: usize, tail: usize) -> Vec<usize> {
         let letters: Vec<char> = word.chars().flat_map(char::to_lowercase).collect();
         let len = letters.len();
         if len != word.chars().count() {
@@ -136,7 +136,7 @@ static BUNDLED: [(&str, LazyLock<Patterns>); 0] = [];
 /// The bundled patterns for a language, by its ODF code (`fo:language`, `en`), whatever the
 /// country; `None` for a language there are none for, and always in a build without them.
 #[must_use]
-pub fn bundled(language: &str) -> Option<&'static Patterns> {
+pub(crate) fn bundled(language: &str) -> Option<&'static Patterns> {
     let language = language.split(['-', '_']).next()?;
     let known = BUNDLED.iter();
     let mut known = known.filter(|(code, _)| code.eq_ignore_ascii_case(language));

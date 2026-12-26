@@ -63,6 +63,7 @@ code is mostly clean of this — the history is in `doc/`.
 `cli/tests/simplicity.rs` holds three counts, each equal to its ceiling so that lowering one
 lowers the ceiling in the same commit: `pub mod` per library crate (rule 4), the cargo features
 and the platform each answers (rule 3), and milestone tags in comments (rule 5, at zero).
+Below the modules rule 4 is the compiler's: every library crate has `#![warn(unreachable_pub)]`.
 
 ### Phase 1 — cuts
 

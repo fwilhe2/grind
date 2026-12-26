@@ -5,12 +5,12 @@
 //! The tolerant walker, `grind_ooxml::xml`, with `name.is("c")` for SpreadsheetML — the namespace
 //! of nearly every element this filter reads.
 
-pub use grind_ooxml::xml::*;
+pub(crate) use grind_ooxml::xml::*;
 
 use grind_ooxml::names::Ns;
 
 /// `name.is("c")`: is this `<c>` in SpreadsheetML, in either flavour?
-pub trait Spreadsheet {
+pub(crate) trait Spreadsheet {
     fn is(&self, local: &str) -> bool;
 }
 

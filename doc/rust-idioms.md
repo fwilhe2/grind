@@ -122,6 +122,10 @@ rather than a chore, and are still open:
 else carries its `reason`, as `cli/src/args.rs` does: its doc comments are `--help` text.
 `allow_attributes_without_reason` holds that, inside a `cfg_attr` too.
 
+Each library crate has `#![warn(unreachable_pub)]` in its `lib.rs`: an item no other crate can reach
+says `pub(crate)`, and the compiler then reports it once nothing calls it. The lint is not in
+`[workspace.lints]`, because in a binary it names every `pub` there is.
+
 The toolchain is `rust-toolchain.toml`'s, on every machine and in every workflow, container and
 Flatpak build: rustup installs it, and a check that fails in CI fails the same way here. Unpinned,
 1.100 and 1.101 each turned main red without a commit, through lints that had grown stricter, and

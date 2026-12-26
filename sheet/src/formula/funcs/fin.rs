@@ -28,7 +28,7 @@ use super::Args;
 
 type Answer = Result<Value, FormulaError>;
 
-pub fn call(name: &str, args: &mut Args) -> Option<Answer> {
+pub(super) fn call(name: &str, args: &mut Args) -> Option<Answer> {
     Some(match name {
         "PV" => pv(args),
         "FV" => fv(args),

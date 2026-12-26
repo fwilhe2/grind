@@ -20,24 +20,24 @@ use crate::xml::{Attrs, Handled, Reader, Word as _, WordAttrs as _};
 /// so a style is written the same bytes every time; hashable, so equal formattings pool into one
 /// automatic style.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Props(pub BTreeMap<&'static str, String>);
+pub(crate) struct Props(pub BTreeMap<&'static str, String>);
 
 impl Props {
-    pub fn set(&mut self, key: &'static str, value: impl Into<String>) {
+    pub(crate) fn set(&mut self, key: &'static str, value: impl Into<String>) {
         self.0.insert(key, value.into());
     }
 
-    pub fn get(&self, key: &str) -> Option<&str> {
+    pub(crate) fn get(&self, key: &str) -> Option<&str> {
         self.0.get(key).map(String::as_str)
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// Lay `over` on top: every property it states replaces this one's.
-    pub fn layer(&mut self, over: &Props) {
+    pub(crate) fn layer(&mut self, over: &Props) {
         for (k, v) in &over.0 {
             self.0.insert(k, v.clone());
         }
@@ -45,7 +45,7 @@ impl Props {
 
     /// The properties as XML attributes, each preceded by a space, escaped.
     #[must_use]
-    pub fn attributes(&self) -> String {
+    pub(crate) fn attributes(&self) -> String {
         let mut out = String::new();
         for (k, v) in &self.0 {
             let _ = write!(out, " {k}=\"{}\"", grind_core::odf::xml::esc(v));
@@ -56,7 +56,7 @@ impl Props {
 
 /// A tab stop (`w:tab` inside `w:tabs`): where, which way, and what fills the gap.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Tab {
+pub(crate) struct Tab {
     /// In twips, from the paragraph's own indent — `doc/docx-format.md` §3.4.
     pub position: i64,
     /// ODF's `style:type`: `left`, `center`, `right`, `char`.
@@ -70,7 +70,7 @@ pub struct Tab {
 /// A paragraph's formatting: the ODF paragraph properties, the text properties the paragraph
 /// mark's style carries (a paragraph *style* has both), and its tab stops.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ParaProps {
+pub(crate) struct ParaProps {
     pub para: Props,
     pub text: Props,
     /// `None` when nothing was said; an empty list is a style clearing every stop.
@@ -79,11 +79,11 @@ pub struct ParaProps {
 
 impl ParaProps {
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.para.is_empty() && self.text.is_empty() && self.tabs.is_none()
     }
 
-    pub fn layer(&mut self, over: &ParaProps) {
+    pub(crate) fn layer(&mut self, over: &ParaProps) {
         self.para.layer(&over.para);
         self.text.layer(&over.text);
         if let Some(tabs) = &over.tabs {
@@ -102,7 +102,7 @@ impl ParaProps {
 
 /// What a `w:pPr` says beside its formatting: the structural facts a paragraph is read by.
 #[derive(Clone, Debug, Default)]
-pub struct ParaFacts {
+pub(crate) struct ParaFacts {
     pub props: ParaProps,
     /// `w:pStyle` — a style *id*, resolved by `styles.rs`.
     pub style: Option<String>,
@@ -123,7 +123,7 @@ pub struct ParaFacts {
 
 /// What a `w:rPr` says: its formatting, and the character style it names.
 #[derive(Clone, Debug, Default)]
-pub struct RunFacts {
+pub(crate) struct RunFacts {
     pub props: Props,
     /// `w:rStyle` — a style id.
     pub style: Option<String>,
@@ -133,7 +133,7 @@ pub struct RunFacts {
 
 /// The theme's two font families, for `w:asciiTheme="minorHAnsi"` and friends.
 #[derive(Clone, Debug, Default)]
-pub struct Fonts {
+pub(crate) struct Fonts {
     pub major: Option<String>,
     pub minor: Option<String>,
     pub major_east_asia: Option<String>,
@@ -142,7 +142,7 @@ pub struct Fonts {
 
 /// A number of points, as ODF writes a length: up to four decimals, no trailing zeros.
 #[must_use]
-pub fn pt(points: f64) -> String {
+pub(crate) fn pt(points: f64) -> String {
     let rounded = (points * 10_000.0).round() / 10_000.0;
     let mut s = format!("{rounded:.4}");
     while s.ends_with('0') {
@@ -159,19 +159,19 @@ pub fn pt(points: f64) -> String {
 
 /// Twentieths of a point.
 #[must_use]
-pub fn twips(t: i64) -> String {
+pub(crate) fn twips(t: i64) -> String {
     pt(t as f64 / 20.0)
 }
 
 /// English Metric Units — 12,700 to the point (§20.1.2.1, `ST_Coordinate`).
 #[must_use]
-pub fn emu(e: i64) -> String {
+pub(crate) fn emu(e: i64) -> String {
     pt(e as f64 / 12_700.0)
 }
 
 /// A colour Word spelled as six hex digits (`FF0000`) or `auto`; `#ff0000` or nothing.
 #[must_use]
-pub fn color(hex: &str) -> Option<String> {
+pub(crate) fn color(hex: &str) -> Option<String> {
     let hex = hex.trim();
     (hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()))
         .then(|| format!("#{}", hex.to_ascii_lowercase()))
@@ -198,7 +198,7 @@ const HIGHLIGHTS: [(&str, &str); 16] = [
 ];
 
 #[must_use]
-pub fn highlight(name: &str) -> Option<&'static str> {
+pub(crate) fn highlight(name: &str) -> Option<&'static str> {
     HIGHLIGHTS
         .iter()
         .find(|(each, _)| *each == name)
@@ -208,7 +208,7 @@ pub fn highlight(name: &str) -> Option<&'static str> {
 /// `w:shd` as one colour: the fill, unless the pattern is `solid`, which paints the *pattern*
 /// colour over all of it (§17.3.5, `ST_Shd`). Any other pattern — stripes, a percentage — is
 /// the fill and nothing more, which is what most of them nearly look like.
-pub fn shading(attrs: &Attrs) -> Option<String> {
+pub(crate) fn shading(attrs: &Attrs) -> Option<String> {
     match attrs.val() {
         Some("solid") => attrs.w("color").and_then(color),
         Some("nil") => None,
@@ -219,7 +219,7 @@ pub fn shading(attrs: &Attrs) -> Option<String> {
 /// A family name as `fo:font-family` wants it: quoted when it holds a space, as XSL-FO does
 /// and as `grind_text::style` decodes.
 #[must_use]
-pub fn family(name: &str) -> String {
+pub(crate) fn family(name: &str) -> String {
     if name.contains(' ') && !name.starts_with('\'') {
         format!("'{name}'")
     } else {
@@ -229,7 +229,7 @@ pub fn family(name: &str) -> String {
 
 /// One border (`w:top`, `w:left`, … inside `w:pBdr` or `w:tcBorders`) as ODF's three-part
 /// `0.5pt solid #000000`, and its `w:space` in points. `None` for `nil` and `none`.
-pub fn border(attrs: &Attrs) -> Option<(String, Option<f64>)> {
+pub(crate) fn border(attrs: &Attrs) -> Option<(String, Option<f64>)> {
     let style = match attrs.val()? {
         "nil" | "none" => return None,
         "double" | "triple" | "thinThickSmallGap" | "thickThinSmallGap" | "thinThickMediumGap"
@@ -249,14 +249,14 @@ pub fn border(attrs: &Attrs) -> Option<(String, Option<f64>)> {
 
 /// A border's width in points: `w:sz` is in eighths, and Word draws nothing thinner than a
 /// quarter.
-pub fn border_width(attrs: &Attrs) -> f64 {
+pub(crate) fn border_width(attrs: &Attrs) -> f64 {
     attrs
         .int("sz")
         .map_or(0.5, |sz| (sz as f64 / 8.0).max(0.25))
 }
 
 /// Read a `w:rPr` the reader has just opened.
-pub fn read_rpr(r: &mut Reader, fonts: &Fonts) -> grind_ooxml::Result<RunFacts> {
+pub(crate) fn read_rpr(r: &mut Reader, fonts: &Fonts) -> grind_ooxml::Result<RunFacts> {
     let mut out = RunFacts::default();
     r.children(|_, name, attrs| {
         if name.w("rStyle") {
@@ -273,7 +273,7 @@ pub fn read_rpr(r: &mut Reader, fonts: &Fonts) -> grind_ooxml::Result<RunFacts> 
 
 /// One child of a `w:rPr`, onto ODF text properties. Unknown ones are ignored, which is the
 /// walker's tolerance applied one level down.
-pub fn run_property(p: &mut Props, local: &str, attrs: &Attrs, fonts: &Fonts) {
+pub(crate) fn run_property(p: &mut Props, local: &str, attrs: &Attrs, fonts: &Fonts) {
     let on = attrs.on();
     match local {
         "b" => p.set("fo:font-weight", if on { "bold" } else { "normal" }),
@@ -472,7 +472,7 @@ fn underline(p: &mut Props, attrs: &Attrs) {
 }
 
 /// Read a `w:pPr` the reader has just opened.
-pub fn read_ppr(r: &mut Reader) -> grind_ooxml::Result<ParaFacts> {
+pub(crate) fn read_ppr(r: &mut Reader) -> grind_ooxml::Result<ParaFacts> {
     let mut out = ParaFacts::default();
     r.children(|r, name, attrs| {
         if name.ns != grind_ooxml::names::Ns::Word {
@@ -601,7 +601,7 @@ pub fn read_ppr(r: &mut Reader) -> grind_ooxml::Result<ParaFacts> {
 /// `w:jc` (§17.18.44, `ST_Jc`). `start`/`end` are the 2nd edition's spellings of `left`/`right`,
 /// and LibreOffice writes them (`doc/docx-format.md` §3.1).
 #[must_use]
-pub fn alignment(jc: &str) -> Option<&'static str> {
+pub(crate) fn alignment(jc: &str) -> Option<&'static str> {
     Some(match jc {
         "left" | "start" => "start",
         "right" | "end" => "end",
@@ -615,7 +615,7 @@ pub fn alignment(jc: &str) -> Option<&'static str> {
 /// `w:ind` — the left and right indents and the first line's, in twips. `w:start`/`w:end` are
 /// the same as `w:left`/`w:right` (`doc/docx-format.md` §3.1), and a `w:hanging` is a negative
 /// first-line indent.
-pub fn indent(p: &mut Props, attrs: &Attrs) {
+pub(crate) fn indent(p: &mut Props, attrs: &Attrs) {
     if let Some(left) = attrs.int("left").or_else(|| attrs.int("start")) {
         p.set("fo:margin-left", twips(left));
     }
@@ -631,7 +631,7 @@ pub fn indent(p: &mut Props, attrs: &Attrs) {
 
 /// The space a paragraph's `w:beforeAutospacing` or `w:afterAutospacing` leaves, until the
 /// writer knows the document's settings and puts its length there (`doc/docx-format.md` §3.7).
-pub const AUTO_SPACING: &str = "auto";
+pub(crate) const AUTO_SPACING: &str = "auto";
 
 /// `w:spacing` on a paragraph: space before and after in twips, and the line (§17.3.1.33).
 fn spacing(p: &mut Props, attrs: &Attrs) {

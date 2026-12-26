@@ -15,7 +15,7 @@ use super::Args;
 
 type Answer = Result<Value, FormulaError>;
 
-pub fn call(name: &str, args: &mut Args) -> Option<Answer> {
+pub(super) fn call(name: &str, args: &mut Args) -> Option<Answer> {
     Some(match name {
         // One number in, one number out — §6.16.2 through §6.16.69.
         "ABS" => unary(args, f64::abs),
@@ -406,7 +406,7 @@ pub(super) fn at_digits(x: f64, digits: i64, f: impl Fn(f64) -> f64) -> f64 {
 /// Only below 10^11, where the measurement is consistent; above it the oracle's answer depends on
 /// its own binary steps, and a 16-digit integer such as `2^52+1` must not become its 15-digit
 /// neighbour.
-pub fn shown(x: f64) -> f64 {
+pub(super) fn shown(x: f64) -> f64 {
     if x.abs() >= 1e11 {
         return x;
     }

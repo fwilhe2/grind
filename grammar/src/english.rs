@@ -56,7 +56,7 @@ fn vowel_sound(word: &str) -> Option<bool> {
 /// `a apple`, `an test`: the article by the sound of the next word. A capital `A` counts only
 /// at a sentence's start (`vitamin A and` is not an article), and a word an article cannot come
 /// before (`option a or b`) means it is not one.
-pub fn a_an(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn a_an(tokens: &[Token], out: &mut Vec<Finding>) {
     const NOT_AFTER_ARTICLE: &[&str] = &[
         "or", "and", "as", "at", "in", "is", "it", "of", "on", "if", "so", "to", "by", "for",
         "nor", "but", "the", "an", "a", "are", "was", "were", "above", "below", "under",
@@ -95,7 +95,7 @@ pub fn a_an(tokens: &[Token], out: &mut Vec<Finding>) {
 }
 
 /// `could of` for `could have` — but not `could of course`.
-pub fn could_of(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn could_of(tokens: &[Token], out: &mut Vec<Finding>) {
     const MODALS: &[&str] = &["could", "should", "would", "must", "might"];
     for (_, of) in pairs(tokens, MODALS, &["of"]) {
         let after = next_word(tokens, of).map(|i| tokens[i].lower());
@@ -113,7 +113,7 @@ pub fn could_of(tokens: &[Token], out: &mut Vec<Finding>) {
 }
 
 /// `better then` for `better than`.
-pub fn than_then(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn than_then(tokens: &[Token], out: &mut Vec<Finding>) {
     const COMPARATIVES: &[&str] = &[
         "better", "worse", "more", "less", "rather", "other", "greater", "fewer", "larger",
         "smaller", "higher", "lower", "bigger", "longer", "shorter", "faster", "slower", "older",
@@ -131,7 +131,7 @@ pub fn than_then(tokens: &[Token], out: &mut Vec<Finding>) {
 }
 
 /// `its a` for `it's a`, and `it's own` for `its own`.
-pub fn its(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn its(tokens: &[Token], out: &mut Vec<Finding>) {
     for (word, _) in pairs(
         tokens,
         &["its"],
@@ -157,7 +157,7 @@ pub fn its(tokens: &[Token], out: &mut Vec<Finding>) {
 }
 
 /// `your welcome` at a sentence's end, for `you're welcome`.
-pub fn your_welcome(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn your_welcome(tokens: &[Token], out: &mut Vec<Finding>) {
     for (word, welcome) in pairs(tokens, &["your"], &["welcome"]) {
         let ends = tokens
             .get(welcome + 1)
@@ -175,7 +175,7 @@ pub fn your_welcome(tokens: &[Token], out: &mut Vec<Finding>) {
 }
 
 /// `their is` for `there is`.
-pub fn their_is(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn their_is(tokens: &[Token], out: &mut Vec<Finding>) {
     for (word, _) in pairs(tokens, &["their"], &["is", "are", "was", "were"]) {
         replace(
             "there-their",
@@ -188,7 +188,7 @@ pub fn their_is(tokens: &[Token], out: &mut Vec<Finding>) {
 }
 
 /// A lone `i` between words, for `I` — not `i.e.`, `(i)` or a label `i)`.
-pub fn lowercase_i(tokens: &[Token], out: &mut Vec<Finding>) {
+pub(crate) fn lowercase_i(tokens: &[Token], out: &mut Vec<Finding>) {
     for (at, token) in tokens.iter().enumerate() {
         if token.text != "i" || next_word(tokens, at).is_none() {
             continue;

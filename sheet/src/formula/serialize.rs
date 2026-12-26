@@ -21,7 +21,7 @@ use super::value::format_number;
 
 /// An expression in display form: references without their `[…]`, everything else as the canonical
 /// form spells it.
-pub struct Bare<'a>(pub &'a Expr);
+pub(crate) struct Bare<'a>(pub &'a Expr);
 
 impl fmt::Display for Bare<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -371,11 +371,11 @@ fn cell_ref(f: &mut fmt::Formatter<'_>, c: &CellRef, bare: bool) -> fmt::Result 
 }
 
 /// How far each level of a laid-out formula is indented ([`pretty`]).
-pub const INDENT: usize = 4;
+pub(crate) const INDENT: usize = 4;
 
 /// What is never broken, however narrow the width: `B2*C2` over two lines is harder to read
 /// than over one, and a deep enough formula would otherwise be broken down to its leaves.
-pub const UNBROKEN: usize = 16;
+pub(crate) const UNBROKEN: usize = 16;
 
 /// An expression in display form laid over several lines for reading (`doc/formula-workbench.md`
 /// §3.4). Still one formula: §5.14 allows line breaks between tokens, so it reads back to the same
@@ -385,7 +385,7 @@ pub const UNBROKEN: usize = 16;
 /// puts each argument on its own line, one level in; an operator chain breaks before each
 /// operator; brackets open and close on lines of their own. A range is never broken.
 #[must_use]
-pub fn pretty(e: &Expr, width: usize) -> String {
+pub(crate) fn pretty(e: &Expr, width: usize) -> String {
     lines(e, width, ALONE).join("\n")
 }
 

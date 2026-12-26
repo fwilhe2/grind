@@ -184,7 +184,7 @@ pub struct Part {
 
 /// One cell element of the source file.
 #[derive(Clone, Debug)]
-pub struct Cell {
+pub(crate) struct Cell {
     /// The element's extent in [`Source::bytes`], start tag through end tag.
     pub range: Range<usize>,
     /// The columns it stands for — one column, or the run a
@@ -204,13 +204,13 @@ pub struct Cell {
 /// a value that is no longer true once it changes (`office:currency`, LibreOffice's `calcext:`
 /// mirror of the value type).
 #[must_use]
-pub fn kept_attributes(start_tag: &[u8]) -> String {
+pub(crate) fn kept_attributes(start_tag: &[u8]) -> String {
     grind_core::odf::envelope::attributes_except(start_tag, &DROP)
 }
 
 /// What [`kept_attributes`] drops: what the writer always emits, and what describes a value
 /// that is no longer the cell's.
-pub const DROP: [&str; 12] = [
+pub(crate) const DROP: [&str; 12] = [
     "office:value-type",
     "office:value",
     "office:date-value",

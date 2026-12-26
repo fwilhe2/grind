@@ -36,13 +36,13 @@ use crate::xml::{Attrs, Handled, Reader, Spreadsheet as _};
 /// The rules of one sheet as they are read, each with its `priority`, ordered when the sheet
 /// ends ([`Pending::finish`]).
 #[derive(Default)]
-pub struct Pending {
+pub(crate) struct Pending {
     rules: Vec<(u64, usize, Rule)>,
 }
 
 impl Pending {
     /// Hand the sheet its rules, in priority order — a tie in the order the file listed them.
-    pub fn finish(mut self, sheet: &mut Sheet) {
+    pub(crate) fn finish(mut self, sheet: &mut Sheet) {
         if self.rules.is_empty() {
             return;
         }
@@ -53,7 +53,7 @@ impl Pending {
 }
 
 /// One `<conditionalFormatting>`, its `<cfRule>`s read into `pending`.
-pub fn read(
+pub(crate) fn read(
     reader: &mut Reader<'_>,
     attrs: &Attrs,
     context: &Context<'_>,

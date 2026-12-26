@@ -20,7 +20,7 @@ use crate::lines::Lines;
 
 /// One registration, as the definition file spells it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Function {
+pub(crate) struct Function {
     pub name: String,
     /// Every parameter, the receiver included, as `(name, type)`.
     pub params: Vec<(String, String)>,
@@ -108,7 +108,7 @@ impl Function {
 }
 
 /// Every function `grind definitions` printed, in its order.
-pub fn vocabulary(definitions: &str) -> Vec<Function> {
+pub(crate) fn vocabulary(definitions: &str) -> Vec<Function> {
     let mut functions = Vec::new();
     let mut doc: Vec<String> = Vec::new();
     for line in definitions.lines() {
@@ -167,7 +167,11 @@ fn after_dot(text: &str, start: usize) -> bool {
 
 /// Completion at a position: methods after a dot, free functions anywhere else, one item per
 /// registration so every overload's parameters are on offer.
-pub fn complete(vocabulary: &[Function], lines: &Lines, at: Position) -> Vec<CompletionItem> {
+pub(crate) fn complete(
+    vocabulary: &[Function],
+    lines: &Lines,
+    at: Position,
+) -> Vec<CompletionItem> {
     let offset = lines.offset(at);
     let (word, _) = lines.word_at(offset);
     let dotted = after_dot(lines.text(), word.start);
@@ -179,7 +183,7 @@ pub fn complete(vocabulary: &[Function], lines: &Lines, at: Position) -> Vec<Com
 }
 
 /// Hover over a name: every registration of it, with its documentation.
-pub fn hover(vocabulary: &[Function], lines: &Lines, at: Position) -> Option<Hover> {
+pub(crate) fn hover(vocabulary: &[Function], lines: &Lines, at: Position) -> Option<Hover> {
     let offset = lines.offset(at);
     let (span, word) = lines.word_at(offset);
     if word.is_empty() {
@@ -210,7 +214,7 @@ pub fn hover(vocabulary: &[Function], lines: &Lines, at: Position) -> Option<Hov
 }
 
 /// A syntax error, where the compiler put it.
-pub fn diagnostics(lines: &Lines, error: Option<crate::ScriptError>) -> Vec<Diagnostic> {
+pub(crate) fn diagnostics(lines: &Lines, error: Option<crate::ScriptError>) -> Vec<Diagnostic> {
     let Some(error) = error else {
         return Vec::new();
     };

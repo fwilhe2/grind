@@ -27,7 +27,7 @@ use crate::section::{Section, Which};
 use crate::styles::{self, Kind, Styles};
 
 /// Everything read from the package, ready to write.
-pub struct Input<'a> {
+pub(crate) struct Input<'a> {
     pub styles: &'a Styles,
     pub numbering: &'a Numbering,
     pub body: Vec<Block>,
@@ -59,14 +59,14 @@ pub struct Input<'a> {
 
 /// Each kind of note's `w:numFmt`, as `word/settings.xml` states it (`doc/docx-format.md` §2.5).
 #[derive(Clone, Debug, Default)]
-pub struct NoteFormats {
+pub(crate) struct NoteFormats {
     pub footnotes: Option<String>,
     pub endnotes: Option<String>,
 }
 
 /// One comment: who, when, and what it says.
 #[derive(Clone, Debug, Default)]
-pub struct Comment {
+pub(crate) struct Comment {
     pub author: Option<String>,
     pub date: Option<String>,
     pub blocks: Vec<Block>,
@@ -76,7 +76,7 @@ pub struct Comment {
 /// `w:titlePg`. Each is the part's name (so two sections showing the same header can share a
 /// master page) and its blocks.
 #[derive(Clone, Debug, Default)]
-pub struct Page {
+pub(crate) struct Page {
     pub header: Option<(String, Vec<Block>)>,
     pub footer: Option<(String, Vec<Block>)>,
     pub header_first: Option<(String, Vec<Block>)>,
@@ -101,7 +101,7 @@ impl Page {
 }
 
 /// Write the document.
-pub fn write(input: Input, report: &mut Report) -> String {
+pub(crate) fn write(input: Input, report: &mut Report) -> String {
     let mut w = Writer {
         input: &input,
         report,
@@ -2330,7 +2330,7 @@ fn roman(mut n: usize) -> String {
 
 /// Which marginal a section reference names, for `lib.rs`.
 #[must_use]
-pub fn pick(refs: &[(Which, String)], which: Which) -> Option<&str> {
+pub(crate) fn pick(refs: &[(Which, String)], which: Which) -> Option<&str> {
     refs.iter()
         .find(|(w, _)| *w == which)
         .map(|(_, id)| id.as_str())

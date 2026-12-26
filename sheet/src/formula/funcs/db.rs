@@ -41,7 +41,7 @@ enum Op {
     VarP,
 }
 
-pub fn call(name: &str, args: &mut Args) -> Option<Answer> {
+pub(super) fn call(name: &str, args: &mut Args) -> Option<Answer> {
     let op = match name {
         "DAVERAGE" => Op::Average,
         "DCOUNT" => Op::Count,

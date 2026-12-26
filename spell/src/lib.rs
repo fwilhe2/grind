@@ -14,6 +14,8 @@
 //! words — is asked first and gives suggestions; naming one ([`Setting::In`]) checks in it alone.
 //! The person's own word list ([`personal`]) is theirs, never written into a document.
 
+#![warn(unreachable_pub)]
+
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock, RwLock};
