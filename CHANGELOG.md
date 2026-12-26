@@ -52,6 +52,8 @@ lands, and the release workflow publishes the section as it stands.
   from the document, which is still written only when you save.
 - In the Linux window, an imported Word document goes by its own name until you save it, and Save
   offers that name. It was called Untitled.
+- `grind-wasi`, which runs grind in a sandbox, can stop a run that takes too long or too much memory:
+  `--timeout` in seconds and `--memory` in megabytes.
 
 ### Fixes
 

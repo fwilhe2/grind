@@ -20,9 +20,8 @@ three places, and none of them helps a reader choose:
 The case the component exists for has no sample: many documents from strangers, each kept from the
 others, with a bad one reported and the rest still processed.
 
-There is also a gap. Wasmtime can stop a run that takes too long or too much memory
-(`-W timeout=`, `-W max-memory-size=`), but `scripts/grind-wasi` has no option for either, so a
-document that makes grind loop would hang the job that opened it.
+`grind-wasi` can stop a run that takes too long or too much memory (`--timeout`, `--memory`;
+`doc/wasi.md`, "Limits"), which the samples are to use.
 
 ## Proposal
 
@@ -64,10 +63,10 @@ Decisions:
 
 ## To do
 
-- [ ] Measure what a run that hits `-W timeout` or `-W max-memory-size` prints and exits with, so
+- [x] Measure what a run that hits `-W timeout` or `-W max-memory-size` prints and exits with, so
       it can be told from grind's own exit statuses, and which limits an ordinary import and PDF
       export need. Record it in `doc/wasi.md`.
-- [ ] `scripts/grind-wasi`: `--timeout` and `--memory`, with their help text and cases in
+- [x] `scripts/grind-wasi`: `--timeout` and `--memory`, with their help text and cases in
       `scripts/grind-wasi-test.py`. Add both to the option table in `doc/wasi.md`.
 - [ ] `examples/headless/batch.sh`.
 - [ ] `examples/headless/service.py`, with a limit on the size of an upload.
@@ -82,8 +81,7 @@ Decisions:
       `doc/wasi.md` and `doc/github-action.md`, and add it to the table in `CLAUDE.md`.
 - [ ] User guide: a short pointer in sections 9.6 and 9.7 of `doc/user-guide.fodt` through
       `grind text`, then the table of contents and the Markdown export.
-- [ ] `CHANGELOG.md`, *Changes*: `grind-wasi` can limit the time and memory of a run, and there
-      are samples for processing documents from strangers.
+- [ ] `CHANGELOG.md`, *Changes*: there are samples for processing documents from strangers.
 
 ## Caveats
 
@@ -92,8 +90,8 @@ Decisions:
   trusted documents to the native binary.
 - **The sandbox protects the computer, not the reader of the result.** A converted document still
   says what its author wrote, so the workflow must not put its text into a shell command.
-- **The time limit covers the WebAssembly code**, by Wasmtime's own description. Whether it also
-  covers the download and the first compilation is part of the first measurement.
+- **The time limit covers `grind`'s own code**, not the download and the first compilation, and not a
+  wait for standard input. `service.py` needs a limit of its own around the process as well.
 - **Needs a release for the wrapper's new options.** `pull-request.yml` pins one, so it can only
   name a release made after they land.
 - **Out of scope:** `grind serve` in the sandbox, which needs threads (`doc/wasi.md`); the registry

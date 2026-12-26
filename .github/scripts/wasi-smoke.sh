@@ -107,6 +107,10 @@ wrapped --home "$work/wrapper-home" settings set locale de-DE > "$work/wrapper.l
 status=0
 wrapped --no-cwd info book.ods 2> "$work/wrapper.log" || status=$?
 [ "$status" = 3 ] || bad "grind-wasi: exit $status, not 3, for a folder that is not granted"
+status=0
+wrapped --timeout 0.001 info book.ods > "$work/wrapper.log" 2>&1 || status=$?
+[ "$status" = 134 ] || bad "grind-wasi: exit $status, not 134, for a run past its --timeout"
+wrapped --timeout 60 --memory 64 sheet get book.ods A2 | grep -q 42 || bad 'grind-wasi: limits stop an ordinary run'
 
 [ "$failed" = 0 ] && echo "wasi: all checks passed"
 exit "$failed"

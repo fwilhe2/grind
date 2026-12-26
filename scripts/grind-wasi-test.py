@@ -52,6 +52,26 @@ class Arguments(unittest.TestCase):
             wrapper.split(["-v"])
 
 
+class Limits(unittest.TestCase):
+    def test_what_wasmtime_is_told(self):
+        for args, want in [
+            ([], []),
+            (["--timeout", "60"], ["-W", "timeout=60000ms"]),
+            (["--timeout=0.5"], ["-W", "timeout=500ms"]),
+            (["--memory", "512"], ["-W", "max-memory-size=536870912"]),
+        ]:
+            options, rest = wrapper.split([*args, "info"])
+            self.assertEqual((wrapper.limits(options), rest), (want, ["info"]))
+
+    def test_what_is_no_limit(self):
+        for args in ["0", "0.0001", "-1", "1m", "x", ""], ["0", "63", "1.5", "512M", "x", ""]:
+            name = "--timeout" if "1m" in args else "--memory"
+            for value in args:
+                options, _ = wrapper.split([name, value])
+                with self.assertRaisesRegex(wrapper.Refused, f"{name} {value}: give"):
+                    wrapper.limits(options)
+
+
 class Folders(unittest.TestCase):
     def test_a_folder_and_its_name(self):
         for spec, windows, want in [

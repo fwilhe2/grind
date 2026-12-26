@@ -37,13 +37,16 @@ grind-wasi --version v0.9.0 text export-pdf letter.fodt letter.pdf
 The current folder is what `grind` sees. The script's own options come first, and everything from
 the first argument that is not one of them, or after `--`, is for `grind`: `grind-wasi --help` is
 the script's help and `grind-wasi -- --help` is `grind`'s. Standard input, output, error and the
-exit statuses `grind --help` lists work as they always do; 125 means `grind` was not started.
+exit statuses `grind --help` lists work as they always do; 125 means `grind` was not started, and
+134 that a limit stopped it, or that it crashed.
 
 | | |
 |---|---|
 | `-v HOST[:GUEST]` | grant another folder too, as `/its-name` or as `GUEST` |
 | `--no-cwd` | do not grant the current folder |
 | `-e NAME[=VALUE]` | pass an environment variable |
+| `--timeout SECONDS` | stop a run that computes for longer than this, `0.5` or `60` |
+| `--memory MB` | give it no more memory than this, 64 at the least |
 | `--home DIR` | keep settings in this folder |
 | `--version vX.Y.Z` | this release; `GRIND_WASI_VERSION` says it for every run |
 | `--wasm FILE` | a component of your own, with no download |
@@ -103,6 +106,32 @@ grants nothing you did not name: a path in a command does not open its folder.
   GRIND_LOCALE` for the value it has now. Every setting has one (`doc/settings.md`), so a run can
   be told all it needs without a folder.
 - **The network** is not granted, and nothing in `grind` asks for it (`doc/local-only.md`).
+
+## Limits
+
+A document can be made to keep `grind` busy, or to need more memory than the computer has. Neither
+option has a default, so a service that opens other people's documents sets both:
+
+```sh
+grind-wasi --timeout 60 --memory 1024 text import upload.docx upload.fodt < /dev/null
+```
+
+Wasmtime alone takes them as `-W timeout=60s` and `-W max-memory-size=1073741824`, in bytes. Measured
+on 2026-12-26 with Wasmtime 51.0.1:
+
+| | Exit status | Standard error |
+|---|---|---|
+| `--timeout` | 134 | `wasm trap: interrupt` |
+| `--memory` | 134 | `memory allocation of … bytes failed` |
+| `--memory`, while the file is read in | 3, or 1 for an import | `out of memory` or `not enough memory` |
+
+- **A document is written whole or not at all**: it is written under another name and renamed. A run
+  stopped in between can leave that other file, `.….grind-….tmp`, behind.
+- **The time is `grind`'s own.** Compiling the component on the first run is not counted. A run that
+  waits for standard input is stopped only when the read returns, so close it, as above, or put
+  `timeout` (GNU) around the whole command.
+- **How much is enough.** An ordinary letter or workbook imports in 32 MB, and exporting the 56 pages
+  of the user guide as a PDF takes 64 MB and under a second. A workbook of 500,000 cells takes 192 MB.
 
 ## What is different
 

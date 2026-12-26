@@ -17,6 +17,8 @@ to grind: `grind-wasi -- --help` is grind's own help.
                              folder's own name, as /name)
       --no-cwd               do not grant the current folder
   -e, --env NAME[=VALUE]     pass an environment variable, with the value it has now or this one
+      --timeout SECONDS      stop a run that computes for longer than this (0.5, 60)
+      --memory MB            give it no more memory than this, 64 at the least
       --home DIR             keep grind's settings in DIR, made if it is not there
       --version vX.Y.Z       this release, not the latest (or GRIND_WASI_VERSION); with nothing
                              after it, grind's own --version
@@ -25,7 +27,7 @@ to grind: `grind-wasi -- --help` is grind's own help.
 
 It needs Wasmtime (https://wasmtime.dev) 48 or newer on PATH. A release's component is downloaded
 once and held to its checksum; the latest release is looked up once a day. The exit status is
-grind's, or 125 when grind was not started.
+grind's, 125 when grind was not started, or 134 when it was stopped by a limit or crashed.
 """
 
 from __future__ import annotations
@@ -46,6 +48,8 @@ import urllib.request
 RELEASES = "https://github.com/fwilhe2/grind/releases"
 OLDEST_WASMTIME = 48
 A_DAY = 24 * 60 * 60
+# Below this an ordinary export runs out, and further down the component does not start.
+LEAST_MEMORY = 64
 
 
 class Refused(Exception):
@@ -57,10 +61,16 @@ class Options:
     volumes: list[str] = dataclasses.field(default_factory=list)
     env: list[str] = dataclasses.field(default_factory=list)
     cwd: bool = True
+    timeout: str | None = None
+    memory: str | None = None
     home: str | None = None
     version: str | None = None
     wasm: str | None = None
     help: bool = False
+
+
+# The options given once, each the field of `Options` its value goes to.
+SINGLE = ("timeout", "memory", "home", "version", "wasm")
 
 
 def split(args: list[str]) -> tuple[Options, list[str]]:
@@ -73,7 +83,7 @@ def split(args: list[str]) -> tuple[Options, list[str]]:
             name, equals = rest[0], ""
         if name == "--version" and not equals and len(rest) == 1:
             break
-        if name in ("-v", "--volume", "-e", "--env", "--home", "--version", "--wasm"):
+        if name in ("-v", "--volume", "-e", "--env") or name[2:] in SINGLE:
             if not equals:
                 if len(rest) == 1:
                     raise Refused(f"{name} needs a value")
@@ -136,6 +146,23 @@ def grants(options: Options) -> list[str]:
         out += ["--env", "HOME=/home"]
     for variable in options.env:
         out += ["--env", variable]
+    return out
+
+
+def limits(options: Options) -> list[str]:
+    """What Wasmtime is told to stop a run for."""
+    out = []
+    if options.timeout is not None:
+        whole = re.fullmatch(r"\d+(\.\d+)?", options.timeout, re.ASCII)
+        milliseconds = round(float(options.timeout) * 1000) if whole else 0
+        if milliseconds == 0:
+            raise Refused(f"--timeout {options.timeout}: give seconds, as in 60 or 0.5")
+        out += ["-W", f"timeout={milliseconds}ms"]
+    if options.memory is not None:
+        whole = re.fullmatch(r"\d+", options.memory, re.ASCII)
+        if not whole or int(options.memory) < LEAST_MEMORY:
+            raise Refused(f"--memory {options.memory}: give megabytes, {LEAST_MEMORY} or more")
+        out += ["-W", f"max-memory-size={int(options.memory) * 1024 * 1024}"]
     return out
 
 
@@ -246,7 +273,7 @@ def command(args: list[str]) -> list[str]:
     if options.help:
         print(__doc__.strip())
         sys.exit(0)
-    granted = grants(options)
+    granted = grants(options) + limits(options)
     for spec in options.volumes:
         if not os.path.isdir(volume(spec)[0]):
             raise Refused(f"-v {spec}: there is no such folder")
