@@ -20,9 +20,12 @@ use std::time::{Duration, Instant, SystemTime};
 
 use grind_core::DocumentKind;
 
-use crate::{Document, Unopened};
+use crate::{Document, Unopened, beside};
 
 const FIRST_LINE: &str = "grind recovery copy 1";
+
+/// What a Markdown document has in the place of its kind: its bytes do not say it.
+const MARKDOWN: &str = "markdown";
 
 /// How long after an edit a copy is made, and how many times longer than the last one took, so a
 /// document that is slow to write is not written all the time.
@@ -127,7 +130,7 @@ impl Held {
             .open(self.file("new"))?;
         let name = about.name.replace('\n', " ");
         let kind = grind_core::kind(bytes).and_then(DocumentKind::command);
-        let kind = kind.unwrap_or_default();
+        let kind = kind.unwrap_or(MARKDOWN);
         write!(out, "{FIRST_LINE}\n{kind}\n{name}\n{path}\n")?;
         out.write_all(bytes)?;
         out.sync_all()
@@ -165,6 +168,7 @@ struct About {
     name: String,
     /// Where the document was saved to, when it was anywhere.
     path: Option<PathBuf>,
+    markdown: bool,
 }
 
 /// A copy whose process is gone.
@@ -277,8 +281,14 @@ impl Left {
             )),
             DocumentKind::Text => {
                 let app = grind_text::App::new();
-                app.open_bytes(self.name(), &bytes)
-                    .map_err(|error| failed(&error))?;
+                if self.about.markdown {
+                    // Its pictures are beside the document, not the copy.
+                    let resolve = beside(self.about.path.as_deref().unwrap_or(Path::new("")));
+                    app.open_markdown("copy.md", &bytes, &resolve)
+                } else {
+                    app.open_bytes(self.name(), &bytes)
+                }
+                .map_err(|error| failed(&error))?;
                 Document::Text(Box::new(app))
             }
             DocumentKind::Presentation => return Err(Unopened::Other(self.kind)),
@@ -328,14 +338,20 @@ fn heading(copy: &mut impl BufRead) -> io::Result<(DocumentKind, About)> {
     if line()? != FIRST_LINE {
         return Err(io::ErrorKind::InvalidData.into());
     }
-    let kind = match line()?.as_str() {
+    let said = line()?;
+    let kind = match said.as_str() {
         "sheet" => DocumentKind::Spreadsheet,
-        "text" => DocumentKind::Text,
+        "text" | MARKDOWN => DocumentKind::Text,
         _ => return Err(io::ErrorKind::InvalidData.into()),
     };
     let (name, path) = (line()?, line()?);
     let path = (!path.is_empty()).then(|| PathBuf::from(path));
-    Ok((kind, About { name, path }))
+    let about = About {
+        name,
+        path,
+        markdown: said == MARKDOWN,
+    };
+    Ok((kind, about))
 }
 
 /// Keeps the recovery copy of one open document. Dropping it leaves the copy where it is, as a
@@ -411,6 +427,7 @@ impl Keeper {
         self.shared.state().about = About {
             name: name.to_owned(),
             path: path.and_then(|path| std::path::absolute(path).ok()),
+            markdown: false,
         };
     }
 
@@ -700,6 +717,30 @@ mod tests {
             }
         }
         fs::remove_file(file).unwrap();
+    }
+
+    /// A Markdown document comes back as one: what was not edited keeps its own spelling.
+    #[test]
+    fn a_markdown_document_is_still_markdown() {
+        let folder = place("markdown");
+        let app = Arc::new(grind_text::App::new());
+        let source = "Title\n=====\n\n* one\n* two\n\nlast\n";
+        app.open_markdown("notes.md", source.as_bytes(), &crate::nowhere)
+            .unwrap();
+        app.set_text(3, "edited").unwrap();
+        let keeper = quick(&folder, copy_text(app));
+        keeper.belongs("notes.md", None);
+        keeper.edited();
+        drop(keeper);
+        let left = left_behind(&folder).remove(0);
+        assert_eq!(left.kind, DocumentKind::Text);
+        let Document::Text(app) = left.open().unwrap_or_else(|why| panic!("{why}")).0 else {
+            panic!("it is a text document");
+        };
+        assert!(app.is_markdown());
+        let pictures = grind_text::commonmark::Pictures::beside("notes.md");
+        let written = app.save_markdown(&pictures).unwrap().markdown;
+        assert_eq!(written, source.replace("last", "edited"));
     }
 
     #[test]

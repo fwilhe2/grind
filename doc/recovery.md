@@ -20,8 +20,9 @@ system; the browser keeps drafts in its own storage by the same ones (`ui_web/sr
   gets that far.
 - **Where.** `$XDG_STATE_HOME/grind/recovery` (`~/.local/state/grind/recovery`), in a folder only its
   owner opens. Never beside the document, where a synchronised folder or a repository would take it.
-- **What.** The document in the form it was read in, or a package. In front of it four lines: a
-  mark, its kind, its name and its path.
+- **What.** The document in the form it was read in, or a package. A Markdown document is Markdown,
+  so that saving still re-spells only what was edited, unless it has a new picture no file holds. In
+  front of it four lines: a mark, its kind, its name and its path.
 - **Whose.** Each copy has a lock file, locked by the process that writes it. The system lets go of
   it with the process, so a copy whose lock is free was left behind.
 - **When it goes.** On a save, and on closing a document whose changes were discarded.
