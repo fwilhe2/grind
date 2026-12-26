@@ -59,6 +59,19 @@ pub struct Source {
     /// The rows and columns the file's view settings freeze, by the sheet name they are filed
     /// under (`doc/ods-format.md` §3.7).
     pub frozen: HashMap<String, (u32, u32)>,
+    /// The rules its cells name for what they accept.
+    pub validations: Vec<NamedValidation>,
+}
+
+/// A `table:content-validation` of the file.
+#[derive(Clone, Debug)]
+pub struct NamedValidation {
+    pub name: String,
+    pub range: Range<usize>,
+    /// The sheet its base cell is on.
+    pub sheet: Option<String>,
+    /// What it says, covering nothing.
+    pub rule: crate::validation::Validation,
 }
 
 /// One `table:table` of the file, and where everything a save may replace sits inside it.
@@ -156,7 +169,9 @@ pub struct RowElement {
 pub enum PartKind {
     NamedExpressions,
     DatabaseRanges,
-    /// Anything else — content validations, label ranges, a data pilot, a vendor's own.
+    ContentValidations,
+    LabelRanges,
+    /// Anything else — a data pilot, a vendor's own.
     Other,
 }
 
@@ -223,6 +238,7 @@ impl Source {
             parts: Vec::new(),
             body: None,
             frozen: HashMap::new(),
+            validations: Vec::new(),
         }
     }
 }

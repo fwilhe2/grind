@@ -117,6 +117,11 @@ pub enum Action {
         pos: Pos,
         links: Vec<crate::model::Hyperlink>,
     },
+    /// What a sheet's cells accept ([`crate::validation`]), the whole list.
+    SetValidations {
+        sheet: usize,
+        validations: Vec<crate::validation::Validation>,
+    },
     /// A sheet's conditional-format rules, the whole list (`doc/conditional-format.md` §2):
     /// changing one rule changes what its neighbours mean.
     SetRules {
@@ -349,6 +354,7 @@ enum Deed {
     ChartChange,
     Filter,
     Rules,
+    Validation,
     Name,
     Locale,
     Properties,
@@ -401,6 +407,7 @@ impl Deed {
             Self::ChartChange => "Chart Change",
             Self::Filter => "Filter",
             Self::Rules => "Conditional Formatting",
+            Self::Validation => "Validation",
             Self::Name => "Name Change",
             Self::Locale => "Locale Change",
             Self::Properties => "Properties",
@@ -467,6 +474,7 @@ impl Action {
             Self::ReshapeChart { .. } | Self::ReplaceChart { .. } => Deed::ChartChange,
             Self::SetFilter { .. } => Deed::Filter,
             Self::SetRules { .. } => Deed::Rules,
+            Self::SetValidations { .. } => Deed::Validation,
             Self::SetName { .. } => Deed::Name,
             Self::SetLocale { .. } => Deed::Locale,
             Self::SetMeta { .. } => Deed::Properties,
@@ -561,6 +569,7 @@ impl Action {
             }
             Self::SetFilter { .. }
             | Self::SetRules { .. }
+            | Self::SetValidations { .. }
             | Self::SetName { .. }
             | Self::SetLocale { .. }
             | Self::SetMeta { .. }
@@ -793,6 +802,15 @@ impl Document {
                 Some(Action::SetRules {
                     sheet,
                     rules: previous,
+                })
+            }
+            Action::SetValidations { sheet, validations } => {
+                let s = self.sheet_mut(sheet)?;
+                let previous = s.validations().to_vec();
+                s.set_validations(validations);
+                Some(Action::SetValidations {
+                    sheet,
+                    validations: previous,
                 })
             }
             Action::SetFilter { sheet, filter } => {
@@ -1044,6 +1062,7 @@ impl Document {
             | Action::SetPrint { .. }
             | Action::SetMerge { .. }
             | Action::SetRules { .. }
+            | Action::SetValidations { .. }
             | Action::SetLocale { .. }
             | Action::InsertChart { .. }
             | Action::RemoveChart { .. }
@@ -1106,6 +1125,11 @@ impl Document {
             Action::SetRules { sheet: i, .. } => {
                 if let Some(s) = self.sheets.get_mut(*i) {
                     s.touch_rules();
+                }
+            }
+            Action::SetValidations { sheet: i, .. } => {
+                if let Some(p) = sheet(self, *i) {
+                    p.validations = true;
                 }
             }
             // The spans are attributes of the cell holding the formula.
@@ -1180,6 +1204,7 @@ impl Document {
                     if s.checkboxes().next().is_some() {
                         s.origin.checkboxes = true;
                     }
+                    s.origin.validations |= !s.validations().is_empty();
                 }
             }
             Action::SetSheetHidden { index, .. } => {
@@ -1222,6 +1247,7 @@ impl Document {
             | Action::SetComment { sheet, .. }
             | Action::SetLinks { sheet, .. }
             | Action::SetRules { sheet, .. }
+            | Action::SetValidations { sheet, .. }
             | Action::InsertRows { sheet, .. }
             | Action::RemoveRows { sheet, .. }
             | Action::InsertCols { sheet, .. }

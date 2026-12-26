@@ -370,6 +370,11 @@ impl<'a> Engine<'a> {
         Some(came_to)
     }
 
+    /// `expr` evaluated in array mode in cell `at`: a reference as the values of its cells.
+    pub(crate) fn matrix(&mut self, expr: &Expr, at: Address) -> super::array::Matrix {
+        self.settle(|engine| super::array::evaluate(engine, expr, at))
+    }
+
     /// The value of a cell: its formula recalculated, or its stored value if it has none.
     pub fn value(&mut self, at: Address) -> Value {
         self.settle(|engine| engine.value_of_cell(at))

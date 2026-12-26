@@ -396,7 +396,7 @@ A **name** stands for a cell or a range, so a formula can say `=B2*vat` instead 
 
 A number typed into a formula is easy to miss when it changes. Put the cursor on it and choose **Extract a Number into a Named Cell…**: grind moves it into a cell of its own, names that cell, and makes the formula use the name. On the command line it is `grind sheet extract book.ods D2 0.19 --to F1 --name vat`.
 
-## **3.19 Checkboxes, comments and links**
+## **3.19 Checkboxes, comments, links and what may be typed**
 
 A cell can hold a **checkbox** that shows whether another cell is TRUE or FALSE. Click it, or select its cell and press **Space**, to tick or untick it; the linked cell changes with it, so formulas can count what is ticked. Every program draws and ticks checkboxes. To add one, use the command line:
 
@@ -422,6 +422,19 @@ The text of a cell can be a **link** to a web page, a mail address or another pl
 To add a link or change it, choose **Link This Cell…** from the context menu. Type an address such as `https://example.org/`, or `#Orders.A1` for a cell of the same spreadsheet. Emptying it makes the cell plain text again. An empty cell shows the address. Only text can be a link, not a number or a formula. Links are kept when you save, sort and insert rows, and imported from Excel workbooks.
 
 On the command line, `grind sheet link orders.fods B5 https://example.org/ --text "Our shop"` links a cell and says what it shows. Without a cell, the command lists every link, and `--remove` makes a cell plain text again.
+
+A cell can say **what may be typed into it**: an entry from a list, a whole number from 1 to 5, a date in this year. Anything else is refused with a message, or only remarked on when the spreadsheet says so. Such rules are kept when you save, follow their cells when rows are inserted, and are imported from Excel workbooks. Only typing is checked: what a cell already holds stays, a paste goes in as it is, and you can always empty a cell.
+
+To set a rule, use the command line:
+
+```
+$ grind sheet validate orders.fods D2:D50 --list open sent paid
+$ grind sheet validate orders.fods E2:E50 --whole 1..5 --error "One to five"
+$ grind sheet validate orders.fods F2:F50 --date ">=2026-01-01" --warn
+$ grind sheet validate orders.fods
+```
+
+The last command lists every rule. A list can also come from cells, with `--from H1:H9`, and `--formula` takes a condition of your own. `--warn` lets anything in and only says so, and `--clear` takes the rules of a range away.
 
 ## **3.20 Filters and tables**
 
@@ -1021,6 +1034,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind sheet checkbox` | Add a checkbox, tick it, or take it away |
 | `grind sheet comment` | Put a comment on a cell, read it, or take it away |
 | `grind sheet link` | Make a cell’s text a link, see where it goes, or make it plain text again |
+| `grind sheet validate` | Say what may be typed into cells, list the rules, or take them away |
 | `grind sheet filter` | Filter rows by their values |
 | `grind sheet format-table` | Format a range as a table, with an optional totals row |
 | `grind sheet rule` | Add, list or remove conditional formats |

@@ -71,6 +71,9 @@ pub fn trace_html(title: &str, lines: &[grind_sheet::graph::Line]) -> String {
                     format!("Conditional format {}", rule.number + 1),
                     place.clone(),
                 ),
+                Listed::Validation(rule) => {
+                    (format!("Validation {}", rule.number + 1), place.clone())
+                }
                 Listed::Chart(chart) => (format!("Chart {}", chart.number + 1), place.clone()),
                 Listed::Reason => (String::new(), place.clone()),
             };

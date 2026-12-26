@@ -51,7 +51,7 @@ const PUB_MODS: &[(&str, usize)] = &[
     ("open", 0),
     ("print", 9),
     ("server", 1),
-    ("sheet", 44),
+    ("sheet", 43),
     ("spell", 2),
     ("text", 29),
     ("xlsx", 5),

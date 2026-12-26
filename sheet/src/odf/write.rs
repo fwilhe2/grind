@@ -137,6 +137,9 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
         if !lost.is_empty() {
             return Err(grind_core::Error::WouldLose(lost).into());
         }
+    }
+    let content = super::validations::written(doc, content, origin)?;
+    if source.is_some() {
         verify(doc, &content)?;
     }
     match (form, original, source) {
@@ -468,7 +471,7 @@ fn children_named(
 }
 
 /// An element's start tag, and the rest of the element.
-fn split_tag(bytes: &[u8], element: std::ops::Range<usize>) -> (String, String) {
+pub(super) fn split_tag(bytes: &[u8], element: std::ops::Range<usize>) -> (String, String) {
     let tag_end = xml::tag_end(bytes, element.start).unwrap_or(element.end);
     let text = |range| String::from_utf8_lossy(&bytes[range]).into_owned();
     (text(element.start..tag_end), text(tag_end..element.end))
@@ -537,6 +540,9 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
                 let at = crate::a1::format(Some(&mine.name), pos);
                 return refuse(format!("the links in {at}"));
             }
+        }
+        if !crate::validation::same(mine.validations(), theirs.validations()) {
+            return refuse(format!("what the cells of {} accept", mine.name));
         }
         if mine.checkboxes().ne(theirs.checkboxes()) {
             return refuse(format!("{}'s checkboxes", mine.name));
@@ -644,6 +650,7 @@ fn owned(key: &str) -> bool {
                     "formula",
                     "number-columns-repeated",
                     "style-name",
+                    "content-validation-name",
                 ],
             ),
         },
@@ -1283,7 +1290,12 @@ fn origin_body(
     let first_table = source.tables.first().map(|t| t.range.start);
     // In a file with no table, the first goes before the names and the filters.
     let epilogue = (source.parts.iter())
-        .find(|part| part.kind != PartKind::Other)
+        .find(|part| {
+            matches!(
+                part.kind,
+                PartKind::NamedExpressions | PartKind::DatabaseRanges
+            )
+        })
         .map(|part| part.range.start);
     // Where the first table goes with the space in front of it, a new sheet goes before both.
     let gone = (source.tables.first().filter(|_| !kept.contains(&0)))
@@ -2211,7 +2223,7 @@ pub(super) fn scan_all_cells(bytes: &[u8], e: &super::source::RowElement) -> (Ve
 }
 
 /// XML's five entities, undone — enough to compare an attribute the file spelled with a name.
-fn unescape(value: &str) -> String {
+pub(super) fn unescape(value: &str) -> String {
     value
         .replace("&lt;", "<")
         .replace("&gt;", ">")
@@ -4636,7 +4648,7 @@ fn said(name: &str, text: Option<&str>) -> String {
     text.map_or_default(|text| format!("<{name}>{}</{name}>", esc(text)))
 }
 
-fn annotation_text(text: &str) -> String {
+pub(super) fn annotation_text(text: &str) -> String {
     let mut out = String::new();
     for line in text.split('\n') {
         let _ = write!(out, "<text:p>{}</text:p>", paragraph(line));
@@ -5016,11 +5028,7 @@ mod tests {
             ((TEXT, "s"), Some((TABLE, "c")), false),
             ((TABLE, "table-cell"), Some((TABLE, "formula")), true),
             ((TABLE, "table-cell"), Some((TEXT, "formula")), false),
-            (
-                (TABLE, "table-cell"),
-                Some((TABLE, "content-validation-name")),
-                false,
-            ),
+            ((TABLE, "table-cell"), Some((TABLE, "protected")), false),
             ((TEXT, "a"), None, false),
         ] {
             let key = key(element, attribute);

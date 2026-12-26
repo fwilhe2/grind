@@ -1,0 +1,789 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! What a cell accepts (`doc/ods-format.md` §3.11): a [`Validation`] is a condition on what is
+//! typed into the cells of its ranges, and what to say to whoever types something else. No cell has
+//! two. [`crate::App::enter`] asks it; nothing already in a cell is changed or hidden.
+
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::formula::eval::{Address, Engine, from_cell, order};
+use crate::formula::parse::{Expr, parse};
+use crate::formula::shift::shift;
+use crate::formula::value::Value;
+use crate::model::{CellValue, Document, NumberKind, Pos};
+use crate::rule::{call, split_pair};
+
+/// A rectangle, by its first and last cell.
+type Area = (Pos, Pos);
+
+/// What the cells of some ranges accept.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Validation {
+    pub ranges: Vec<Area>,
+    /// The cell the relative references in `accepts` are written from.
+    pub base: Pos,
+    pub accepts: Accepts,
+    /// Whether a cell may be left empty. Taking out what a cell holds is never refused.
+    pub allow_empty: bool,
+    pub listing: Listing,
+    /// What to say while the cell is selected.
+    pub help: Option<Message>,
+    /// What to say to an entry it does not accept. Without one that is shown, every entry goes in.
+    pub error: Option<Message>,
+    pub severity: Severity,
+}
+
+/// How the values of a list are offered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Listing {
+    #[default]
+    Unsorted,
+    Sorted,
+    /// Not at all: the list only says what may be typed.
+    Hidden,
+}
+
+/// What happens to an entry that is not accepted.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Severity {
+    /// It is refused.
+    #[default]
+    Stop,
+    Warning,
+    Information,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Message {
+    pub title: String,
+    pub text: String,
+    pub shown: bool,
+}
+
+/// The condition. Every formula is ODF syntax without an intro, written from [`Validation::base`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Accepts {
+    Anything,
+    /// A number, a date, a time or a length of text that passes a test.
+    Measured(Measure, Test),
+    /// One of these, each as somebody would type it.
+    OneOf(Vec<String>),
+    /// One of the values this formula has: a range, a named one, an array.
+    From(String),
+    /// Anything while this formula is true.
+    While(String),
+    /// A condition of the file's that is not understood, kept as it is. It accepts everything.
+    Unread(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Measure {
+    Whole,
+    Decimal,
+    Date,
+    Time,
+    Length,
+}
+
+/// A comparison with one formula or two.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Test {
+    pub is: Is,
+    pub bound: String,
+    /// The other bound, for [`Is::Between`] and [`Is::NotBetween`].
+    pub to: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Is {
+    Equal,
+    NotEqual,
+    Less,
+    AtMost,
+    Greater,
+    AtLeast,
+    Between,
+    NotBetween,
+}
+
+impl Is {
+    /// The comparisons with one bound and their signs, `<=` ahead of `<`.
+    const SIGNS: [(&'static str, Is); 6] = [
+        ("<=", Is::AtMost),
+        (">=", Is::AtLeast),
+        ("!=", Is::NotEqual),
+        ("<", Is::Less),
+        (">", Is::Greater),
+        ("=", Is::Equal),
+    ];
+}
+
+const TYPES: [(&str, Measure); 4] = [
+    ("cell-content-is-whole-number()", Measure::Whole),
+    ("cell-content-is-decimal-number()", Measure::Decimal),
+    ("cell-content-is-date()", Measure::Date),
+    ("cell-content-is-time()", Measure::Time),
+];
+
+impl Test {
+    /// A test as somebody types one: `1..5`, `not 1..5`, `>=18`, `!=0`, and `7` for `=7`. A bound
+    /// is a date or a time as ISO 8601 has it, or a formula, which `formula` reads into ODF syntax.
+    /// The `Err` is a sentence.
+    pub fn typed(
+        text: &str,
+        null_date: i64,
+        formula: impl Fn(&str) -> Result<String, String>,
+    ) -> Result<Test, String> {
+        let bound = |text: &str| -> Result<String, String> {
+            let text = text.trim();
+            if text.is_empty() {
+                return Err("a test needs a value: 1..5, >=18, !=0".to_owned());
+            }
+            match crate::iso_typed(text, null_date) {
+                Some(serial) => Ok(Expr::Number(serial).to_string()),
+                None => formula(text),
+            }
+        };
+        let text = text.trim();
+        let (is, range) = match text.strip_prefix("not ") {
+            Some(range) => (Is::NotBetween, range),
+            None => (Is::Between, text),
+        };
+        if let Some((low, high)) = range.split_once("..") {
+            let to = Some(bound(high)?);
+            let bound = bound(low)?;
+            return Ok(Test { is, bound, to });
+        }
+        if is == Is::NotBetween {
+            return Err("`not` takes two values: not 1..5".to_owned());
+        }
+        let signs = Is::SIGNS.iter().chain(&[("<>", Is::NotEqual)]);
+        let (is, rest) = signs
+            .filter_map(|(sign, is)| Some((*is, text.strip_prefix(sign)?, sign.len())))
+            .max_by_key(|(_, _, len)| *len)
+            .map_or((Is::Equal, text), |(is, rest, _)| (is, rest));
+        Ok(Test {
+            is,
+            bound: bound(rest)?,
+            to: None,
+        })
+    }
+
+    /// `content` followed by a comparison: `()>5`, `-is-between(1,5)`.
+    fn from_odf(text: &str, content: &str) -> Option<Test> {
+        let rest = text.trim().strip_prefix(content)?;
+        for (name, is) in [
+            ("-is-between", Is::Between),
+            ("-is-not-between", Is::NotBetween),
+        ] {
+            if let Some(bounds) = call(rest, name) {
+                let (low, high) = split_pair(bounds)?;
+                parse(low).ok()?;
+                parse(high).ok()?;
+                return Some(Test {
+                    is,
+                    bound: low.to_owned(),
+                    to: Some(high.to_owned()),
+                });
+            }
+        }
+        Test::compared(rest.strip_prefix("()")?)
+    }
+
+    /// `>5`.
+    fn compared(text: &str) -> Option<Test> {
+        let text = text.trim();
+        let (bound, is) = (Is::SIGNS.iter())
+            .find_map(|(sign, is)| Some((text.strip_prefix(sign)?.trim(), *is)))?;
+        parse(bound).ok()?;
+        Some(Test {
+            is,
+            bound: bound.to_owned(),
+            to: None,
+        })
+    }
+
+    fn to_odf(&self, content: &str) -> String {
+        let to = self.to.as_deref().unwrap_or(&self.bound);
+        match self.is {
+            Is::Between => format!("{content}-is-between({},{to})", self.bound),
+            Is::NotBetween => format!("{content}-is-not-between({},{to})", self.bound),
+            is => {
+                let sign = Is::SIGNS.iter().find(|(_, sign)| *sign == is);
+                let sign = sign.map_or("=", |(sign, _)| *sign);
+                format!("{content}(){sign}{}", self.bound)
+            }
+        }
+    }
+
+    /// Whether `n` passes. A bound that is an error counts as 0 and one that is text lets nothing
+    /// through, as in LibreOffice, which also takes two bounds in either order.
+    fn passes(&self, n: f64, mut value: impl FnMut(&str) -> Value) -> bool {
+        let mut bound = |formula: &str| match value(formula) {
+            Value::Number(n) => Some(n),
+            Value::Bool(b) => Some(f64::from(u8::from(b))),
+            Value::Text(_) => None,
+            Value::Empty | Value::Error(_) => Some(0.0),
+        };
+        let Some(a) = bound(&self.bound) else {
+            return false;
+        };
+        let b = match &self.to {
+            Some(to) => bound(to),
+            None => Some(a),
+        };
+        let Some(b) = b else { return false };
+        let within = || {
+            let (low, high) = (a.min(b), a.max(b));
+            (n > low || near(n, low)) && (n < high || near(n, high))
+        };
+        match self.is {
+            Is::Equal => near(n, a),
+            Is::NotEqual => !near(n, a),
+            Is::Less => n < a && !near(n, a),
+            Is::AtMost => n < a || near(n, a),
+            Is::Greater => n > a && !near(n, a),
+            Is::AtLeast => n > a || near(n, a),
+            Is::Between => within(),
+            Is::NotBetween => !within(),
+        }
+    }
+
+    /// `from 1 to 5`, `at least 5`; of dates and times, `no earlier than 2026-01-01`.
+    fn words(&self, measure: Measure, null_date: i64) -> String {
+        let kind = match measure {
+            Measure::Date => Some(NumberKind::Date),
+            Measure::Time => Some(NumberKind::Time),
+            _ => None,
+        };
+        let shown = |formula: &str| match parse(formula) {
+            Ok(Expr::Number(n)) => crate::numfmt::general(&CellValue::Number(n), kind, null_date),
+            _ => displayed(formula),
+        };
+        let words = match (self.is, kind.is_some()) {
+            (Is::Between | Is::NotBetween, _) => {
+                let not = if self.is == Is::Between { "" } else { "not " };
+                let to = self.to.as_deref().unwrap_or(&self.bound);
+                return format!("{not}from {} to {}", shown(&self.bound), shown(to));
+            }
+            (Is::Equal, true) => "on",
+            (Is::Equal, false) => "equal to",
+            (Is::NotEqual, _) => "other than",
+            (Is::Less, true) => "before",
+            (Is::Less, false) => "less than",
+            (Is::AtMost, true) => "no later than",
+            (Is::AtMost, false) => "at most",
+            (Is::Greater, true) => "after",
+            (Is::Greater, false) => "greater than",
+            (Is::AtLeast, true) => "no earlier than",
+            (Is::AtLeast, false) => "at least",
+        };
+        format!("{words} {}", shown(&self.bound))
+    }
+}
+
+/// Equal but for the last bits, which is how LibreOffice compares here.
+fn near(a: f64, b: f64) -> bool {
+    a == b || (a - b).abs() < a.abs() * f64::EPSILON * 16.0
+}
+
+/// A formula as a person reads one, `B1>C1`.
+fn displayed(formula: &str) -> String {
+    crate::formula::display::to_display(formula).map_or_else(
+        |_| formula.to_owned(),
+        |shown| shown.trim_prefix('=').to_owned(),
+    )
+}
+
+impl Accepts {
+    /// A `table:condition`.
+    #[must_use]
+    pub fn from_odf(condition: &str) -> Accepts {
+        let text = condition.trim();
+        let text = text.trim_prefix("of:").trim_prefix("oooc:").trim();
+        if text.is_empty() {
+            return Accepts::Anything;
+        }
+        Accepts::read(text).unwrap_or_else(|| Accepts::Unread(text.to_owned()))
+    }
+
+    fn read(text: &str) -> Option<Accepts> {
+        if let Some(formula) = call(text, "is-true-formula") {
+            let formula = formula.trim().trim_prefix('=');
+            parse(formula).ok()?;
+            return Some(Accepts::While(formula.to_owned()));
+        }
+        if let Some(list) = call(text, "cell-content-is-in-list") {
+            let list = list.trim();
+            return match quoted(list) {
+                Some(entries) => Some(Accepts::OneOf(entries)),
+                None => (parse(list).ok()).map(|_| Accepts::From(list.to_owned())),
+            };
+        }
+        if let Some(test) = Test::from_odf(text, "cell-content-text-length") {
+            return Some(Accepts::Measured(Measure::Length, test));
+        }
+        TYPES.iter().find_map(|(name, measure)| {
+            let test = text.strip_prefix(name)?.trim_start().strip_prefix("and")?;
+            let test = Test::from_odf(test, "cell-content")?;
+            Some(Accepts::Measured(*measure, test))
+        })
+    }
+
+    /// Its `table:condition`, without a prefix; empty for [`Accepts::Anything`].
+    #[must_use]
+    pub fn to_odf(&self) -> String {
+        match self {
+            Accepts::Anything => String::new(),
+            Accepts::Measured(Measure::Length, test) => test.to_odf("cell-content-text-length"),
+            Accepts::Measured(measure, test) => {
+                let name = TYPES.iter().find(|(_, of)| of == measure);
+                let name = name.map_or_default(|(name, _)| *name);
+                format!("{name} and {}", test.to_odf("cell-content"))
+            }
+            Accepts::OneOf(entries) => {
+                let quoted = entries.iter().map(|e| Expr::Text(e.clone()).to_string());
+                let quoted: Vec<_> = quoted.collect();
+                format!("cell-content-is-in-list({})", quoted.join(";"))
+            }
+            Accepts::From(formula) => format!("cell-content-is-in-list({formula})"),
+            Accepts::While(formula) => format!("is-true-formula({formula})"),
+            Accepts::Unread(text) => text.clone(),
+        }
+    }
+
+    /// What it accepts, to go after "accepts": `a whole number from 1 to 5`.
+    #[must_use]
+    pub fn words(&self, null_date: i64) -> String {
+        match self {
+            Accepts::Anything => "anything".to_owned(),
+            Accepts::Measured(measure, test) => {
+                let what = match measure {
+                    Measure::Whole => "a whole number",
+                    Measure::Decimal => "a number",
+                    Measure::Date => "a date",
+                    Measure::Time => "a time",
+                    Measure::Length => "text whose length is",
+                };
+                format!("{what} {}", test.words(*measure, null_date))
+            }
+            Accepts::OneOf(entries) => {
+                const SHOWN: usize = 8;
+                let more = match entries.len() {
+                    0..=SHOWN => String::new(),
+                    n => format!(" or {} more", n - SHOWN),
+                };
+                let first = &entries[..entries.len().min(SHOWN)];
+                format!("one of {}{more}", first.join(", "))
+            }
+            Accepts::From(formula) => {
+                // Cells are the same ones everywhere, which `$` says to a formula alone.
+                let cells = match parse(formula) {
+                    Ok(Expr::Ref(mut cells)) => {
+                        for cell in std::iter::once(&mut cells.start).chain(&mut cells.end) {
+                            cell.sheet_absolute = false;
+                            for axis in cell.row.iter_mut().chain(&mut cell.col) {
+                                axis.absolute = false;
+                            }
+                        }
+                        displayed(&Expr::Ref(cells).to_string())
+                    }
+                    _ => displayed(formula),
+                };
+                format!("one of the values of {cells}")
+            }
+            Accepts::While(formula) => {
+                format!("anything for which {} is true", displayed(formula))
+            }
+            Accepts::Unread(_) => "anything (its condition is not understood)".to_owned(),
+        }
+    }
+
+    /// The formulas in it.
+    pub fn formulas(&self) -> impl Iterator<Item = &str> {
+        let (one, two) = match self {
+            Accepts::Measured(_, test) => (Some(&test.bound), test.to.as_ref()),
+            Accepts::From(formula) | Accepts::While(formula) => (Some(formula), None),
+            Accepts::Anything | Accepts::OneOf(_) | Accepts::Unread(_) => (None, None),
+        };
+        one.into_iter().chain(two).map(String::as_str)
+    }
+
+    /// It with every formula `rewrite` changes changed, or `None` when it changes none.
+    pub(crate) fn rewritten(&self, rewrite: impl Fn(&str) -> Option<String>) -> Option<Accepts> {
+        let mut out = self.clone();
+        let mut changed = false;
+        let mut each = |formula: &mut String| {
+            if let Some(new) = rewrite(formula) {
+                *formula = new;
+                changed = true;
+            }
+        };
+        match &mut out {
+            Accepts::Measured(_, test) => {
+                each(&mut test.bound);
+                test.to.iter_mut().for_each(each);
+            }
+            Accepts::From(formula) | Accepts::While(formula) => each(formula),
+            Accepts::Anything | Accepts::OneOf(_) | Accepts::Unread(_) => {}
+        }
+        changed.then_some(out)
+    }
+}
+
+/// `"red";"a;b"` as its entries, when every one is in quotes.
+fn quoted(list: &str) -> Option<Vec<String>> {
+    let mut entries = Vec::new();
+    let mut rest = list;
+    loop {
+        let mut entry = String::new();
+        rest = rest.trim_start().strip_prefix('"')?;
+        loop {
+            let (text, after) = rest.split_once('"')?;
+            entry.push_str(text);
+            rest = after;
+            match rest.strip_prefix('"') {
+                Some(after) => {
+                    entry.push('"');
+                    rest = after;
+                }
+                None => break,
+            }
+        }
+        entries.push(entry);
+        rest = rest.trim_start();
+        if rest.is_empty() {
+            return Some(entries);
+        }
+        rest = rest.strip_prefix(';')?;
+    }
+}
+
+/// A rule as a person reads it: the cells, what they accept, what happens to anything else.
+#[must_use]
+pub fn summary(rule: &Validation, null_date: i64) -> String {
+    let ranges = rule.ranges.iter();
+    let ranges: Vec<_> = ranges
+        .map(|(a, b)| crate::rule::range_hint(*a, *b))
+        .collect();
+    let shown = rule.error.as_ref().filter(|error| error.shown);
+    let said = shown.map_or_default(|error| {
+        let said = [error.title.trim(), error.text.trim()];
+        said.into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(": ")
+    });
+    let otherwise = match (shown, rule.severity) {
+        (None, _) => "nothing is refused",
+        (_, Severity::Stop) => "refused",
+        (_, Severity::Warning) => "warned about",
+        (_, Severity::Information) => "remarked on",
+    };
+    let accepts = rule.accepts.words(null_date);
+    let mut out = format!("{}\t{accepts}\t{otherwise}", ranges.join(" "));
+    if !said.is_empty() {
+        out.push('\t');
+        out.push_str(&said);
+    }
+    out
+}
+
+impl Validation {
+    /// One over a single range, written from its top-left cell, that refuses what `accepts` does
+    /// not.
+    #[must_use]
+    pub fn over(start: Pos, end: Pos, accepts: Accepts) -> Self {
+        Validation {
+            ranges: vec![(start, end)],
+            base: start,
+            accepts,
+            allow_empty: true,
+            listing: Listing::default(),
+            help: None,
+            error: Some(Message {
+                shown: true,
+                ..Message::default()
+            }),
+            severity: Severity::default(),
+        }
+    }
+
+    #[must_use]
+    pub fn covers(&self, pos: Pos) -> bool {
+        self.touches((pos, pos))
+    }
+
+    /// Whether any cell of `area` is one of its.
+    #[must_use]
+    pub fn touches(&self, area: Area) -> bool {
+        self.ranges.iter().any(|own| overlap(*own, area).is_some())
+    }
+
+    /// What it accepts at `pos`: its relative references moved there.
+    fn at(&self, pos: Pos) -> Accepts {
+        let rows = i64::from(pos.row) - i64::from(self.base.row);
+        let cols = i64::from(pos.col) - i64::from(self.base.col);
+        let moved =
+            (self.accepts).rewritten(|f| Some(shift(&parse(f).ok()?, rows, cols).to_string()));
+        moved.unwrap_or_else(|| self.accepts.clone())
+    }
+
+    /// Whether the cell at `pos` has the same rule from `other`, wherever each is written from.
+    pub(crate) fn agrees(&self, other: &Validation, pos: Pos) -> bool {
+        let rest = |v: &Validation| Validation {
+            ranges: Vec::new(),
+            base: pos,
+            accepts: v.at(pos),
+            ..v.clone()
+        };
+        rest(self) == rest(other)
+    }
+
+    /// The one way to say it: a message that says nothing and is not shown is none.
+    pub(crate) fn settled(mut self) -> Validation {
+        self.help.take_if(|m| *m == Message::default());
+        self.error.take_if(|m| *m == Message::default());
+        if self.error.is_none() {
+            self.severity = Severity::default();
+        }
+        self
+    }
+}
+
+/// The cells a rule is asked to cover: `B2:B9`, and all of a column or a row (`B:B`), the part with
+/// nothing in it yet included.
+pub fn cells_of(app: &crate::App, sheet: usize, text: &str) -> crate::Result<(usize, Area)> {
+    let reference = crate::a1::parse(text)?;
+    let (sheet, mut start, mut end) = crate::a1::resolve_in(app, sheet, &reference)?;
+    if reference.start.row.is_none() {
+        (start.row, end.row) = (0, crate::MAX_ROWS - 1);
+    }
+    if reference.start.col.is_none() {
+        (start.col, end.col) = (0, crate::MAX_COLS - 1);
+    }
+    Ok((sheet, (start, end)))
+}
+
+/// A list taken from cells (`D1:D9`, `Data.A1:A20`), the same ones wherever it is offered, or from
+/// one of the document's names.
+pub fn list_from(app: &crate::App, text: &str) -> crate::Result<Accepts> {
+    let text = text.trim();
+    if app
+        .names()
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case(text))
+    {
+        return Ok(Accepts::From(text.to_owned()));
+    }
+    let mut reference = crate::a1::parse(text)?;
+    for cell in std::iter::once(&mut reference.start).chain(&mut reference.end) {
+        cell.sheet_absolute = cell.sheet.is_some();
+        for axis in cell.row.iter_mut().chain(&mut cell.col) {
+            axis.absolute = true;
+        }
+    }
+    Ok(Accepts::From(Expr::Ref(reference).to_string()))
+}
+
+/// What two rectangles share.
+pub(crate) fn overlap(a: Area, b: Area) -> Option<Area> {
+    let start = Pos::new(a.0.row.max(b.0.row), a.0.col.max(b.0.col));
+    let end = Pos::new(a.1.row.min(b.1.row), a.1.col.min(b.1.col));
+    (start.row <= end.row && start.col <= end.col).then_some((start, end))
+}
+
+/// `area` without what it shares with `hole`: the rows above and below, and what is beside it.
+fn without(area: Area, hole: Area) -> Vec<Area> {
+    let Some((from, to)) = overlap(area, hole) else {
+        return vec![area];
+    };
+    let (start, end) = area;
+    let mut out = Vec::new();
+    if start.row < from.row {
+        out.push((start, Pos::new(from.row - 1, end.col)));
+    }
+    if start.col < from.col {
+        out.push((
+            Pos::new(from.row, start.col),
+            Pos::new(to.row, from.col - 1),
+        ));
+    }
+    if to.col < end.col {
+        out.push((Pos::new(from.row, to.col + 1), Pos::new(to.row, end.col)));
+    }
+    if to.row < end.row {
+        out.push((Pos::new(to.row + 1, start.col), end));
+    }
+    out
+}
+
+/// `held` with the cells of `area` having no rule any more.
+#[must_use]
+pub(crate) fn cleared(held: &[Validation], area: Area) -> Vec<Validation> {
+    let left = held.iter().map(|v| Validation {
+        ranges: (v.ranges.iter())
+            .flat_map(|range| without(*range, area))
+            .collect(),
+        ..v.clone()
+    });
+    left.filter(|v| !v.ranges.is_empty()).collect()
+}
+
+/// `held` with `new` as the rule of its cells, in place of what they had.
+#[must_use]
+pub fn placed(held: &[Validation], new: Validation) -> Vec<Validation> {
+    let mut out = held.to_vec();
+    for area in &new.ranges {
+        out = cleared(&out, *area);
+    }
+    out.push(new.settled());
+    out
+}
+
+/// Whether every cell has the same rule in both, however each cuts its ranges.
+#[must_use]
+pub fn same(a: &[Validation], b: &[Validation]) -> bool {
+    if a == b {
+        return true;
+    }
+    let size = |(start, end): Area| {
+        u64::from(end.row - start.row + 1) * u64::from(end.col - start.col + 1)
+    };
+    let cells = |all: &[Validation]| -> u64 {
+        let ranges = all.iter().flat_map(|v| &v.ranges);
+        ranges.map(|range| size(*range)).sum()
+    };
+    // No cell has two rules in either, so the parts they share add up to all of both.
+    let mut shared = 0;
+    for v in a {
+        for w in b {
+            let both = (v.ranges.iter())
+                .flat_map(|x| w.ranges.iter().filter_map(|y| overlap(*x, *y)))
+                .collect::<Vec<_>>();
+            if both.first().is_some_and(|(at, _)| !v.agrees(w, *at)) {
+                return false;
+            }
+            shared += both.into_iter().map(size).sum::<u64>();
+        }
+    }
+    shared == cells(a) && shared == cells(b)
+}
+
+/// Rectangles in a file's order, row by row, joined where one goes on from another.
+pub(crate) fn joined(rects: impl IntoIterator<Item = Area>) -> Vec<Area> {
+    let mut beside: Vec<Area> = Vec::new();
+    for (start, end) in rects {
+        match beside.last_mut() {
+            Some((a, b)) if a.row == start.row && b.row == end.row && b.col + 1 == start.col => {
+                b.col = end.col;
+            }
+            _ => beside.push((start, end)),
+        }
+    }
+    let mut out: Vec<Area> = Vec::new();
+    let mut open: HashMap<(u32, u32), usize> = HashMap::new();
+    for (start, end) in beside {
+        let cols = (start.col, end.col);
+        let above = (open.get(&cols)).filter(|at| out[**at].1.row + 1 == start.row);
+        if let Some(at) = above {
+            out[*at].1.row = end.row;
+        } else {
+            open.insert(cols, out.len());
+            out.push((start, end));
+        }
+    }
+    out
+}
+
+/// What the rule of the cell at `pos` has against `value` typed there, and how strongly: `None` for
+/// a cell with no rule, an accepted value, and a rule that says nothing. `kind` is how the cell
+/// shows the value.
+pub(crate) fn objection(
+    doc: &Document,
+    sheet: usize,
+    pos: Pos,
+    value: &CellValue,
+    kind: Option<NumberKind>,
+) -> Option<(Severity, String)> {
+    let rule = doc.sheet(sheet)?.validation_at(pos)?;
+    let error = rule.error.as_ref().filter(|error| error.shown)?;
+    if accepted(doc, rule, sheet, pos, value, kind) {
+        return None;
+    }
+    let text = if error.text.trim().is_empty() {
+        let at = crate::a1::format(None, pos);
+        format!("{at} accepts {}", rule.accepts.words(doc.null_date))
+    } else {
+        error.text.clone()
+    };
+    Some(match error.title.trim() {
+        "" => (rule.severity, text),
+        title => (rule.severity, format!("{title}: {text}")),
+    })
+}
+
+fn accepted(
+    doc: &Document,
+    rule: &Validation,
+    sheet: usize,
+    pos: Pos,
+    value: &CellValue,
+    kind: Option<NumberKind>,
+) -> bool {
+    if value.is_empty() {
+        return rule.allow_empty;
+    }
+    let at = Address::new(sheet, pos);
+    // The formulas read the cell as it would be.
+    let overlay = HashMap::from([(at, from_cell(value.clone()))]);
+    let mut engine = Engine::with_overlay(doc, &overlay);
+    let number = match value {
+        CellValue::Number(n) => Some(*n),
+        CellValue::Bool(b) => Some(f64::from(u8::from(*b))),
+        CellValue::Empty | CellValue::Text(_) => None,
+    };
+    match rule.at(pos) {
+        Accepts::Anything | Accepts::Unread(_) => true,
+        Accepts::Measured(measure, test) => {
+            let n = match measure {
+                Measure::Length => {
+                    let typed =
+                        crate::numfmt::general_in(value, kind, doc.null_date, doc.locale.as_ref());
+                    Some(typed.encode_utf16().count() as f64)
+                }
+                Measure::Whole => number.filter(|n| near(*n, n.round())),
+                Measure::Decimal | Measure::Date | Measure::Time => number,
+            };
+            n.is_some_and(|n| test.passes(n, |formula| engine.eval(formula, at)))
+        }
+        Accepts::OneOf(entries) => entries.iter().any(|entry| {
+            let entry = crate::typed_value(doc, sheet, pos, entry);
+            !entry.is_empty() && alike(&from_cell(entry), &from_cell(value.clone()))
+        }),
+        Accepts::From(formula) => parse(&formula).is_ok_and(|expr| {
+            let offered = engine.matrix(&expr, at);
+            let value = from_cell(value.clone());
+            offered.values().iter().any(|one| alike(one, &value))
+        }),
+        Accepts::While(formula) => match engine.eval(&formula, at) {
+            Value::Bool(holds) => holds,
+            Value::Number(n) => n != 0.0,
+            Value::Text(_) | Value::Empty | Value::Error(_) => false,
+        },
+    }
+}
+
+/// Whether a value of a list is the one typed: text without regard to case, a number and a text
+/// that reads like it never.
+fn alike(offered: &Value, typed: &Value) -> bool {
+    match (offered, typed) {
+        (Value::Number(a), Value::Number(b)) => near(*a, *b),
+        (Value::Error(_), _) => false,
+        _ => order(offered, typed) == Some(std::cmp::Ordering::Equal),
+    }
+}

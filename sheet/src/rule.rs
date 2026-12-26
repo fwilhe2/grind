@@ -473,7 +473,7 @@ pub fn range_hint(start: Pos, end: Pos) -> String {
 }
 
 /// The argument text of `name(…)`, when `text` is exactly one call of it.
-fn call<'t>(text: &'t str, name: &str) -> Option<&'t str> {
+pub(crate) fn call<'t>(text: &'t str, name: &str) -> Option<&'t str> {
     text.strip_prefix(name)?
         .trim_start()
         .strip_prefix('(')?
@@ -481,7 +481,7 @@ fn call<'t>(text: &'t str, name: &str) -> Option<&'t str> {
 }
 
 /// `a,b` split at its one top-level comma — outside quotes and brackets.
-fn split_pair(text: &str) -> Option<(&str, &str)> {
+pub(crate) fn split_pair(text: &str) -> Option<(&str, &str)> {
     let mut depth = 0i32;
     let mut quoted = false;
     for (i, c) in text.char_indices() {

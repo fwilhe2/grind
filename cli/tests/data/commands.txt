@@ -480,6 +480,27 @@ grind sheet style --valign <top|middle|bottom>
 grind sheet style --wrap
 grind sheet undo
 grind sheet undo 1: <FILE> (required)
+grind sheet validate
+grind sheet validate 1: <FILE> (required)
+grind sheet validate 2: <RANGE>
+grind sheet validate --anything
+grind sheet validate --clear
+grind sheet validate --date <…>
+grind sheet validate --decimal <…>
+grind sheet validate --error <…>
+grind sheet validate --error-title <…>
+grind sheet validate --formula <…>
+grind sheet validate --from <…>
+grind sheet validate --help-text <…>
+grind sheet validate --help-title <…>
+grind sheet validate --length <…>
+grind sheet validate --list <…>
+grind sheet validate --no-dropdown
+grind sheet validate --no-empty
+grind sheet validate --sorted
+grind sheet validate --time <…>
+grind sheet validate --warn
+grind sheet validate --whole <…>
 grind sheet view
 grind sheet view 1: <FILE> (required)
 grind sheet view 2: <ADDRESS>

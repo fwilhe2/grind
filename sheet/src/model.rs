@@ -151,6 +151,9 @@ pub struct Provenance {
     /// The ranges of the rules replaced since: a save takes their conditions off the file's cells.
     #[serde(default)]
     pub ruled: Vec<(Pos, Pos)>,
+    /// Whether what the cells accept changed since, or a sheet it is written from got a new name.
+    #[serde(default)]
+    pub validations: bool,
     /// Whether the sheet was hidden or shown since, which points its table at another style.
     #[serde(default)]
     pub table_style: bool,
@@ -313,6 +316,9 @@ pub struct Sheet {
     /// (`doc/conditional-format.md`, [`crate::rule`]).
     #[serde(default)]
     rules: Vec<crate::rule::Rule>,
+    /// What its cells accept (`doc/ods-format.md` §3.11), no cell in two of them.
+    #[serde(default)]
+    validations: Vec<crate::validation::Validation>,
     /// Whether the sheet is left out of the tabs (`table:display="false"` on its table style,
     /// rng:13244). Its cells still count: a hidden sheet is commonly a lookup table.
     #[serde(default)]
@@ -353,6 +359,7 @@ impl Sheet {
             comments: BTreeMap::new(),
             links: BTreeMap::new(),
             rules: Vec::new(),
+            validations: Vec::new(),
             hidden: false,
             frozen: (0, 0),
             print: Print::default(),
@@ -432,6 +439,23 @@ impl Sheet {
             }
         }
         self.origin.rules = true;
+    }
+
+    /// What the cells accept ([`crate::validation`]).
+    #[must_use]
+    pub fn validations(&self) -> &[crate::validation::Validation] {
+        &self.validations
+    }
+
+    /// The rule for what is typed into `pos`.
+    #[must_use]
+    pub fn validation_at(&self, pos: Pos) -> Option<&crate::validation::Validation> {
+        self.validations.iter().find(|v| v.covers(pos))
+    }
+
+    /// Replace the whole list; no cell may be in two of them ([`crate::validation::placed`]).
+    pub fn set_validations(&mut self, validations: Vec<crate::validation::Validation>) {
+        self.validations = validations;
     }
 
     /// Every comment, by the cell it is on, in address order.

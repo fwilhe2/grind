@@ -226,6 +226,9 @@ fn trace(
                 Listed::Rule(rule) => {
                     format!("{indent}Conditional format {} on {place}", rule.number + 1)
                 }
+                Listed::Validation(rule) => {
+                    format!("{indent}Validation {} on {place}", rule.number + 1)
+                }
                 Listed::Chart(chart) => format!("{indent}Chart {} on {place}", chart.number + 1),
                 Listed::Range | Listed::Reason => format!("{indent}{place}"),
             };

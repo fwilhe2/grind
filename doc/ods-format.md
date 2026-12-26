@@ -623,7 +623,7 @@ each; without a prefix, and with `oooc:`, they read the same:
 | `cell-content-is-decimal-number() and C` | any number for which it is |
 | `cell-content-is-date() and C`, `cell-content-is-time() and C` | a date, a time |
 | `cell-content-text-length()>3`, `cell-content-text-length-is-between(2,5)`, `…-is-not-between(2,5)` | text of that length |
-| `cell-content-is-in-list("red";"green")` | one of these, numbers without quotes; a `;` in quotes is text |
+| `cell-content-is-in-list("red";"2.5")` | one of these, a number in quotes too (below); a `;` in quotes is text |
 | `cell-content-is-in-list([$Data.$A$1:.$A$3])`, `…(choices)` | what these cells, or a named range's, hold |
 | `is-true-formula([.B1]>[.C1])` | anything while the formula is true |
 
@@ -643,8 +643,36 @@ that reads as none keeps its messages, and loses its `table:allow-empty-cell`.
 only one it hides the button for, and that is invalid. R2 outranks it: a writer writes `none`, and
 a reader takes both.
 
-`UNVERIFIED`, and so not built: `table:error-macro` and `office:event-listeners`; which text counts
-as equal to a list's entry (case, spaces, a number stored as text); what `<>` is read as.
+**What a rule accepts** (measured 2026-12-26: a macro ran *Mark Invalid Data*, `showInvalid`, over
+a rule and a value per cell).
+
+- **An empty cell** is accepted when `table:allow-empty-cell` is `true` and refused when it is
+  `false`, whatever the condition. A cell holding an empty *text* is judged by the condition.
+- **A list of literals** holds what somebody would type. An entry that reads as a number, a date,
+  a percentage or a logical (`"2"`, `"2026-01-01"`, `"5%"`, `"TRUE"`) accepts that value and not
+  the same characters as text; in en-US `"1,5"` is text. Text is compared without regard to case,
+  and spaces count: `" a "` is not `a`. An entry `""` accepts nothing.
+- **Numbers without quotes** (`(1;2.5;3)`) accept nothing at all, and nor does a list with one of
+  them in it (`("red";1)`). LibreOffice writes `"1";"2.5";"3"`, and so does a writer here; a reader
+  keeps a rule with the other and refuses nothing by it.
+- **A list from cells, a name or a formula** (`IF([.$B$1]=1;[.$F$1:.$F$3];[.$G$1:.$G$3])`,
+  `{"p";"q"}`) compares text without case and keeps a number and a text apart, TRUE matches a
+  logical TRUE, a rectangle offers all its cells, and a blank cell among them accepts an empty text.
+  A name nothing defines accepts nothing.
+- **A whole number** is any value without a fraction, a date among them. **A decimal, a date and a
+  time** are any number: 46023 passes a date's rule and 1.5 a time's, and TRUE is 1. Text never
+  passes any of the four, `3` typed as text neither. Numbers that differ in their last bits are
+  equal (`3.0000000000000004` is 3).
+- **Two bounds** are both included, and the smaller is the lower one whichever comes first.
+- **A bound that is text**, a cell's or a literal, accepts nothing. An empty cell, an error and a
+  range of several cells count as 0.
+- **A length** counts UTF-16 units: an emoji is 2. A number's is that of its text in the input
+  line, `12345` being 5, TRUE 4 and `DATE(2026;1;1)` 10.
+- **`is-true-formula`** accepts on TRUE and any number but 0; a text (`"TRUE"`), an empty cell and an
+  error refuse. The formula reads the cell as it would be, and `cell-content()` in it is an error.
+- A `<>` refused 2, 3 and 4 alike after `<>3`: a reader keeps such a rule and refuses nothing by it.
+
+`UNVERIFIED`, and so not built: `table:error-macro` and `office:event-listeners`.
 
 ## 4. Formulas **[ODS]**
 

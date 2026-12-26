@@ -31,6 +31,7 @@ impl App {
             recalc: None,
             reading: None,
             readings: 0,
+            objection: None,
         };
         let Some((dir, line)) = nav::fill_target(start, end, to) else {
             return Ok(nothing);
@@ -125,6 +126,7 @@ impl App {
                 recalc,
                 reading: None,
                 readings: 0,
+                objection: None,
             })
         })
     }

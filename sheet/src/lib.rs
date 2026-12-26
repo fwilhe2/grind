@@ -64,6 +64,7 @@ mod series;
 pub mod spell;
 mod summary;
 pub mod tracks;
+pub mod validation;
 pub mod verbs;
 pub mod view;
 
@@ -114,6 +115,8 @@ pub enum Error {
     Formula(String),
     /// A correction aimed at a cell that no longer holds the word it names ([`App::correct`]).
     Stale(String),
+    /// An entry the cell's rule does not accept, in the rule's own words ([`validation`]).
+    NotAccepted(String),
 }
 
 impl fmt::Display for Error {
@@ -127,7 +130,9 @@ impl fmt::Display for Error {
                     "{asked} is more than one request may cover at once (at most {limit})"
                 )
             }
-            Error::BadSheet(e) | Error::Formula(e) | Error::Stale(e) => write!(f, "{e}"),
+            Error::BadSheet(e) | Error::Formula(e) | Error::Stale(e) | Error::NotAccepted(e) => {
+                write!(f, "{e}")
+            }
         }
     }
 }
@@ -732,6 +737,10 @@ impl App {
     /// unless that would spoil a cell (a cached value this build cannot reproduce, not an error the
     /// edit itself brings): then the edit
     /// commits, the recalculation is skipped, and [`EnterOutcome::recalc`] says so.
+    ///
+    /// What the cell's rule does not accept is [`Error::NotAccepted`], or goes in with
+    /// [`EnterOutcome::objection`] where the rule only warns ([`validation`]). Emptying a cell is
+    /// never refused, and nothing but this asks: a paste, a fill and an import go in as they are.
     pub fn enter(
         &self,
         sheet: usize,
@@ -745,6 +754,10 @@ impl App {
             }
             check_formula(&state.doc, input)?;
             let (kind, edits, reading) = typed_edits(&state.doc, sheet, pos, input);
+            let objection = match objection(&state.doc, sheet, pos, kind, &edits) {
+                Some((validation::Severity::Stop, why)) => return Err(Error::NotAccepted(why)),
+                other => other.map(|(_, why)| why),
+            };
             let recalc = commit(state, sheet, edits, recalc)?;
             Ok(EnterOutcome {
                 kind,
@@ -752,6 +765,7 @@ impl App {
                 recalc,
                 readings: usize::from(reading.is_some()),
                 reading,
+                objection,
             })
         })
     }
@@ -804,6 +818,7 @@ impl App {
                 recalc,
                 reading,
                 readings,
+                objection: None,
             })
         })
     }
@@ -904,6 +919,7 @@ impl App {
                 recalc,
                 reading: None,
                 readings: 0,
+                objection: None,
             })
         })
     }
@@ -1020,6 +1036,7 @@ impl App {
                 recalc,
                 reading: None,
                 readings: 0,
+                objection: None,
             })
         })
     }
@@ -2363,13 +2380,23 @@ pub struct EnterOutcome {
     pub reading: Option<Reading>,
     /// How many cells were read that way, of which `reading` is the first.
     pub readings: usize,
+    /// What the cell's rule says to an entry it only warns about.
+    pub objection: Option<String>,
 }
 
 impl EnterOutcome {
     /// What a shell says after the entry in a document spelled the `locale` way, or `None` when
-    /// every number was read the document's way.
+    /// every number was read the document's way and no rule has anything to say.
     #[must_use]
     pub fn note(&self, locale: Option<&locale::Locale>) -> Option<String> {
+        let read = self.read_note(locale);
+        match (self.objection.clone(), read) {
+            (Some(objection), Some(read)) => Some(format!("{objection} {read}")),
+            (objection, read) => objection.or(read),
+        }
+    }
+
+    fn read_note(&self, locale: Option<&locale::Locale>) -> Option<String> {
         let sentence = self.reading.as_ref()?.sentence(locale);
         Some(match self.readings {
             0 | 1 => sentence,
@@ -2530,6 +2557,46 @@ fn input_of(doc: &Document, sheet: usize, pos: Pos) -> Result<String> {
 /// [`formula::check`] against this document's names.
 fn check_formula(doc: &Document, input: &str) -> Result<()> {
     formula::check(input, |name| doc.name(name).is_some()).map_err(Error::Formula)
+}
+
+/// What the rule of `pos` has against typing `edits` there, `kind` being what they make of it.
+fn objection(
+    doc: &Document,
+    sheet: usize,
+    pos: Pos,
+    kind: Entered,
+    edits: &[Action],
+) -> Option<(validation::Severity, String)> {
+    let s = doc.sheet(sheet)?;
+    if kind == Entered::Cleared || s.validations().is_empty() {
+        return None;
+    }
+    let value = edits.iter().find_map(|edit| match edit {
+        Action::SetFormula { value, .. } => Some(value),
+        _ => None,
+    })?;
+    let format = edits.iter().find_map(|edit| match edit {
+        Action::SetFormat { format, .. } => format.as_ref(),
+        _ => None,
+    });
+    let shown = match format.map(|format| format.kind) {
+        Some(numfmt::Kind::Date) => Some(model::NumberKind::Date),
+        Some(numfmt::Kind::Time) => Some(model::NumberKind::Time),
+        Some(_) => None,
+        None => date_kind(s, pos),
+    };
+    validation::objection(doc, sheet, pos, value, shown)
+}
+
+/// The value of `text`, typed as it is into `pos`: one that would be a formula is text.
+pub(crate) fn typed_value(doc: &Document, sheet: usize, pos: Pos, text: &str) -> CellValue {
+    if text.starts_with(['=', '\'']) {
+        return CellValue::Text(text.to_owned());
+    }
+    match typed(doc, sheet, pos, text).1 {
+        Action::SetFormula { value, .. } => value,
+        _ => CellValue::Empty,
+    }
 }
 
 /// The typing rule: what a string a user typed means (`doc/sheet-shell.md` C3). One
@@ -3040,8 +3107,8 @@ fn same_value(computed: &CellValue, cached: &CellValue) -> bool {
     }
 }
 
-/// Every formula and conditional-format rule on another sheet whose range across sheets ends on
-/// sheet `gone`, narrowed to end one sheet inward (`formula::rename::narrow_in_formula`), each
+/// Every formula, conditional-format rule and validation on another sheet whose range across sheets
+/// ends on sheet `gone`, narrowed to end one sheet inward (`formula::rename::narrow_in_formula`), each
 /// action addressed by the sheet's index once `gone` has gone.
 fn ranges_narrowed(doc: &Document, gone: usize) -> Vec<Action> {
     let order: Vec<&str> = doc.sheets.iter().map(|s| s.name.as_str()).collect();
@@ -3060,12 +3127,7 @@ fn ranges_narrowed(doc: &Document, gone: usize) -> Vec<Action> {
                 });
             }
         }
-        if let Some(rules) = rules_rewritten(sheet, |condition| narrow(index, condition)) {
-            actions.push(Action::SetRules {
-                sheet: after,
-                rules,
-            });
-        }
+        actions.extend(conditions_rewritten(sheet, after, |c| narrow(index, c)));
     }
     actions
 }
@@ -3088,16 +3150,10 @@ fn references_renamed(doc: &Document, from: &str, to: &str) -> Vec<Action> {
             }
         }
     }
-    // A conditional-format rule's condition is a formula, and follows the same way.
     for (index, sheet) in doc.sheets.iter().enumerate() {
-        if let Some(rules) = rules_rewritten(sheet, |condition| {
+        actions.extend(conditions_rewritten(sheet, index, |condition| {
             formula::rename::rename_in_formula(condition, from, to)
-        }) {
-            actions.push(Action::SetRules {
-                sheet: index,
-                rules,
-            });
-        }
+        }));
     }
     // A checkbox linked to a cell on the renamed sheet follows it.
     for (index, sheet) in doc.sheets.iter().enumerate() {
@@ -3178,6 +3234,40 @@ fn rules_rewritten(
         })
         .collect();
     changed.then_some(rules)
+}
+
+/// The edits that `rewrite` the formulas in the conditions of a sheet, the one now at `index`: its
+/// conditional formats' and those of what its cells accept.
+fn conditions_rewritten(
+    sheet: &Sheet,
+    index: usize,
+    rewrite: impl Fn(&str) -> Option<String>,
+) -> Vec<Action> {
+    let mut actions = Vec::new();
+    if let Some(rules) = rules_rewritten(sheet, &rewrite) {
+        actions.push(Action::SetRules {
+            sheet: index,
+            rules,
+        });
+    }
+    let mut changed = false;
+    let validations = (sheet.validations().iter())
+        .map(|v| {
+            let accepts = v.accepts.rewritten(&rewrite);
+            changed |= accepts.is_some();
+            validation::Validation {
+                accepts: accepts.unwrap_or_else(|| v.accepts.clone()),
+                ..v.clone()
+            }
+        })
+        .collect();
+    if changed {
+        actions.push(Action::SetValidations {
+            sheet: index,
+            validations,
+        });
+    }
+    actions
 }
 
 /// The cells [`lint::STALE_VALUE`] reports: the differences this build can settle, the spoiled

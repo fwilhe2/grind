@@ -8,9 +8,10 @@
 use crate::filter::Filter;
 use crate::formula::rows::{Edit, Line, moved_in_formula, range, single};
 use crate::model::Span;
+use crate::validation::Validation;
 use crate::{
     Action, App, CellValue, Document, Error, MAX_COLS, MAX_FORMATTED_CELLS, MAX_ROWS, Pos,
-    RecalcMode, Result, Sheet, State, at_most, commit_after, formula, rule, rules_rewritten,
+    RecalcMode, Result, Sheet, State, at_most, commit_after, conditions_rewritten, formula, rule,
 };
 
 impl App {
@@ -222,30 +223,33 @@ fn movable(doc: &Document, sheet: usize, edit: Edit) -> Result<&Sheet> {
     Ok(s)
 }
 
-/// The edited sheet's rules after `edit`: each range moved like a range and dropped when its lines
-/// are gone, a rule with none left dropped, and the condition moved as a formula written at the
-/// base, which goes to the first range's corner when its own line is deleted. `None` when nothing
-/// changes.
+/// Where a rule applies after `edit`, and the base its condition is written from: each range moved
+/// like a range and dropped when its lines are gone, and the base gone to the first one's corner
+/// when its own line is deleted. `None` when no range is left.
+fn moved_place(ranges: &[(Pos, Pos)], base: Pos, edit: Edit) -> Option<(Vec<(Pos, Pos)>, Pos)> {
+    let line = edit.line();
+    let ranges: Vec<(Pos, Pos)> = (ranges.iter())
+        .filter_map(|(start, end)| {
+            let (first, last) = range(along(*start, line), along(*end, line), edit)?;
+            Some((moved_to(*start, line, first), moved_to(*end, line, last)))
+        })
+        .collect();
+    let first = ranges.first()?.0;
+    let base = single(along(base, line), edit).map_or(first, |i| moved_to(base, line, i));
+    Some((ranges, base))
+}
+
+/// The edited sheet's rules after `edit` ([`moved_place`]), a rule with no cells left dropped.
+/// `None` when nothing changes.
 fn moved_rules(
     rules: &[rule::Rule],
     edit: Edit,
     rewrite: impl Fn(&str) -> Option<String>,
 ) -> Option<Vec<rule::Rule>> {
-    let line = edit.line();
     let moved: Vec<rule::Rule> = rules
         .iter()
         .filter_map(|r| {
-            let ranges: Vec<(Pos, Pos)> = r
-                .ranges
-                .iter()
-                .filter_map(|(start, end)| {
-                    let (first, last) = range(along(*start, line), along(*end, line), edit)?;
-                    Some((moved_to(*start, line, first), moved_to(*end, line, last)))
-                })
-                .collect();
-            let first = *ranges.first()?;
-            let base = single(along(r.base, line), edit)
-                .map_or(first.0, |index| moved_to(r.base, line, index));
+            let (ranges, base) = moved_place(&r.ranges, r.base, edit)?;
             Some(rule::Rule {
                 condition: rewrite(&r.condition).unwrap_or_else(|| r.condition.clone()),
                 ranges,
@@ -255,6 +259,27 @@ fn moved_rules(
         })
         .collect();
     (moved != rules).then_some(moved)
+}
+
+/// [`moved_rules`] of what the edited sheet's cells accept.
+fn moved_validations(
+    held: &[Validation],
+    edit: Edit,
+    rewrite: impl Fn(&str) -> Option<String>,
+) -> Option<Vec<Validation>> {
+    let moved: Vec<Validation> = held
+        .iter()
+        .filter_map(|v| {
+            let (ranges, base) = moved_place(&v.ranges, v.base, edit)?;
+            Some(Validation {
+                accepts: (v.accepts.rewritten(&rewrite)).unwrap_or_else(|| v.accepts.clone()),
+                ranges,
+                base,
+                ..v.clone()
+            })
+        })
+        .collect();
+    (moved != held).then_some(moved)
 }
 
 /// The sheet's filter after `edit`: its range moved like a range, and for columns each field kept
@@ -404,16 +429,15 @@ fn moved(state: &mut State, sheet: usize, mut structural: Vec<Action>, edit: Edi
     }
     for (index, s) in doc.sheets.iter().enumerate() {
         let rewrite = |condition: &str| moved_in_formula(condition, Some(&s.name), &edited, edit);
-        let rules = if index == sheet {
-            moved_rules(s.rules(), edit, rewrite)
-        } else {
-            rules_rewritten(s, rewrite)
-        };
-        if let Some(rules) = rules {
-            rewrites.push(Action::SetRules {
-                sheet: index,
-                rules,
-            });
+        if index != sheet {
+            rewrites.extend(conditions_rewritten(s, index, rewrite));
+            continue;
+        }
+        if let Some(rules) = moved_rules(s.rules(), edit, rewrite) {
+            rewrites.push(Action::SetRules { sheet, rules });
+        }
+        if let Some(validations) = moved_validations(s.validations(), edit, rewrite) {
+            rewrites.push(Action::SetValidations { sheet, validations });
         }
     }
     for (index, s) in doc.sheets.iter().enumerate() {

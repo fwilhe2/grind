@@ -4,7 +4,7 @@
 //! Named expressions: defining, renaming and inlining them, each carrying every use with it.
 
 use crate::{
-    Action, App, CellValue, Error, Pos, Result, Unchanged, a1, formula, rules_rewritten,
+    Action, App, CellValue, Error, Pos, Result, Unchanged, a1, conditions_rewritten, formula,
     validate_name,
 };
 
@@ -87,14 +87,9 @@ impl App {
                 }
             }
             for (index, sheet) in doc.sheets.iter().enumerate() {
-                if let Some(rules) = rules_rewritten(sheet, |condition| {
+                actions.extend(conditions_rewritten(sheet, index, |condition| {
                     formula::rename::rename_name_in_formula(condition, from, to)
-                }) {
-                    actions.push(Action::SetRules {
-                        sheet: index,
-                        rules,
-                    });
-                }
+                }));
             }
             let rewritten = actions.len() - 2;
             let inverse = state
@@ -178,20 +173,18 @@ impl App {
                 }
             }
             for (index, sheet) in doc.sheets.iter().enumerate() {
-                if let Some(rule) = sheet.rules().iter().find(|r| unreadable(&r.condition)) {
+                let ruled = (sheet.rules().iter()).map(|r| (r.base, r.condition.as_str()));
+                let validated = (sheet.validations().iter())
+                    .flat_map(|v| v.accepts.formulas().map(|formula| (v.base, formula)));
+                if let Some((base, _)) = ruled.chain(validated).find(|(_, f)| unreadable(f)) {
                     return Err(Error::Formula(format!(
                         "a rule at {} may use {name} and does not parse; fix it before inlining",
-                        a1::format(Some(&sheet.name), rule.base)
+                        a1::format(Some(&sheet.name), base)
                     )));
                 }
-                if let Some(rules) = rules_rewritten(sheet, |condition| {
+                actions.extend(conditions_rewritten(sheet, index, |condition| {
                     formula::rename::inline_name_in_formula(condition, name, &definition)
-                }) {
-                    actions.push(Action::SetRules {
-                        sheet: index,
-                        rules,
-                    });
-                }
+                }));
             }
             let rewritten = actions.len() - 1;
             let inverse = state

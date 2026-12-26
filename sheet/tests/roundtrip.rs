@@ -263,6 +263,18 @@ fn differences(label: &str, want: &Document, got: &Document) -> Vec<String> {
                 g.comments().collect::<Vec<_>>()
             ));
         }
+        if !grind_sheet::validation::same(w.validations(), g.validations()) {
+            let only = |a: &Sheet, b: &Sheet| {
+                let mut all = a.validations().to_vec();
+                all.retain(|v| !b.validations().contains(v));
+                all
+            };
+            out.push(format!(
+                "{label}: sheet {i} accepts {:#?}, back as {:#?}",
+                only(w, g),
+                only(g, w)
+            ));
+        }
         // Links in cells' text (`doc/ods-format.md` §3.10): the characters and the addresses.
         if w.links().ne(g.links()) {
             out.push(format!(
@@ -1189,6 +1201,76 @@ fn links() -> (String, Document) {
     (name, doc)
 }
 
+/// What cells accept (`doc/ods-format.md` §3.11): each condition with each message, one written from
+/// a cell it is not on, one over cells holding things, and one past the data. A list without its
+/// button is not here: LibreOffice reads the schema's word for it as one with.
+fn validations() -> (String, Document) {
+    use grind_sheet::validation::{Accepts, Listing, Message, Severity, Validation, placed};
+    let (name, mut doc) = case(
+        "validations",
+        &[
+            (0, 0, CellValue::Text("red".into())),
+            (0, 5, CellValue::Number(3.0)),
+            (1, 5, CellValue::Text("three".into())),
+        ],
+    );
+    let sheet = doc.sheet_mut(0).unwrap();
+    let place = format!("[${}.$F$1:.$F$2]", sheet.name);
+    let message = |title: &str, text: &str| {
+        Some(Message {
+            title: title.into(),
+            text: text.into(),
+            shown: true,
+        })
+    };
+    for (col, condition) in [
+        r#"cell-content-is-in-list("red";"2.5";"a;b";"say ""x""")"#.to_owned(),
+        format!("cell-content-is-in-list({place})"),
+        "cell-content-is-whole-number() and cell-content-is-between(1,MAX(5;[.$F$1]))".into(),
+        "cell-content-is-decimal-number() and cell-content()!=[.F1]".into(),
+        "cell-content-is-date() and cell-content()>=46023".into(),
+        "cell-content-is-time() and cell-content()<0.5".into(),
+        "cell-content-text-length-is-not-between(2,5)".into(),
+        "cell-content-text-length()<=5".into(),
+        "is-true-formula([.B1]>[.$F$1])".into(),
+        String::new(),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let col = col as u32;
+        let accepts = Accepts::from_odf(&condition);
+        assert!(!matches!(accepts, Accepts::Unread(_)), "{condition}");
+        let base = Pos::new(1, 1);
+        let rule = Validation {
+            base,
+            // LibreOffice forgets it of a rule that accepts anything.
+            allow_empty: col % 2 == 0 || condition.is_empty(),
+            listing: match col {
+                1 => Listing::Sorted,
+                _ => Listing::Unsorted,
+            },
+            help: (col % 3 == 0)
+                .then(|| message("Help & more", "one\ntwo"))
+                .flatten(),
+            error: message("", if col == 4 { "" } else { "No." }),
+            severity: match col {
+                2 => Severity::Warning,
+                3 => Severity::Information,
+                _ => Severity::Stop,
+            },
+            ..Validation::over(Pos::new(0, col), Pos::new(3, col), accepts)
+        };
+        let held = placed(sheet.validations(), rule);
+        sheet.set_validations(held);
+    }
+    let far = Accepts::from_odf("is-true-formula([.B1]>0)");
+    let far = Validation::over(Pos::new(20, 2), Pos::new(4000, 3), far);
+    let held = placed(sheet.validations(), far);
+    sheet.set_validations(held);
+    (name, doc)
+}
+
 /// Conditional-format rules (`doc/conditional-format.md`): two on one cell, whose order is the
 /// whole question, and one over two ranges with a relative reference written from its base.
 fn rules() -> (String, Document) {
@@ -1541,6 +1623,7 @@ fn cases() -> Vec<(String, Document)> {
         checkboxes(),
         comments(),
         links(),
+        validations(),
         rules(),
         rules_past_the_data(),
         filtered(),

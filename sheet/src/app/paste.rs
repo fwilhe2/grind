@@ -34,6 +34,7 @@ impl App {
                 recalc: None,
                 reading: None,
                 readings: 0,
+                objection: None,
             });
         }
         let end = if start == end {
@@ -107,6 +108,7 @@ impl App {
                 recalc,
                 reading: None,
                 readings: 0,
+                objection: None,
             })
         })
     }

@@ -2436,6 +2436,50 @@ pub(crate) enum Command {
         border: Option<String>,
     },
 
+    /// Say what may be typed into cells, or list or take away what was said
+    ///
+    /// `sheet validate book.ods B2:B20 --list red green` offers a list and refuses anything else;
+    /// `--from D1:D9` takes the list from cells or a name. `--whole 1..100`, `--date '>=2026-01-01'`
+    /// and the others take a test: `1..5`, `not 1..5`, `>=18`, `<0`, `!=7`, each value a number, a
+    /// date, a time or a formula in ODF syntax written from the range's top-left cell. What the
+    /// cells hold already stays, and only what is typed is asked: a paste goes in as it is. A range
+    /// takes its cells from the rules they had. With a range alone, prints the rules on it; with
+    /// none, every rule, across every sheet.
+    Validate {
+        file: PathBuf,
+        /// A range: B2:B20, B:B, or Data.B2:B20
+        range: Option<String>,
+        #[command(flatten)]
+        accepts: Box<ValidateAccepts>,
+        /// What to say to anything else, in place of a sentence that says what is accepted
+        #[arg(long, value_name = "TEXT", requires = "accepts")]
+        error: Option<String>,
+        /// The title of that
+        #[arg(long, value_name = "TEXT", requires = "accepts")]
+        error_title: Option<String>,
+        /// Let anything in, and only say so
+        #[arg(long, requires = "accepts")]
+        warn: bool,
+        /// What to say while such a cell is selected
+        #[arg(long, value_name = "TEXT", requires = "accepts")]
+        help_text: Option<String>,
+        /// The title of that
+        #[arg(long, value_name = "TEXT", requires = "accepts")]
+        help_title: Option<String>,
+        /// Have LibreOffice's Mark Invalid Data count an empty cell too
+        #[arg(long, requires = "accepts")]
+        no_empty: bool,
+        /// Offer the list in alphabetical order
+        #[arg(long, requires = "accepts", conflicts_with = "no_dropdown")]
+        sorted: bool,
+        /// Do not offer the list; it still says what is accepted
+        #[arg(long, requires = "accepts")]
+        no_dropdown: bool,
+        /// Let the range hold anything again
+        #[arg(long, requires = "range", conflicts_with = "accepts")]
+        clear: bool,
+    },
+
     /// Move a number out of a formula into a named input cell
     ///
     /// The number goes into --to, which must be empty and on the same sheet; --name names that
@@ -3047,6 +3091,39 @@ impl From<ChartType> for grind_sheet::ChartKind {
             ChartType::Area => grind_sheet::ChartKind::Area,
         }
     }
+}
+
+/// What `sheet validate` has cells accept: one of these.
+#[derive(clap::Args)]
+#[group(id = "accepts", multiple = false, requires = "range")]
+pub(crate) struct ValidateAccepts {
+    /// One of these, each as it would be typed, and offer them
+    #[arg(long, value_name = "ENTRY", num_args = 1..)]
+    pub(crate) list: Vec<String>,
+    /// One of the values of these cells or this name, and offer them: D1:D9, Data.A1:A20, colours
+    #[arg(long, value_name = "RANGE")]
+    pub(crate) from: Option<String>,
+    /// A whole number: 1..100, '>=0', '!=7'
+    #[arg(long, value_name = "TEST", allow_hyphen_values = true)]
+    pub(crate) whole: Option<String>,
+    /// Any number
+    #[arg(long, value_name = "TEST", allow_hyphen_values = true)]
+    pub(crate) decimal: Option<String>,
+    /// A date: '>=2026-01-01', 2026-01-01..2026-12-31
+    #[arg(long, value_name = "TEST")]
+    pub(crate) date: Option<String>,
+    /// A time of day: 08:00..17:30
+    #[arg(long, value_name = "TEST")]
+    pub(crate) time: Option<String>,
+    /// Text that has so many characters: '<=20'
+    #[arg(long, value_name = "TEST")]
+    pub(crate) length: Option<String>,
+    /// Anything while this formula is true, in ODF syntax: '[.B1]>[.C1]' (a leading = is allowed)
+    #[arg(long, value_name = "CONDITION")]
+    pub(crate) formula: Option<String>,
+    /// Anything, which leaves only the text to say while such a cell is selected
+    #[arg(long, requires = "help_text")]
+    pub(crate) anything: bool,
 }
 
 /// `chart-add`/`chart-list`/`chart-remove`'s own `--sheet`/positional sheet argument,

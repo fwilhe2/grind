@@ -671,7 +671,9 @@ fn missing_sheets(doc: &Document, out: &mut Sink<'_>) {
             .rules()
             .iter()
             .map(|rule| (rule.base, rule.condition.as_str()));
-        for (pos, formula) in sheet.formulas().chain(conditions) {
+        let accepted = (sheet.validations().iter())
+            .flat_map(|rule| rule.accepts.formulas().map(|formula| (rule.base, formula)));
+        for (pos, formula) in sheet.formulas().chain(conditions).chain(accepted) {
             let Ok(expr) = parse(formula) else {
                 // A formula that will not parse reads nothing nameable, as in
                 // `graph::RefIndex::build`.

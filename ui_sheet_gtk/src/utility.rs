@@ -148,6 +148,10 @@ pub fn trace_words(
                     format!("Conditional Format {}", rule.number + 1),
                     line.place.clone(),
                 ),
+                Listed::Validation(rule) => (
+                    format!("Validation {}", rule.number + 1),
+                    line.place.clone(),
+                ),
                 Listed::Chart(chart) => (format!("Chart {}", chart.number + 1), line.place.clone()),
                 Listed::Reason => (line.place.clone(), String::new()),
             };

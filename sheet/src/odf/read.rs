@@ -91,6 +91,8 @@ pub struct Builder {
     /// rectangles, since a rule over a whole column is a million cells.
     rule_rects: HashMap<String, Vec<[u32; 4]>>,
     rule_styles: Vec<String>,
+    /// What the file's rules for a cell's content say, and by which name.
+    pub(super) validations: super::validations::Read,
     /// `table:default-cell-style-name` per column of the current sheet, and for the current row. A
     /// cell's own style wins over the row's, which wins over the column's (§5.1).
     col_styles: Vec<Option<String>>,
@@ -302,6 +304,7 @@ impl Builder {
             cell_maps: HashMap::new(),
             rule_rects: HashMap::new(),
             rule_styles: Vec::new(),
+            validations: super::validations::Read::default(),
             col_styles: Vec::new(),
             col_edges: Vec::new(),
             row_style: None,
@@ -329,7 +332,10 @@ impl Builder {
     }
 
     /// The whole extent of an element of the source, given its start tag's span.
-    fn extent(&self, start_tag: std::ops::Range<usize>) -> Option<std::ops::Range<usize>> {
+    pub(super) fn extent(
+        &self,
+        start_tag: std::ops::Range<usize>,
+    ) -> Option<std::ops::Range<usize>> {
         let source = self.doc.source.as_deref()?;
         grind_core::odf::xml::element_extent(&source.bytes, start_tag)
     }
@@ -456,6 +462,21 @@ impl Builder {
         }
     }
 
+    /// The rows the row being read stands for.
+    pub(super) fn rows(&self) -> std::ops::Range<u32> {
+        self.row.min(MAX_ROWS)..self.row.saturating_add(self.row_repeat).min(MAX_ROWS)
+    }
+
+    /// Start collecting what [`Lines`] reads.
+    pub(super) fn begin_lines(&mut self) {
+        self.text.clear();
+        self.comment.1 = false;
+    }
+
+    pub(super) fn take_lines(&mut self) -> String {
+        std::mem::take(&mut self.text)
+    }
+
     /// Note the cells `start..start + repeat` of the row being read as carrying their style's
     /// conditional-format maps, if it has any. A cell with no style of its own has its column's
     /// default, and one element may stand for blanks under several of those.
@@ -463,7 +484,7 @@ impl Builder {
         if self.cell_maps.is_empty() {
             return;
         }
-        let rows = self.row.min(MAX_ROWS)..self.row.saturating_add(self.row_repeat).min(MAX_ROWS);
+        let rows = self.rows();
         let end = start.saturating_add(repeat).min(MAX_COLS);
         let mut col = start;
         while col < end && !rows.is_empty() {
@@ -905,6 +926,8 @@ impl Context<Builder> for Spreadsheet {
             let kind = match (name.ns, name.local.as_str()) {
                 (Ns::Table, "named-expressions") => source::PartKind::NamedExpressions,
                 (Ns::Table, "database-ranges") => source::PartKind::DatabaseRanges,
+                (Ns::Table, "content-validations") => source::PartKind::ContentValidations,
+                (Ns::Table, "label-ranges") => source::PartKind::LabelRanges,
                 _ => source::PartKind::Other,
             };
             if let Some(range) = b.extent(attrs.span())
@@ -918,6 +941,9 @@ impl Context<Builder> for Spreadsheet {
         }
         if name.is(Ns::Table, "database-ranges") {
             return Some(Box::new(DatabaseRanges));
+        }
+        if name.is(Ns::Table, "content-validations") {
+            return Some(Box::new(super::validations::Validations));
         }
         if name.is(Ns::Table, "calculation-settings") {
             // `table:null-year` is an attribute here; `table:null-date` is a child element.
@@ -1838,6 +1864,7 @@ impl Context<Builder> for Table {
             return;
         }
         b.finish_rules();
+        b.finish_validations();
         let placed = std::mem::take(&mut b.placed);
         let Some(sheet) = b.doc.sheets.get_mut(b.sheet) else {
             return;
@@ -2006,6 +2033,9 @@ impl Context<Builder> for Row {
         }
         b.matrix(start, attrs);
         b.note_rule_cells(attrs.get(Ns::Table, "style-name"), start, repeat);
+        if let Some(name) = attrs.get(Ns::Table, "content-validation-name") {
+            b.note_validated(name, start, repeat);
+        }
 
         Some(Box::new(Cell {
             start,
@@ -2342,7 +2372,7 @@ impl Context<Builder> for Annotation {
                 date: name.local == "date",
                 text: String::new(),
             })),
-            _ => AnnotationText.start_child(name, attrs, b),
+            _ => Lines.start_child(name, attrs, b),
         }
     }
 
@@ -2353,10 +2383,11 @@ impl Context<Builder> for Annotation {
     }
 }
 
-/// What a comment says: a line per paragraph, and per list item, as LibreOffice reads a list.
-struct AnnotationText;
+/// What a comment or a message says: a line per paragraph, and per list item, as LibreOffice reads
+/// a list.
+pub(super) struct Lines;
 
-impl Context<Builder> for AnnotationText {
+impl Context<Builder> for Lines {
     fn start_child(&mut self, name: &Name, _attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         match (name.ns, name.local.as_str()) {
             (Ns::Text, "list" | "list-item" | "list-header") => Some(Box::new(Self)),

@@ -148,6 +148,12 @@ const DECIDED_OTHERWISE: &[(&str, &str, &str)] = &[
          carries them (`the_comments_are_carried`) and counts none.",
     ),
     (
+        "document/data-validation.xlsx",
+        "dropped:DataValidation",
+        "The manifest expects all five dropped, as a property of an editing session; this build \
+         carries them (`the_validations_are_carried`) and counts none.",
+    ),
+    (
         "document/defined-names.xlsx",
         "dropped:PageSetup",
         "The manifest expects none; this build counts one. `Data` has a print area and print \
@@ -1860,6 +1866,33 @@ fn the_digest_is_sha256() {
     assert_eq!(
         sha256::hex(&[b'a'; 64]),
         "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"
+    );
+}
+
+/// `document/data-validation.xlsx`: one of each kind, two of them with a message that is shown.
+#[test]
+fn the_validations_are_carried() {
+    let fixtures = manifest();
+    let fixture = fixtures
+        .iter()
+        .find(|f| f.file == "document/data-validation.xlsx")
+        .expect("vendored");
+    let bytes = std::fs::read(fixture.path()).unwrap();
+    let (document, report) = grind_xlsx::import_bytes(&bytes).unwrap();
+    assert_eq!(report.validations, 5);
+    let said: Vec<_> = (document.sheets[0].validations().iter())
+        .map(|rule| grind_sheet::validation::summary(rule, document.null_date))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "A2:A20\tone of red, green, blue\trefused",
+            "B2:B20\ta whole number from 1 to 100\trefused\t\
+             Out of range: Enter a whole number from 1 to 100.",
+            "C2:C20\ta number from 0 to 1\tnothing is refused",
+            "D2:D20\ta date from 2024-01-01 to 2024-12-31\tnothing is refused",
+            "E2:E20\tanything for which LEN(E2)<10 is true\tnothing is refused",
+        ]
     );
 }
 

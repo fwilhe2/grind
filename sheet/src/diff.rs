@@ -229,9 +229,13 @@ fn compare(was: &Sheet, now: &Sheet) -> Changed {
         .collect();
     out.restyled = ranges(restyled);
 
-    let parts: [(&'static str, bool); 11] = [
+    let parts: [(&'static str, bool); 12] = [
         ("merges", was.merges().ne(now.merges())),
         ("conditional formats", was.rules() != now.rules()),
+        (
+            "validation",
+            !crate::validation::same(was.validations(), now.validations()),
+        ),
         ("charts", was.charts() != now.charts()),
         ("comments", was.comments().ne(now.comments())),
         ("links", was.links().ne(now.links())),

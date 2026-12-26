@@ -106,7 +106,7 @@ pub fn read(
 }
 
 /// `sqref`'s ranges — `B5:C7 B10` — each top-left and bottom-right.
-fn sqref(text: &str) -> Vec<(Pos, Pos)> {
+pub(crate) fn sqref(text: &str) -> Vec<(Pos, Pos)> {
     text.split_whitespace()
         .filter_map(|r| {
             let (a, b) = r.split_once(':').unwrap_or((r, r));
@@ -117,6 +117,35 @@ fn sqref(text: &str) -> Vec<(Pos, Pos)> {
             ))
         })
         .collect()
+}
+
+/// A formula of a rule on sheet `index`, written from `base`.
+pub(crate) fn condition(
+    text: &str,
+    base: Pos,
+    context: &Context<'_>,
+    index: usize,
+) -> Option<Expr> {
+    let scope = crate::tables::Scope {
+        tables: context.tables,
+        sheet: index,
+        sheet_names: context.sheet_names,
+        row: base.row,
+    };
+    let expr = formula::translate_in(text, Some(&scope)).ok()?;
+    if crate::sheet::names_in(&expr).any(|name| context.names.is_local(index, name)) {
+        return None;
+    }
+    Some(crate::workbook::renamed(&expr, context.renames))
+}
+
+/// Note the functions of a carried formula that grind does not calculate.
+pub(crate) fn note_functions(formula: &str, report: &mut Report) {
+    for name in grind_sheet::formula::funcs::used(formula).unwrap_or_default() {
+        if !grind_sheet::formula::funcs::implemented().contains(&name.as_str()) {
+            report.unknown_functions.insert(name);
+        }
+    }
 }
 
 /// One `<cfRule>` as a rule, or `None` when it is not one the model can hold.
@@ -138,19 +167,7 @@ fn rule(
     );
     let look = context.styles.dxf(dxf?)?;
     let style = look.style.clone()?;
-    let translate = |text: &str| -> Option<Expr> {
-        let scope = crate::tables::Scope {
-            tables: context.tables,
-            sheet: index,
-            sheet_names: context.sheet_names,
-            row: base.row,
-        };
-        let expr = formula::translate_in(text, Some(&scope)).ok()?;
-        if crate::sheet::names_in(&expr).any(|name| context.names.is_local(index, name)) {
-            return None;
-        }
-        Some(crate::workbook::renamed(&expr, context.renames))
-    };
+    let translate = |text: &str| condition(text, base, context, index);
     let condition = match kind {
         "expression" | "containsText" | "notContainsText" | "beginsWith" | "endsWith"
         | "containsBlanks" | "notContainsBlanks" | "containsErrors" | "notContainsErrors"
@@ -190,11 +207,7 @@ fn rule(
     // Built as text, so asked of the core's own parser once more: a rule this filter writes is
     // one the model could have been given by hand.
     parse(&condition).ok()?;
-    for name in grind_sheet::formula::funcs::used(&condition).unwrap_or_default() {
-        if !grind_sheet::formula::funcs::implemented().contains(&name.as_str()) {
-            report.unknown_functions.insert(name);
-        }
-    }
+    note_functions(&condition, report);
     for lost in &look.lost {
         report.lose(*lost);
     }

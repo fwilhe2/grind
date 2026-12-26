@@ -4,6 +4,7 @@
 //! What a sheet has besides its cells' values: an autofilter, merges, checkboxes, comments,
 //! conditional formats, and tables.
 
+use crate::validation::{self, Accepts, Validation};
 use crate::{
     Action, App, CellValue, Checkbox, Comment, Error, Filter, Hyperlink, MAX_COLS, MAX_ROWS, Pos,
     RecalcMode, Result, Sheet, apply_batch, chart, checkbox_state, commit, formula, model, rule,
@@ -338,6 +339,66 @@ impl App {
         let removed = rules.remove(index);
         self.set_rules(sheet, rules)?;
         Ok(removed)
+    }
+
+    /// The day the document counts dates from, as days since 1970-01-01.
+    pub fn null_date(&self) -> i64 {
+        self.state.read().unwrap().doc.null_date
+    }
+
+    /// What a sheet's cells accept ([`crate::validation`]).
+    pub fn validations(&self, sheet: usize) -> Result<Vec<Validation>> {
+        let state = self.state.read().unwrap();
+        let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+        Ok(s.validations().to_vec())
+    }
+
+    /// The rule for what is typed into one cell.
+    pub fn validation_at(&self, sheet: usize, pos: Pos) -> Result<Option<Validation>> {
+        let state = self.state.read().unwrap();
+        let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+        Ok(s.validation_at(pos).cloned())
+    }
+
+    /// Say what some cells accept from now on, in place of what they did, as one undo step. What
+    /// they hold stays, accepted or not. A formula that is not OpenFormula, a rule with no range
+    /// and a list with nothing in it are refused.
+    pub fn set_validation(&self, sheet: usize, rule: Validation) -> Result<()> {
+        if rule.ranges.is_empty() {
+            return Err(Error::Formula(
+                "a rule needs a range to apply to".to_owned(),
+            ));
+        }
+        if rule.accepts == Accepts::OneOf(Vec::new()) {
+            return Err(Error::Formula("a list needs an entry".to_owned()));
+        }
+        for formula in rule.accepts.formulas() {
+            if let Err(e) = formula::parse::parse(formula) {
+                return Err(Error::Formula(format!("{formula:?} is not a formula: {e}")));
+            }
+        }
+        self.change_validations(sheet, |held| validation::placed(held, rule))
+    }
+
+    /// Have a range accept anything again, as one undo step.
+    pub fn clear_validation(&self, sheet: usize, start: Pos, end: Pos) -> Result<()> {
+        self.change_validations(sheet, |held| validation::cleared(held, (start, end)))
+    }
+
+    fn change_validations(
+        &self,
+        sheet: usize,
+        change: impl FnOnce(&[Validation]) -> Vec<Validation>,
+    ) -> Result<()> {
+        self.mutate(|state| {
+            let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+            let validations = change(s.validations());
+            if validation::same(s.validations(), &validations) {
+                return Ok(());
+            }
+            let edit = Action::SetValidations { sheet, validations };
+            self::apply_batch(state, sheet, vec![edit]).map(|_| ())
+        })
     }
 
     /// Every checkbox on a sheet, by the cell it is drawn in.

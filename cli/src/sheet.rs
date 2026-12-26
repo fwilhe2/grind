@@ -12,8 +12,9 @@ use super::{
 };
 use std::fmt::Write as _;
 
-use crate::args::ScaleEnd;
+use crate::args::{ScaleEnd, ValidateAccepts};
 use grind_sheet::clip::Operation;
+use grind_sheet::validation::{self, Accepts, Measure, Test};
 
 /// [`load`], with spelling checked the way the person has said spreadsheets should be
 /// — what `lint` opens with, so its `misspelt` rule has something to ask,
@@ -1034,6 +1035,71 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
                 grind_sheet::rule::Rule::over(start, end, condition, look),
             )
             .say()?;
+            finish(&app, cli, file, true)
+        }
+
+        Command::Validate {
+            file,
+            range,
+            accepts,
+            error,
+            error_title,
+            warn,
+            help_text,
+            help_title,
+            no_empty,
+            sorted,
+            no_dropdown,
+            clear,
+        } => {
+            let app = load(file, cli)?;
+            let null_date = app.null_date();
+            let area = match range {
+                Some(range) => Some(validation::cells_of(&app, 0, range).say()?),
+                None => None,
+            };
+            let accepts = accepted(&app, accepts)?;
+            let (Some((sheet, (start, end))), Some(accepts)) = (area, accepts) else {
+                if *clear && let Some((sheet, (start, end))) = area {
+                    let before = app.validations(sheet).say()?;
+                    app.clear_validation(sheet, start, end).say()?;
+                    let changed = app.validations(sheet).say()? != before;
+                    return finish(&app, cli, file, changed);
+                }
+                let mut listed = Vec::new();
+                for i in 0..app.sheet_count() {
+                    let name = app.sheet_name(i).unwrap_or_default();
+                    for (n, rule) in app.validations(i).say()?.iter().enumerate() {
+                        if area.is_none_or(|(sheet, area)| sheet == i && rule.touches(area)) {
+                            let said = validation::summary(rule, null_date);
+                            listed.push((format!("{name} {}", n + 1), said));
+                        }
+                    }
+                }
+                return Ok(lines(listed.into_iter()));
+            };
+            let message = |title: &Option<String>, text: &Option<String>| validation::Message {
+                title: title.clone().unwrap_or_default(),
+                text: text.clone().unwrap_or_default(),
+                shown: true,
+            };
+            let rule = validation::Validation {
+                allow_empty: !no_empty,
+                listing: match (no_dropdown, sorted) {
+                    (true, _) => validation::Listing::Hidden,
+                    (_, true) => validation::Listing::Sorted,
+                    _ => validation::Listing::Unsorted,
+                },
+                error: Some(message(error_title, error)),
+                severity: match warn {
+                    true => validation::Severity::Warning,
+                    false => validation::Severity::Stop,
+                },
+                help: (help_text.is_some() || help_title.is_some())
+                    .then(|| message(help_title, help_text)),
+                ..validation::Validation::over(start, end, accepts)
+            };
+            app.set_validation(sheet, rule).say()?;
             finish(&app, cli, file, true)
         }
 
@@ -2167,6 +2233,38 @@ fn typed(input: &str, display: bool) -> Result<String, String> {
     }
 }
 
+/// What the flags of `sheet validate` have cells accept, `None` without one.
+fn accepted(app: &App, said: &ValidateAccepts) -> Result<Option<Accepts>, String> {
+    let formula = |text: &str| -> Result<String, String> {
+        let text = text.trim().trim_prefix('=');
+        app.check_formula(&format!("={text}")).say()?;
+        Ok(text.to_owned())
+    };
+    if !said.list.is_empty() {
+        return Ok(Some(Accepts::OneOf(said.list.clone())));
+    }
+    if let Some(cells) = &said.from {
+        return validation::list_from(app, cells).say().map(Some);
+    }
+    if let Some(condition) = &said.formula {
+        return Ok(Some(Accepts::While(formula(condition)?)));
+    }
+    let measured = [
+        (&said.whole, Measure::Whole),
+        (&said.decimal, Measure::Decimal),
+        (&said.date, Measure::Date),
+        (&said.time, Measure::Time),
+        (&said.length, Measure::Length),
+    ];
+    for (test, measure) in measured {
+        if let Some(test) = test {
+            let test = Test::typed(test, app.null_date(), formula)?;
+            return Ok(Some(Accepts::Measured(measure, test)));
+        }
+    }
+    Ok(said.anything.then_some(Accepts::Anything))
+}
+
 /// Name, on standard error, each function a formula calls that this build does not have: the
 /// formula is stored or evaluated all the same, and reads #NAME?.
 fn unknown_functions(input: &str) {
@@ -2474,6 +2572,7 @@ fn dependencies(
         broken: found.broken.clone(),
         read_by: entries(app, &found.read_by)?,
         rules: readers(&found.rules, 1)?,
+        validations: readers(&found.validations, 1)?,
         charts: readers(&found.charts, 0)?,
         incomplete,
     })

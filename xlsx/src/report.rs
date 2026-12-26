@@ -20,6 +20,7 @@ pub enum Dropped {
     Chart,
     PivotTable,
     ConditionalFormat,
+    /// A rule for what may be typed whose formula will not translate (`validations.rs`).
     DataValidation,
     /// A reply in a thread of comments, or a comment with no cell of its own (`comments.rs`).
     Comment,
@@ -99,6 +100,9 @@ pub struct Report {
     /// Conditional-format rules carried as the model's one rule type (`rules.rs`). One that
     /// could not be is a `Dropped::ConditionalFormat`.
     pub rules: usize,
+    /// Rules for what may be typed into a cell. One that could not be carried is a
+    /// `Dropped::DataValidation`.
+    pub validations: usize,
     /// Constructs the model has no home for, by kind and count.
     pub dropped: BTreeMap<Dropped, usize>,
     /// Functions a carried formula names that grind does not implement. The cached value is
@@ -215,14 +219,15 @@ impl Report {
         use std::fmt::Write as _;
         let mut log = format!(
             "{name}, imported from Excel ({})\n{} sheets, {} cells, {} formulas, {} defined \
-             names, {} conditional-format rules; {} cells with a number format, {} with a \
-             style.\n",
+             names, {} conditional-format rules, {} data validations; {} cells with a number \
+             format, {} with a style.\n",
             self.flavour.label(),
             self.sheets,
             self.cells,
             self.formulas,
             self.names,
             self.rules,
+            self.validations,
             self.formatted,
             self.styled,
         );

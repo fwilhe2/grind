@@ -20,6 +20,7 @@ use crate::formula::date;
 use crate::model::{CellValue, Document, NumberKind, Pos, Sheet};
 use crate::numfmt::{self, Format, Kind, Part};
 use crate::style::{CellStyle, EDGES};
+use crate::validation::{Accepts, Listing, Message, Severity};
 
 /// The projection this document was read from, with the edited cells put back in place (R6).
 /// `None` means regenerate, never failure; `grind_core::projection::source` lists the boundaries.
@@ -100,6 +101,7 @@ pub fn project(doc: &Document) -> Projection {
         comments(&mut out, sheet);
         links(&mut out, sheet);
         rules(&mut out, sheet);
+        validations(&mut out, sheet);
         filter(&mut out, sheet);
         out.close();
     }
@@ -742,6 +744,88 @@ fn rules(out: &mut Emitter, sheet: &Sheet) {
         }
         style_props(out, &rule.style);
         out.end();
+    }
+}
+
+/// The text of a message of a `validation`, its `title=`, and whether it is kept without being said.
+fn message(out: &mut Emitter, message: &Message) {
+    if !message.text.is_empty() {
+        out.arg(message.text.as_str());
+    }
+    if !message.title.is_empty() {
+        out.prop("title", message.title.as_str());
+    }
+    if !message.shown {
+        out.prop("shown", false);
+    }
+}
+
+/// `validation` — what some cells accept: a list as a `one-of` child, any other condition as `when=`
+/// in ODF's own words, and the messages as children. One that refuses with no words of its own,
+/// which is the ordinary one, says nothing of its error.
+fn validations(out: &mut Emitter, sheet: &Sheet) {
+    if sheet.validations().is_empty() {
+        return;
+    }
+    out.blank();
+    for rule in sheet.validations() {
+        out.begin("validation");
+        for (start, end) in &rule.ranges {
+            out.arg_word(&range(*start, *end));
+        }
+        let entries = match &rule.accepts {
+            Accepts::OneOf(entries) => Some(entries),
+            Accepts::Anything => None,
+            other => {
+                out.prop("when", other.to_odf());
+                None
+            }
+        };
+        if rule.ranges.first().map(|(start, _)| *start) != Some(rule.base) {
+            out.prop("base", a1::format(None, rule.base));
+        }
+        if !rule.allow_empty {
+            out.prop("empty", false);
+        }
+        match rule.listing {
+            Listing::Unsorted => {}
+            Listing::Sorted => out.prop("list", "sorted"),
+            Listing::Hidden => out.prop("list", "hidden"),
+        }
+        let error = rule.error.clone().unwrap_or_default();
+        let ordinary = Message {
+            shown: true,
+            ..Message::default()
+        };
+        let error = (error != ordinary || rule.severity != Severity::Stop).then_some(&error);
+        if entries.is_none() && rule.help.is_none() && error.is_none() {
+            out.end();
+            continue;
+        }
+        out.open();
+        if let Some(entries) = entries {
+            out.begin("one-of");
+            for entry in entries {
+                out.arg(entry.as_str());
+            }
+            out.end();
+        }
+        if let Some(help) = &rule.help {
+            out.begin("help");
+            message(out, help);
+            out.end();
+        }
+        if let Some(error) = error {
+            out.begin("error");
+            message(out, error);
+            match rule.severity {
+                Severity::Stop => {}
+                Severity::Warning => out.prop("kind", "warning"),
+                Severity::Information => out.prop("kind", "information"),
+            }
+            out.end();
+        }
+        out.close();
     }
 }
 

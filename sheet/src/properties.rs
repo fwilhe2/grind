@@ -20,6 +20,7 @@ use crate::locale::Locale;
 use crate::model::{Checkbox, Comment, Document, Link, Pos, Provenance, Sheet};
 use crate::sort::{SortKey, SortOrder};
 use crate::style::CellStyle;
+use crate::validation::{self, Accepts, Validation};
 use crate::{App, Form, RecalcMode, numfmt, rule};
 
 type Area = (Pos, Pos);
@@ -58,6 +59,9 @@ enum Step {
     NoChart,
     Checkbox(Pos, Option<Pos>),
     NoCheckbox,
+    /// The cells accept what this condition says.
+    Accept(Area, &'static str),
+    AcceptAll(Area),
     Comment(Pos, &'static str, bool),
     NoComment,
     Linked(Pos, &'static str, Option<&'static str>),
@@ -74,6 +78,15 @@ enum Step {
     MoveSheet(usize),
     HideSheet(bool),
 }
+
+/// `doc/ods-format.md` §3.11, `[.B2]` and `[Two.A1]` for what moving and removing do to one.
+const CONDITIONS: &[&str] = &[
+    "",
+    "cell-content-is-in-list(\"1\";\"text\")",
+    "cell-content-is-in-list([Two.$A$1:.$A$3])",
+    "cell-content-is-whole-number() and cell-content-is-between(1,[.B2])",
+    "is-true-formula([.A1]<>\"apple\")",
+];
 
 const INPUTS: &[&str] = &[
     "",
@@ -172,6 +185,9 @@ fn step() -> impl Strategy<Value = Step> {
         1 => Just(Step::NoRule),
         1 => Just(Step::NoChart),
         1 => Just(Step::NoCheckbox),
+        2 => (area(), prop::sample::select(CONDITIONS))
+            .prop_map(|(at, condition)| Step::Accept(at, condition)),
+        1 => area().prop_map(Step::AcceptAll),
         2 => (pos(), prop::sample::select(COMMENTS), any::<bool>())
             .prop_map(|(at, text, shown)| Step::Comment(at, text, shown)),
         1 => Just(Step::NoComment),
@@ -260,6 +276,12 @@ fn take(app: &App, sheet: usize, step: &Step) -> bool {
             let alone = held.iter().all(|r| r.base != rule.base);
             alone && app.add_rule(sheet, rule).is_ok()
         }
+        Step::Accept((start, end), condition) => {
+            let accepts = Accepts::from_odf(condition);
+            let rule = Validation::over(start, end, accepts);
+            app.set_validation(sheet, rule).is_ok()
+        }
+        Step::AcceptAll((start, end)) => app.clear_validation(sheet, start, end).is_ok(),
         Step::Chart((start, end)) => {
             let Ok(guess) = app.suggest_chart(sheet, start, end, None) else {
                 return false;
@@ -412,6 +434,17 @@ fn entries(app: &App) -> usize {
 /// Fails unless `bytes` read as `app`'s document.
 fn holds(bytes: &[u8], app: &App, why: &str) -> Result<(), TestCaseError> {
     let (mut found, mut wanted) = (said(&crate::read_bytes("book", bytes).unwrap()), now(app));
+    for (sheet, (got, meant)) in found.sheets.iter_mut().zip(&mut wanted.sheets).enumerate() {
+        // A file has these on its cells too.
+        let accept = |sheet: &mut Sheet| {
+            let rules = sheet.validations().to_vec();
+            sheet.set_validations(Vec::new());
+            rules
+        };
+        let (got, meant) = (accept(got), accept(meant));
+        let alike = validation::same(&got, &meant);
+        prop_assert!(alike, "{why}: sheet {sheet}: {got:#?}\nnot {meant:#?}");
+    }
     let (got, meant) = (rules_by_cell(&mut found), rules_by_cell(&mut wanted));
     for (sheet, (got, meant)) in got.iter().zip(&meant).enumerate() {
         for at in got.keys().chain(meant.keys()) {

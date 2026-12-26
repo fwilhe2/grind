@@ -8,10 +8,11 @@
 mod charts;
 mod moved;
 mod pages;
-pub mod read;
+mod read;
 mod repeated;
 pub(crate) mod settings;
 pub(crate) mod source;
+mod validations;
 pub(crate) mod write;
 
 /// `grind-core`'s generic modules, under the paths this crate's reader and writer use.

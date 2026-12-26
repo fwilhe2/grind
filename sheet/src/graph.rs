@@ -57,6 +57,8 @@ pub struct RefIndex {
     /// Every cell a conditional-format rule's condition reads at a cell it covers
     /// (`doc/conditional-format.md` §2), apart from `read_by` since a rule is not a formula cell.
     read_by_rules: BTreeMap<Address, Vec<Reader>>,
+    /// Every cell that decides what another accepts ([`crate::validation`]).
+    read_by_validations: BTreeMap<Address, Vec<Reader>>,
     /// Every cell a chart's series, labels or categories read.
     read_by_charts: BTreeMap<Address, Vec<Reader>>,
     /// Every formula cell calling `OFFSET` or `INDIRECT`, which read cells only evaluation knows.
@@ -172,6 +174,39 @@ impl RefIndex {
                     }
                 }
             }
+            for (number, rule) in cells.validations().iter().enumerate() {
+                let reader = Reader { sheet, number };
+                for expr in rule.accepts.formulas().filter_map(|f| parse(f).ok()) {
+                    // A list is mostly the same cells wherever it is offered.
+                    let fixed = crate::formula::shift::shift(&expr, 1, 1) == expr;
+                    let cells = (rule.ranges.iter()).flat_map(|(start, end)| {
+                        let cols = start.col..=end.col;
+                        (start.row..=end.row)
+                            .flat_map(move |row| cols.clone().map(move |col| Pos::new(row, col)))
+                    });
+                    for pos in cells.take(if fixed { 1 } else { usize::MAX }) {
+                        if edges >= limit {
+                            index.truncated = true;
+                            return index;
+                        }
+                        let moved = crate::formula::shift::shift(
+                            &expr,
+                            i64::from(pos.row) - i64::from(rule.base.row),
+                            i64::from(pos.col) - i64::from(rule.base.col),
+                        );
+                        let mut walk = Reads::new(doc, &engine, Address::new(sheet, pos));
+                        walk.collect(&moved, 0);
+                        for cell in walk.areas.iter().flat_map(Area::cells) {
+                            let readers = index.read_by_validations.entry(cell).or_default();
+                            if !readers.contains(&reader) {
+                                readers.push(reader);
+                                edges += 1;
+                            }
+                        }
+                        edges += 1;
+                    }
+                }
+            }
             for (number, chart) in cells.charts().iter().enumerate() {
                 let reader = Reader { sheet, number };
                 let ranges = chart.series.iter().flat_map(|series| {
@@ -218,11 +253,12 @@ impl RefIndex {
         readers
     }
 
-    /// Whether any formula or conditional-format rule reads this cell.
+    /// Whether any formula, conditional-format rule or validation reads this cell.
     #[must_use]
     pub fn is_referenced(&self, at: Address) -> bool {
         self.read_by.contains_key(&at)
             || self.read_by_rules.contains_key(&at)
+            || self.read_by_validations.contains_key(&at)
             || self.read_by_wide.iter().any(|(area, _)| area.holds(at))
     }
 
@@ -283,6 +319,7 @@ impl RefIndex {
             reads,
             read_by,
             rules: self.read_by_rules.get(&at).cloned().unwrap_or_default(),
+            validations: (self.read_by_validations.get(&at).cloned()).unwrap_or_default(),
             charts: self.read_by_charts.get(&at).cloned().unwrap_or_default(),
             incomplete: walk.incomplete,
         }
@@ -302,6 +339,9 @@ pub struct Dependencies {
     pub read_by: Vec<Entry>,
     /// The conditional-format rules that read the cell at some cell they cover.
     pub rules: Vec<Reader>,
+    /// The validations, by their place in [`crate::Sheet::validations`], that ask the cell what
+    /// another accepts.
+    pub validations: Vec<Reader>,
     /// The charts that draw from the cell.
     pub charts: Vec<Reader>,
     /// Why cells may be missing; empty when the answer is complete.
@@ -382,6 +422,8 @@ pub enum Listed {
     Broken,
     /// A conditional-format rule, by its sheet and place there.
     Rule(Reader),
+    /// What some cells accept, by its sheet and place there.
+    Validation(Reader),
     Chart(Reader),
     /// A reason the answer may be incomplete, as a sentence.
     Reason,
@@ -483,6 +525,9 @@ impl Dependencies {
         };
         for rule in &self.rules {
             out.push(reader(Listed::Rule(*rule), rule)?);
+        }
+        for rule in &self.validations {
+            out.push(reader(Listed::Validation(*rule), rule)?);
         }
         for chart in &self.charts {
             out.push(reader(Listed::Chart(*chart), chart)?);

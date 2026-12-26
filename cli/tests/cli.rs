@@ -1571,6 +1571,62 @@ fn csv_arrives_and_leaves_through_the_command_line() {
     );
 }
 
+#[test]
+fn what_a_cell_accepts_is_set_asked_and_taken_away() {
+    let dir = Sandbox::new("validate");
+    let book = s(&dir.path("book.fods"));
+    ok(&["new", &book]);
+    ok(&["set", &book, "A1", "purple"]);
+    ok(&["validate", &book, "A1:A9", "--list", "red", "green"]);
+    ok(&["validate", &book, "B1:B9", "--from", "A1:A3", "--warn"]);
+    ok(&["validate", &book, "C1", "--formula", "=[.A1]<>[.B1]"]);
+    let rules = ok(&["validate", &book]);
+    assert_eq!(
+        rules,
+        "Sheet1 1\tA1:A9\tone of red, green\trefused\n\
+         Sheet1 2\tB1:B9\tone of the values of A1:A3\twarned about\n\
+         Sheet1 3\tC1\tanything for which A1<>B1 is true\trefused\n"
+    );
+    assert_eq!(
+        ok(&["validate", &book, "B4"]),
+        rules.lines().nth(1).unwrap().to_owned() + "\n"
+    );
+
+    // Refused, and the file as it was; a warning is said and the entry is made.
+    let before = std::fs::read(&book).unwrap();
+    let output = sheet(&["set", &book, "A2", "blue"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "grind: A2 accepts one of red, green\n"
+    );
+    assert_eq!(std::fs::read(&book).unwrap(), before);
+    let output = sheet(&["set", &book, "B2", "blue"]);
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("one of the values of A1:A3"));
+    // What a cell held already stays, and so does what a file brings.
+    assert_eq!(ok(&["get", &book, "A1"]).trim(), "purple");
+
+    for wrong in [
+        &["validate", &book, "A1", "--whole", "1", "--list", "a"][..],
+        &["validate", &book, "--list", "a"],
+        &["validate", &book, "A1", "--error", "alone"],
+        &["validate", &book, "A1", "--whole", "1.."],
+        &["validate", &book, "A1", "--formula", "SUM("],
+        &["validate", &book, "A1", "--from", "nothing"],
+        &["validate", &book, "A1", "--anything"],
+    ] {
+        assert!(!sheet(wrong).status.success(), "{wrong:?}");
+    }
+    ok(&["validate", &book, "A2:B9", "--clear"]);
+    assert_eq!(
+        ok(&["validate", &book, "A1:B9"]),
+        "Sheet1 1\tA1\tone of red, green\trefused\n\
+         Sheet1 2\tB1\tone of the values of A1:A3\twarned about\n"
+    );
+    ok(&["set", &book, "A2", "blue"]);
+}
+
 /// `examples/sample-sheet.sh` is the inventory of what grind can do, and an inventory that is not
 /// run is a wish list: a feature that stops working, or a command whose flags change, fails the
 /// build.
@@ -1628,6 +1684,12 @@ fn the_sample_script_still_builds_its_document() {
     assert_eq!(
         ok(&["link", &book]),
         "Budget.M28\tTariffs\thttps://example.org/?a=1&b=2\n"
+    );
+    assert_eq!(
+        ok(&["validate", &book]),
+        "Budget 1\tN2:N9\tone of Cash, Card, Transfer\trefused\n\
+         Budget 2\tO2:O9\ta whole number from 1 to 5\trefused\tRating: One to five\n\
+         Budget 3\tP2:P9\ta date no earlier than 2026-01-01\twarned about\n"
     );
     // The functions beyond the Small Group, over the budget's own rows: rent is the one
     // category both over budget and unpaid, and 2026-08-16 is a Sunday.
@@ -2846,7 +2908,7 @@ fn an_imported_workbook_arrives_with_its_values() {
 }
 
 /// `--strict` fails a conversion that lost anything, writes nothing, and still says what was lost.
-/// The vendored sample loses nothing; a corpus workbook with validations does.
+/// The vendored sample loses nothing; a corpus workbook with a pivot table does.
 #[test]
 fn a_strict_import_refuses_a_lossy_conversion() {
     let dir = Sandbox::new("import-strict");
@@ -2863,15 +2925,15 @@ fn a_strict_import_refuses_a_lossy_conversion() {
     assert_eq!(field(&json, "lossless"), "true");
     assert!(std::path::Path::new(&clean).exists());
 
-    let lossy = s(&dir.path("validated.fods"));
-    let validated = format!("{data}/corpus/document/data-validation.xlsx");
+    let lossy = s(&dir.path("pivoted.fods"));
+    let pivoted = format!("{data}/corpus/document/pivot-table.xlsx");
     let output = grind(&[
-        "--format", "json", "sheet", "import", &validated, &lossy, "--strict",
+        "--format", "json", "sheet", "import", &pivoted, &lossy, "--strict",
     ]);
     assert!(!output.status.success(), "a lossy strict import fails");
     let json = String::from_utf8(output.stdout).expect("utf-8");
     assert_eq!(field(&json, "written"), "false");
-    assert!(json.contains("data validation"), "and says why: {json}");
+    assert!(json.contains("pivot table"), "and says why: {json}");
     assert!(!std::path::Path::new(&lossy).exists(), "and writes nothing");
 }
 

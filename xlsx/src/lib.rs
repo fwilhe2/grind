@@ -50,6 +50,7 @@ mod strings;
 mod styles;
 mod tables;
 mod theme;
+mod validations;
 mod workbook;
 mod xml;
 

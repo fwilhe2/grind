@@ -17,6 +17,7 @@ use grind_core::projection::{Shape, Source, entry_span, node_span};
 use crate::model::{CellValue, Comment, Document, Hyperlink, NumberKind, Pos, Sheet};
 use crate::numfmt::{self, Format, Kind, Map, Op, Part};
 use crate::style::CellStyle;
+use crate::validation::{Accepts, Listing, Message, Severity, Validation};
 use crate::{Error, Result, a1, filter, formula, locale, style};
 
 /// Read a projection, with a `Source` beside it (`grind_core::projection::source`): the text and
@@ -192,34 +193,12 @@ fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
                 );
             }
             "rule" => {
-                let mut ranges = Vec::new();
-                for index in 0..child
-                    .entries()
-                    .iter()
-                    .filter(|e| e.name().is_none())
-                    .count()
-                {
-                    ranges.push(rectangle(child, index)?);
-                }
-                let Some(first) = ranges.first().map(|(start, _)| *start) else {
-                    return Err(at(child, "a rule needs a range".to_owned()));
-                };
+                let (ranges, base) = covered(child)?;
                 let condition = string_prop(child, "when")
                     .ok_or_else(|| at(child, "a rule needs a condition: when=\"…\"".to_owned()))?;
                 let condition = condition.trim().trim_prefix('=');
                 formula::parse::parse(condition)
                     .map_err(|e| at(child, format!("{condition:?} is not a formula: {e}")))?;
-                let base = match string_prop(child, "base") {
-                    Some(address) => {
-                        let reference = a1::parse(&address)?;
-                        let cell = reference.start;
-                        match (reference.end, cell.row, cell.col) {
-                            (None, Some(row), Some(col)) => Pos::new(row.index, col.index),
-                            _ => return Err(at(child, format!("{address:?} is not one cell"))),
-                        }
-                    }
-                    None => first,
-                };
                 let mut rules = sheet.rules().to_vec();
                 rules.push(crate::rule::Rule {
                     ranges,
@@ -228,6 +207,10 @@ fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
                     style: cell_style(child)?,
                 });
                 sheet.set_rules(rules);
+            }
+            "validation" => {
+                let held = crate::validation::placed(sheet.validations(), validation(child)?);
+                sheet.set_validations(held);
             }
             "merge" => {
                 let (start, end) = rectangle(child, 0)?;
@@ -695,6 +678,93 @@ fn prop_integer(node: &KdlNode, name: &str) -> Result<i64> {
         }
         _ => Err(at(node, format!("{name} is a number"))),
     }
+}
+
+/// The ranges a rule names, and the cell its condition is written from.
+fn covered(node: &KdlNode) -> Result<(Vec<(Pos, Pos)>, Pos)> {
+    let count = (node.entries().iter())
+        .filter(|e| e.name().is_none())
+        .count();
+    let ranges: Vec<(Pos, Pos)> = (0..count)
+        .map(|index| rectangle(node, index))
+        .collect::<Result<_>>()?;
+    let Some((first, _)) = ranges.first().copied() else {
+        return Err(at(node, "a rule needs a range".to_owned()));
+    };
+    let Some(address) = string_prop(node, "base") else {
+        return Ok((ranges, first));
+    };
+    let reference = a1::parse(&address)?;
+    match (reference.end, reference.start.row, reference.start.col) {
+        (None, Some(row), Some(col)) => Ok((ranges, Pos::new(row.index, col.index))),
+        _ => Err(at(node, format!("{address:?} is not one cell"))),
+    }
+}
+
+/// A `validation` node: what some cells accept.
+fn validation(node: &KdlNode) -> Result<Validation> {
+    let (ranges, base) = covered(node)?;
+    let accepts = match string_prop(node, "when") {
+        Some(condition) => match Accepts::from_odf(&condition) {
+            Accepts::Unread(text) if text != condition => {
+                return Err(at(node, format!("{condition:?} is not a condition")));
+            }
+            accepts => accepts,
+        },
+        None => Accepts::Anything,
+    };
+    let mut rule = Validation {
+        ranges,
+        base,
+        allow_empty: bool_prop(node, "empty").unwrap_or(true),
+        listing: match string_prop(node, "list").as_deref() {
+            None => Listing::Unsorted,
+            Some("sorted") => Listing::Sorted,
+            Some("hidden") => Listing::Hidden,
+            Some(other) => {
+                return Err(at(
+                    node,
+                    format!("a list is `sorted` or `hidden`, not {other:?}"),
+                ));
+            }
+        },
+        ..Validation::over(base, base, accepts)
+    };
+    for child in children(node) {
+        let arguments = (child.entries().iter()).filter(|e| e.name().is_none());
+        let message = || Message {
+            title: string_prop(child, "title").unwrap_or_default(),
+            text: child.get(0).map_or_default(text_of),
+            shown: bool_prop(child, "shown").unwrap_or(true),
+        };
+        match child.name().value() {
+            "one-of" if rule.accepts == Accepts::Anything => {
+                rule.accepts = Accepts::OneOf(arguments.map(|e| text_of(e.value())).collect());
+            }
+            "one-of" => {
+                return Err(at(child, "it already says what it accepts".to_owned()));
+            }
+            "help" => rule.help = Some(message()),
+            "error" => {
+                rule.error = Some(message());
+                rule.severity = match string_prop(child, "kind").as_deref() {
+                    None | Some("stop") => Severity::Stop,
+                    Some("warning") => Severity::Warning,
+                    Some("information") => Severity::Information,
+                    Some(other) => {
+                        return Err(at(
+                            child,
+                            format!(
+                                "an error is a `stop`, a `warning` or an `information`, not {other:?}"
+                            ),
+                        ));
+                    }
+                };
+            }
+            other => return Err(unknown(child, other, "a validation")),
+        }
+    }
+    Ok(rule)
 }
 
 fn string_prop(node: &KdlNode, name: &str) -> Option<String> {

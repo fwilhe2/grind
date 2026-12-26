@@ -146,8 +146,7 @@ pub fn read(
                 // The model's one rule type, where a `<cfRule>` is one (`rules.rs`).
                 crate::rules::read(reader, attrs, context, index, &mut rules, report)?;
             } else if name.is("dataValidations") {
-                let rules = count(reader, "dataValidation")?;
-                report.drop_many(Dropped::DataValidation, rules);
+                crate::validations::read(reader, context, index, sheet, report)?;
             } else if name.is("sheetProtection") {
                 // A UI lock with a hash beside it, not encryption: every value is readable.
                 // `sheet` is what switches it on, and it defaults to off (§18.3.1.85).
@@ -188,7 +187,7 @@ pub fn read(
             } else if name.is("rowBreaks") || name.is("colBreaks") {
                 printed |= count(reader, "brk")? > 0;
             } else if name.is("extLst") {
-                report.drop_many(Dropped::Sparkline, deep_count(reader, "sparkline")?);
+                extensions(reader, context, index, sheet, report)?;
             } else {
                 return Ok(Handled::No);
             }
@@ -269,18 +268,24 @@ fn default_marginal(element: &str, text: &str) -> bool {
     }
 }
 
-/// How many `<local>` elements, in any namespace, lie anywhere below the current one.
-fn deep_count(reader: &mut Reader<'_>, local: &str) -> crate::Result<usize> {
-    let mut n = 0;
+/// What newer Excels say in `<extLst>`, in namespaces of their own: the validations that name
+/// another sheet, and sparklines, which are counted.
+fn extensions(
+    reader: &mut Reader<'_>,
+    context: &Context<'_>,
+    index: usize,
+    sheet: &mut Sheet,
+    report: &mut Report,
+) -> crate::Result<()> {
     reader.children(|reader, name, _| {
-        if name.local == local {
-            n += 1;
-        } else {
-            n += deep_count(reader, local)?;
+        match name.local.as_str() {
+            "sparkline" => report.drop_one(Dropped::Sparkline),
+            "dataValidations" => crate::validations::read(reader, context, index, sheet, report)?,
+            _ => extensions(reader, context, index, sheet, report)?,
         }
         Ok(Handled::Yes)
     })?;
-    Ok(n)
+    Ok(())
 }
 
 /// `<mergeCells>`: each `<mergeCell ref="B2:D2"/>` the model's merge over that range. Excel keeps

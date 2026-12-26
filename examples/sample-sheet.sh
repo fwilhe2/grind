@@ -363,6 +363,22 @@ say "rule: a ticked category's row turns green"
 run rule "$book" A2:C7 '[.$I2]=TRUE()' --background green
 sheet rule "$book"
 
+# What may be typed into a cell: a list, offered by every window, and a number with a bound of its
+# own. What the cells hold already stays, and an entry that is not accepted is refused in the
+# rule's words, which is what the `if` shows.
+say "validate: a list, a whole number with a message, a warning, and one taken away"
+run validate "$book" N2:N9 --list Cash Card Transfer --help-text 'How it was paid'
+run validate "$book" O2:O9 --whole 1..5 --error-title Rating --error 'One to five'
+run validate "$book" P2:P9 --date '>=2026-01-01' --warn --no-empty
+run validate "$book" Q2:Q9 --from A2:A7 --sorted
+run validate "$book" Q2:Q9 --clear
+run set "$book" N2 Card
+if sheet set "$book" O2 6; then
+    echo "a rating of 6 was accepted" >&2
+    exit 1
+fi
+sheet validate "$book"
+
 say "recalculate the whole document"
 run recalc "$book"
 

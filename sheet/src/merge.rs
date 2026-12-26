@@ -23,6 +23,7 @@ use crate::formula::parse::Expr;
 use crate::model::{CellValue, Document, NumberKind, Pos, Sheet, Span};
 use crate::rule::Rule;
 use crate::style::CellStyle;
+use crate::validation::Validation;
 use crate::{Form, Result, a1};
 
 /// Who settles a clash; `None` leaves it open.
@@ -406,6 +407,15 @@ impl PartialEq for Rules {
     }
 }
 
+/// What a sheet's cells accept, equal when every one accepts the same.
+struct Accepted(Vec<Validation>);
+
+impl PartialEq for Accepted {
+    fn eq(&self, other: &Self) -> bool {
+        crate::validation::same(&self.0, &other.0)
+    }
+}
+
 type Area = (Pos, Pos);
 
 /// What a merge has to do to `theirs`.
@@ -420,6 +430,8 @@ struct Plan {
 
 struct Planner<'a> {
     settle: Settle<'a>,
+    /// The merged document's, to name a date in a clash.
+    null_date: i64,
     out: Plan,
 }
 
@@ -463,6 +475,7 @@ impl Planner<'_> {
 fn plan(base: &Document, mine: &Document, theirs: &Document, settle: Settle) -> Plan {
     let mut p = Planner {
         settle,
+        null_date: theirs.null_date,
         out: Plan {
             settled: true,
             ..Plan::default()
@@ -670,6 +683,18 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
         p.act(Action::SetRules {
             sheet: index,
             rules,
+        });
+    }
+    let accepted = sheets.map(|s| Accepted(s.validations().to_vec()));
+    let null_date = p.null_date;
+    let shown = |accepted: &Accepted| {
+        let words = accepted.0.iter().map(|v| v.accepts.words(null_date));
+        words.collect()
+    };
+    if let Some(Accepted(validations)) = p.take(&name, "validation", accepted, shown) {
+        p.act(Action::SetValidations {
+            sheet: index,
+            validations,
         });
     }
     let filters = sheets.map(|s| s.filter().cloned());

@@ -59,6 +59,8 @@ stops ratcheting.
   sub-expression a line with what it comes to in place (`doc/formula-workbench.md` §3.2)
 - `dependencies` — `grind sheet dependencies <cell> [--depth N]`: what the cell reads and what
   reads it, as two trees, with what each cell shows, cycles marked, and why it may be incomplete
+- `null_date` — not exposed: the day a file counts from says nothing to a person. Every command
+  shows and takes dates as dates
 - `error_cause` — not exposed separately: `grind sheet eval --trace` already shows the traced
   cell values; this is the concise status-line reading for a selected cell in a window
 - `set_cell` — not exposed directly: `grind sheet set` goes through `App::enter`, which is the
@@ -109,6 +111,11 @@ stops ratcheting.
 - `remove_rule` — `grind sheet rule <sheet> --remove <n>`
 - `set_rules` — `grind sheet rule <range> --clear`, which sets the sheet's rules to the ones that
   do not touch the range; every other edit of the list is `add_rule` and `remove_rule` in turn
+- `set_validation` — `grind sheet validate <range> --list … | --from <range> | --whole <test> | …`
+- `clear_validation` — `grind sheet validate <range> --clear`
+- `validations` — `grind sheet validate` with no range, which prints what every rule on every sheet
+  accepts; with a range alone, the rules on it
+- `validation_at` — `grind sheet validate <cell>`
 - `merge` — `grind sheet merge <range>`
 - `unmerge` — `grind sheet merge <range> --unmerge`
 - `merges` — `grind sheet merge` with no range, which prints every merged range on every sheet

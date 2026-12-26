@@ -2565,6 +2565,9 @@ impl App {
                     Listed::Rule(rule) => {
                         format!("conditional format {} on {place}", rule.number + 1)
                     }
+                    Listed::Validation(rule) => {
+                        format!("validation {} on {place}", rule.number + 1)
+                    }
                     Listed::Chart(chart) => format!("chart {} on {place}", chart.number + 1),
                     Listed::Reason => format!("incomplete: {place}"),
                 };

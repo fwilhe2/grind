@@ -13,6 +13,12 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Breaking changes
 
+- An entry that a spreadsheet's own validation rules do not accept is refused, with the rule's
+  message, or let in with a remark where the rule asks for that. It went in without a word. This holds
+  in every window, in the terminal and for `grind sheet set`, so a script that types such a value now
+  fails: paste it with `grind sheet paste`, or take the rule away with `grind sheet validate book.ods
+  B2:B9 --clear`. What cells already hold stays, and a cell can always be emptied.
+
 ### Changes
 
 - Comments on spreadsheet cells are shown, written and changed. A cell with one has a small purple
@@ -28,6 +34,12 @@ lands, and the release workflow publishes the section as it stands.
   line `grind sheet link`.
 - Importing an Excel workbook keeps the links on cells that hold text. It dropped them. A link on a
   number or a formula is still counted as lost, since a spreadsheet in OpenDocument can link only text.
+
+- `grind sheet validate` says what may be typed into cells: an entry from a list, a number, a date, a
+  time or a length of text within bounds, or anything a formula is true for, with your own messages.
+  It lists the rules of a spreadsheet and takes them away. Rules follow their cells when rows and
+  columns are inserted, deleted or moved.
+- Importing an Excel workbook keeps its data validation. It dropped the rules.
 
 ### Fixes
 

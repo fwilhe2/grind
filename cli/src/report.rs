@@ -80,13 +80,15 @@ pub struct DependenciesReport {
     pub read_by: Vec<DependencyReport>,
     /// The conditional formats that read the cell, as `rule-list` numbers them.
     pub rules: Vec<ReaderReport>,
+    /// The rules for what a cell accepts that ask it, as `sheet validate` numbers them.
+    pub validations: Vec<ReaderReport>,
     /// The charts that draw from it, as `chart-list` numbers them.
     pub charts: Vec<ReaderReport>,
     /// Why cells may be missing; empty when the answer is complete.
     pub incomplete: Vec<String>,
 }
 
-/// A conditional format or a chart: its sheet and its number there.
+/// A conditional format, a validation or a chart: its sheet and its number there.
 #[derive(Debug, Serialize)]
 pub struct ReaderReport {
     pub sheet: String,
@@ -137,6 +139,9 @@ impl DependenciesReport {
         tree(&self.read_by, 1);
         for rule in &self.rules {
             println!("  conditional format {} on {}", rule.number, rule.sheet);
+        }
+        for rule in &self.validations {
+            println!("  validation {} on {}", rule.number, rule.sheet);
         }
         for chart in &self.charts {
             println!("  chart {} on {}", chart.number, chart.sheet);
@@ -318,6 +323,8 @@ pub struct ImportReport {
     pub formulas: usize,
     /// Conditional-format rules carried; one that could not be is in `dropped`.
     pub rules: usize,
+    /// Rules for what may be typed into a cell.
+    pub validations: usize,
     /// Cells carrying a number format of their own.
     pub formatted: usize,
     /// Number formats that could not be spelled in full, by class and by the number of cells
@@ -508,6 +515,7 @@ impl ImportReport {
             over_budget: report.over_budget,
             formulas: report.formulas,
             rules: report.rules,
+            validations: report.validations,
             formatted: report.formatted,
             formats_lost: report
                 .formats_lost

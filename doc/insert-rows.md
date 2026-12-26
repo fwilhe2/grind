@@ -73,6 +73,7 @@ C1:C4 and D1:E2, or C3:C6, C3 and C3:D3.
 | What | LibreOffice | This build |
 |---|---|---|
 | a checkbox | moves with its cell: inserting 2 before row 3 puts E3's in E5 | as measured |
+| what a cell accepts | as a conditional format: its ranges move and grow, and its formulas follow the reference rule from its base | not measured |
 | a checkbox's link, on any sheet | follows the reference rule: F3 → F5, `Sheet1.F4` → `Sheet1.F6` | as measured |
 | a link into deleted rows | stays as written: deleting rows 3:4 leaves E2's link F3 and the other sheet's F4 | as measured |
 | a checkbox in deleted rows | goes when its box lies inside them; E4's 0.5 cm box reaches into row 5, so it moves to E3 | goes with its cell: a checkbox belongs to the cell it is drawn in |

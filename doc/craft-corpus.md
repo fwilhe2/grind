@@ -97,7 +97,7 @@ ODF, and every one that was a loss of the report rather than of the model is now
 
 What remains reported is what the models have no home for: charts of a kind not built yet
 (a waterfall) and other drawings in a workbook,
-conditional formats other than a cell-value or formula rule, data validation, pivot tables,
+conditional formats other than a cell-value or formula rule, pivot tables,
 replies to a cell's comment, outline groups, protection and a font family other than the
 default (counted per cell, which on the openpyxl-written Northstar workbook is 168,870 times);
 in a document, fields (kept as their text), equations, shapes, charts, watermarks, multi-column
@@ -115,7 +115,7 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 
 ### Spreadsheets (`.xlsx` → `.ods`)
 
-✅ carried: 39 · 🟡 kept, altered: 2 · ⚠️ dropped, reported: 21 · ❌ silent loss: 3 · ➖ Craft did not write it: 2
+✅ carried: 41 · 🟡 kept, altered: 2 · ⚠️ dropped, reported: 19 · ❌ silent loss: 3 · ➖ Craft did not write it: 2
 
 | Feature | Probe | Result | Grind reported |
 |---|---|---|---|
@@ -182,8 +182,8 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 | Table total row | `table-total-row` | ✅ carried | table (its data kept) ×1 |
 | Threaded comment with reply | `threaded-comment` | 🟡 kept, altered | comment ×1 |
 | Unicode, emoji, RTL, CJK text | `unicode` | ✅ carried |  |
-| List data validation | `validation-list` | ⚠️ dropped, reported | data validation ×1 |
-| Whole-number validation with error message | `validation-whole` | ⚠️ dropped, reported | data validation ×1 |
+| List data validation | `validation-list` | ✅ carried |  |
+| Whole-number validation with error message | `validation-whole` | ✅ carried |  |
 | Protected workbook structure | `workbook-protection` | ⚠️ dropped, reported | protection ×1 |
 | Zoom and hidden gridlines | `zoom-gridlines` | ❌ silent loss |  |
 

@@ -432,3 +432,91 @@ fn a_link_is_kept_on_text_and_counted_elsewhere() {
     );
     assert_eq!(report.dropped[&Dropped::Hyperlink], 3);
 }
+
+/// Both lists of validations (`doc/xlsx-format.md` §4.19): the worksheet's own, and the one newer
+/// Excels write for formulas that name another sheet.
+#[test]
+fn what_a_cell_accepts_is_carried() {
+    use grind_sheet::validation::{Accepts, Listing, Severity};
+    let sheet = format!(
+        r#"<worksheet xmlns="{MAIN}"><sheetData/>
+             <dataValidations count="8">
+               <dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="A1:A9 C1"><formula1>"red, green ,1"</formula1></dataValidation>
+               <dataValidation type="list" showDropDown="1" sqref="B1"><formula1>$F$1:$F$3</formula1></dataValidation>
+               <dataValidation type="whole" showErrorMessage="1" errorStyle="warning" errorTitle="Rating" error="One to five" showInputMessage="1" prompt="How was it?" sqref="D3:D5"><formula1>1</formula1><formula2>MAX(E3,5)</formula2></dataValidation>
+               <dataValidation type="date" operator="greaterThanOrEqual" sqref="D6"><formula1>46023</formula1></dataValidation>
+               <dataValidation type="textLength" operator="notEqual" sqref="D7"><formula1>3</formula1></dataValidation>
+               <dataValidation type="custom" sqref="E2:E20"><formula1>LEN(E2)&lt;10</formula1></dataValidation>
+               <dataValidation showInputMessage="1" prompt="Free text" sqref="D8"/>
+               <dataValidation type="list" sqref="D9"><formula1>[1]Other!$A$1:$A$3</formula1></dataValidation>
+             </dataValidations>
+             <extLst><ext uri="x" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main">
+               <x14:dataValidations count="1" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">
+                 <x14:dataValidation type="list" allowBlank="1" showErrorMessage="1">
+                   <x14:formula1>
+                     <xm:f>Data!$A$1:$A$3</xm:f>
+                   </x14:formula1>
+                   <xm:sqref>G2:G9 H4</xm:sqref>
+                 </x14:dataValidation>
+               </x14:dataValidations></ext></extLst></worksheet>"#
+    );
+    let bytes = package(&[
+        ("_rels/.rels", root_rels("xl/workbook.xml")),
+        (
+            "xl/workbook.xml",
+            workbook(
+                r#"<sheet name="One" sheetId="1" r:id="rId1"/><sheet name="Data" sheetId="2" r:id="rId2"/>"#,
+            ),
+        ),
+        (
+            "xl/_rels/workbook.xml.rels",
+            format!(
+                r#"<Relationships xmlns="{PKG}">
+                     <Relationship Id="rId1" Type="{REL}/worksheet" Target="worksheets/sheet1.xml"/>
+                     <Relationship Id="rId2" Type="{REL}/worksheet" Target="worksheets/sheet2.xml"/>
+                   </Relationships>"#
+            ),
+        ),
+        ("xl/worksheets/sheet1.xml", sheet),
+        (
+            "xl/worksheets/sheet2.xml",
+            format!(r#"<worksheet xmlns="{MAIN}"><sheetData/></worksheet>"#),
+        ),
+    ]);
+    let (document, report) = grind_xlsx::import_bytes(&bytes).expect("an import");
+    assert_eq!(report.validations, 8);
+    assert_eq!(report.dropped.get(&Dropped::DataValidation), Some(&1));
+    let at = |address: &str| {
+        let cell = grind_sheet::a1::parse(address).unwrap().start;
+        let pos = grind_sheet::Pos::new(cell.row.unwrap().index, cell.col.unwrap().index);
+        document.sheets[0].validation_at(pos).cloned()
+    };
+    let odf = |address: &str| at(address).map(|rule| rule.accepts.to_odf());
+    let list = r#"cell-content-is-in-list("red";"green ";"1")"#;
+    assert_eq!(odf("A9").as_deref(), Some(list));
+    assert_eq!(at("C1"), at("A1"));
+    assert!(at("A1").unwrap().allow_empty);
+    let hidden = at("B1").unwrap();
+    assert_eq!(hidden.listing, Listing::Hidden);
+    assert_eq!(hidden.accepts, Accepts::From("[.$F$1:.$F$3]".to_owned()));
+    // Neither message is shown, which is nothing refused.
+    assert_eq!((hidden.help, hidden.error), (None, None));
+    let rated = at("D4").unwrap();
+    assert_eq!(
+        rated.accepts.to_odf(),
+        "cell-content-is-whole-number() and cell-content-is-between(1,MAX([.E3];5))"
+    );
+    assert_eq!(rated.severity, Severity::Warning);
+    assert_eq!(rated.error.unwrap().title, "Rating");
+    assert_eq!(rated.help.unwrap().text, "How was it?");
+    for (address, condition) in [
+        ("D6", "cell-content-is-date() and cell-content()>=46023"),
+        ("D7", "cell-content-text-length()!=3"),
+        ("E2", "is-true-formula(LEN([.E2])<10)"),
+        ("D8", ""),
+        ("H4", "cell-content-is-in-list([Data.$A$1:.$A$3])"),
+    ] {
+        assert_eq!(odf(address).as_deref(), Some(condition), "{address}");
+    }
+    assert_eq!(at("D9"), None);
+}

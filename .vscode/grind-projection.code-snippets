@@ -165,6 +165,38 @@
     ],
     "description": "A conditional-format rule: while the condition holds at a cell of the range, the style is drawn over the cell's own."
   },
+  "node: validation": {
+    "scope": "kdl",
+    "prefix": "validation",
+    "body": [
+      "validation ${1:A2:A20} { one-of ${2:red} ${3:green} }"
+    ],
+    "description": "What may be typed into the cells of the range: one of these, or anything `when=` holds for."
+  },
+  "node: one-of": {
+    "scope": "kdl",
+    "prefix": "one-of",
+    "body": [
+      "one-of ${1:red} ${2:green}"
+    ],
+    "description": "Under `validation`: the entries of a list, each as somebody would type it."
+  },
+  "node: help": {
+    "scope": "kdl",
+    "prefix": "help",
+    "body": [
+      "help \"${1:Pick a colour}\" title=${2:Colour}"
+    ],
+    "description": "Under `validation`: what is said while such a cell is selected."
+  },
+  "node: error": {
+    "scope": "kdl",
+    "prefix": "error",
+    "body": [
+      "error \"${1:Only a colour of the list}\" title=${2:Colour}"
+    ],
+    "description": "Under `validation`: what is said to any other entry. It is refused, or with `kind=warning` let in."
+  },
   "node: filter": {
     "scope": "kdl",
     "prefix": "filter",

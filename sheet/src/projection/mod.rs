@@ -50,7 +50,7 @@
 //! Charts are not projected (loop F's one named gap for spreadsheets), nor are `office:settings`
 //! and style definitions: converting to a projection drops them.
 
-pub mod read;
+mod read;
 pub(crate) mod write;
 
 /// `grind_core::projection`'s container types, under this crate's path.

@@ -16,16 +16,13 @@ Three things real spreadsheets carry have no place in grind's spreadsheet model:
   followed and edited in every client.
 - **Validation**: a cell restricted to a list, a range of numbers or dates
   (`table:content-validations`, `table:content-validation-name` on the cell; `doc/ods-format.md`
-  mentions both only by name).
+  §3.11). Read, kept, imported, asked of what is typed, and set with `grind sheet validate`. Still
+  open: the clients.
 
 **From ODF** they survive a save untouched: an edited cell keeps its element and its annotation or
 link (`sheet/src/model.rs`, the splice note; `doc/not-doing.md` §2, *Saving never makes an existing
-file worse*). But no client shows a validation: such a cell accepts anything.
-
-**From Excel** validations are dropped: `grind sheet import` counts each
-(`xlsx/src/report.rs`, `Dropped::DataValidation`). The import corpus at X5 had 40 validations (`doc/xlsx-import.md`).
-
-Validation has no row in `doc/not-doing.md`, so it is neither decided against nor planned.
+file worse*). Every client says a refusal, but none offers a cell's list, shows its help text or sets
+a rule, and the windows throw a refused entry away where the terminal keeps it in the editor.
 
 ## Proposal
 
@@ -70,10 +67,14 @@ Decisions:
       `Viewport::links`, projection, `grind sheet link`, loop C, samples line.
 - [x] Links in every client: drawn as links, the address shown, followed with Ctrl+click; then adding
       and changing one.
-- [ ] Validation: the same steps; xlsx `Dropped::DataValidation` gone; refusal on entry in
-      `App::enter`, so every client and the CLI refuse the same way.
-- [ ] `doc/cli-parity-sheet.md`, `doc/feature-matrix.md`, user guide via `grind text`,
-      `CHANGELOG.md` per part.
+- [x] Validation in the core and the CLI: model (`Sheet::validations`), ODS read/write (a pass of its
+      own over the saved XML, `sheet/src/odf/validations.rs`), xlsx import (`Dropped::DataValidation`
+      only where a formula will not translate), asked in `App::enter`, projection, `grind sheet
+      validate`, loop C, samples line.
+- [ ] Validation in every client: a cell's list as a dropdown (one function in the core gives the
+      entries, sorted or none as the rule says), the help text of the selected cell, a refused entry
+      kept in the editor; then setting a list and a number range.
+- [ ] `doc/feature-matrix.md`, user guide via `grind text` and `CHANGELOG.md` for the clients.
 
 ## Caveats
 

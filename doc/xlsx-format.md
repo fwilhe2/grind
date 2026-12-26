@@ -975,7 +975,7 @@ references written for the first cell of `sqref`.
 | no `operator`, `between`; `notBetween` | `cell-content-is-between(f1,f2)`; `cell-content-is-not-between(f1,f2)` |
 | `equal`, `notEqual`, `lessThan`, `lessThanOrEqual`, `greaterThan`, `greaterThanOrEqual` | `cell-content()=f1`, `!=`, `<`, `<=`, `>`, `>=` |
 | `textLength` | `cell-content-text-length()=5`, `cell-content-text-length-is-between(2,5)` |
-| `list` with `"red,green"` | `cell-content-is-in-list("red";"green")`: spaces before an entry go, those after it stay |
+| `list` with `"red,green"` | `cell-content-is-in-list("red";"green")`: spaces before an entry go, those after it stay, and a number is in quotes too (`"1,2.5"` is `"1";"2.5"`) |
 | `list` with a range or a name | `cell-content-is-in-list([.$D$1:.$D$3])`, `…(choices)` |
 | `custom` | `is-true-formula(f1)` |
 | `none`, or no `type` | no condition, its messages kept |
@@ -987,6 +987,13 @@ of its name. `showErrorMessage` and
 `showInputMessage` say whether each message is shown: with neither, the rule stays and refuses
 nothing. `errorStyle` is `stop` when missing, `warning` or `information`; `errorTitle`, `error`,
 `promptTitle` and `prompt` are the messages' titles and texts.
+
+**A second list** (measured 2026-12-26) holds the rules whose formulas name another sheet, where
+Excel 2010 and later write them: `<x14:dataValidations>` in the worksheet's `<extLst>`, with an
+`<x14:dataValidation>` per rule. The attributes are the same but for `sqref`, which is an element,
+`<xm:sqref>D2:D9 E4</xm:sqref>`, and the formulas are one deeper:
+`<x14:formula1><xm:f>Lists!$A$1:$A$3</xm:f></x14:formula1>`. The oracle reads both lists alike.
+An entry of a literal list with nothing in it (`"a,,b, "`) is an empty one: `"a";"";"b";""`.
 
 ## 5. Functions whose semantics differ under the same name
 

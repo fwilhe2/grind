@@ -117,8 +117,8 @@
  "xlsx/table-total-row": "carried",
  "xlsx/threaded-comment": "altered",
  "xlsx/unicode": "carried",
- "xlsx/validation-list": "reported-loss",
- "xlsx/validation-whole": "reported-loss",
+ "xlsx/validation-list": "carried",
+ "xlsx/validation-whole": "carried",
  "xlsx/values": "carried",
  "xlsx/workbook-protection": "reported-loss",
  "xlsx/zoom-gridlines": "silent-loss"

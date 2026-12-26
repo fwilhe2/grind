@@ -678,6 +678,9 @@ and counted.
   reads one. A thread is its first text, with its person's name and its date, from the thread's own
   part; each reply is counted as `Comment`, as is a comment on no cell. One that says nothing is
   none.
+- **Data validations** (`xlsx/src/validations.rs`, `doc/xlsx-format.md` §4.19) are the model's
+  `Validation`, from the worksheet's list and from the one newer Excels keep for formulas that name
+  another sheet. One whose formula will not translate is `Dropped::DataValidation`.
 - **Conditional formats** are the model's one rule type (`doc/conditional-format.md`,
   since 2026-10-05; `xlsx/src/rules.rs`, `doc/xlsx-format.md` §4.12): every `<cfRule>` that
   carries a formula — `expression`, `containsText`, `containsBlanks`, `timePeriod` and the rest —
@@ -687,10 +690,10 @@ and counted.
   the model cannot carry, are counted as `Dropped::ConditionalFormat`; a `dxf`'s number format is
   `Appearance::RuleFormat`.
 - **Everything else** — charts the model cannot hold, drawings of
-  pictures and shapes, pivot tables, data validation, protection — is counted by kind
+  pictures and shapes, pivot tables, protection — is counted by kind
   and dropped, found by relationship from the worksheet part (`xlsx/src/parts.rs`,
   `xlsx/src/drawing.rs`) or by element in it: one per drawing part, per chart,
-  per `<cfRule>` not carried, per `<dataValidation>`, per pivot table, per sheet or workbook that
+  per `<cfRule>` and per `<dataValidation>` not carried, per pivot table, per sheet or workbook that
   is **actually** locked (an empty `<workbookProtection/>`, which LibreOffice's own `.xlsx`
   writes, locks nothing).
 - **`--strict`.** `grind sheet import --strict` fails when
