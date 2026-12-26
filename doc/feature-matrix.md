@@ -380,8 +380,8 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | Read, add, change or remove a link on a cell's text | ● ˡᵏ | ● | ● | ● | ● | ● |
 | Follow a cell's link | — ˡᵏ | ● | ○ ˡᵏ | ● | ● | ● |
 | Refuses, or remarks on, an entry a cell does not accept | ● ᵛᵈ | ● | ● | ● | ● | ● |
-| Set or remove what a cell accepts | ● ᵛᵈ | ○ | ○ | ○ | ○ | ○ |
-| Offers the entries of a cell's list | — | ○ | ○ | ○ | ○ | ○ |
+| Set or remove what a cell accepts | ● ᵛᵈ | ● | ● | ● | ● | ● |
+| Offers the entries of a cell's list | — | ● | ● | ● | ● | ● |
 | **Draws** a conditional-format rule | ● ᶜᶠ | ● | ● | ● | ● | ● |
 | Add or remove a conditional-format rule | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ |
 | Define, redefine or delete a name | ● | ● | ● | ● ᵖᵃ | ● ʷⁿ | ● ³ |
@@ -452,7 +452,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 
 ˡᵏ `grind sheet link <cell> <address>` links the whole text of a cell, `--text` gives it one, `--remove` makes it plain text again, and with no cell it lists them (`doc/ods-format.md` §3.10). A number or a formula is refused, as LibreOffice keeps no link on either. Every client draws the text of such a cell as a link, all of it (`view::LINK_INK`, underlined), and says the address of a lone selected cell as a line beside the sheet; GNOME and the browser show it in a tooltip too. *Link This Cell…* and *Open Link* in the windows, Ctrl+click (⌘+click on the Mac), and `:link <address>` / `:link!` / `:follow` in the terminal share `verbs::link_on` and `place::follow`: a place in the document is gone to, a web or mail address is handed to the platform, and every other address is refused, `file:` and `javascript:` among them. The terminal goes to a place in the document and prints an address in whole, starting no program. A cell with several links follows its first.
 
-ᵛᵈ `grind sheet validate <range>` with `--list`, `--from`, `--whole`, `--decimal`, `--date`, `--time`, `--length` or `--formula` sets it, `--error` and `--help-text` are its messages, `--warn` lets anything in and says so, `--clear` takes it away, and with a range alone or none it lists the rules (`doc/ods-format.md` §3.11). `App::enter` asks the rule, so every client refuses or remarks in the same words. The terminal keeps a refused entry in the editor; the windows close it.
+ᵛᵈ `grind sheet validate <range>` with `--list`, `--from`, `--whole`, `--decimal`, `--date`, `--time`, `--length` or `--formula` sets it, `--error` and `--help-text` are its messages, `--warn` lets anything in and says so, `--clear` takes it away, and with a range alone or none it lists the rules (`doc/ods-format.md` §3.11). `App::enter` asks the rule, so every client refuses or remarks in the same words. A refused entry stays in the editor in every client. *Accepted Entries…* in the windows and `:accept` in the terminal take a rule as a line (`validation::accept`: `red, green`, `=D1:D9`, `1..5`, `whole 1..5`, `>=2026-01-01`, `length <=10`), which leaves the messages to the command line; a selected cell's help text is said beside the sheet (`place::help`). A list is opened with the button beside the cell or Alt+↓ (⌥↓ on the Mac), and with `:choose` in the terminal; its entries are `validation::choices`.
 
 ᶜᵇ `grind sheet checkbox <cell> --link <cell>` adds one, `--toggle` ticks it, `--remove` takes it away, and with no cell it lists them (`doc/ods-format.md` §3.5). Every shell draws the box — a GTK/GDI/AppKit square, `[x]`/`[ ]` in the terminal, a real `<input type=checkbox>` in the browser — and ticks it on a click inside the box or Space on its cell, writing the linked cell in one undo step. Making one from a window is ○ by decision for now: `doc/not-doing.md` §3.
 ʰˢ `grind info` marks a hidden sheet `hidden`. The terminal, the browser and Windows give one a tab while it is the sheet showing, which only going to it by name (`:sheet`, an address) does; Windows' Ctrl+PageDown steps past it.

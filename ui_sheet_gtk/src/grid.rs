@@ -364,6 +364,11 @@ impl Grid {
         ));
     }
 
+    /// Offer the active cell's list under it. Whether it has one.
+    pub fn choose(&self) -> bool {
+        self.imp().choose()
+    }
+
     /// Filter the selection, or clear the filter the sheet already has (§9.4) — the
     /// toolbar's twin of `sheet filter <range>` and `sheet filter --clear`.
     pub fn toggle_filter(&self) {
@@ -802,6 +807,8 @@ pub fn cell_menu_model() -> gio::Menu {
     range.append(Some("Merge Cells"), Some("win.merge"));
     range.append(Some("Unmerge Cells"), Some("win.unmerge"));
     range.append(Some("Comment on This Cell…"), Some("win.comment"));
+    range.append(Some("Choose from List"), Some("win.choose"));
+    range.append(Some("Accepted Entries…"), Some("win.accept"));
     range.append(Some("Link This Cell…"), Some("win.link"));
     range.append(Some("Open Link"), Some("win.follow-link"));
     range.append(Some("Name This Range…"), Some("win.names"));
@@ -1725,7 +1732,10 @@ mod imp {
                         }
                         // A 14px control nobody has been told about needs the cursor to say
                         // it is one, exactly like the resize boundaries above.
-                        _ if grid.imp().filter_button_under(&geom, hit, x, y).is_some() => {
+                        _ if grid.imp().filter_button_under(&geom, hit, x, y).is_some()
+                            || (grid.imp().list_button())
+                                .is_some_and(|(_, button)| button.contains(x, y)) =>
+                        {
                             Some("pointer")
                         }
                         _ => None,
@@ -1970,6 +1980,7 @@ mod imp {
             // and the heading is what would otherwise run through it.
             self.draw_filter_buttons(frame);
             Self::draw_active(frame);
+            self.draw_list_button(frame);
             self.draw_fill(frame);
             self.draw_trace(frame);
             self.draw_references(frame);
@@ -2922,7 +2933,14 @@ mod imp {
                         self.notice(Notice::Read(note));
                     }
                 }
-                Err(error) => self.notice(Notice::BadFormula(error.to_string(), 0)),
+                Err(error) => {
+                    self.notice(Notice::Refused(error.to_string()));
+                    // What the cell's rule does not accept can be put right where it is.
+                    if matches!(error, grind_sheet::Error::NotAccepted(_)) {
+                        self.editor.grab_focus_without_selecting();
+                        return;
+                    }
+                }
             }
             self.end_edit();
             self.move_after_commit(active, direction);
@@ -3723,6 +3741,116 @@ mod imp {
             self.obj().queue_draw();
         }
 
+        /// The cell whose list is offered and its button, while one is selected and not edited.
+        fn list_button(&self) -> Option<(Pos, Rect)> {
+            if self.mode.get().is_editing() {
+                return None;
+            }
+            let app = self.app.borrow().clone()?;
+            let sheet = self.sheet.get();
+            let at = grind_sheet::validation::offered_at(&app, sheet, self.selection.get())?;
+            let geom = self.geom();
+            let cell = match app.merge_at(sheet, at).ok().flatten() {
+                Some((start, end)) => geom.range_rect((start.row, start.col), (end.row, end.col)),
+                None => geom.cell_rect(at.row, at.col),
+            };
+            Some((at, GridGeom::list_button(&cell)))
+        }
+
+        /// Offer the list of the active cell under it (`win.choose`): Enter or a click types the
+        /// entry. Whether it has one.
+        pub fn choose(&self) -> bool {
+            let (Some(app), Some((at, button))) = (self.app.borrow().clone(), self.list_button())
+            else {
+                return false;
+            };
+            let sheet = self.sheet.get();
+            let choices = grind_sheet::validation::choices(&app, sheet, at);
+            let now = app.input_text(sheet, at).unwrap_or_default();
+            let list = gtk::ListBox::new();
+            list.set_activate_on_single_click(true);
+            for choice in &choices {
+                let label = gtk::Label::builder()
+                    .label(&choice.shown)
+                    .xalign(0.0)
+                    .margin_start(6)
+                    .margin_end(6)
+                    .margin_top(3)
+                    .margin_bottom(3)
+                    .build();
+                list.append(&label);
+            }
+            let current = choices.iter().position(|choice| choice.input == now);
+            let current = list.row_at_index(current.unwrap_or(0) as i32);
+            list.select_row(current.as_ref());
+            let scroller = gtk::ScrolledWindow::builder()
+                .child(&list)
+                .propagate_natural_height(true)
+                .propagate_natural_width(true)
+                .max_content_height(280)
+                .hscrollbar_policy(gtk::PolicyType::Never)
+                .build();
+            let popover = gtk::Popover::builder()
+                .child(&scroller)
+                .has_arrow(false)
+                .position(gtk::PositionType::Bottom)
+                .build();
+            popover.set_parent(&*self.obj());
+            popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(
+                button.x as i32,
+                button.y as i32,
+                button.w as i32,
+                button.h as i32,
+            )));
+            list.connect_row_activated(glib::clone!(
+                #[weak(rename_to = grid)]
+                self.obj(),
+                #[weak]
+                popover,
+                move |_, row| {
+                    popover.popdown();
+                    if let Some(choice) = choices.get(row.index() as usize) {
+                        grid.imp().chose(sheet, at, &choice.input);
+                    }
+                }
+            ));
+            popover.connect_closed(glib::clone!(
+                #[weak(rename_to = grid)]
+                self.obj(),
+                move |popover| {
+                    grid.grab_focus();
+                    // Closing is still under way, and an unparented popover cannot finish it.
+                    glib::idle_add_local_once(glib::clone!(
+                        #[weak]
+                        popover,
+                        move || popover.unparent()
+                    ));
+                }
+            ));
+            popover.popup();
+            if let Some(row) = current {
+                row.grab_focus();
+            }
+            true
+        }
+
+        /// The entry picked from a list, typed into its cell.
+        fn chose(&self, sheet: usize, at: Pos, input: &str) {
+            let Some(app) = self.app.borrow().clone() else {
+                return;
+            };
+            match app.enter(sheet, at, input, RecalcMode::Document) {
+                Ok(outcome) => {
+                    if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
+                        self.notice(Notice::RecalcSkipped(recalc.spoiled));
+                    }
+                }
+                Err(error) => self.notice(Notice::Refused(error.to_string())),
+            }
+            self.refresh_buffer();
+            self.obj().queue_draw();
+        }
+
         /// Open the dropdown for one field, under its button.
         fn open_filter_menu(&self, field: u32, at: Rect) {
             let (Some(app), Some(menu), Some(filter)) = (
@@ -3817,6 +3945,10 @@ mod imp {
             }
             if self.mode.get().is_editing() {
                 self.commit(None);
+                // What will not store stays open, where it was typed.
+                if self.mode.get().is_editing() {
+                    return false;
+                }
             }
             let Some((cols, wanted)) = super::header_selection(self.selection.get(), hit) else {
                 return false;
@@ -3869,6 +4001,10 @@ mod imp {
             // the menu's verbs are about cells, and half-typed text is not in one yet.
             if self.mode.get().is_editing() {
                 self.commit(None);
+                // What will not store stays open, where it was typed.
+                if self.mode.get().is_editing() {
+                    return;
+                }
             }
             let selection = self.selection.get();
             let wanted = selection.or_clicked(Selection::at(pos));
@@ -3981,6 +4117,9 @@ mod imp {
                 // Clicking anywhere else stores the edit, which is what every spreadsheet
                 // does and what a user who clicks the next cell means.
                 self.commit(None);
+                if self.mode.get().is_editing() {
+                    return;
+                }
             }
             // A click on a hidden run's marker unhides it outright — like a double-click on
             // a boundary, it has one unambiguous meaning of its own rather than starting a
@@ -4025,6 +4164,10 @@ mod imp {
             // one-cell selection sitting in the heading row.
             if let Some((field, button)) = self.filter_button_under(&self.geom(), hit, x, y) {
                 self.open_filter_menu(field, button);
+                return;
+            }
+            if (self.list_button()).is_some_and(|(_, button)| button.contains(x, y)) {
+                self.choose();
                 return;
             }
             // A click on a checkbox's box ticks it, and selects its cell.
@@ -4223,6 +4366,10 @@ mod imp {
                     for link in viewport.links(pos.row, pos.col) {
                         message.push_str(". Link to ");
                         message.push_str(&link.href);
+                    }
+                    if let Some(help) = grind_sheet::place::help(&app, self.sheet.get(), pos) {
+                        message.push_str(". ");
+                        message.push_str(&help);
                     }
                     for finding in viewport.findings(pos.row, pos.col) {
                         message.push_str(". ");
@@ -5610,7 +5757,6 @@ mod imp {
             layout.set_attributes(self.chrome(None, 1.0).as_ref());
             layout.set_width(-1);
             layout.set_text(CHEVRON);
-            let (text_w, text_h) = layout.pixel_size();
 
             for col in f.cols.clone() {
                 let Some((field, button)) =
@@ -5619,51 +5765,70 @@ mod imp {
                     continue;
                 };
                 let on = filter.keep.contains_key(&field);
-                let rounded =
-                    gsk::RoundedRect::from_rect(rect(button.x, button.y, button.w, button.h), 3.0);
-                f.snapshot.push_rounded_clip(&rounded);
-                f.snapshot.append_color(
-                    &f.palette.background,
-                    &rect(button.x, button.y, button.w, button.h),
-                );
-                // The filtered field's underline, inside the chip so the border keeps its
-                // edge — the mark that survives any heading colour behind it.
-                if on {
-                    f.snapshot.append_color(
-                        &f.palette.accent,
-                        &rect(
-                            button.x,
-                            button.y + button.h - UNDERLINE,
-                            button.w,
-                            UNDERLINE,
-                        ),
-                    );
-                }
-                f.snapshot.pop();
-                let edge = if on {
-                    f.palette.accent
-                } else {
-                    f.palette.lines
-                };
-                f.snapshot.append_border(&rounded, &[1.0; 4], &[edge; 4]);
-                draw_text(
-                    f.snapshot,
-                    &layout,
-                    if on {
-                        f.palette.accent
-                    } else {
-                        f.palette.foreground
-                    },
-                    &button,
-                    button,
-                    text_w,
-                    // The glyph sits clear of the underline rather than on it.
-                    text_h,
-                    (Align::Center, VAlign::Middle),
-                    0.0,
-                );
+                Self::draw_button(f, &layout, &button, on);
             }
             layout.set_attributes(None);
+        }
+
+        /// The button of the active cell's list, while it has one.
+        fn draw_list_button(&self, f: &Frame) {
+            let Some((_, button)) = self.list_button() else {
+                return;
+            };
+            let layout = self.layout();
+            layout.set_attributes(self.chrome(None, 1.0).as_ref());
+            layout.set_width(-1);
+            layout.set_text(CHEVRON);
+            Self::draw_button(f, &layout, &button, false);
+            layout.set_attributes(None);
+        }
+
+        /// A button with the chevron `layout` holds, in the accent while `on`.
+        fn draw_button(f: &Frame, layout: &pango::Layout, button: &Rect, on: bool) {
+            let (text_w, text_h) = layout.pixel_size();
+            let rounded =
+                gsk::RoundedRect::from_rect(rect(button.x, button.y, button.w, button.h), 3.0);
+            f.snapshot.push_rounded_clip(&rounded);
+            f.snapshot.append_color(
+                &f.palette.background,
+                &rect(button.x, button.y, button.w, button.h),
+            );
+            // The filtered field's underline, inside the chip so the border keeps its
+            // edge — the mark that survives any heading colour behind it.
+            if on {
+                f.snapshot.append_color(
+                    &f.palette.accent,
+                    &rect(
+                        button.x,
+                        button.y + button.h - UNDERLINE,
+                        button.w,
+                        UNDERLINE,
+                    ),
+                );
+            }
+            f.snapshot.pop();
+            let edge = if on {
+                f.palette.accent
+            } else {
+                f.palette.lines
+            };
+            f.snapshot.append_border(&rounded, &[1.0; 4], &[edge; 4]);
+            draw_text(
+                f.snapshot,
+                layout,
+                if on {
+                    f.palette.accent
+                } else {
+                    f.palette.foreground
+                },
+                button,
+                *button,
+                text_w,
+                // The glyph sits clear of the underline rather than on it.
+                text_h,
+                (Align::Center, VAlign::Middle),
+                0.0,
+            );
         }
 
         /// While a boundary is being dragged, the size it is choosing — as the document

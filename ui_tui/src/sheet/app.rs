@@ -147,6 +147,8 @@ pub struct App {
     assist: Assist,
     /// `:functions`, when it is showing — one row per function, Enter starts a formula with it.
     functions: crate::pick::Pick,
+    /// `:choose`, when it is showing — what the active cell's list offers, Enter types it.
+    offered: crate::pick::Pick,
     /// `:calc`, when it is showing — every formula in the document, each row a jump.
     calculations: crate::pick::Pick,
     /// `:dict` — the personal dictionary (`crate::dict`).
@@ -247,6 +249,7 @@ impl App {
             find: Find::default(),
             assist: Assist::default(),
             functions: crate::pick::Pick::default(),
+            offered: crate::pick::Pick::default(),
             calculations: crate::pick::Pick::default(),
             dict: crate::pick::Pick::default(),
             rules: crate::pick::Pick::default(),
@@ -451,6 +454,13 @@ impl App {
             let height = self.help_height();
             if let crate::pick::Nav::Chose(_) = self.explained.on_key(key.code, height) {
                 self.explained.close();
+            }
+            return;
+        }
+        if self.offered.is_open() {
+            let height = self.help_height();
+            if let crate::pick::Nav::Chose(number) = self.offered.on_key(key.code, height) {
+                self.choose(&number);
             }
             return;
         }
@@ -1179,6 +1189,7 @@ impl App {
             || self.explained.is_open()
             || self.traced.is_open()
             || self.functions.is_open()
+            || self.offered.is_open()
     }
 
     /// Tab-separated rows as a rectangle from the active cell — one undo step, because
@@ -1895,6 +1906,9 @@ impl App {
             "delete-cols" => self.cmd_delete(true),
             "comment" => self.cmd_comment(),
             "comment!" => self.cmd_set_comment(""),
+            "choose" => self.cmd_choose(),
+            "accept" => self.cmd_accept(),
+            "accept!" => self.cmd_set_accept(""),
             "link" => self.cmd_link(),
             "link!" => self.cmd_set_link(""),
             "follow" => self.cmd_follow(),
@@ -1914,6 +1928,7 @@ impl App {
             "name!" => self.cmd_unname(),
             "format-table" => self.cmd_table(""),
             _ if let Some(rest) = cmd.strip_prefix("comment ") => self.cmd_set_comment(rest),
+            _ if let Some(rest) = cmd.strip_prefix("accept ") => self.cmd_set_accept(rest),
             _ if let Some(rest) = cmd.strip_prefix("link ") => self.cmd_set_link(rest),
             _ if let Some(rest) = cmd.strip_prefix("align ") => self.cmd_align(rest.trim()),
             _ if cmd == "rotate" || cmd.starts_with("rotate ") => self.cmd_rotate(&cmd[6..]),
@@ -2956,6 +2971,71 @@ impl App {
         self.status = said.map_or_else(|e| e.to_string(), str::to_owned);
     }
 
+    /// `:choose` — the entries the active cell's list offers, numbered, in a pane.
+    fn cmd_choose(&mut self) {
+        let here = nav::Selection::at(self.active);
+        let Some(at) = grind_sheet::validation::offered_at(&self.core, self.sheet, here) else {
+            "No list for this cell \u{2014} :accept red, green gives it one"
+                .clone_into(&mut self.status);
+            return;
+        };
+        let now = self.core.input_text(self.sheet, at).unwrap_or_default();
+        let choices = grind_sheet::validation::choices(&self.core, self.sheet, at);
+        let current = choices.iter().position(|choice| choice.input == now);
+        let current = current.map(|index| (index + 1).to_string());
+        let rows = (choices.into_iter().enumerate())
+            .map(|(index, choice)| crate::pick::Row {
+                address: (index + 1).to_string(),
+                label: choice.shown,
+                depth: 0,
+            })
+            .collect();
+        let title = format!("Entries for {}", grind_sheet::a1::format(None, at));
+        self.offered.open(&title, rows, current.as_deref());
+        self.offered
+            .says("The cells of this list are empty.", "Enter types it");
+    }
+
+    /// The entry of that number typed into the active cell.
+    fn choose(&mut self, number: &str) {
+        let choices = grind_sheet::validation::choices(&self.core, self.sheet, self.active);
+        let index = number.parse::<usize>().ok().and_then(|n| n.checked_sub(1));
+        let Some(choice) = index.and_then(|index| choices.get(index)) else {
+            return;
+        };
+        let input = &choice.input;
+        let entered = (self.core).enter(self.sheet, self.active, input, RecalcMode::Document);
+        self.status = match entered {
+            Ok(_) => String::new(),
+            Err(e) => e.to_string(),
+        };
+    }
+
+    fn rule_cells(&self) -> nav::Selection {
+        let (anchor, active) = self.rect();
+        nav::Selection { anchor, active }
+    }
+
+    /// `:accept` — what may be typed into the selected cells.
+    fn cmd_accept(&mut self) {
+        let line =
+            grind_sheet::validation::accepted_line(&self.core, self.sheet, self.rule_cells());
+        self.status = if line.is_empty() {
+            "No rule here \u{2014} :accept red, green or :accept 1..5 sets one".to_owned()
+        } else {
+            format!(":accept {line}")
+        };
+    }
+
+    /// `:accept <line>` / `:accept!` — say what may be typed into the selected cells, or let them
+    /// hold anything again.
+    fn cmd_set_accept(&mut self, line: &str) {
+        let selection = self.rule_cells();
+        let said = grind_sheet::validation::accept(&self.core, self.sheet, selection, line);
+        self.status = said.map_or_else(|e| e.to_string(), str::to_owned);
+        self.leave_visual();
+    }
+
     /// `:link` — where the active cell's text links to, whole.
     fn cmd_link(&mut self) {
         self.status = grind_sheet::verbs::link_at(&self.core, self.sheet, self.active)
@@ -3719,6 +3799,10 @@ impl App {
             self.problems.draw(frame, area, &title);
             return;
         }
+        if self.offered.is_open() {
+            self.offered.draw(frame, area, "list");
+            return;
+        }
         if self.functions.is_open() {
             self.functions.draw(frame, area, "functions");
             return;
@@ -4266,6 +4350,9 @@ impl App {
             }
             if let Some(link) = viewport.links(self.active.row, self.active.col).first() {
                 let _ = write!(reading, "  {}", link.line());
+            }
+            if let Some(help) = grind_sheet::place::help(&self.core, self.sheet, self.active) {
+                let _ = write!(reading, "  {help}");
             }
             for finding in viewport.findings(self.active.row, self.active.col) {
                 let _ = write!(reading, "  {} [{}]", finding.message, finding.rule);
@@ -5436,6 +5523,32 @@ mod tests {
         app.run_command("link!");
         app.run_command("follow");
         assert_eq!(app.status, "No link here");
+    }
+
+    /// A list is offered by number, and an entry that is not on it stays in the editor.
+    #[test]
+    fn a_rule_is_set_offered_and_refuses() {
+        let mut app = app();
+        app.active = Pos::new(9, 5);
+        app.run_command("choose");
+        assert!(app.status.starts_with("No list"), "{}", app.status);
+        app.run_command("accept red, green");
+        app.run_command("accept");
+        assert_eq!(app.status, ":accept red, green");
+        app.run_command("choose");
+        assert!(screen(&mut app, 60, 8).join("\n").contains("green"));
+        press(&mut app, KeyCode::Down);
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.core.input_text(0, app.active).unwrap(), "green");
+        press(&mut app, KeyCode::Char('i'));
+        type_str(&mut app, "blue");
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.status, "F10 accepts one of red, green");
+        assert_matches!(app.mode, Mode::Insert { .. });
+        press(&mut app, KeyCode::Esc);
+        app.run_command("accept!");
+        app.run_command("accept");
+        assert!(app.status.starts_with("No rule"), "{}", app.status);
     }
 
     /// An address that names no sheet is on the one in front.

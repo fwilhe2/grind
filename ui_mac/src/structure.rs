@@ -53,7 +53,7 @@ impl Pane {
 
     /// One of the grid's structural verbs.
     pub fn structure(&self, command: Command, mtm: MainThreadMarker) {
-        let moves_cells = matches!(
+        let ends_edit = matches!(
             command,
             Command::InsertRows
                 | Command::InsertRowsBelow
@@ -61,8 +61,10 @@ impl Pane {
                 | Command::InsertCols
                 | Command::InsertColsRight
                 | Command::DeleteCols
+                | Command::ChooseEntry
+                | Command::AcceptEntries
         );
-        if moves_cells && !self.settled() {
+        if ends_edit && !self.settled() {
             return;
         }
         let (sheet, selection) = (self.sheet.get(), self.selection.get());
@@ -242,6 +244,24 @@ impl Pane {
                     return;
                 };
                 verbs::comment_on(&self.app, sheet, at, &text).map(|_| ())
+            }
+            Command::ChooseEntry => {
+                if !self.grid_view().is_some_and(|view| view.offer_list()) {
+                    self.say(Some(("No list for this cell", None)));
+                }
+                return;
+            }
+            Command::AcceptEntries => {
+                let Some(line) = prompt::edit(
+                    mtm,
+                    "Accepted Entries",
+                    grind_sheet::validation::LINE_HELP,
+                    "Set",
+                    &grind_sheet::validation::accepted_line(&self.app, sheet, selection),
+                ) else {
+                    return;
+                };
+                grind_sheet::validation::accept(&self.app, sheet, selection, &line).map(|_| ())
             }
             Command::LinkCell => {
                 let at = selection.active;

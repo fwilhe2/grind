@@ -142,6 +142,10 @@ pub enum Command {
     PrintRepeat,
     /// The comment on the active cell, or a new one — Insert ▸ Comment on This Cell….
     Comment,
+    /// The entries the active cell's list offers, in a menu under it — Insert ▸ Choose from List.
+    ChooseEntry,
+    /// What may be typed into the selected cells — Insert ▸ Accepted Entries….
+    AcceptEntries,
     /// Where the active cell's text links to — Insert ▸ Link This Cell….
     LinkCell,
     /// The active cell's link followed, as ⌘-click does — Insert ▸ Open Link.
@@ -467,6 +471,8 @@ impl Command {
             Command::PrintRange,
             Command::PrintRepeat,
             Command::Comment,
+            Command::ChooseEntry,
+            Command::AcceptEntries,
             Command::LinkCell,
             Command::FollowLink,
             Command::DefineName,
@@ -560,6 +566,7 @@ impl Command {
                 | Command::Rows(Track::Size)
                 | Command::Columns(Track::Size)
                 | Command::Comment
+                | Command::AcceptEntries
                 | Command::LinkCell
                 | Command::DefineName
                 | Command::ExportCsv
@@ -721,6 +728,8 @@ impl Command {
             | Command::PrintRange
             | Command::PrintRepeat
             | Command::Comment
+            | Command::ChooseEntry
+            | Command::AcceptEntries
             | Command::LinkCell
             | Command::FollowLink
             | Command::DefineName
@@ -829,7 +838,7 @@ impl Key {
 
 /// The arrow keys as `NSEvent.h` spells them (`NSUpArrowFunctionKey` and the three after it).
 const UP: &str = "\u{f700}";
-const DOWN: &str = "\u{f701}";
+pub const DOWN: &str = "\u{f701}";
 const LEFT: &str = "\u{f702}";
 const RIGHT: &str = "\u{f703}";
 
@@ -1429,6 +1438,8 @@ pub static MENUS: &[Menu] = &[
             command("Sheet", None, Command::AddSheet),
             command("Function…", None, Command::InsertFunction),
             command("Comment on This Cell…", None, Command::Comment),
+            command("Choose from List", None, Command::ChooseEntry),
+            command("Accepted Entries…", None, Command::AcceptEntries),
             command("Link This Cell…", None, Command::LinkCell),
             command("Open Link", None, Command::FollowLink),
             command("Name…", None, Command::DefineName),
@@ -1619,6 +1630,8 @@ pub static GRID_CONTEXT: Menu = Menu {
         ),
         Item::Separator,
         command("Comment on This Cell…", None, Command::Comment),
+        command("Choose from List", None, Command::ChooseEntry),
+        command("Accepted Entries…", None, Command::AcceptEntries),
         command("Link This Cell…", None, Command::LinkCell),
         command("Open Link", None, Command::FollowLink),
         command("Function…", None, Command::InsertFunction),

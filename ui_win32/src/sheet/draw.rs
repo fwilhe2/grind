@@ -352,6 +352,8 @@ mod windows_impl {
         /// cell (`GridGeom::filter_button`). The rows it hides are already folded out of
         /// `geom.rows`.
         pub filter: Option<grind_sheet::Filter>,
+        /// The selected cell when it has a list to offer, for the button beside it.
+        pub offered: Option<grind_sheet::Pos>,
         /// The sheet's charts and, for each, the data it draws — read fresh for this frame like
         /// everything else here (`sheet/chart.rs`).
         pub charts: &'a [grind_sheet::Chart],
@@ -1526,7 +1528,7 @@ mod windows_impl {
         }
     }
 
-    /// One autofilter dropdown button — `GridGeom::filter_button`'s square with a downward
+    /// One dropdown button — `GridGeom::filter_button`'s or `list_button`'s square with a downward
     /// triangle, stacked fills like [`corner`]'s, so this shell draws a triangle one way.
     fn draw_filter_button(dc: HDC, rect: crate::sheet::geom::Rect, theme: Theme) {
         let (left, top, right, bottom) = rect.edges();
@@ -1688,6 +1690,9 @@ mod windows_impl {
                 round(handle.y + handle.h),
                 edge,
             );
+        }
+        if let Some(button) = frame.offered.and_then(|at| g.list_button(at)) {
+            draw_filter_button(dc, button, frame.theme);
         }
     }
 

@@ -320,6 +320,18 @@ impl GridGeom {
         })
     }
 
+    /// The button that offers a cell's list, outside `cell` at its right end, so that what the cell
+    /// shows does not move when it is selected.
+    pub fn list_button(cell: &Rect) -> Rect {
+        let size = cell.h.min(FILTER_BUTTON.1);
+        Rect {
+            x: cell.x + cell.w + 1.0,
+            y: cell.y + cell.h - size,
+            w: size,
+            h: size,
+        }
+    }
+
     /// Where a hidden run of columns is drawn and grabbed in widget space: a narrow bar straddling
     /// the boundary it collapsed to, the full height of the header. `from` is the run's first
     /// index; [`Sizes::offset_of`] gives every index in it the same pixel.

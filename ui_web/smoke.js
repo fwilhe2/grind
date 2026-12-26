@@ -1057,6 +1057,40 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   dom.window.prompt = () => "";
   await command("Link this cell…");
   dom.window.open = open;
+  // What a cell accepts: a list set, opened with its key, walked and picked from; what is not on it
+  // is refused and stays in the formula bar.
+  dom.window.prompt = () => "red, green";
+  await command("Accepted entries…");
+  check("a cell with a list has its button", document.querySelectorAll("button.list-btn").length, 1);
+  press("ArrowDown", { altKey: true });
+  await frame();
+  const entries = () => [...document.querySelectorAll("#list-menu button")];
+  check("Alt+Down offers the list", entries().map((row) => row.textContent), ["red", "green"]);
+  const inList = (key) =>
+    document.activeElement.dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+    );
+  inList("ArrowDown");
+  check("and the arrows walk it", document.activeElement.textContent, "green");
+  document.activeElement.click();
+  await frame();
+  check("a picked entry is typed", document.querySelector("td.active").textContent, "green");
+  check("and the list is gone", byId("list-menu").hidden, true);
+  type("blue");
+  byId("formula").dispatchEvent(
+    new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+  );
+  await frame();
+  check("another entry is refused", byId("message").textContent.includes("accepts one of red, green"), true);
+  check("and stays in the editor", byId("formula").value, "blue");
+  byId("formula").dispatchEvent(
+    new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+  );
+  await frame();
+  dom.window.prompt = () => "";
+  await command("Accepted entries…");
+  check("and an emptied rule takes the button", document.querySelectorAll("button.list-btn").length, 0);
+  await command("Clear contents");
   dom.window.prompt = commentPrompt;
 
   // Fit on open is remembered and says what it did each way.

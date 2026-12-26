@@ -425,7 +425,18 @@ On the command line, `grind sheet link orders.fods B5 https://example.org/ --tex
 
 A cell can say **what may be typed into it**: an entry from a list, a whole number from 1 to 5, a date in this year. Anything else is refused with a message, or only remarked on when the spreadsheet says so. Such rules are kept when you save, follow their cells when rows are inserted, and are imported from Excel workbooks. Only typing is checked: what a cell already holds stays, a paste goes in as it is, and you can always empty a cell.
 
-To set a rule, use the command line:
+A cell with a list has a small button beside it when you select it. Press the button, or **Alt+↓** (**Option+↓** on a Mac), and choose an entry. If the rule has a help text, the status bar shows it. An entry that is refused stays open so that you can correct it; **Esc** gives it up. In the terminal, `:choose` opens the list.
+
+To set a rule, select the cells and choose **Accepted Entries…** from the context menu, or type `:accept` and the rule in the terminal:
+
+- `open, sent, paid` offers these entries.
+- `=D2:D9` offers what is in those cells.
+- `1..5` or `>=0` accepts a number within bounds, and `whole 1..5` only a whole one.
+- `>=2026-01-01` accepts a date, and `length <=10` a short text.
+
+Empty the field to accept anything again.
+
+On the command line, a rule can also have messages of its own:
 
 ```
 $ grind sheet validate orders.fods D2:D50 --list open sent paid
@@ -779,6 +790,7 @@ Type `:` and a command, then **Enter**.
 | `:merge`, `:unmerge` | Merge the selected cells, or undo the merge |
 | `:comment text` | Put a comment on the cell; `:comment` reads it, `:comment!` removes it (spreadsheet) |
 | `:link address` | Link the text of the cell; `:link` reads the address, `:link!` removes it, `:follow` goes there (spreadsheet) |
+| `:accept red, green` | Say what may be typed into the selected cells, `1..5` for example; `:accept` reads the rule, `:accept!` removes it. `:choose` lists what the cell offers (spreadsheet) |
 | `:insert-rows`, `:delete-rows` | Put rows into a sheet, or a table of a document, and take them out; also `:insert-rows-below`, `:insert-cols`, `:insert-cols-right` and `:delete-cols` |
 | `:hide`, `:show` | Hide or show the selected columns; `:hide rows` and `:show rows` for rows |
 | `:rotate up` | Turn the text: `45`, `up`, `down` or `none` |
@@ -1266,6 +1278,7 @@ These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** 
 | F9 | Recalculate | Outline |
 | F10 | Main menu | Main menu |
 | Alt+Enter | Details | Details |
+| Alt+↓ | Choose from the list of the cell |  |
 | Shift+F7 | Spelling on and off |  |
 | Ctrl+? |  | List of shortcuts |
 

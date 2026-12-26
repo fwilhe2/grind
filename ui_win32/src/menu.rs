@@ -162,6 +162,10 @@ pub enum Command {
     ColumnWidth,
     /// The comment on the active cell, or a new one, asked for in a prompt; emptied, it goes.
     Comment,
+    /// The entries the active cell's list offers, in a menu under it.
+    ChooseEntry,
+    /// What may be typed into the selected cells, asked for in a prompt; emptied, anything.
+    AcceptEntries,
     /// Where the active cell's text links to, asked for in a prompt; emptied, it is plain text.
     LinkCell,
     /// The active cell's link followed: to its cells, or with the browser (`place::follow`).
@@ -530,6 +534,8 @@ impl Command {
         Command::KeepFit,
         Command::ColumnWidth,
         Command::Comment,
+        Command::ChooseEntry,
+        Command::AcceptEntries,
         Command::LinkCell,
         Command::FollowLink,
         Command::DefineName,
@@ -1551,6 +1557,14 @@ pub const MENUS: &[Menu] = &[
                 label: "&Comment on This Cell…",
             },
             Item::Verb {
+                command: Command::ChooseEntry,
+                label: "Choose from Li&st\tAlt+Down",
+            },
+            Item::Verb {
+                command: Command::AcceptEntries,
+                label: "Accepted &Entries…",
+            },
+            Item::Verb {
                 command: Command::LinkCell,
                 label: "L&ink This Cell…",
             },
@@ -1765,6 +1779,7 @@ pub fn accelerator(key: Key, mods: Mods) -> Option<Command> {
             (Key::Char('P'), false, true) => Some(Command::DetailsPane),
             (Key::Up, false, true) => Some(Command::InsertRows),
             (Key::Down, false, true) => Some(Command::InsertRowsBelow),
+            (Key::Down, false, false) => Some(Command::ChooseEntry),
             (Key::Left, false, true) => Some(Command::InsertCols),
             (Key::Right, false, true) => Some(Command::InsertColsRight),
             _ => None,
@@ -1911,6 +1926,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::KeepFit
         | Command::ColumnWidth
         | Command::Comment
+        | Command::ChooseEntry
+        | Command::AcceptEntries
         | Command::LinkCell
         | Command::FollowLink
         | Command::DefineName
@@ -2518,6 +2535,8 @@ mod tests {
             Command::KeepFit,
             Command::ColumnWidth,
             Command::Comment,
+            Command::ChooseEntry,
+            Command::AcceptEntries,
             Command::LinkCell,
             Command::FollowLink,
             Command::DefineName,

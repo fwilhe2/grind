@@ -33,8 +33,8 @@ pub fn error_cause(app: &App, sheet: usize, selection: Selection) -> Option<(Str
     crate::verbs::error_status(app, sheet, selection.active)
 }
 
-/// What the comment on a lone selected cell says and where its first link goes, as a line
-/// (`Comment::line`, `Hyperlink::line`).
+/// What the comment on a lone selected cell says, where its first link goes (`Comment::line`,
+/// `Hyperlink::line`) and what its rule tells whoever is about to type, as a line.
 pub fn note(app: &App, sheet: usize, selection: Selection) -> Option<String> {
     if !selection.is_single() {
         return None;
@@ -46,8 +46,19 @@ pub fn note(app: &App, sheet: usize, selection: Selection) -> Option<String> {
     let link = cell.links(at.row, at.col).first();
     let said: Vec<String> = (comment.into_iter())
         .chain(link.map(crate::Hyperlink::line))
+        .chain(help(app, sheet, at))
         .collect();
     (!said.is_empty()).then(|| said.join("  \u{00b7}  "))
+}
+
+/// What the rule of the cell at `at` says while it is selected ([`crate::validation`]).
+#[must_use]
+pub fn help(app: &App, sheet: usize, at: Pos) -> Option<String> {
+    let help = app.validation_at(sheet, at).ok()??.help?;
+    let said = [help.title.as_str(), &help.text]
+        .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "));
+    let said: Vec<_> = said.into_iter().filter(|text| !text.is_empty()).collect();
+    (help.shown && !said.is_empty()).then(|| said.join(": "))
 }
 
 /// Where a link goes, for the shell that was asked to follow it.

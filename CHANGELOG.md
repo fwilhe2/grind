@@ -34,11 +34,14 @@ lands, and the release workflow publishes the section as it stands.
   line `grind sheet link`.
 - Importing an Excel workbook keeps the links on cells that hold text. It dropped them. A link on a
   number or a formula is still counted as lost, since a spreadsheet in OpenDocument can link only text.
-
 - `grind sheet validate` says what may be typed into cells: an entry from a list, a number, a date, a
   time or a length of text within bounds, or anything a formula is true for, with your own messages.
   It lists the rules of a spreadsheet and takes them away. Rules follow their cells when rows and
   columns are inserted, deleted or moved.
+- A cell that accepts only the entries of a list offers them: with the button beside the selected cell,
+  with Alt+↓ (Option+↓ on a Mac), or with `:choose` in the terminal. **Accepted Entries…** in the
+  windows and `:accept` in the terminal set such a rule, change it or take it away. Selecting a cell
+  shows the rule's help text, and an entry that is refused stays open to be corrected.
 - Importing an Excel workbook keeps its data validation. It dropped the rules.
 
 ### Fixes

@@ -63,6 +63,7 @@ features = [
   "EventSource",
   "EventTarget",
   "File",
+  "FocusEvent",
   "FileList",
   # The one header read back from a response: a document's version (`server.rs`).
   "Headers",

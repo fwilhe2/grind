@@ -454,6 +454,22 @@ impl GridGeom {
         })
     }
 
+    /// The button that offers the list of the cell at `at`, outside the cell at its right end, so
+    /// that what the cell shows does not move when it is selected. `None` when that is off the body.
+    pub fn list_button(&self, at: grind_sheet::Pos) -> Option<Rect> {
+        let cell = self.cell_rect(at.row, at.col);
+        let size = cell.h.min(scale(FILTER_BUTTON.1, self.dpi));
+        let (x, y) = (cell.x + cell.w + 1.0, cell.y + cell.h - size);
+        let body = self.body();
+        let shown = x >= body.x && x < body.x + body.w && y >= body.y && y < body.y + body.h;
+        (shown && size > 0.0).then_some(Rect {
+            x,
+            y,
+            w: size,
+            h: size,
+        })
+    }
+
     /// One column's header button.
     pub fn col_header_rect(&self, col: u32) -> Rect {
         let cell = self.cell_rect(0, col);
@@ -806,6 +822,17 @@ mod tests {
             ..geom()
         };
         assert_eq!(narrow.filter_button(0, 1), None, "no room at all");
+    }
+
+    #[test]
+    fn a_list_button_sits_beside_its_cell() {
+        let g = geom();
+        let cell = g.cell_rect(0, 1);
+        let b = g.list_button(grind_sheet::Pos::new(0, 1)).expect("in view");
+        assert!(b.x >= cell.x + cell.w && b.y >= cell.y, "{b:?} by {cell:?}");
+        assert_eq!(b.y + b.h, cell.y + cell.h);
+        let far = grind_sheet::Pos::new(9_000, 1);
+        assert_eq!(g.list_button(far), None, "off the body");
     }
 
     #[test]

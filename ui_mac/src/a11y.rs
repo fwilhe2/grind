@@ -86,6 +86,10 @@ pub fn grid_announcement(
         said.push_str(". Link to ");
         said.push_str(&link.href);
     }
+    if let Some(help) = grind_sheet::place::help(app, sheet, at) {
+        said.push_str(". ");
+        said.push_str(&help);
+    }
     // With findings marked, what is wrong with the cell, since its triangle says only that.
     for finding in view.findings(at.row, at.col) {
         said.push_str(". ");

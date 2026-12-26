@@ -1378,6 +1378,32 @@ input[type="text"] {
   border-top: 1px solid var(--line);
 }
 
+.list-menu {
+  min-width: 8rem;
+  max-height: 16rem;
+}
+
+/* The button of the active cell's list, in the charts' layer: in the cell it would count as
+   part of what the cell shows. */
+.list-btn {
+  position: absolute;
+  pointer-events: auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: Canvas;
+  font-size: 0.7em;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.list-btn::before {
+  content: "▾";
+}
+
 .chart svg {
   display: block;
   width: 100%;

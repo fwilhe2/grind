@@ -187,7 +187,7 @@ fn an_entry_is_refused_in_the_rules_own_words() {
     app.enter_range(0, at("A1"), &rows, RecalcMode::No).unwrap();
     assert_eq!(app.input_text(0, at("A1")).unwrap(), "70");
 
-    let said = |severity, shown| {
+    let said = |severity, shown, typed| {
         let mut rule = app.validation_at(0, at("A1")).unwrap().unwrap();
         rule.error = Some(Message {
             title: "Rating".to_owned(),
@@ -196,14 +196,14 @@ fn an_entry_is_refused_in_the_rules_own_words() {
         });
         rule.severity = severity;
         app.set_validation(0, rule).unwrap();
-        enter(&app, "A1", "9")
+        enter(&app, "A1", typed)
     };
     let words = "Rating: One to five, please".to_owned();
-    assert_eq!(said(Severity::Stop, true), Err(words.clone()));
-    assert_eq!(said(Severity::Warning, true), Ok(Some(words.clone())));
+    assert_eq!(said(Severity::Stop, true, "9"), Err(words.clone()));
+    assert_eq!(said(Severity::Warning, true, "9"), Ok(Some(words.clone())));
     assert_eq!(app.input_text(0, at("A1")).unwrap(), "9");
-    assert_eq!(said(Severity::Information, true), Ok(Some(words)));
-    assert_eq!(said(Severity::Stop, false), Ok(None));
+    assert_eq!(said(Severity::Information, true, "8"), Ok(Some(words)));
+    assert_eq!(said(Severity::Stop, false, "7"), Ok(None));
 }
 
 #[test]
@@ -580,4 +580,186 @@ fn a_list_is_taken_from_cells_or_a_name() {
         (1, (Pos::new(0, 1), Pos::new(rows - 1, 2)))
     );
     assert_eq!(cells_of(&app, 0, "B2").unwrap(), (0, (at("B2"), at("B2"))));
+}
+
+/// What a list offers can each be entered, and is accepted.
+#[test]
+fn a_list_offers_what_it_accepts() {
+    use grind_sheet::nav::Selection;
+    use grind_sheet::validation::{choices, offered_at};
+    let app = App::new();
+    for (cell, text) in [
+        ("D1", "red"),
+        ("D2", "'7"),
+        ("D3", "3.5"),
+        ("D5", "red"),
+        ("D6", "'=x"),
+    ] {
+        set(&app, cell, text);
+    }
+    let rule = |address: &str, accepts: Accepts, listing: Listing| {
+        let rule = Validation {
+            listing,
+            ..Validation::over(at(address), at(address), accepts)
+        };
+        app.set_validation(0, rule).unwrap();
+    };
+    let from = || Accepts::From("[.$D$1:.$D$9]".to_owned());
+    rule("A1", from(), Listing::Unsorted);
+    rule("A2", from(), Listing::Sorted);
+    rule("A3", from(), Listing::Hidden);
+    let entries = ["b", "a", "b", "2026-01-02"].map(str::to_owned).to_vec();
+    rule("A4", Accepts::OneOf(entries), Listing::Unsorted);
+    let shown = |address: &str| -> Vec<(String, String)> {
+        let offered = choices(&app, 0, at(address));
+        offered.into_iter().map(|c| (c.shown, c.input)).collect()
+    };
+    let pairs = |all: &[(&str, &str)]| -> Vec<(String, String)> {
+        all.iter()
+            .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+            .collect()
+    };
+    assert_eq!(
+        shown("A1"),
+        pairs(&[("red", "red"), ("7", "'7"), ("3.5", "3.5"), ("=x", "'=x")])
+    );
+    assert_eq!(shown("A2")[0].0, "3.5", "numbers before text");
+    assert_eq!(
+        shown("A4"),
+        pairs(&[("b", "b"), ("a", "a"), ("2026-01-02", "2026-01-02")])
+    );
+    assert_eq!(shown("B1"), []);
+    for address in ["A1", "A2", "A4"] {
+        for (_, input) in shown(address) {
+            assert_eq!(enter(&app, address, &input), Ok(None), "{input}");
+        }
+    }
+    let offered = |address: &str| offered_at(&app, 0, Selection::at(at(address)));
+    assert_eq!(offered("A1"), Some(at("A1")));
+    assert_eq!((offered("A3"), offered("B1")), (None, None));
+
+    // Dates are offered as dates.
+    set(&app, "E1", "2026-03-04");
+    rule(
+        "A5",
+        Accepts::From("[.$E$1:.$E$1]".to_owned()),
+        Listing::Unsorted,
+    );
+    assert_eq!(shown("A5"), pairs(&[("2026-03-04", "2026-03-04")]));
+}
+
+/// A field one line high says a rule and reads it back.
+#[test]
+fn a_rule_is_said_in_a_line() {
+    use grind_sheet::nav::Selection;
+    use grind_sheet::validation::{accept, accepted_line};
+    let app = App::new();
+    app.set_name("colours", "[$Sheet1.$D$1:.$D$3]").unwrap();
+    let cells = Selection {
+        anchor: at("B5"),
+        active: at("B2"),
+    };
+    assert_eq!(accept(&app, 0, cells, " ").unwrap(), "No rule here");
+    for (typed, odf, line) in [
+        (
+            "red,green , blue",
+            r#"cell-content-is-in-list("red";"green";"blue")"#,
+            "red, green, blue",
+        ),
+        (
+            "1,5; 2,5",
+            r#"cell-content-is-in-list("1,5";"2,5")"#,
+            "1,5; 2,5",
+        ),
+        (
+            "date palm, fig",
+            r#"cell-content-is-in-list("date palm";"fig")"#,
+            "date palm, fig",
+        ),
+        (
+            "=D1:D3",
+            "cell-content-is-in-list([.$D$1:.$D$3])",
+            "=$D$1:$D$3",
+        ),
+        ("=colours", "cell-content-is-in-list(colours)", "=colours"),
+        (
+            "1..5",
+            "cell-content-is-decimal-number() and cell-content-is-between(1,5)",
+            "1..5",
+        ),
+        (
+            "whole >= 0",
+            "cell-content-is-whole-number() and cell-content()>=0",
+            "whole >=0",
+        ),
+        (
+            "length <=20",
+            "cell-content-text-length()<=20",
+            "length <=20",
+        ),
+        (
+            ">=2026-01-01",
+            "cell-content-is-date() and cell-content()>=46023",
+            "date >=2026-01-01",
+        ),
+        (
+            "06:00..12:00",
+            "cell-content-is-time() and cell-content-is-between(0.25,0.5)",
+            "time 06:00:00..12:00:00",
+        ),
+        (
+            "not 1..C2",
+            "cell-content-is-decimal-number() and cell-content-is-not-between(1,[.C2])",
+            "not 1..C2",
+        ),
+        ("=B2>C2", "is-true-formula([.B2]>[.C2])", "=B2>C2"),
+    ] {
+        accept(&app, 0, cells, typed).unwrap();
+        let rules = app.validations(0).unwrap();
+        assert_eq!(rules.len(), 1, "{typed}");
+        assert_eq!(rules[0].ranges, [(at("B2"), at("B5"))]);
+        assert_eq!(rules[0].accepts.to_odf(), odf, "{typed}");
+        assert_eq!(accepted_line(&app, 0, cells), line);
+        assert_eq!(
+            accept(&app, 0, cells, line).unwrap(),
+            "The rule stays as it was"
+        );
+    }
+    // Written for the first cell, a condition reads on from there.
+    let below = Selection::at(at("B3"));
+    assert_eq!(accepted_line(&app, 0, below), "=B3>C3");
+    assert!(accept(&app, 0, cells, "1..").is_err());
+    assert!(accept(&app, 0, cells, "=SUM(").is_err());
+
+    // Its messages stay when what it accepts changes.
+    let said = |text: &str| Message {
+        title: String::new(),
+        text: text.to_owned(),
+        shown: true,
+    };
+    let mut rule = app.validations(0).unwrap().remove(0);
+    (rule.error, rule.help) = (Some(said("No")), Some(said("Pick\none")));
+    app.set_validation(0, rule).unwrap();
+    assert_eq!(
+        grind_sheet::place::note(&app, 0, below).as_deref(),
+        Some("Pick one")
+    );
+    accept(&app, 0, cells, "a, b").unwrap();
+    assert_eq!(enter(&app, "B2", "c"), Err("No".to_owned()));
+    accept(&app, 0, below, "").unwrap();
+    assert_eq!(
+        app.validations(0).unwrap()[0].ranges,
+        [(at("B2"), at("B2")), (at("B4"), at("B5"))]
+    );
+}
+
+/// Opening a cell and leaving it as it was is no new entry, whatever its rule says by now.
+#[test]
+fn what_a_cell_holds_can_be_typed_again() {
+    use grind_sheet::{nav::Selection, validation::accept};
+    let app = App::new();
+    set(&app, "A1", "blue");
+    accept(&app, 0, Selection::at(at("A1")), "red, green").unwrap();
+    assert_eq!(enter(&app, "A1", "blue"), Ok(None));
+    assert!(enter(&app, "A1", "black").is_err());
 }

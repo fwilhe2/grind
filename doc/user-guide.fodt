@@ -794,7 +794,24 @@
     <text:p>To add a link or change it, choose <text:span text:style-name="T1">Link This Cell…</text:span><text:s/>from the context menu. Type an address such as <text:span text:style-name="T2">https://example.org/</text:span>, or <text:span text:style-name="T2">#Orders.A1</text:span><text:s/>for a cell of the same spreadsheet. Emptying it makes the cell plain text again. An empty cell shows the address. Only text can be a link, not a number or a formula. Links are kept when you save, sort and insert rows, and imported from Excel workbooks.</text:p>
     <text:p>On the command line, <text:span text:style-name="T2">grind sheet link orders.fods B5 https://example.org/ --text &quot;Our shop&quot;</text:span><text:s/>links a cell and says what it shows. Without a cell, the command lists every link, and <text:span text:style-name="T2">--remove</text:span><text:s/>makes a cell plain text again.</text:p>
     <text:p>A cell can say <text:span text:style-name="T1">what may be typed into it</text:span>: an entry from a list, a whole number from 1 to 5, a date in this year. Anything else is refused with a message, or only remarked on when the spreadsheet says so. Such rules are kept when you save, follow their cells when rows are inserted, and are imported from Excel workbooks. Only typing is checked: what a cell already holds stays, a paste goes in as it is, and you can always empty a cell.</text:p>
-    <text:p>To set a rule, use the command line:</text:p>
+    <text:p>A cell with a list has a small button beside it when you select it. Press the button, or <text:span text:style-name="T1">Alt+↓</text:span><text:s/>(<text:span text:style-name="T1">Option+↓</text:span><text:s/>on a Mac), and choose an entry. If the rule has a help text, the status bar shows it. An entry that is refused stays open so that you can correct it; <text:span text:style-name="T1">Esc</text:span><text:s/>gives it up. In the terminal, <text:span text:style-name="T2">:choose</text:span><text:s/>opens the list.</text:p>
+    <text:p>To set a rule, select the cells and choose <text:span text:style-name="T1">Accepted Entries…</text:span><text:s/>from the context menu, or type <text:span text:style-name="T2">:accept</text:span><text:s/>and the rule in the terminal:</text:p>
+    <text:list text:style-name="Lgrind1">
+     <text:list-item>
+      <text:p><text:span text:style-name="T2">open, sent, paid</text:span><text:s/>offers these entries.</text:p>
+     </text:list-item>
+     <text:list-item>
+      <text:p><text:span text:style-name="T2">=D2:D9</text:span><text:s/>offers what is in those cells.</text:p>
+     </text:list-item>
+     <text:list-item>
+      <text:p><text:span text:style-name="T2">1..5</text:span><text:s/>or <text:span text:style-name="T2">&gt;=0</text:span><text:s/>accepts a number within bounds, and <text:span text:style-name="T2">whole 1..5</text:span><text:s/>only a whole one.</text:p>
+     </text:list-item>
+     <text:list-item>
+      <text:p><text:span text:style-name="T2">&gt;=2026-01-01</text:span><text:s/>accepts a date, and <text:span text:style-name="T2">length &lt;=10</text:span><text:s/>a short text.</text:p>
+     </text:list-item>
+    </text:list>
+    <text:p>Empty the field to accept anything again.</text:p>
+    <text:p>On the command line, a rule can also have messages of its own:</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet validate orders.fods D2:D50 --list open sent paid</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet validate orders.fods E2:E50 --whole 1..5 --error &quot;One to five&quot;</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet validate orders.fods F2:F50 --date &quot;&gt;=2026-01-01&quot; --warn</text:p>
@@ -1648,6 +1665,14 @@
       </table:table-cell>
       <table:table-cell>
        <text:p>Link the text of the cell; <text:span text:style-name="T2">:link</text:span><text:s/>reads the address, <text:span text:style-name="T2">:link!</text:span><text:s/>removes it, <text:span text:style-name="T2">:follow</text:span><text:s/>goes there (spreadsheet)</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">:accept red, green</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Say what may be typed into the selected cells, <text:span text:style-name="T2">1..5</text:span><text:s/>for example; <text:span text:style-name="T2">:accept</text:span><text:s/>reads the rule, <text:span text:style-name="T2">:accept!</text:span><text:s/>removes it. <text:span text:style-name="T2">:choose</text:span><text:s/>lists what the cell offers (spreadsheet)</text:p>
       </table:table-cell>
      </table:table-row>
      <table:table-row>
@@ -2756,6 +2781,15 @@
       <table:table-cell>
        <text:p>Details</text:p>
       </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p>Alt+↓</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Choose from the list of the cell</text:p>
+      </table:table-cell>
+      <table:table-cell/>
      </table:table-row>
      <table:table-row>
       <table:table-cell>

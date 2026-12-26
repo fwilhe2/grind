@@ -114,17 +114,24 @@ pub fn ops(filter: &Filter, grid: &Grid, view: &Rect, palette: &Palette) -> Vec<
         } else {
             (palette.header, palette.header_ink)
         };
-        ops.push(Op::Fill {
+        ops.extend(button(rect, ground, ink));
+    }
+    ops
+}
+
+/// A dropdown button: a square with a downward chevron in it, a little under half as wide.
+fn button(rect: Rect, ground: Rgb, ink: Rgb) -> [Op; 2] {
+    let (cx, cy, half) = (
+        rect.x + rect.w / 2.0,
+        rect.y + rect.h / 2.0 + 1.0,
+        rect.w * 0.22,
+    );
+    [
+        Op::Fill {
             rect,
             color: ground,
-        });
-        // A downward chevron, a little under half the button wide.
-        let (cx, cy, half) = (
-            rect.x + rect.w / 2.0,
-            rect.y + rect.h / 2.0 + 1.0,
-            rect.w * 0.22,
-        );
-        ops.push(Op::Path {
+        },
+        Op::Path {
             points: vec![
                 (cx - half, cy - half / 2.0),
                 (cx, cy + half / 2.0),
@@ -132,9 +139,25 @@ pub fn ops(filter: &Filter, grid: &Grid, view: &Rect, palette: &Palette) -> Vec<
             ],
             fill: None,
             stroke: Some((ink, 1.5)),
-        });
+        },
+    ]
+}
+
+/// The button that offers the list of the cell at `at`, outside the cell at its right end, so that
+/// what the cell shows does not move when it is selected.
+pub fn list_button(grid: &Grid, at: Pos) -> Rect {
+    let cell = grid.cell(at.row, at.col);
+    let side = BUTTON.min(cell.h);
+    Rect::new(cell.right() + 1.0, cell.bottom() - side, side, side)
+}
+
+/// [`list_button`] drawn, where it meets `view`.
+pub fn list_ops(grid: &Grid, at: Pos, view: &Rect, palette: &Palette) -> Vec<Op> {
+    let rect = list_button(grid, at);
+    if rect.intersection(view).is_empty() {
+        return Vec::new();
     }
-    ops
+    button(rect, palette.header, palette.header_ink).into()
 }
 
 #[cfg(test)]
@@ -144,6 +167,15 @@ mod tests {
 
     fn offered() -> Vec<String> {
         ["Chair", "Desk", "Lamp"].map(str::to_owned).to_vec()
+    }
+
+    #[test]
+    fn a_list_button_is_beside_its_cell() {
+        let grid = Grid::of(&App::new(), 0);
+        let at = Pos::new(1, 1);
+        let (cell, button) = (grid.cell(1, 1), list_button(&grid, at));
+        assert!(button.x >= cell.right() && button.y >= cell.y);
+        assert_eq!(button.bottom(), cell.bottom());
     }
 
     #[test]

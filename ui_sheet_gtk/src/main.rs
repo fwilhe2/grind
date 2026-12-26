@@ -2588,6 +2588,17 @@ impl Ui {
         );
     }
 
+    /// What may be typed into the selected cells, in a one-line dialog; emptied, anything.
+    fn accept_dialog(self: &Rc<Self>) {
+        let (sheet, selection) = (self.grid.sheet(), self.grid.selection());
+        self.ask_line(
+            "Accepted Entries",
+            Some(grind_sheet::validation::LINE_HELP),
+            &grind_sheet::validation::accepted_line(&self.app, sheet, selection),
+            move |app, text| grind_sheet::validation::accept(app, sheet, selection, text),
+        );
+    }
+
     /// One line asked for, given to `set`, and what that says.
     fn ask_line(
         self: &Rc<Self>,
@@ -3623,6 +3634,24 @@ fn actions() -> Vec<Verb> {
             "Comment on This Cell…",
             "Selection",
             Ui::comment_dialog,
+        ),
+        verb(
+            "choose",
+            &["<Alt>Down"],
+            "Choose from List",
+            "Selection",
+            |ui| {
+                if !ui.grid.choose() {
+                    ui.toast("No list for this cell");
+                }
+            },
+        ),
+        verb(
+            "accept",
+            &[],
+            "Accepted Entries…",
+            "Selection",
+            Ui::accept_dialog,
         ),
         verb("link", &[], "Link This Cell…", "Selection", Ui::link_dialog),
         verb("follow-link", &[], "Open Link", "Selection", |ui| {

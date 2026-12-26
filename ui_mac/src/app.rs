@@ -353,6 +353,8 @@ impl Delegate {
             | Command::PrintRange
             | Command::PrintRepeat
             | Command::Comment
+            | Command::ChooseEntry
+            | Command::AcceptEntries
             | Command::LinkCell
             | Command::FollowLink
             | Command::DefineName

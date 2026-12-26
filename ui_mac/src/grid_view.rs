@@ -349,6 +349,14 @@ impl Pane {
         self.grid_view.borrow().as_ref().and_then(Weak::load)
     }
 
+    /// The active cell, when it has a list to offer and is not being edited.
+    fn offered(&self) -> Option<grind_sheet::Pos> {
+        if self.is_editing() {
+            return None;
+        }
+        grind_sheet::validation::offered_at(&self.app, self.sheet.get(), self.selection.get())
+    }
+
     /// The window's banner.
     pub fn set_banner(&self, banner: Banner) {
         *self.banner.borrow_mut() = Some(banner);
@@ -988,6 +996,41 @@ impl FilterChoice {
     }
 }
 
+/// What a cell's list menu acts on: the pane, the cell, and what each row types, by its tag.
+pub struct Entries {
+    pane: RcWeak<Pane>,
+    sheet: usize,
+    at: grind_sheet::Pos,
+    inputs: Vec<String>,
+}
+
+// SAFETY: `NSObject` is the real superclass and each `#[unsafe(method)]` below has the Rust types
+// of its selector's Objective-C signature.
+define_class!(
+    /// A cell's list menu's target: a row types its entry.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "GrindEntryChoice"]
+    #[ivars = Entries]
+    pub struct EntryChoice;
+
+    impl EntryChoice {
+        #[unsafe(method(entryChose:))]
+        fn chose(&self, sender: &NSMenuItem) {
+            let entries = self.ivars();
+            let input = (usize::try_from(sender.tag()).ok()).and_then(|at| entries.inputs.get(at));
+            let (Some(pane), Some(input)) = (entries.pane.upgrade(), input) else {
+                return;
+            };
+            let mode = grind_sheet::RecalcMode::Document;
+            match pane.app.enter(entries.sheet, entries.at, input, mode) {
+                Ok(_) => pane.say(None),
+                Err(error) => pane.say(Some((&error.to_string(), None))),
+            }
+        }
+    }
+);
+
 /// A chart menu's tags: the title, a change in words, `ChartKind::ALL` from [`CHART_KIND`], the
 /// five legends from [`CHART_LEGEND`], export and removal.
 const CHART_TITLE: isize = 0;
@@ -1274,7 +1317,11 @@ define_class!(
             // The filter's buttons sit in their heading cells; the charts float over everything —
             // in the frozen pieces too.
             let filter = pane.app.filter(pane.sheet.get()).ok().flatten();
+            let offered = pane.offered();
             let over = |view: &Rect| -> Vec<Op> {
+                let list = offered.map_or_default(|at| {
+                    crate::sheet::filter::list_ops(&pane.grid.borrow(), at, view, &palette)
+                });
                 let buttons = filter.as_ref().map_or_default(|filter| {
                     crate::sheet::filter::ops(filter, &pane.grid.borrow(), view, &palette)
                 });
@@ -1289,7 +1336,7 @@ define_class!(
                         grab: pane.chart_grab.get(),
                     },
                 );
-                buttons.into_iter().chain(charts).collect()
+                buttons.into_iter().chain(charts).chain(list).collect()
             };
             let ops: Vec<Op> = paint::cells(
                 &pane.app,
@@ -1342,17 +1389,23 @@ define_class!(
         }
 
         /// A key goes to the text system, which answers with a selector (handled below) or text
-        /// (which starts an edit). ⌃U, Excel for Mac's key for editing the active cell, is bound
-        /// to nothing in the standard bindings, so it is read here first.
+        /// (which starts an edit). Two of Excel for Mac's keys are read here first: ⌃U, which edits
+        /// the active cell and is bound to nothing in the standard bindings, and ⌥↓, which opens
+        /// its list and there means the end of a paragraph.
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
             crate::drive::hear("keyDown:");
-            let control = event.modifierFlags().contains(NSEventModifierFlags::Control);
-            let u = event
-                .charactersIgnoringModifiers()
-                .is_some_and(|keys| keys.to_string() == "u");
-            if control && u {
+            let modifiers = event.modifierFlags();
+            let keys = (event.charactersIgnoringModifiers()).map_or_default(|keys| keys.to_string());
+            if modifiers.contains(NSEventModifierFlags::Control) && keys == "u" {
                 self.ivars().begin_edit(Seed::Cell);
+                return;
+            }
+            let plain_option = modifiers.contains(NSEventModifierFlags::Option)
+                && !modifiers.intersects(NSEventModifierFlags::Shift | NSEventModifierFlags::Command);
+            if plain_option && keys == crate::menu::DOWN {
+                self.ivars()
+                    .structure(crate::menu::Command::ChooseEntry, self.mtm());
                 return;
             }
             self.interpretKeyEvents(&NSArray::from_slice(&[event]));
@@ -1413,7 +1466,7 @@ define_class!(
         /// it up to be dragged somewhere else.
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
-            if self.filter_button(event) || self.grab_chart(event) || self.grab_fill(event) {
+            if self.list_button(event) || self.filter_button(event) || self.grab_chart(event) || self.grab_fill(event) {
                 return;
             }
             self.click(event, shifted(event));
@@ -1572,6 +1625,70 @@ define_class!(
 );
 
 impl GridView {
+    /// A click on the button beside the active cell: its list. Answers whether the click was on it.
+    fn list_button(&self, event: &NSEvent) -> bool {
+        let pane = self.ivars();
+        let Some(at) = pane.offered() else {
+            return false;
+        };
+        let (x, y) = self.sheet_point(event);
+        let button = crate::sheet::filter::list_button(&pane.grid.borrow(), at);
+        let hit = x >= button.x && x < button.right() && y >= button.y && y < button.bottom();
+        hit && self.offer_list()
+    }
+
+    /// The entries the active cell's list offers as a menu under the cell, the one it holds ticked.
+    /// `false` when it has no list.
+    pub fn offer_list(&self) -> bool {
+        let pane = self.ivars();
+        let Some(at) = pane.offered() else {
+            return false;
+        };
+        let sheet = pane.sheet.get();
+        let choices = grind_sheet::validation::choices(&pane.app, sheet, at);
+        let now = pane.app.input_text(sheet, at).unwrap_or_default();
+        let mtm = self.mtm();
+        let target: Retained<EntryChoice> = {
+            let this = EntryChoice::alloc(mtm).set_ivars(Entries {
+                pane: pane.me.clone(),
+                sheet,
+                at,
+                inputs: choices.iter().map(|choice| choice.input.clone()).collect(),
+            });
+            // SAFETY: `init` is `NSObject`'s designated initialiser.
+            unsafe { msg_send![super(this), init] }
+        };
+        let menu = NSMenu::new(mtm);
+        menu.setAutoenablesItems(false);
+        for (index, choice) in choices.iter().enumerate() {
+            // SAFETY: an item made with its title, the target's own action and no key.
+            let row = unsafe {
+                NSMenuItem::initWithTitle_action_keyEquivalent(
+                    NSMenuItem::alloc(mtm),
+                    &NSString::from_str(&choice.shown),
+                    Some(sel!(entryChose:)),
+                    &NSString::from_str(""),
+                )
+            };
+            // SAFETY: the target outlives the menu, which is shown and closed within this call.
+            unsafe { row.setTarget(Some(&target)) };
+            row.setTag(index as isize);
+            if choice.input == now {
+                row.setState(NSControlStateValueOn);
+            }
+            menu.addItem(&row);
+        }
+        let below = {
+            let grid = pane.grid.borrow();
+            let cell = grid.cell(at.row, at.col);
+            let scroll = rect(self.visibleRect());
+            let (x, y) = grid.frozen_at((cell.x, cell.bottom()), (scroll.x, scroll.y));
+            NSPoint::new(x + HEADER_W, y + HEADER_H)
+        };
+        menu.popUpMenuPositioningItem_atLocation_inView(None, below, Some(self));
+        true
+    }
+
     /// A click on one of the filter's buttons: the field's values as a menu under it, each ticked
     /// while it is shown, and Show All. Answers whether the click was on a button.
     fn filter_button(&self, event: &NSEvent) -> bool {

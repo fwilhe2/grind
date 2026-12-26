@@ -547,6 +547,18 @@ enum Click {
     Strip(Strip),
     /// The button in this column of the filter's heading row.
     FilterButton(u32),
+    /// The button beside the active cell, which offers its list.
+    ListButton,
+}
+
+/// Where the button that offers the active cell's list is, when the cell has one and is not being
+/// edited.
+fn offered_button(state: &Sheet) -> Option<crate::sheet::geom::Rect> {
+    if state.mode.is_editing() {
+        return None;
+    }
+    let at = grind_sheet::validation::offered_at(&state.app, state.current, state.selection)?;
+    state.geom.list_button(at)
 }
 
 /// Which child a relayed key belongs to, and — for the editor — the mode to read it in.
@@ -1947,8 +1959,8 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
             }
             LRESULT(0)
         }
-        // Alt+Shift+P and Alt+Shift+arrow. Alt makes them system keys, which would otherwise reach
-        // the menu bar as letters no title has.
+        // Alt+Down, Alt+Shift+P and Alt+Shift+arrow. Alt makes them system keys, which would
+        // otherwise reach the menu bar as letters no title has.
         WM_SYSKEYDOWN if let Some(command) = system_accelerator(hwnd, wparam.0 as u32) => {
             do_command(hwnd, command);
             LRESULT(0)
@@ -2523,7 +2535,9 @@ fn grid_context(hwnd: HWND, lparam: LPARAM) -> &'static [Command] {
         unsafe {
             let _ = ScreenToClient(hwnd, &raw mut at);
         }
-        commit_edit(hwnd, None);
+        if !settle_edit(hwnd) {
+            return &[];
+        }
         with_sheet(hwnd, |state| {
             let clicked = match state.geom.hit(f64::from(at.x), f64::from(at.y)) {
                 Hit::Cell { row, col } => Selection::at(Pos::new(row, col)),
@@ -2573,6 +2587,8 @@ fn grid_context(hwnd: HWND, lparam: LPARAM) -> &'static [Command] {
             Command::InsertCols,
             Command::InsertColsRight,
             Command::Comment,
+            Command::ChooseEntry,
+            Command::AcceptEntries,
             Command::LinkCell,
             Command::FollowLink,
             Command::NumberFormat,
@@ -3801,8 +3817,10 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
         return;
     }
     // Clicking elsewhere commits an edit in progress — **before** the selection moves, or the cell
-    // being typed into would be the one just clicked.
-    commit_edit(hwnd, None);
+    // being typed into would be the one just clicked. What will not store stays where it is.
+    if !settle_edit(hwnd) {
+        return;
+    }
     // The command bar: **pressed here, done on release**.
     let target = with_sheet(hwnd, |state| bar_hit(state, x, y)).flatten();
     if let Some(target) = target {
@@ -3933,6 +3951,11 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
             state.drag = None;
             return Click::Strip(Strip::Neither);
         }
+        // The button beside the selected cell offers its list.
+        if !extend && offered_button(state).is_some_and(|button| button.contains(x, y)) {
+            state.drag = None;
+            return Click::ListButton;
+        }
         // The filter's dropdown button lives inside an ordinary cell of its heading row —
         // caught here, before the click becomes a selection, the same way the strip's own
         // two fields are caught above.
@@ -3984,6 +4007,10 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
         }
         Some(Click::FilterButton(col)) => {
             open_filter_menu(hwnd, col);
+            return;
+        }
+        Some(Click::ListButton) => {
+            open_list_menu(hwnd);
             return;
         }
         // Clicking the bar edits the cell it is showing, which is the one place an edit begins
@@ -4410,7 +4437,9 @@ fn bar_more(hwnd: HWND) {
 fn open_name_box(hwnd: HWND) {
     // An edit and an address are two things to type in one window, and only one of them can
     // have the keyboard. Committing rather than cancelling is the same answer a click gets.
-    commit_edit(hwnd, None);
+    if !settle_edit(hwnd) {
+        return;
+    }
     let Some((edit, rect, text)) = with_sheet(hwnd, |state| {
         state.name_box_open = true;
         state.drag = None;
@@ -4570,29 +4599,41 @@ fn commit_edit(hwnd: HWND, dir: Option<Dir>) {
             return;
         }
     };
-    // Closed **first**, so that the `EN_KILLFOCUS` hiding it fires finds nothing left to do.
-    let Some((sheet, pos)) = with_sheet(hwnd, |state| {
+    // A refused entry stays open as well, to be put right. `App::enter` notifies its observer from
+    // inside this borrow, which works because the observer *posts* rather than sends — see
+    // [`Changed`].
+    let entered = with_sheet(hwnd, |state| {
+        let at = state.selection.active;
+        (state.app).enter(state.current, at, &store, RecalcMode::Document)
+    });
+    if let Some(Err(error @ grind_sheet::Error::NotAccepted(_))) = &entered {
+        with_sheet(hwnd, |state| state.say(Some(error.to_string())));
+        refresh(hwnd);
+        // SAFETY: nothing is borrowed; the call dispatches messages.
+        unsafe {
+            let _ = SetFocus(Some(edit));
+        }
+        return;
+    }
+    // Closed before the focus moves, so that the `EN_KILLFOCUS` hiding it fires finds nothing left
+    // to do.
+    with_sheet(hwnd, |state| {
         state.editor_on_bar = false;
         state.mode = state::Mode::Ready;
         // Whatever the banner was saying, it was about this edit, and so was the band.
         state.say(None);
         state.assist_done();
-        (state.current, state.selection.active)
-    }) else {
-        return;
-    };
+    });
     // SAFETY: the borrow is released; both calls dispatch messages synchronously.
     unsafe {
         let _ = ShowWindow(edit, SW_HIDE);
         let _ = SetFocus(Some(hwnd));
     }
-    // `App::enter` notifies its observer from inside this borrow, which works because the observer
-    // *posts* rather than sends — see [`Changed`].
     with_sheet(hwnd, |state| {
-        match state.app.enter(sheet, pos, &store, RecalcMode::Document) {
+        match entered {
             // A recalculation that was skipped is a state the document is now in, and a
             // state is what the banner is for.
-            Ok(outcome) => {
+            Some(Ok(outcome)) => {
                 if let Some(recalc) = outcome.recalc.filter(|recalc| recalc.spoiled > 0) {
                     state.say(Some(notice::recalc_skipped(recalc.spoiled)));
                 } else if let Some(note) = outcome.note(state.app.locale().as_ref()) {
@@ -4601,13 +4642,21 @@ fn commit_edit(hwnd: HWND, dir: Option<Dir>) {
                     state.say(Some(note));
                 }
             }
-            Err(error) => state.say(Some(error.to_string())),
+            Some(Err(error)) => state.say(Some(error.to_string())),
+            None => {}
         }
         if let Some(dir) = dir {
             state.move_by(dir);
         }
     });
     refresh(hwnd);
+}
+
+/// [`commit_edit`] before something else happens: `false` when what was typed will not store, and
+/// the editor is still open on it.
+fn settle_edit(hwnd: HWND) -> bool {
+    commit_edit(hwnd, None);
+    with_sheet(hwnd, |state| state.mode.is_editing()) != Some(true)
 }
 
 /// Throw the edit away. The document is not touched, which is the whole promise of Escape.
@@ -4725,7 +4774,9 @@ fn do_command(hwnd: HWND, command: Command) {
         function_list(hwnd);
         return;
     }
-    commit_edit(hwnd, None);
+    if !settle_edit(hwnd) && !matches!(command, Command::Exit) {
+        return;
+    }
     match command {
         Command::NewSheet => new_document(hwnd, DocumentKind::Spreadsheet),
         Command::NewText => new_document(hwnd, DocumentKind::Text),
@@ -4804,6 +4855,8 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::KeepFit => keep_fit(hwnd),
         Command::ColumnWidth => track_size(hwnd, false),
         Command::Comment => comment_on_cell(hwnd),
+        Command::ChooseEntry => open_list_menu(hwnd),
+        Command::AcceptEntries => accept_entries(hwnd),
         Command::LinkCell => link_cell(hwnd),
         Command::FollowLink => {
             if !follow_link(hwnd) {
@@ -6093,6 +6146,94 @@ fn link_cell(hwnd: HWND) {
     };
     with_sheet(hwnd, |state| {
         let said = grind_sheet::verbs::link_on(&state.app, sheet, at, &to);
+        state.say(Some(
+            said.map_or_else(|error| error.to_string(), str::to_owned),
+        ));
+    });
+    refresh(hwnd);
+}
+
+/// The first id in a cell's list menu, past every command's: `WM_INITMENUPOPUP` renames and checks
+/// commands by id.
+const FIRST_ENTRY: u16 = 40_000;
+
+/// Sheet ▸ Choose from List — the entries of the active cell's list in a menu under it, the one it
+/// holds checked.
+fn open_list_menu(hwnd: HWND) {
+    use grind_sheet::validation;
+    let Some((sheet, offered)) = with_sheet(hwnd, |state| {
+        let offered = validation::offered_at(&state.app, state.current, state.selection);
+        if offered.is_none() {
+            state.say(Some("No list for this cell".to_owned()));
+        }
+        let offered = offered.map(|at| {
+            let cell = state.geom.cell_rect(at.row, at.col);
+            let below = POINT {
+                x: cell.x.round() as i32,
+                y: (cell.y + cell.h).round() as i32,
+            };
+            let choices = validation::choices(&state.app, state.current, at);
+            let now = state.app.input_text(state.current, at).unwrap_or_default();
+            (at, below, choices, now)
+        });
+        (state.current, offered)
+    }) else {
+        return;
+    };
+    let Some((at, mut below, choices, now)) = offered else {
+        refresh(hwnd);
+        return;
+    };
+    // SAFETY: the popup is built and destroyed within this call with nothing borrowed across its
+    // message loop, and every label outlives the `AppendMenuW` that reads it.
+    let picked = unsafe {
+        let _ = ClientToScreen(hwnd, &raw mut below);
+        let Ok(popup) = CreatePopupMenu() else {
+            return;
+        };
+        for (id, choice) in (FIRST_ENTRY..=u16::MAX).zip(&choices) {
+            // An ampersand would underline a letter and a tab start the column of keys.
+            let label = gdi::wide(&choice.shown.replace('&', "&&").replace('\t', " "));
+            let checked = if choice.input == now {
+                MF_CHECKED
+            } else {
+                MF_STRING
+            };
+            let _ = AppendMenuW(popup, checked, usize::from(id), PCWSTR(label.as_ptr()));
+        }
+        let flags = (TPM_RETURNCMD | TPM_LEFTBUTTON).0;
+        let result = TrackPopupMenuEx(popup, flags, below.x, below.y, hwnd, None);
+        let _ = DestroyMenu(popup);
+        result
+    };
+    let index = usize::try_from(picked.0)
+        .ok()
+        .and_then(|id| id.checked_sub(usize::from(FIRST_ENTRY)));
+    let Some(choice) = index.and_then(|index| choices.get(index)) else {
+        return;
+    };
+    with_sheet(hwnd, |state| {
+        let entered = (state.app).enter(sheet, at, &choice.input, RecalcMode::Document);
+        state.say(entered.err().map(|error| error.to_string()));
+    });
+    refresh(hwnd);
+}
+
+/// Sheet ▸ Accepted Entries… — what may be typed into the selected cells.
+fn accept_entries(hwnd: HWND) {
+    use grind_sheet::validation;
+    let Some((sheet, selection, was)) = with_sheet(hwnd, |state| {
+        let (sheet, selection) = (state.current, state.selection);
+        let was = validation::accepted_line(&state.app, sheet, selection);
+        (sheet, selection, was)
+    }) else {
+        return;
+    };
+    let Some(line) = dialog::prompt(hwnd, "Accepted Entries", validation::LINE_HELP, &was) else {
+        return;
+    };
+    with_sheet(hwnd, |state| {
+        let said = validation::accept(&state.app, sheet, selection, &line);
         state.say(Some(
             said.map_or_else(|error| error.to_string(), str::to_owned),
         ));
@@ -7997,7 +8138,9 @@ fn context_on_summary(hwnd: HWND, lparam: LPARAM) -> bool {
 /// Bring one sheet to the front — a tab clicked. Its own selection starts at `A1`, as
 /// Ctrl+PageDown's does.
 fn sheet_show(hwnd: HWND, index: usize) {
-    commit_edit(hwnd, None);
+    if !settle_edit(hwnd) {
+        return;
+    }
     with_sheet(hwnd, |state| {
         if index < state.app.sheet_count() && index != state.current {
             state.current = index;
@@ -8601,6 +8744,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::KeepFit
         | Command::ColumnWidth
         | Command::Comment
+        | Command::ChooseEntry
+        | Command::AcceptEntries
         | Command::LinkCell
         | Command::FollowLink
         | Command::DefineName
@@ -9023,6 +9168,9 @@ fn draw_frame(dc: HDC, state: &Sheet) {
                 .touched
                 .and_then(|(footprint, at)| Some((footprint, flash_strength(at)?))),
             filter: state.app.filter(state.current).ok().flatten(),
+            offered: offered_button(state)
+                .is_some()
+                .then_some(state.selection.active),
             used: state.app.used_extent(state.current).unwrap_or((0, 0)),
             font_px: (scale(theme::text::CELL, state.geom.dpi) * state.geom.zoom).round() as i32,
             caption_px: scale(theme::text::CAPTION, state.geom.dpi).round() as i32,
@@ -9833,6 +9981,8 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::KeepFit
         | Command::ColumnWidth
         | Command::Comment
+        | Command::ChooseEntry
+        | Command::AcceptEntries
         | Command::LinkCell
         | Command::FollowLink
         | Command::DefineName

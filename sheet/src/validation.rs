@@ -701,7 +701,8 @@ pub(crate) fn joined(rects: impl IntoIterator<Item = Area>) -> Vec<Area> {
 }
 
 /// What the rule of the cell at `pos` has against `value` typed there, and how strongly: `None` for
-/// a cell with no rule, an accepted value, and a rule that says nothing. `kind` is how the cell
+/// a cell with no rule, an accepted value, the value it already holds, and a rule that says nothing.
+/// `kind` is how the cell
 /// shows the value.
 pub(crate) fn objection(
     doc: &Document,
@@ -710,7 +711,11 @@ pub(crate) fn objection(
     value: &CellValue,
     kind: Option<NumberKind>,
 ) -> Option<(Severity, String)> {
-    let rule = doc.sheet(sheet)?.validation_at(pos)?;
+    let cells = doc.sheet(sheet)?;
+    let rule = cells.validation_at(pos)?;
+    if !value.is_empty() && cells.get(pos) == *value {
+        return None;
+    }
     let error = rule.error.as_ref().filter(|error| error.shown)?;
     if accepted(doc, rule, sheet, pos, value, kind) {
         return None;
@@ -785,5 +790,264 @@ fn alike(offered: &Value, typed: &Value) -> bool {
         (Value::Number(a), Value::Number(b)) => near(*a, *b),
         (Value::Error(_), _) => false,
         _ => order(offered, typed) == Some(std::cmp::Ordering::Equal),
+    }
+}
+
+/// An entry a cell's list offers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Choice {
+    /// As a list shows it.
+    pub shown: String,
+    /// What typing it takes: a text that reads like a number has a `'` in front.
+    pub input: String,
+}
+
+/// The cell a list is offered for: a lone selected one whose rule has a list that is not hidden.
+#[must_use]
+pub fn offered_at(app: &crate::App, sheet: usize, selection: crate::nav::Selection) -> Option<Pos> {
+    let at = selection.rect().0;
+    let rule = selection.is_single().then(|| app.validation_at(sheet, at));
+    let rule = rule?.ok()??;
+    let list = matches!(rule.accepts, Accepts::OneOf(_) | Accepts::From(_));
+    (list && rule.listing != Listing::Hidden).then_some(at)
+}
+
+/// What the list of the cell at `pos` offers, each entry once; nothing without a list.
+#[must_use]
+pub fn choices(app: &crate::App, sheet: usize, pos: Pos) -> Vec<Choice> {
+    let Some(rule) = app.validation_at(sheet, pos).ok().flatten() else {
+        return Vec::new();
+    };
+    let accepts = rule.at(pos);
+    let kind = match &accepts {
+        Accepts::From(formula) => source_kind(app, sheet, formula),
+        _ => None,
+    };
+    let state = app.state.read().unwrap();
+    let doc = &state.doc;
+    let mut values: Vec<(Value, String)> = match &accepts {
+        Accepts::OneOf(entries) => (entries.iter())
+            .map(|entry| {
+                let value = crate::typed_value(doc, sheet, pos, entry);
+                (from_cell(value), entry.clone())
+            })
+            .collect(),
+        Accepts::From(formula) => {
+            let Ok(expr) = parse(formula) else {
+                return Vec::new();
+            };
+            let found = Engine::new(doc).matrix(&expr, Address::new(sheet, pos));
+            let spelled = |value: &Value| {
+                let cell = match value {
+                    Value::Number(n) => CellValue::Number(*n),
+                    Value::Bool(b) => CellValue::Bool(*b),
+                    Value::Text(text) => CellValue::Text(text.clone()),
+                    Value::Empty | Value::Error(_) => return String::new(),
+                };
+                crate::numfmt::general_in(&cell, kind, doc.null_date, doc.locale.as_ref())
+            };
+            (found.values().iter())
+                .map(|value| (value.clone(), spelled(value)))
+                .collect()
+        }
+        _ => return Vec::new(),
+    };
+    values.retain(|(_, shown)| !shown.is_empty());
+    if rule.listing == Listing::Sorted {
+        values.sort_by(|a, b| order(&a.0, &b.0).unwrap_or(std::cmp::Ordering::Equal));
+    }
+    let mut seen = std::collections::HashSet::new();
+    (values.into_iter())
+        .filter(|(_, shown)| seen.insert(shown.clone()))
+        .map(|(value, shown)| {
+            let read = from_cell(crate::typed_value(doc, sheet, pos, &shown));
+            let quoted = matches!(value, Value::Text(_)) && !matches!(read, Value::Text(_))
+                || shown.starts_with(['=', '\'']);
+            let input = if quoted {
+                format!("'{shown}")
+            } else {
+                shown.clone()
+            };
+            Choice { shown, input }
+        })
+        .collect()
+}
+
+/// Whether the cells a list is taken from hold dates or times, by the first of them.
+fn source_kind(app: &crate::App, sheet: usize, formula: &str) -> Option<NumberKind> {
+    let names = app.names();
+    let named = names
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(formula));
+    let formula = named.map_or(formula, |(_, to)| to.trim_prefix('='));
+    let Ok(Expr::Ref(cells)) = parse(formula) else {
+        return None;
+    };
+    let (sheet, start, end) = crate::a1::resolve_in(app, sheet, &cells).ok()?;
+    let state = app.state.read().unwrap();
+    let sheet = state.doc.sheet(sheet)?;
+    // Under a heading, the second.
+    let first = Pos::new((start.row + 1).min(end.row), start.col);
+    crate::date_kind(sheet, start).or_else(|| crate::date_kind(sheet, first))
+}
+
+/// What a window says beside the field [`accept`] reads.
+pub const LINE_HELP: &str = "A list such as red, green, blue, cells to take one from such as \
+    =D1:D9, or bounds such as 1..5 or >=2026-01-01. Leave it empty to accept anything.";
+
+/// What the selection's first cell accepts, as [`accept`] takes it: empty without a rule, and for
+/// one a line cannot say.
+#[must_use]
+pub fn accepted_line(app: &crate::App, sheet: usize, selection: crate::nav::Selection) -> String {
+    let at = selection.rect().0;
+    let Some(rule) = app.validation_at(sheet, at).ok().flatten() else {
+        return String::new();
+    };
+    let accepts = rule.at(at);
+    let line = line_of(&accepts, app.null_date());
+    let same = from_line(app, &line).is_ok_and(|read| read.as_ref() == Some(&accepts));
+    if same { line } else { String::new() }
+}
+
+/// Say what the selected cells accept, from one line: entries with commas (or semicolons) between
+/// them; `=D1:D9` for a list in cells or `=colours` for a named one; a test, `1..5` or `>=2026-01-01`,
+/// with `whole`, `date`, `time` or `length` in front where that is meant; any other formula for a
+/// condition. An empty line takes the rule away. The messages of a rule that was there stay. What
+/// to say about it.
+pub fn accept(
+    app: &crate::App,
+    sheet: usize,
+    selection: crate::nav::Selection,
+    line: &str,
+) -> crate::Result<&'static str> {
+    let (start, end) = selection.rect();
+    let was = app.validation_at(sheet, start)?;
+    if line.trim() == accepted_line(app, sheet, selection) {
+        return Ok(match was {
+            None => "No rule here",
+            Some(_) => "The rule stays as it was",
+        });
+    }
+    let Some(accepts) = from_line(app, line)? else {
+        app.clear_validation(sheet, start, end)?;
+        return Ok("Rule removed: anything may be typed here");
+    };
+    let new = Validation::over(start, end, accepts);
+    let rule = match was {
+        None => new,
+        Some(was) => Validation {
+            ranges: new.ranges,
+            base: new.base,
+            accepts: new.accepts,
+            error: was.error.filter(|error| error.shown).or(new.error),
+            ..was
+        },
+    };
+    app.set_validation(sheet, rule)?;
+    Ok("Rule set for what is typed here")
+}
+
+const WORDS: [(&str, Measure); 4] = [
+    ("whole ", Measure::Whole),
+    ("date ", Measure::Date),
+    ("time ", Measure::Time),
+    ("length ", Measure::Length),
+];
+
+fn line_of(accepts: &Accepts, null_date: i64) -> String {
+    match accepts {
+        Accepts::Anything | Accepts::Unread(_) => String::new(),
+        Accepts::OneOf(entries) => {
+            let comma = entries.iter().any(|entry| entry.contains(','));
+            entries.join(if comma { "; " } else { ", " })
+        }
+        Accepts::From(formula) | Accepts::While(formula) => format!("={}", displayed(formula)),
+        Accepts::Measured(measure, test) => {
+            let word = WORDS.iter().find(|(_, of)| of == measure);
+            let kind = match measure {
+                Measure::Date => Some(NumberKind::Date),
+                Measure::Time => Some(NumberKind::Time),
+                _ => None,
+            };
+            let bound = |formula: &str| match (parse(formula), kind) {
+                (Ok(Expr::Number(n)), Some(_)) => {
+                    crate::numfmt::general(&CellValue::Number(n), kind, null_date)
+                }
+                _ => displayed(formula),
+            };
+            let low = bound(&test.bound);
+            let to = test.to.as_deref().map_or_else(|| low.clone(), bound);
+            let test = match test.is {
+                Is::Between => format!("{low}..{to}"),
+                Is::NotBetween => format!("not {low}..{to}"),
+                is => {
+                    let sign = Is::SIGNS.iter().find(|(_, sign)| *sign == is);
+                    format!("{}{low}", sign.map_or("=", |(sign, _)| sign))
+                }
+            };
+            format!("{}{test}", word.map_or("", |(word, _)| word))
+        }
+    }
+}
+
+/// `None` for an empty line.
+fn from_line(app: &crate::App, line: &str) -> crate::Result<Option<Accepts>> {
+    let line = line.trim();
+    let bad = crate::Error::Formula;
+    let canonical = |text: &str| -> Result<String, String> {
+        let typed = format!("={text}");
+        let read = crate::formula::display::from_display(&typed).map_err(|e| e.message)?;
+        app.check_formula(&read).map_err(|e| e.to_string())?;
+        Ok(read.trim_prefix('=').to_owned())
+    };
+    if line.is_empty() {
+        return Ok(None);
+    }
+    let is_test = |text: &str| {
+        text.starts_with(['<', '>', '=', '!'])
+            || (text.contains("..") && !text.contains([',', ';']))
+    };
+    let worded = WORDS.iter().find_map(|(word, measure)| {
+        let (head, rest) = line.split_at_checked(word.len())?;
+        (head.eq_ignore_ascii_case(word) && is_test(rest.trim())).then_some((*measure, rest))
+    });
+    if worded.is_none()
+        && let Some(formula) = line.strip_prefix('=')
+    {
+        if let Ok(from) = list_from(app, formula) {
+            return Ok(Some(from));
+        }
+        return canonical(formula)
+            .map(|f| Some(Accepts::While(f)))
+            .map_err(bad);
+    }
+    if let Some((measure, test)) =
+        worded.or_else(|| is_test(line).then_some((Measure::Decimal, line)))
+    {
+        let null_date = app.null_date();
+        let test = Test::typed(test, null_date, canonical).map_err(bad)?;
+        return Ok(Some(Accepts::Measured(
+            implied(measure, line, null_date),
+            test,
+        )));
+    }
+    let between = if line.contains(';') { ';' } else { ',' };
+    let entries = line.split(between).map(str::trim).filter(|e| !e.is_empty());
+    Ok(Some(Accepts::OneOf(entries.map(str::to_owned).collect())))
+}
+
+/// A test with no word in front is of dates or times when its first bound is one.
+fn implied(measure: Measure, line: &str, null_date: i64) -> Measure {
+    if measure != Measure::Decimal {
+        return measure;
+    }
+    let first = line
+        .trim_prefix("not ")
+        .trim_start_matches(['<', '>', '=', '!']);
+    let first = first.split("..").next().unwrap_or(first).trim();
+    match crate::csv::dated(first, null_date).map(|format| format.kind) {
+        Some(crate::numfmt::Kind::Date) => Measure::Date,
+        Some(crate::numfmt::Kind::Time) => Measure::Time,
+        _ => Measure::Decimal,
     }
 }

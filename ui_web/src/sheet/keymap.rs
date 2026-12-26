@@ -84,6 +84,9 @@ pub fn action_for(chord: &Chord, editing: bool) -> Option<Action> {
             _ => None,
         };
     }
+    if chord.alt && !chord.primary && walking == Some(nav::Key::Down) {
+        return Some(Action::Run("sheet.choose"));
+    }
     if (chord.primary || !chord.alt)
         && let Some((motion, extend)) =
             walking.and_then(|key| nav::motion_for(key, chord.primary, chord.shift))

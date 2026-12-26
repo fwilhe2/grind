@@ -31,7 +31,7 @@ use grind_sheet::look::{self, Align, VAlign};
 use grind_sheet::nav::{self, Selection};
 use grind_sheet::numfmt::{self, Kind};
 use grind_sheet::style::{CellStyle, EDGES};
-use grind_sheet::{App, CellValue, ChartKind, Filter, Form, Pos, RecalcMode, a1, csv};
+use grind_sheet::{App, CellValue, ChartKind, Filter, Form, Pos, RecalcMode, a1, csv, validation};
 use wasm_bindgen::prelude::*;
 use web_sys::{
     Document, Element, Event, HtmlButtonElement, HtmlElement, HtmlInputElement, KeyboardEvent,
@@ -118,6 +118,8 @@ struct Dom {
     /// The autofilter's dropdown (§9.4, `filter_ui.rs`): one popover, reused for every field
     /// and moved under whichever button opened it — the same technique `swatch.rs` uses.
     filter_menu: HtmlElement,
+    /// What the active cell's list offers, a button an entry.
+    list_menu: HtmlElement,
     filter_list: Element,
     filter_all: HtmlInputElement,
     filter_clear: HtmlButtonElement,
@@ -144,6 +146,7 @@ impl Dom {
             summary: element(document, "summary")?,
             numbers: element(document, "numbers")?,
             filter_menu: element(document, "filter-menu")?,
+            list_menu: element(document, "list-menu")?,
             filter_list: element(document, "filter-list")?,
             filter_all: element(document, "filter-select-all")?,
             filter_clear: element(document, "filter-clear")?,
@@ -290,6 +293,7 @@ impl Ui {
         wire_grid(&ui)?;
         wire_editor(&ui)?;
         wire_filter_menu(&ui)?;
+        wire_list_menu(&ui)?;
         Ok(ui)
     }
 
@@ -794,9 +798,119 @@ impl Ui {
         spill(&texts)?;
 
         self.render_charts(&widths, &heights)?;
+        self.render_list_button()?;
         self.render_tabs()?;
         self.render_chrome(&selection)?;
         Ok(())
+    }
+
+    /// The button that offers the active cell's list, beside the cell while it is not edited.
+    fn render_list_button(&self) -> Result<(), JsValue> {
+        if self.editing.get()
+            || validation::offered_at(&self.app, self.sheet.get(), self.selection.get()).is_none()
+        {
+            return Ok(());
+        }
+        let Some(cell) = self.dom.body.query_selector("td.active")? else {
+            return Ok(());
+        };
+        let (at, layer) = (
+            cell.get_bounding_client_rect(),
+            self.dom.charts.get_bounding_client_rect(),
+        );
+        let button = self.dom.document.create_element("button")?;
+        button.set_attribute("type", "button")?;
+        button.set_attribute("tabindex", "-1")?;
+        button.set_class_name("list-btn");
+        button.set_attribute("title", "Choose from list (Alt+\u{2193})")?;
+        button.set_attribute("aria-label", "Choose from list")?;
+        let (left, top) = (
+            at.right() - layer.left() + 1.0,
+            at.top() - layer.top() + 1.0,
+        );
+        button.set_attribute("style", &format!("left:{left:.1}px;top:{top:.1}px"))?;
+        self.dom.charts.append_child(&button)?;
+        Ok(())
+    }
+
+    /// *Choose from list* — the entries of the active cell's list under it, the one it holds with
+    /// the focus.
+    fn open_list_menu(&self) -> Result<(), JsValue> {
+        let sheet = self.sheet.get();
+        let Some(at) = validation::offered_at(&self.app, sheet, self.selection.get()) else {
+            self.set_message("No list for this cell".to_owned());
+            return Ok(());
+        };
+        let menu = &self.dom.list_menu;
+        menu.set_text_content(None);
+        let now = self.app.input_text(sheet, at).unwrap_or_default();
+        let mut focused: Option<HtmlElement> = None;
+        for choice in validation::choices(&self.app, sheet, at) {
+            let row: HtmlElement = (self.dom.document.create_element("button")?)
+                .dyn_into()
+                .map_err(|_| JsValue::from_str("a button is not an element"))?;
+            row.set_attribute("type", "button")?;
+            row.set_attribute("role", "option")?;
+            row.set_attribute("data-input", &choice.input)?;
+            row.set_text_content(Some(&choice.shown));
+            let current = choice.input == now;
+            row.set_attribute("aria-selected", if current { "true" } else { "false" })?;
+            menu.append_child(&row)?;
+            if current || focused.is_none() {
+                focused = Some(row);
+            }
+        }
+        let Some(focused) = focused else {
+            self.set_message("The cells of this list are empty".to_owned());
+            return Ok(());
+        };
+        menu.set_hidden(false);
+        if let Some(cell) = self.dom.body.query_selector("td.active")? {
+            let (at, size) = (
+                cell.get_bounding_client_rect(),
+                menu.get_bounding_client_rect(),
+            );
+            let tall = web_sys::window()
+                .and_then(|window| window.inner_height().ok()?.as_f64())
+                .unwrap_or(f64::MAX);
+            // Above the cell where there is no room below it.
+            let below = at.bottom() + 2.0;
+            let top = if below + size.height() > tall {
+                (at.top() - size.height() - 2.0).max(4.0)
+            } else {
+                below
+            };
+            menu.style()
+                .set_property("left", &format!("{}px", at.left()))?;
+            menu.style().set_property("top", &format!("{top}px"))?;
+        }
+        focused.focus()
+    }
+
+    /// An entry of the open list typed into its cell.
+    fn choose(&self, input: &str) {
+        self.close_filter_menu();
+        let (sheet, at) = (self.sheet.get(), self.selection.get().active);
+        self.set_message(
+            match self.app.enter(sheet, at, input, RecalcMode::Document) {
+                Ok(_) => String::new(),
+                Err(error) => error.to_string(),
+            },
+        );
+        self.request_repaint();
+    }
+
+    /// *Accepted entries…* — what may be typed into the selected cells; emptied, anything.
+    fn edit_accepted(&self) {
+        let (sheet, selection) = (self.sheet.get(), self.selection.get());
+        let was = validation::accepted_line(&self.app, sheet, selection);
+        let ask = format!("Accepted entries. {}", validation::LINE_HELP);
+        let Some(line) = Self::ask(&ask, &was) else {
+            return;
+        };
+        let said = validation::accept(&self.app, sheet, selection, &line);
+        self.set_message(said.map_or_else(|error| error.to_string(), str::to_owned));
+        self.request_repaint();
     }
 
     /// Every chart on this sheet, over the cells it floats above, read fresh each repaint. A
@@ -1379,6 +1493,12 @@ impl Ui {
             "sheet.fit-on-open" => self.toggle_fit_on_open(),
             "sheet.keep-fit" => self.keep_fit(),
             "sheet.comment" => self.edit_comment(),
+            "sheet.choose" => {
+                if let Err(error) = self.open_list_menu() {
+                    web_sys::console::error_1(&error);
+                }
+            }
+            "sheet.accept" => self.edit_accepted(),
             "sheet.link" => self.edit_link(),
             "sheet.follow-link" => {
                 if !self.follow_link(self.selection.get().active) {
@@ -3193,10 +3313,15 @@ impl Ui {
     }
 
     pub fn is_filter_open(&self) -> bool {
-        self.filter_field.get().is_some()
+        self.filter_field.get().is_some() || !self.dom.list_menu.hidden()
     }
 
+    /// Close the autofilter's dropdown and a cell's list, whichever is open.
     pub fn close_filter_menu(&self) {
+        if !self.dom.list_menu.hidden() {
+            self.dom.list_menu.set_hidden(true);
+            let _ = self.dom.surface.focus();
+        }
         if self.filter_field.take().is_some() {
             self.dom.filter_menu.set_hidden(true);
         }
@@ -3844,6 +3969,12 @@ impl Ui {
             let field = attribute(&button, "data-field").unwrap_or(0);
             self.dragging.set(None);
             return self.open_filter_menu(field, &button);
+        }
+        if target.closest("button.list-btn")?.is_some() {
+            self.dragging.set(None);
+            // The press would take the focus from the entry the list opens on.
+            event.prevent_default();
+            return self.open_list_menu();
         }
         // Clicking the grid while the popover is open is how every spreadsheet dismisses one
         // — there is no backdrop here to catch it, so the ordinary click path does instead.
@@ -4681,6 +4812,44 @@ fn wire_filter_menu(ui: &Rc<Ui>) -> Result<(), JsValue> {
     listen(&ui.dom.filter_apply, "click", move |_: Event| {
         let ticked = apply.filter_ticked();
         apply.apply_filter(filter_ui::Chosen::Keep(ticked));
+    })
+}
+
+/// A cell's list: the arrows move, Enter or a click types the entry, and anywhere else closes it.
+fn wire_list_menu(ui: &Rc<Ui>) -> Result<(), JsValue> {
+    let menu = &ui.dom.list_menu;
+    // A press takes the focus from the list in some browsers, which closes it before the click.
+    listen(menu, "mousedown", move |event: MouseEvent| {
+        event.prevent_default();
+    })?;
+    let picked = ui.clone();
+    listen(menu, "click", move |event: MouseEvent| {
+        let row = (event.target())
+            .and_then(|target| target.dyn_into::<Element>().ok())
+            .and_then(|target| target.closest("[data-input]").ok()?);
+        if let Some(input) = row.and_then(|row| row.get_attribute("data-input")) {
+            picked.choose(&input);
+        }
+    })?;
+    let moved = ui.clone();
+    listen(menu, "keydown", move |event: KeyboardEvent| {
+        if let Some(step) = crate::menu::Step::of(&event.key()) {
+            event.prevent_default();
+            crate::menu::step(&moved.dom.list_menu, step);
+        } else if event.key() == "Tab" {
+            event.prevent_default();
+            moved.close_filter_menu();
+        }
+        event.stop_propagation();
+    })?;
+    let left = ui.clone();
+    listen(menu, "focusout", move |event: web_sys::FocusEvent| {
+        let to = event
+            .related_target()
+            .and_then(|to| to.dyn_into::<web_sys::Node>().ok());
+        if !left.dom.list_menu.contains(to.as_ref()) {
+            left.dom.list_menu.set_hidden(true);
+        }
     })
 }
 

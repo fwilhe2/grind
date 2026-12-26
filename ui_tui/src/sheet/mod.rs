@@ -78,6 +78,8 @@ Spreadsheet:
                             write the fitted sizes
   :merge  :unmerge        — the selection into one cell, or every merge in it undone
   :comment [text]         — the comment on this cell, or put one there; :comment! removes it
+  :accept [entries]       — what may be typed here: red, green or 1..5; :accept! anything
+  :choose                 — pick from this cell's list
   :link [address]         — where this cell links to, or link it; :link! removes it, :follow goes
   :total                  — yank the selection's sum (or its count)
   :cause                  — to the cell that made the error under the cursor
