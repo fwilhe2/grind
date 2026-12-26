@@ -625,6 +625,25 @@ fn a_bracketed_or_signed_range_is_computed_cell_by_cell() {
     }
 }
 
+/// A file may span one formula over a whole sheet, which is more than anybody has memory for.
+#[test]
+fn an_array_over_a_whole_sheet_is_opened_calculated_and_kept() {
+    let last = r#"table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:=COUNTA([.A1:.A4])""#;
+    let whole = last
+        .replacen("\"1\"", "\"16384\"", 1)
+        .replacen("\"1\"", "\"1048576\"", 1);
+    let whole = ARRAYS.replace(last, &whole);
+    assert_ne!(whole, ARRAYS);
+    let app = App::new();
+    app.open_bytes("whole.fods", whole.as_bytes()).unwrap();
+    app.recalc().unwrap();
+    assert_eq!(value(&app, "J1"), CellValue::Number(4.0));
+    // Those the document has room for are filled as ever.
+    assert_eq!(column(&app, "C", 4), numbers(&[10.0, 40.0, 90.0, 160.0]));
+    let span = saved(&app).sheet(0).unwrap().matrix_at(p("J1")).unwrap().1;
+    assert_eq!(span.rows, 1_048_576);
+}
+
 /// Only a cell that shows can hold an array formula in a file (rng:16102).
 #[test]
 fn a_merge_that_would_cover_an_array_formula_is_refused() {

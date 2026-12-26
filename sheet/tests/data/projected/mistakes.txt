@@ -45,3 +45,26 @@ sheet S { array A1:B2; array B2:C3; }
 sheet S { filter only; }
 sheet S { filter f A1:B2 { nonsense; }; }
 sheet S { filter f A1:B2 { keep -1 "x"; }; }
+sheet S { cell ZZZ1 1; }
+sheet S { cell A2000000 1; }
+sheet S { cell A4294967295 1; }
+sheet S { at XFD1 { row 1 2 3; }; }
+sheet S { at A1048576 { row 1; row 2; }; }
+sheet S { col 20000 width="2cm"; }
+sheet S { row 2000000 height="1cm"; }
+sheet S { row -9223372036854775808 height="1cm"; }
+sheet S { rule A1:ZZZ1 when="[.A1]>1" bold=#true; }
+sheet S { rule A1 base=ZZZ1 when="[.A1]>1" bold=#true; }
+sheet S { validation ZZZ1 when="cell-content-is-whole-number()"; }
+sheet S { merge A1:ZZZ1; }
+sheet S { array A1:ZZZ1; }
+sheet S { filter "f" A1:ZZZ1; }
+sheet S { comment ZZZ1 "x"; }
+sheet S { link ZZZ1 "https://example.org"; }
+sheet S { checkbox ZZZ1; }
+sheet S { checkbox A1 link=ZZZ1; }
+sheet S { style A1:LABOC1 bold=#true; }
+sheet S { style A1:C1048576 bold=#true; }
+sheet S { format A1:C10485760 percentage; }
+sheet S frozen-rows=1048576
+sheet S { style A1:XFD5 bold=#true; }

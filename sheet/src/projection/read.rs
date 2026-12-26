@@ -16,9 +16,10 @@ use grind_core::projection::{Shape, Source, entry_span, node_span};
 
 use crate::model::{CellValue, Comment, Document, Hyperlink, NumberKind, Pos, Sheet};
 use crate::numfmt::{self, Format, Kind, Map, Op, Part};
+use crate::odf::MAX_MATERIALISED_CELLS;
 use crate::style::CellStyle;
 use crate::validation::{Accepts, Listing, Message, Severity, Validation};
-use crate::{Error, Result, a1, filter, formula, locale, style};
+use crate::{Error, MAX_FORMATTED_CELLS, Result, a1, filter, formula, locale, style};
 
 /// Read a projection, with a `Source` beside it (`grind_core::projection::source`): the text and
 /// where every cell sits in it, so saving one edited cell rewrites one value and keeps comments,
@@ -33,6 +34,7 @@ pub(super) fn read(text: &str) -> Result<Document> {
         sheets: Vec::new(),
         ..Document::default()
     };
+    let mut budget = MAX_MATERIALISED_CELLS;
     for node in body.nodes() {
         match node.name().value() {
             "null-date" => {
@@ -64,7 +66,7 @@ pub(super) fn read(text: &str) -> Result<Document> {
                 doc.name_spell(&name);
                 doc.names.insert(name.to_lowercase(), expression);
             }
-            "sheet" => doc.sheets.push(sheet(node, &mut source)?),
+            "sheet" => doc.sheets.push(sheet(node, &mut source, &mut budget)?),
             other => return Err(unknown(node, other, "a document")),
         }
     }
@@ -78,7 +80,7 @@ pub(super) fn read(text: &str) -> Result<Document> {
 
 // --- a sheet ---
 
-fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
+fn sheet(node: &KdlNode, source: &mut Source, budget: &mut u64) -> Result<Sheet> {
     let mut sheet = Sheet::new(text_arg(node, 0)?);
     sheet.set_hidden(bool_prop(node, "hidden").unwrap_or(false));
     let frozen = |name: &str| -> Result<u32> {
@@ -88,12 +90,16 @@ fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
         u32::try_from(prop_integer(node, name)?)
             .map_err(|_| at(node, format!("{name} counts rows or columns from 0")))
     };
-    sheet.set_frozen(frozen("frozen-rows")?, frozen("frozen-cols")?);
+    let first = on_sheet(
+        node,
+        Pos::new(frozen("frozen-rows")?, frozen("frozen-cols")?),
+    )?;
+    sheet.set_frozen(first.row, first.col);
     let mut links: BTreeMap<Pos, Vec<(usize, Option<usize>, String)>> = BTreeMap::new();
     for child in children(node) {
         match child.name().value() {
             "col" => {
-                let col = track_index(child)?;
+                let col = track_index(child, |n| Pos::new(0, n))?.col;
                 if let Some(width) = string_prop(child, "width") {
                     sheet.set_col_width(col, Some(width));
                 }
@@ -102,7 +108,7 @@ fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
                 }
             }
             "row" => {
-                let row = track_index(child)?;
+                let row = track_index(child, |n| Pos::new(n, 0))?.row;
                 match string_prop(child, "height") {
                     Some(height) if bool_prop(child, "measured").unwrap_or(false) => {
                         sheet.set_row_measured(row, height);
@@ -118,13 +124,13 @@ fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
             "cell" => cell(&mut sheet, child, source)?,
             "style" => {
                 let value = cell_style(child)?;
-                for pos in cells_of(child)? {
+                for pos in cells_of(child, budget)? {
                     sheet.set_style(pos, value.clone());
                 }
             }
             "format" => {
                 let value = format(child)?;
-                for pos in cells_of(child)? {
+                for pos in cells_of(child, budget)? {
                     sheet.set_format(pos, value.clone());
                 }
             }
@@ -177,8 +183,10 @@ fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
                                     sheet: cell.sheet.filter(|name| *name != sheet.name),
                                     pos: Pos::new(cell.row?.index, cell.col?.index),
                                 })
-                            });
-                        Some(one.ok_or_else(|| at(child, format!("{address:?} is not one cell")))?)
+                            })
+                            .ok_or_else(|| at(child, format!("{address:?} is not one cell")))?;
+                        on_sheet(child, one.pos)?;
+                        Some(one)
                     }
                     None => None,
                 };
@@ -272,7 +280,10 @@ fn at_block(sheet: &mut Sheet, node: &KdlNode, source: &mut Source) -> Result<()
             .filter(|entry| entry.name().is_none())
             .enumerate()
         {
-            let pos = Pos::new(row, start.col + offset as u32);
+            let pos = on_sheet(
+                child,
+                Pos::new(row, start.col.saturating_add(offset as u32)),
+            )?;
             // `#null` is a hole in the grid, not an empty string: it is how a row states that
             // the cell between its neighbours has nothing in it.
             if !matches!(entry.value(), KdlValue::Null) {
@@ -696,7 +707,9 @@ fn covered(node: &KdlNode) -> Result<(Vec<(Pos, Pos)>, Pos)> {
     };
     let reference = a1::parse(&address)?;
     match (reference.end, reference.start.row, reference.start.col) {
-        (None, Some(row), Some(col)) => Ok((ranges, Pos::new(row.index, col.index))),
+        (None, Some(row), Some(col)) => {
+            Ok((ranges, on_sheet(node, Pos::new(row.index, col.index))?))
+        }
         _ => Err(at(node, format!("{address:?} is not one cell"))),
     }
 }
@@ -779,10 +792,16 @@ fn children(node: &KdlNode) -> &[KdlNode] {
     node.children().map_or(&[], KdlDocument::nodes)
 }
 
-/// A 1-based track number as the core's 0-based index.
-fn track_index(node: &KdlNode) -> Result<u32> {
-    let n = integer(node, 0)?;
-    u32::try_from(n - 1).map_err(|_| at(node, "a row or column is numbered from 1".to_owned()))
+/// The first cell of the row or column a node numbers from 1; `cell` says which of the two.
+fn track_index(node: &KdlNode, cell: fn(u32) -> Pos) -> Result<Pos> {
+    let index = (integer(node, 0)?.checked_sub(1)).and_then(|n| u32::try_from(n).ok());
+    let index = index.ok_or_else(|| at(node, "a row or column is numbered from 1".to_owned()))?;
+    on_sheet(node, cell(index))
+}
+
+/// `pos`, or a complaint about the node when no sheet has it.
+fn on_sheet(node: &KdlNode, pos: Pos) -> Result<Pos> {
+    a1::on_sheet(pos).map_err(|message| at(node, message))
 }
 
 /// One cell address (`B5`) as a position.
@@ -800,12 +819,26 @@ fn rectangle(node: &KdlNode, index: usize) -> Result<(Pos, Pos)> {
     span(node, index)
 }
 
-/// Every cell of a node's range argument — what a `style` or a `format` covers.
-fn cells_of(node: &KdlNode) -> Result<Vec<Pos>> {
+/// Every cell of a node's range argument — what a `style` or a `format` covers — taken off what the
+/// whole file may still lay out. Each is stored by itself, so a slip in a range would otherwise ask
+/// for the memory of a whole sheet.
+fn cells_of(node: &KdlNode, budget: &mut u64) -> Result<impl Iterator<Item = Pos> + use<>> {
     let (start, end) = span(node, 0)?;
+    let count = u64::from(end.row - start.row + 1) * u64::from(end.col - start.col + 1);
+    if count > MAX_FORMATTED_CELLS {
+        return Err(at(
+            node,
+            format!("covers {count} cells, and one line may cover {MAX_FORMATTED_CELLS}"),
+        ));
+    }
+    *budget = budget.checked_sub(count).ok_or_else(|| {
+        at(
+            node,
+            format!("the lines up to here cover more than {MAX_MATERIALISED_CELLS} cells"),
+        )
+    })?;
     Ok((start.row..=end.row)
-        .flat_map(|row| (start.col..=end.col).map(move |col| Pos::new(row, col)))
-        .collect())
+        .flat_map(move |row| (start.col..=end.col).map(move |col| Pos::new(row, col))))
 }
 
 /// The shared half: an address argument through `a1::parse`, so a projection and a formula
@@ -824,6 +857,7 @@ fn span(node: &KdlNode, index: usize) -> Result<(Pos, Pos)> {
     let start = Pos::new(corner(&reference.start.row)?, corner(&reference.start.col)?);
     let stop = Pos::new(corner(&end.row)?, corner(&end.col)?);
     if start.row <= stop.row && start.col <= stop.col {
+        on_sheet(node, stop)?;
         Ok((start, stop))
     } else {
         Err(at(node, format!("`{text}` runs backwards")))

@@ -318,6 +318,24 @@ fn a_finding_and_a_read_error_land_on_their_lines() {
     assert!(client.at("textDocument/hover", uri, 3, 10).is_object());
 }
 
+/// Each keystroke is read, so a range on the way to `A1:C10` may name more than there is.
+#[test]
+fn a_range_past_the_sheet_is_an_error_on_its_line() {
+    let client = Client::start();
+    let uri = "file:///work/c.grind";
+    let text = |range: &str| {
+        format!("grind spreadsheet\n\nsheet A {{\n    style {range} bold=#true\n}}\n")
+    };
+    let found = client.open(uri, &text("A1:C10485760"));
+    assert_eq!(found[0]["range"]["start"]["line"], 3, "{found:?}");
+    let message = found[0]["message"].as_str().unwrap();
+    assert!(message.contains("past the end of the sheet"), "{message}");
+    let found = client.change(uri, 2, &text("A1:C1048576"));
+    let message = found[0]["message"].as_str().unwrap();
+    assert!(message.contains("one line may cover 65536"), "{message}");
+    assert_eq!(client.change(uri, 3, &text("A1:C10")), Vec::<Value>::new());
+}
+
 #[test]
 fn a_script_offers_methods_after_a_dot_and_reports_a_syntax_error() {
     let mut client = Client::start();

@@ -182,6 +182,10 @@ pub const MAX_COLS: u32 = 16_384;
 /// the memory one command can ask for: well above any selection, well below a whole sheet.
 pub const MAX_FORMATTED_CELLS: u64 = 1 << 16;
 
+/// How many cells the array formulas of a document may fill when it is calculated: twice a whole
+/// column.
+const MAX_ARRAY_ELEMENTS: u64 = 2 * MAX_ROWS as u64;
+
 /// How many columns or rows one [`App::set_col_width`] may cover, and on reading how long a run of
 /// equally sized tracks is still layout rather than background. A
 /// `table:number-columns-repeated="16368"` column says "the rest of the sheet is the default
@@ -3076,13 +3080,22 @@ fn differences(
     // The engine borrows the document immutably and memoises per cell, so this is one pass
     // whatever the dependency order.
     let mut engine = formula::eval::Engine::new(doc);
+    // A file may span one array formula over a whole sheet. Past this many elements in all, an
+    // array's first cell is calculated and the others keep what they hold.
+    let mut elements_left = MAX_ARRAY_ELEMENTS;
     let cells: Vec<(usize, Pos)> = doc
         .sheets
         .iter()
         .enumerate()
         .flat_map(|(index, sheet)| {
             // An array formula's other cells hold its result too, and no formula of their own.
-            let elements = sheet.matrices().flat_map(|(anchor, span)| {
+            let filled = sheet.matrices().filter(|(_, span)| {
+                let left = elements_left.checked_sub(u64::from(span.rows) * u64::from(span.cols));
+                elements_left = left.unwrap_or(elements_left);
+                left.is_some()
+            });
+            let filled: Vec<(Pos, Span)> = filled.collect();
+            let elements = filled.into_iter().flat_map(|(anchor, span)| {
                 let end = span.end(anchor);
                 (anchor.row..=end.row)
                     .flat_map(move |row| (anchor.col..=end.col).map(move |col| Pos::new(row, col)))

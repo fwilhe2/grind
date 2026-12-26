@@ -470,6 +470,40 @@ fn a_style_edit_regenerates() {
     assert!(after.contains("style A1 bold=#true"), "and it says so");
 }
 
+/// One line may lay out so many cells and no more, so a larger block is several, and all of it
+/// reads back.
+#[test]
+fn a_block_larger_than_one_line_may_cover_is_written_in_several() {
+    let mut doc = Document::default();
+    let bold = grind_sheet::style::CellStyle {
+        font_weight: Some("bold".to_owned()),
+        ..Default::default()
+    };
+    let (rows, cols) = (300, 301);
+    assert!(u64::from(rows * cols) > grind_sheet::MAX_FORMATTED_CELLS);
+    for row in 0..rows {
+        for col in 0..cols {
+            doc.sheets[0].set_style(Pos::new(row, col), bold.clone());
+        }
+    }
+    let text = projection::project(&doc).into_text();
+    assert_eq!(text.matches("style ").count(), 2, "{text}");
+    let back = projection::read(&text).expect("reads");
+    assert_eq!(differences(&doc, &back), Vec::<String>::new());
+}
+
+/// What the lines of one file cover adds up, and is bounded too.
+#[test]
+fn many_lines_together_may_not_cover_more_than_a_file_may_hold() {
+    let lines = "style A1:XFD4 bold=#true\n".repeat(4_000_000 / 65_536 + 1);
+    let refused =
+        projection::read(&format!("grind spreadsheet\nsheet S {{\n{lines}}}\n")).unwrap_err();
+    assert!(
+        refused.to_string().contains("more than 4000000 cells"),
+        "{refused}"
+    );
+}
+
 /// A document that came from a `.fods` has no projection to splice into, so asking for one
 /// writes a fresh projection rather than nothing.
 #[test]

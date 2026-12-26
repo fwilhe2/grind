@@ -1147,7 +1147,7 @@ The `.grind` form writes a document as readable text. A spreadsheet becomes a li
 $ grind sheet project book.ods
 ```
 
-Edit a `.grind` file in a text editor, then open it in grind. Spreadsheet cells are stored on separate lines, so version-control tools such as Git can show which cells changed.
+Edit a `.grind` file in a text editor, then open it in grind. Spreadsheet cells are stored on separate lines, so version-control tools such as Git can show which cells changed. One style or format line covers at most 65,536 cells: write several for a larger area.
 
 ## **9.5 Writing scripts in an editor**
 

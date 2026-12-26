@@ -9,6 +9,7 @@ mod charts;
 mod moved;
 mod pages;
 mod read;
+pub(crate) use read::MAX_MATERIALISED_CELLS;
 mod repeated;
 pub(crate) mod settings;
 pub(crate) mod source;

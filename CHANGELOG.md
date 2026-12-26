@@ -18,6 +18,10 @@ lands, and the release workflow publishes the section as it stands.
   in every window, in the terminal and for `grind sheet set`, so a script that types such a value now
   fails: paste it with `grind sheet paste`, or take the rule away with `grind sheet validate book.ods
   B2:B9 --clear`. What cells already hold stays, and a cell can always be emptied.
+- In a plain-text `.grind` spreadsheet, a `style` or `format` line covers at most 65,536 cells, and
+  every address has to be on the sheet. Such a file is refused, naming the line; it could use up the
+  computer's memory, also while you typed a range in an editor. Split a line that covers more into
+  several. Files that grind writes keep to this by themselves.
 
 ### Changes
 
@@ -64,6 +68,9 @@ lands, and the release workflow publishes the section as it stands.
   dates had already formatted the cells, and undo did not take that back.
 - Merging cells over the start of an array formula is refused, and says so. It was accepted, and the
   saved file no longer had the array.
+- A spreadsheet with an array formula over a whole sheet, or over millions of cells, opens and is
+  calculated. It used up the computer's memory. Past two million cells, only the first cell of such a
+  formula is calculated, and the others keep what the file says.
 
 ## 0.10.0 — 2026-12-25
 

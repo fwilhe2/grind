@@ -68,6 +68,15 @@ body — one or more document-level nodes — and it is executable, not illustra
 | `keep` | one field of `Filter::keep`: the values that field keeps | `sheet S { filter "f" A1:C4 { keep 0 North South } }` |
 | `map` | one `numfmt::Map` — a `style:map` branch, its comparison, its operand and its own format, with `color=` the colour that branch draws in (a red negative's red) | `sheet S { format A1 number { text "-"; number decimals=2; map ">=" "0" number color="#0000ff" { number decimals=2 } } }` |
 
+### What a line may cover
+
+Every address is a place on the sheet, `A1` to `XFD1048576`, whichever node it is on; past it the line
+is an error. A `style` or a `format` covers at most 65,536 cells
+([`MAX_FORMATTED_CELLS`](../sheet/src/lib.rs), the limit of one request everywhere else), and all of
+them in one file at most 4,000,000, what the ODF reader lays out from one file. Each such cell is
+stored by itself, and a file is read again while somebody types in it: without a limit, `A1:C1048576`
+on the way to `A1:C10` took the machine's memory. The writer splits a larger block into several lines.
+
 ### A formula does not need its answer
 
 **The cached value is optional, and leaving it out is the point.** `cell B5 "=SUM([.B2:.B4])"`

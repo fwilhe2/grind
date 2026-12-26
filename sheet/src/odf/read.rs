@@ -28,7 +28,7 @@ use crate::{MAX_COLS, MAX_ROWS};
 /// values need. Clamping each repeat count (§9) bounds the counts but not their product: a row
 /// repeated 1 048 576 times holding a cell repeated 16 384 times is legal under both clamps and
 /// asks for seventeen billion writes.
-const MAX_MATERIALISED_CELLS: u64 = 4_000_000;
+pub(crate) const MAX_MATERIALISED_CELLS: u64 = 4_000_000;
 
 /// How long a run of equally sized columns or rows is still *layout* rather than the
 /// sheet's background width. Shared with the setting side — see [`crate::MAX_TRACK_RUN`].

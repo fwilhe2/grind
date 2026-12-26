@@ -92,3 +92,49 @@ sheet S { filter f A1:B2 { nonsense; }; }
     projection: `nonsense` at offset 45: `nonsense` is not something a filter holds
 sheet S { filter f A1:B2 { keep -1 "x"; }; }
     projection: `keep` at offset 45: a filter field is a column number
+sheet S { cell ZZZ1 1; }
+    projection: `cell` at offset 28: column 18278 is past the end of the sheet
+sheet S { cell A2000000 1; }
+    projection: `cell` at offset 28: A2000000 is past the end of the sheet
+sheet S { cell A4294967295 1; }
+    projection: `cell` at offset 28: A4294967295 is past the end of the sheet
+sheet S { at XFD1 { row 1 2 3; }; }
+    projection: `row` at offset 38: column 16385 is past the end of the sheet
+sheet S { at A1048576 { row 1; row 2; }; }
+    projection: `row` at offset 49: A1048577 is past the end of the sheet
+sheet S { col 20000 width="2cm"; }
+    projection: `col` at offset 28: column 20000 is past the end of the sheet
+sheet S { row 2000000 height="1cm"; }
+    projection: `row` at offset 28: A2000000 is past the end of the sheet
+sheet S { row -9223372036854775808 height="1cm"; }
+    projection: `row` at offset 28: a row or column is numbered from 1
+sheet S { rule A1:ZZZ1 when="[.A1]>1" bold=#true; }
+    projection: `rule` at offset 28: column 18278 is past the end of the sheet
+sheet S { rule A1 base=ZZZ1 when="[.A1]>1" bold=#true; }
+    projection: `rule` at offset 28: column 18278 is past the end of the sheet
+sheet S { validation ZZZ1 when="cell-content-is-whole-number()"; }
+    projection: `validation` at offset 28: column 18278 is past the end of the sheet
+sheet S { merge A1:ZZZ1; }
+    projection: `merge` at offset 28: column 18278 is past the end of the sheet
+sheet S { array A1:ZZZ1; }
+    projection: `array` at offset 28: column 18278 is past the end of the sheet
+sheet S { filter "f" A1:ZZZ1; }
+    projection: `filter` at offset 28: column 18278 is past the end of the sheet
+sheet S { comment ZZZ1 "x"; }
+    projection: `comment` at offset 28: column 18278 is past the end of the sheet
+sheet S { link ZZZ1 "https://example.org"; }
+    projection: `link` at offset 28: column 18278 is past the end of the sheet
+sheet S { checkbox ZZZ1; }
+    projection: `checkbox` at offset 28: column 18278 is past the end of the sheet
+sheet S { checkbox A1 link=ZZZ1; }
+    projection: `checkbox` at offset 28: column 18278 is past the end of the sheet
+sheet S { style A1:LABOC1 bold=#true; }
+    projection: `style` at offset 28: column 5503033 is past the end of the sheet
+sheet S { style A1:C1048576 bold=#true; }
+    projection: `style` at offset 28: covers 3145728 cells, and one line may cover 65536
+sheet S { format A1:C10485760 percentage; }
+    projection: `format` at offset 28: C10485760 is past the end of the sheet
+sheet S frozen-rows=1048576
+    projection: `sheet` at offset 18: A1048577 is past the end of the sheet
+sheet S { style A1:XFD5 bold=#true; }
+    projection: `style` at offset 28: covers 81920 cells, and one line may cover 65536

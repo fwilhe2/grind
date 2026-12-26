@@ -15,6 +15,7 @@ use grind_core::projection::Emitter;
 use grind_core::projection::kdl::KdlValue;
 
 use super::Projection;
+use crate::MAX_FORMATTED_CELLS;
 use crate::a1;
 use crate::formula::date;
 use crate::model::{CellValue, Document, NumberKind, Pos, Sheet};
@@ -343,7 +344,7 @@ fn styles(out: &mut Emitter, sheet: &Sheet) {
     let mut pooled: Vec<_> = pool.into_iter().collect();
     pooled.sort_by_key(|(_, cells)| *cells.iter().next().expect("a pooled style has a cell"));
     for (style, cells) in pooled {
-        for (start, end) in rectangles(&cells) {
+        for (start, end) in lines(&cells) {
             out.begin("style");
             out.arg_word(&range(start, end));
             style_props(out, style);
@@ -411,7 +412,7 @@ fn formats(out: &mut Emitter, sheet: &Sheet) {
     let mut pooled: Vec<_> = pool.into_iter().collect();
     pooled.sort_by_key(|(_, cells)| *cells.iter().next().expect("a pooled format has a cell"));
     for (format, cells) in pooled {
-        for (start, end) in rectangles(&cells) {
+        for (start, end) in lines(&cells) {
             out.begin("format");
             out.arg_word(&range(start, end));
             format_body(out, format, false);
@@ -897,6 +898,19 @@ fn range(start: Pos, end: Pos) -> String {
     } else {
         format!("{}:{}", a1::format(None, start), a1::format(None, end))
     }
+}
+
+/// [`rectangles`], none of more cells than the reader takes in one line.
+fn lines(cells: &BTreeSet<Pos>) -> impl Iterator<Item = (Pos, Pos)> {
+    rectangles(cells).into_iter().flat_map(|(start, end)| {
+        let rows = MAX_FORMATTED_CELLS as u32 / (end.col - start.col + 1);
+        (start.row..=end.row)
+            .step_by(rows as usize)
+            .map(move |row| {
+                let last = (row + rows - 1).min(end.row);
+                (Pos::new(row, start.col), Pos::new(last, end.col))
+            })
+    })
 }
 
 /// A set of cells as rectangles covering each cell exactly once: horizontal runs, then runs over

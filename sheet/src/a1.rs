@@ -97,12 +97,7 @@ pub fn resolve_in(app: &App, sheet: usize, reference: &Reference) -> Result<(usi
         axis(end.col, cols.saturating_sub(1)),
     );
     for pos in [start, stop] {
-        if pos.row >= crate::MAX_ROWS || pos.col >= crate::MAX_COLS {
-            return Err(Error::Formula(format!(
-                "{} is past the end of the sheet",
-                format_pos(pos)
-            )));
-        }
+        on_sheet(pos).map_err(Error::Formula)?;
     }
     Ok((sheet, start, stop))
 }
@@ -137,6 +132,15 @@ pub fn range(start: Pos, end: Pos) -> String {
         format(None, start)
     } else {
         format!("{}:{}", format(None, start), format(None, end))
+    }
+}
+
+/// Whether a sheet has a cell at `pos`, and what to say when it does not.
+pub(crate) fn on_sheet(pos: Pos) -> std::result::Result<Pos, String> {
+    if pos.row < crate::MAX_ROWS && pos.col < crate::MAX_COLS {
+        Ok(pos)
+    } else {
+        Err(format!("{} is past the end of the sheet", format_pos(pos)))
     }
 }
 
