@@ -253,7 +253,7 @@ impl Fonts {
     /// without `bundled-fonts`, whose caller fetches [`BUNDLED_NAMES`] and adds them itself.
     #[must_use]
     pub fn bundled() -> Self {
-        #[allow(unused_mut)]
+        #[allow(unused_mut, reason = "changed only where `bundled-fonts` is on")]
         let mut fonts = Fonts::default();
         #[cfg(feature = "bundled-fonts")]
         for bytes in BUNDLED {

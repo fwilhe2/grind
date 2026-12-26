@@ -23,49 +23,36 @@
     unsafe_code,
     reason = "every Win32 call is `unsafe` in the `windows` crate"
 )]
+#![cfg_attr(
+    not(windows),
+    allow(
+        dead_code,
+        unused_imports,
+        reason = "off Windows only the tests call the portable half; on it a dead function is reported"
+    )
+)]
 
-// Off Windows nothing calls the Windows half, so its functions read as dead and its imports as
-// unused — but the tests are why the crate builds here, so the two lints are silenced for
-// `not(windows)` only, and a dead function is still reported where it matters.
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod args;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod assoc;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod code;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod menu;
 // The drawn menu bar's layout, hit-testing and keyboard walk.
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod menubar;
 // The modals' geometry — ContentDialog's anatomy, and fitting one to the screen.
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod commandbar;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod details;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod modal;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod notice;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod problems;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod sheet;
 // The format strip both panes draw — its layout portable, its painting `cfg(windows)`.
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod strip;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod surrogate;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod tape;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod text;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod theme;
-#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod welcome;
 
-#[cfg_attr(not(windows), allow(dead_code))]
 mod clipboard;
 #[cfg(windows)]
 mod dialog;

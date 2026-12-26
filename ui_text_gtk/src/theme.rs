@@ -103,7 +103,10 @@ pub fn heard(widget: &impl IsA<gtk::Accessible>) -> bool {
     context.is_some_and(|context| context.type_().name() != "GtkTestATContext")
 }
 
-#[allow(deprecated)]
+#[allow(
+    deprecated,
+    reason = "the only way to read a named theme colour; GTK has no replacement"
+)]
 fn named(widget: &gtk::Widget, name: &str) -> Option<gdk::RGBA> {
     widget.style_context().lookup_color(name)
 }

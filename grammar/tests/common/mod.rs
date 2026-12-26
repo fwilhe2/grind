@@ -12,7 +12,10 @@ pub fn found(text: &str, language: Option<&str>) -> Vec<String> {
 }
 
 /// [`found`], with the style rules on.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "each test file compiles this module, and not every one calls this"
+)]
 pub fn found_picky(text: &str, language: Option<&str>) -> Vec<String> {
     check(
         Builtin {
@@ -25,7 +28,10 @@ pub fn found_picky(text: &str, language: Option<&str>) -> Vec<String> {
 }
 
 /// [`found`], with `skip` not prose — as a run of code is in a document.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "each test file compiles this module, and not every one calls this"
+)]
 pub fn found_skipping(text: &str, skip: std::ops::Range<usize>) -> Vec<String> {
     check_with(Builtin::default(), text, None, &[skip])
 }
@@ -66,7 +72,10 @@ pub fn nothing(text: &str, language: Option<&str>) {
 }
 
 /// What each finding in `text` offers in its place, in order.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "each test file compiles this module, and not every one calls this"
+)]
 pub fn offered(text: &str, language: Option<&str>) -> Vec<Vec<String>> {
     let paragraph = Paragraph {
         text,

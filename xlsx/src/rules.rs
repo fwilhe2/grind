@@ -149,7 +149,10 @@ pub(crate) fn note_functions(formula: &str, report: &mut Report) {
 }
 
 /// One `<cfRule>` as a rule, or `None` when it is not one the model can hold.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the attributes of one element, read by the caller's loop"
+)]
 fn rule(
     ranges: &[(Pos, Pos)],
     kind: &str,

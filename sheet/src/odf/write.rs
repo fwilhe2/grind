@@ -1442,7 +1442,6 @@ fn database_ranges_renamed(
     patches
 }
 
-#[allow(clippy::too_many_arguments)]
 fn patched_table(
     doc: &Document,
     sheet: &Sheet,
@@ -1699,7 +1698,6 @@ fn patched_forms(
 /// One row element of the file, split around its changed rows: copies for the untouched runs
 /// (`table:number-rows-repeated` set to each run's length) and a patched copy for each changed
 /// row, or for a run of them changed alike.
-#[allow(clippy::too_many_arguments)]
 fn split_row(
     sheet: &Sheet,
     doc: &Document,
@@ -1758,7 +1756,10 @@ fn split_row(
 }
 
 /// One row of a row element with its start tag and cells patched.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the file's element, the change to it and the pools the writer names styles from"
+)]
 fn patched_row(
     sheet: &Sheet,
     doc: &Document,
@@ -1958,7 +1959,10 @@ enum Merging {
 /// — plain, covered, or a merge's top-left — each a copy of the file's element under the right
 /// name with its repeat and spans set. A column whose value or look was written this session is
 /// its own run ([`rewrite_cells`], [`restyle`]).
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the file's element, the change to it and the pools the writer names styles from"
+)]
 fn remerge(
     sheet: &Sheet,
     doc: &Document,
@@ -4435,7 +4439,10 @@ fn write_row(
     last + 1
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "everything one cell's element is written from"
+)]
 fn cell(
     out: &mut String,
     value: &CellValue,

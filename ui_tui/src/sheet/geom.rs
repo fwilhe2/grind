@@ -403,8 +403,10 @@ mod tests {
     }
 
     #[test]
-    // One misspelt word is a slice of one range, which is what `pad_marked` takes.
-    #[allow(clippy::single_range_in_vec_init)]
+    #[allow(
+        clippy::single_range_in_vec_init,
+        reason = "one misspelt word is a slice of one range, which `pad_marked` takes"
+    )]
     fn a_mark_follows_the_text_and_stops_at_a_cut() {
         let marked = |pieces: Vec<(String, bool)>| -> Vec<String> {
             pieces

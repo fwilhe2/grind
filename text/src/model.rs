@@ -214,7 +214,10 @@ mod indent_tests {
 /// A piece of a paragraph's content — `paragraph-content` (rng:8405). `text:s` never appears:
 /// ODF's run-length encoding of spaces is expanded on reading and re-encoded on writing
 /// (`doc/odt-format.md` §3.3).
-#[allow(clippy::large_enum_variant)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "nearly every run is a `Text`, the large one, so a box would save nothing"
+)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum Run {
     /// Character data, with the styling that applies to it.

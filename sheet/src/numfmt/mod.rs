@@ -1032,7 +1032,6 @@ pub fn preset(kind: Kind, decimals: u8, grouping: bool, symbol: &str) -> Format 
         ]
     };
 
-    #[allow(clippy::items_after_statements)]
     let parts = match kind {
         Kind::Number => vec![number],
         Kind::Percentage => vec![number, Part::Text("%".into())],

@@ -154,7 +154,7 @@ impl Grid {
     }
 
     /// How large the grid view is: every shown column's width and every shown row's height.
-    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    #[cfg_attr(target_os = "macos", allow(dead_code, reason = "only the tests ask"))]
     pub fn size(&self) -> (f64, f64) {
         (
             self.cols.offset_of(self.shown_cols),
@@ -234,7 +234,7 @@ impl Grid {
 
     /// Which cell a point on the sheet is in — nearest, never nothing, so a click past the last
     /// shown row still lands on a cell.
-    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    #[cfg_attr(target_os = "macos", allow(dead_code, reason = "only the tests ask"))]
     pub fn hit(&self, x: f64, y: f64) -> (u32, u32) {
         let row = self
             .rows

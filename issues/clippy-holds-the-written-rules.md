@@ -35,7 +35,7 @@ allowed pedantic lints are taken off one by one:
 
 ## To do
 
-- [ ] The 27 reasons; the lint on; every target clean, since Windows, macOS, GTK and wasm are linted
+- [x] The 27 reasons; the lint on; every target clean, since Windows, macOS, GTK and wasm are linted
       apart.
 - [ ] `unreachable_pub`, a crate per commit, starting with `docx`; then the lint on.
 - [ ] Delete what turns out to be unused.

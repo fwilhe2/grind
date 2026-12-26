@@ -51,6 +51,7 @@ unsafe_code = "deny"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
+allow_attributes_without_reason = "warn"
 undocumented_unsafe_blocks = "warn"
 unnecessary_safety_comment = "warn"
 # The tree is not yet clean of these. A line goes in the commit that fixes its lint; none is

@@ -21,10 +21,15 @@
     unsafe_code,
     reason = "AppKit is reached through objc2, whose calls and class declarations are `unsafe`"
 )]
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(
+        dead_code,
+        unused_imports,
+        reason = "the AppKit half, which calls the portable one, is compiled on macOS only"
+    )
+)]
 
-// Portable, and reached from the AppKit half — which is not compiled off macOS, so on Linux the
-// only callers of much of this are the tests.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod a11y;
 #[cfg(target_os = "macos")]
 mod accessory;
@@ -37,14 +42,10 @@ mod banner;
 mod chart_preview;
 #[cfg(target_os = "macos")]
 mod clipboard;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod code;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 #[cfg(target_os = "macos")]
 mod describe;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod document;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod drive;
 #[cfg(target_os = "macos")]
 mod dropping;
@@ -60,31 +61,22 @@ mod grammar;
 mod grid_view;
 #[cfg(target_os = "macos")]
 mod inspector;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod keys;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod menu;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod metrics;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod notice;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod ops;
 #[cfg(target_os = "macos")]
 mod page_view;
 #[cfg(target_os = "macos")]
 mod paper;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod places;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod plist;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod png;
 #[cfg(target_os = "macos")]
 mod prompt;
 #[cfg(target_os = "macos")]
 mod render;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod sheet;
 #[cfg(target_os = "macos")]
 mod sidebar;
@@ -94,23 +86,18 @@ mod source_pane;
 mod spelling;
 #[cfg(target_os = "macos")]
 mod structure;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod tape;
 #[cfg(target_os = "macos")]
 mod tape_window;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod text;
 #[cfg(target_os = "macos")]
 mod toolbar;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod tools;
 #[cfg(target_os = "macos")]
 mod watch;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod welcome;
 #[cfg(target_os = "macos")]
 mod welcome_window;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod zoom;
 
 use std::path::{Path, PathBuf};

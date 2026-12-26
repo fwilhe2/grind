@@ -142,7 +142,10 @@ pub const GRID: &[(&str, GridAction)] = &[
 /// Selectors the standard bindings produce that the grid **deliberately does not answer**, and why
 /// — a key doing nothing is a decision written down. Read by the tests here and, on the runner,
 /// against the system's `StandardKeyBinding.dict`.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg_attr(
+    not(test),
+    allow(dead_code, reason = "read by the tests, against the system's bindings")
+)]
 pub const UNANSWERED: &[(&str, &str)] = &[
     (
         "moveWordLeft:",
@@ -362,7 +365,10 @@ pub const PAGE: &[(&str, PageAction)] = &[
 ];
 
 /// Selectors the standard bindings produce that the page deliberately does not answer, and why.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg_attr(
+    not(test),
+    allow(dead_code, reason = "read by the tests, against the system's bindings")
+)]
 pub const PAGE_UNANSWERED: &[(&str, &str)] = &[
     (
         "yank:",

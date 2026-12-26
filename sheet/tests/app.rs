@@ -527,7 +527,10 @@ fn a_viewport_past_the_limit_is_refused_before_anything_is_read() {
     // Wide but within the limit, and an inverted range, read normally.
     let row = app.get_viewport(0, 0..1, 0..16_384).unwrap();
     assert_eq!(row.cols, 0..16_384);
-    #[allow(clippy::reversed_empty_ranges)]
+    #[allow(
+        clippy::reversed_empty_ranges,
+        reason = "an inverted range is what is tested"
+    )]
     let inverted = app.get_viewport(0, 5..2, 3..1).unwrap();
     assert!(inverted.rows.is_empty() && inverted.cols.is_empty());
 }

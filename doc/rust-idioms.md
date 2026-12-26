@@ -120,6 +120,7 @@ rather than a chore, and are still open:
 
 `clippy.toml` lists the product names `doc_markdown` leaves as prose. An `#[allow]` anywhere
 else carries its `reason`, as `cli/src/args.rs` does: its doc comments are `--help` text.
+`allow_attributes_without_reason` holds that, inside a `cfg_attr` too.
 
 The toolchain is `rust-toolchain.toml`'s, on every machine and in every workflow, container and
 Flatpak build: rustup installs it, and a check that fails in CI fails the same way here. Unpinned,

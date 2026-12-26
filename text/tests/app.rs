@@ -106,7 +106,10 @@ fn a_viewport_is_clamped_to_the_document_however_much_is_asked() {
     assert_eq!((all.blocks.clone(), all.len()), (0..3, 3));
     assert!(!all.is_empty());
     assert!(app.get_viewport(usize::MAX..usize::MAX).is_empty());
-    #[allow(clippy::reversed_empty_ranges)]
+    #[allow(
+        clippy::reversed_empty_ranges,
+        reason = "an inverted range is what is tested"
+    )]
     let inverted = app.get_viewport(2..1);
     assert!(inverted.is_empty());
 }

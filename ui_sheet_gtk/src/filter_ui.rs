@@ -56,7 +56,10 @@ pub struct FilterMenu {
     /// The value behind each row's checkbox, in the order they were added.
     checks: RefCell<Vec<(String, gtk::CheckButton)>>,
     field: Cell<u32>,
-    #[allow(clippy::type_complexity)]
+    #[allow(
+        clippy::type_complexity,
+        reason = "one field holds it, and a name for it would say no more"
+    )]
     on_apply: RefCell<Option<Box<dyn Fn(u32, Chosen)>>>,
     /// Set while the code — rather than the user — is ticking boxes, so the two handlers
     /// below do not chase each other round the "all" checkbox.

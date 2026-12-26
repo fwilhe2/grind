@@ -115,7 +115,10 @@ pub fn here(
 }
 
 /// Where a bar's change landed.
-#[allow(clippy::large_enum_variant)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "returned once per command and never stored"
+)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Landed {
     /// Written over the selection — one undo step.

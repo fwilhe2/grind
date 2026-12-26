@@ -262,7 +262,6 @@ thread_local! {
 }
 
 /// A view was told `what`: kept for the next transcript line. Costs one push outside a drive.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn hear(what: impl Into<String>) {
     HEARD.with(|heard| {
         let mut heard = heard.borrow_mut();
@@ -274,7 +273,6 @@ pub fn hear(what: impl Into<String>) {
 }
 
 /// Everything heard since the last call, and forget it.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn heard() -> String {
     HEARD.with(|heard| heard.borrow_mut().drain(..).collect::<Vec<_>>().join(" "))
 }
@@ -666,7 +664,10 @@ mod mac {
         app.activate();
         // Deprecated, and still the one call that may take focus from a runner's own session;
         // a window that cannot be key is driven anyway (`send`), and the first line says which.
-        #[allow(deprecated)]
+        #[allow(
+            deprecated,
+            reason = "the one call that may take focus from a runner's own session"
+        )]
         app.activateIgnoringOtherApps(true);
         if let Ok(window) = window(&app) {
             window.makeKeyAndOrderFront(None);

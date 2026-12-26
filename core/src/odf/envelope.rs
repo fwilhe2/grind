@@ -468,7 +468,10 @@ fn inner_ranges(
 }
 
 /// One styles container, the original's children and the generated ones together.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "both trees, their bytes and the node they meet at; nothing else takes the set"
+)]
 fn merge_children(
     out: &mut Vec<u8>,
     original: &[u8],
