@@ -55,6 +55,8 @@ lands, and the release workflow publishes the section as it stands.
   froze until the document was there. Esc stops and goes back to the document that was open.
 - In the terminal, `:open` on a damaged file says what is wrong and keeps the document that was open.
   It ended the program, and with `:open!` any unsaved changes were lost.
+- A text document or Markdown file with one very long paragraph of many small pieces, as a log or a
+  generated file can have, opens at once. A 48 kB paragraph took seven seconds.
 
 ## 0.10.0 — 2026-12-25
 

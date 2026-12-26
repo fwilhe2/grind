@@ -382,35 +382,26 @@ pub(crate) fn split_runs(runs: &[Run], offset: usize) -> (Vec<Run>, Vec<Run>) {
 /// `<text:span>` per keystroke, and canonical runs keep splices small.
 pub fn coalesce(runs: &mut Vec<Run>) {
     runs.retain(|run| !matches!(run, Run::Text { text, .. } if text.is_empty()));
-    let mut i = 1;
-    while i < runs.len() {
-        let joined = match (&runs[i - 1], &runs[i]) {
-            (
-                Run::Text {
-                    text: a,
-                    style: sa,
-                    props: pa,
-                    href: ha,
-                },
-                Run::Text {
-                    text: b,
-                    style: sb,
-                    props: pb,
-                    href: hb,
-                },
-            ) if sa == sb && pa.same(pb) && ha == hb => Some(format!("{a}{b}")),
-            _ => None,
-        };
-        match joined {
-            Some(text) => {
-                runs.remove(i);
-                if let Run::Text { text: into, .. } = &mut runs[i - 1] {
-                    *into = text;
-                }
-            }
-            None => i += 1,
+    runs.dedup_by(|next, kept| match (kept, next) {
+        (
+            Run::Text {
+                text: a,
+                style: sa,
+                props: pa,
+                href: ha,
+            },
+            Run::Text {
+                text: b,
+                style: sb,
+                props: pb,
+                href: hb,
+            },
+        ) if sa == sb && pa.same(pb) && ha == hb => {
+            a.push_str(b);
+            true
         }
-    }
+        _ => false,
+    });
 }
 
 /// Where a block sits inside a `table:table` — the second axis of the flat sequence.

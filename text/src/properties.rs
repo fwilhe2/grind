@@ -300,8 +300,65 @@ fn opened(bytes: &[u8]) -> App {
     app
 }
 
+/// Runs that agree with their neighbours often, with empty ones and ones that are not text.
+fn runs() -> impl Strategy<Value = Vec<Run>> {
+    let run = (0u8..8, prop::sample::select(vec!["", "a", "é ", "bc"])).prop_map(|(n, text)| {
+        let mut props = CharStyle::default();
+        match n {
+            0 => return Run::Tab,
+            1 => props.font_weight = Some("bold".to_owned()),
+            // Equal to a plain run but for the style it was read from, so the two stay apart.
+            2 => props.origin = Origin::new("T1"),
+            _ => {}
+        }
+        Run::Text {
+            text: text.to_owned(),
+            style: (n == 3).then(|| "Emphasis".to_owned()),
+            props,
+            href: (n == 4).then(|| "https://example.org".to_owned()),
+        }
+    });
+    prop::collection::vec(run, 0..24)
+}
+
+/// What [`crate::model::coalesce`] does, one pair at a time.
+fn joined(runs: &[Run]) -> Vec<Run> {
+    let mut out: Vec<Run> = Vec::new();
+    for run in runs {
+        if matches!(run, Run::Text { text, .. } if text.is_empty()) {
+            continue;
+        }
+        let bare = |run: &Run| match run.clone() {
+            Run::Text {
+                style, props, href, ..
+            } => Some((style, props, href)),
+            _ => None,
+        };
+        let alike = out
+            .last()
+            .is_some_and(|last| match (bare(last), bare(run)) {
+                (Some(a), Some(b)) => a.0 == b.0 && a.1.same(&b.1) && a.2 == b.2,
+                _ => false,
+            });
+        match (out.last_mut(), run) {
+            (Some(Run::Text { text: into, .. }), Run::Text { text, .. }) if alike => {
+                *into = format!("{into}{text}");
+            }
+            _ => out.push(run.clone()),
+        }
+    }
+    out
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::default() })]
+
+    #[test]
+    fn neighbouring_runs_that_agree_are_joined_and_no_others(runs in runs()) {
+        let mut found = runs.clone();
+        crate::model::coalesce(&mut found);
+        prop_assert_eq!(found, joined(&runs));
+    }
 
     #[test]
     fn undo_and_redo_give_back_every_state_on_the_way(steps in steps()) {

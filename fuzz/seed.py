@@ -79,6 +79,9 @@ CSV = [
     "a\tb\tc\n1\t=1+1\t50 %\n'0012\tTRUE\t\n",
 ]
 
+# One paragraph of very many pieces, just under SIZE: opening one took time by the square of them.
+MARKDOWN = ["*a _b " * 10_000, "[" * 20_000 + "](" * 20_000]
+
 # Tapes as `doc/calc.md` §4 writes them: names, handles, currencies, percentages, a comparison.
 TAPE = [
     "vat = 19%\nnet = 1200 EUR\nnet*(1+vat)\n#3/12\n",
@@ -137,6 +140,9 @@ def main():
         added["csv"] += add("csv", written.encode())
     for path in tracked("*.md"):
         added["markdown"] += add("markdown", path.read_bytes())
+
+    for written in MARKDOWN:
+        added["markdown"] += add("markdown", written.encode())
 
     for written in TAPE:
         added["tape"] += add("tape", written.encode())
