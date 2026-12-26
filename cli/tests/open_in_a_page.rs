@@ -153,10 +153,17 @@ fn every_write_of_the_cli_asks_first() {
         ("main.rs", "grind_core::atomic::write(path, session)"),
         ("text.rs", "exported.save(path)?;"),
     ];
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut left = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
     let mut found = Vec::new();
-    for entry in std::fs::read_dir(src).unwrap() {
-        let path = entry.unwrap().path();
+    while let Some(path) = left.pop() {
+        if path.is_dir() {
+            left.extend(
+                std::fs::read_dir(path)
+                    .unwrap()
+                    .map(|entry| entry.unwrap().path()),
+            );
+            continue;
+        }
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         if name == "write.rs" {
             continue;

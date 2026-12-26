@@ -27,7 +27,9 @@ mod sheet;
 mod text;
 mod write;
 
-use args::{Align, Cli, Command, PasteOp, Style, TextCommand, Top, VAlign};
+use args::sheet::Command;
+use args::text::TextCommand;
+use args::{Align, Cli, PasteOp, Style, Top, VAlign};
 use clap::{Parser, Subcommand, ValueEnum};
 use failure::Failure;
 use grind_core::lint::{Options as LintOptions, Report as LintFindings, Rule, Severity};

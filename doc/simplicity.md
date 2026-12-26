@@ -60,7 +60,7 @@ code is mostly clean of this — the history is in `doc/`.
 
 ### Phase 0 — guardrails
 
-`cli/tests/simplicity.rs` holds three counts, each equal to its ceiling so that lowering one
+`cli/tests/simplicity.rs` holds its counts, each equal to its ceiling so that lowering one
 lowers the ceiling in the same commit: `pub mod` per library crate (rule 4), the cargo features
 and the platform each answers (rule 3), and milestone tags in comments (rule 5, at zero).
 Below the modules rule 4 is the compiler's: every library crate has `#![warn(unreachable_pub)]`.
@@ -141,6 +141,10 @@ dates. The format notes' dates are when a fact was observed, which is evidence a
 
 `ui_win32/src/win.rs`, `print/src/text/mod.rs`, `ui_tui/src/sheet/app.rs`,
 `ui_sheet_gtk/src/grid.rs` split along the seams phase 4 leaves, not before.
+
+Inside the files, `cli/tests/simplicity.rs` counts the functions of more than 200 lines and measures
+the longest one, each equal to its ceiling: a long function is split when something else is done to
+it, and none grows unnoticed.
 
 ## Keeping it simple
 

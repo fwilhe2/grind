@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! The ratchets of `doc/simplicity.md`: public modules per library crate, cargo features, and
-//! milestone tags in comments. Each count must equal its ceiling, so lowering one is a commit
+//! The ratchets of `doc/simplicity.md`: public modules per library crate, cargo features,
+//! milestone tags in comments, and long functions. Each count must equal its ceiling, so lowering one is a commit
 //! that lowers the ceiling with it and raising one fails here.
 
 use std::path::{Path, PathBuf};
@@ -199,4 +199,70 @@ fn comments_name_no_more_milestones() {
 fn a_tag_is_a_prefix_and_one_or_two_digits() {
     assert_eq!(milestone_tags("// PM7 and SV2, then DX10"), 3);
     assert_eq!(milestone_tags("// MPM7, PM123, PMX, SPM1"), 0);
+}
+
+/// Functions of more than 200 lines, and the lines of the longest one, over every crate.
+const LONG_FUNCTIONS: usize = 51;
+const LONGEST_FUNCTION: usize = 1048;
+
+/// Every function's name and length, from its `fn` line to the brace that closes it: in formatted
+/// code, the first `}` alone at the same depth.
+fn functions(text: &str) -> Vec<(String, usize)> {
+    let lines: Vec<&str> = text.lines().collect();
+    let depth = |line: &str| line.len() - line.trim_start().len();
+    let mut found = Vec::new();
+    for (at, line) in lines.iter().enumerate() {
+        let mut words = line.split_whitespace();
+        let qualifier = |word: &&str| {
+            word.starts_with("pub") || matches!(*word, "const" | "unsafe" | "extern" | "\"system\"")
+        };
+        if words.find(|word| !qualifier(word)) != Some("fn") {
+            continue;
+        }
+        // No body, or all of it on this line.
+        if line.ends_with([';', '}']) {
+            continue;
+        }
+        let name = words.next().unwrap_or_default();
+        let name = name.split(['(', '<']).next().unwrap_or_default();
+        // A signature over several lines with no body ends in `;` at its own depth.
+        let end = lines[at..]
+            .iter()
+            .position(|end| depth(end) == depth(line) && (end.trim() == "}" || end.ends_with(';')));
+        if let Some(end) = end
+            && lines[at + end].trim() == "}"
+        {
+            found.push((name.to_owned(), end + 1));
+        }
+    }
+    found
+}
+
+#[test]
+fn long_functions_only_get_shorter() {
+    let mut long: Vec<(usize, String)> = sources("")
+        .iter()
+        .flat_map(|(path, text)| {
+            let path = path.display().to_string();
+            functions(text)
+                .into_iter()
+                .map(move |(name, lines)| (lines, format!("{path}: {name}")))
+        })
+        .filter(|(lines, _)| *lines > 200)
+        .collect();
+    long.sort();
+    long.reverse();
+    let longest = long.first().map_or(0, |(lines, _)| *lines);
+    assert!(
+        (long.len(), longest) == (LONG_FUNCTIONS, LONGEST_FUNCTION),
+        "{} functions of more than 200 lines, the longest {longest}; the ceilings are \
+         {LONG_FUNCTIONS} and {LONGEST_FUNCTION}. Split what grew, or lower the ceiling:\n{long:#?}",
+        long.len(),
+    );
+}
+
+#[test]
+fn a_function_is_measured_to_its_own_brace() {
+    let text = "impl A {\n    pub(crate) fn a(\n        x: u8,\n    ) {\n        if x {\n        }\n    }\n}\nfn b();\nfn c() {}\n";
+    assert_eq!(functions(text), [("a".to_owned(), 6)]);
 }

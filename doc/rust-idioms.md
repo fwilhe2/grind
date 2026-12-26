@@ -116,7 +116,9 @@ rather than a chore, and are still open:
   `as`'s saturation is what is meant;
 - `missing_errors_doc` and `missing_panics_doc`, which ask for a section on some four hundred
   functions, against the rule that a comment says only what the code cannot;
-- `too_many_lines`, over a hundred functions, `cli/src/sheet.rs`'s `run_sheet` longest.
+- `too_many_lines`, over a hundred functions, most of them a table or one arm per action, which
+  read well at any length. `cli/tests/simplicity.rs` holds how many have more than 200 lines, and
+  the longest.
 
 `clippy.toml` lists the product names `doc_markdown` leaves as prose. An `#[allow]` anywhere
 else carries its `reason`, as `cli/src/args.rs` does: its doc comments are `--help` text.
