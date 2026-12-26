@@ -6,6 +6,8 @@
 //! from `grind_spell::preference::preferences`: a switch, a list of choices or a text field. A
 //! change is written at once; a setting a variable decides is shown with the variable's name and
 //! cannot be changed here. *Document Settings* is about one document and stays apart.
+//!
+//! Both GNOME windows compile this one file (`#[path]`, `doc/suite.md`).
 
 use libadwaita as adw;
 use libadwaita::gtk;

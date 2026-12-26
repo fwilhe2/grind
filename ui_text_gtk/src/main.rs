@@ -13,24 +13,33 @@
 //! opening a spreadsheet here offers to hand it over.
 
 mod alt;
+#[path = "../../ui_sheet_gtk/src/code.rs"]
 mod code;
 mod find;
 mod format;
+#[path = "../../ui_sheet_gtk/src/licences.rs"]
 mod licences;
 mod link;
+#[path = "../../ui_sheet_gtk/src/lint.rs"]
 mod lint;
 mod menus;
 mod outline;
 mod page_setup;
 #[path = "../../ui_sheet_gtk/src/palette.rs"]
 mod palette;
+#[path = "../../ui_sheet_gtk/src/preferences.rs"]
 mod preferences;
 mod print;
+#[path = "../../ui_sheet_gtk/src/report.rs"]
 mod report;
+#[path = "../../ui_sheet_gtk/src/sibling.rs"]
 mod sibling;
 mod theme;
+#[path = "../../ui_sheet_gtk/src/unsaved.rs"]
+mod unsaved;
 mod utility;
 mod view;
+#[path = "../../ui_sheet_gtk/src/words.rs"]
 mod words;
 
 use std::cell::{Cell, RefCell};
@@ -1765,23 +1774,7 @@ impl Ui {
             then();
             return;
         }
-        let dialog = adw::AlertDialog::new(
-            Some("Discard unsaved changes?"),
-            Some("This document has changes that have not been saved."),
-        );
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("discard", "Discard");
-        dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
-        dialog.set_close_response("cancel");
-        dialog.choose(
-            Some(&self.window),
-            gio::Cancellable::NONE,
-            move |response| {
-                if response == "discard" {
-                    then();
-                }
-            },
-        );
+        unsaved::discard(&self.window, then);
     }
 
     // --- the document, as a whole ---
@@ -1789,9 +1782,9 @@ impl Ui {
     /// `grind text lint` with a list in front of it. A jump goes through `view::caret_of`, as the
     /// outline dialog and the go-to box do.
     fn lint(self: &Rc<Self>) {
-        lint::present(
-            &self.window,
-            &self.app,
+        let app = self.app.clone();
+        lint::dialog(
+            move |options| app.lint(options),
             glib::clone!(
                 #[strong(rename_to = ui)]
                 self,
@@ -1800,9 +1793,11 @@ impl Ui {
                         ui.doc.go_to(caret);
                         ui.doc.grab_focus();
                     }
+                    true
                 }
             ),
-        );
+        )
+        .present(Some(&self.window));
     }
 
     /// The other half of `grind text words`: what is in this document, counted.
@@ -2359,35 +2354,24 @@ impl Ui {
         if !self.dirty.get() || self.closing.get() {
             return glib::Propagation::Proceed;
         }
-        let dialog = adw::AlertDialog::new(
-            Some("Save changes before closing?"),
-            Some("This document has changes that have not been saved."),
-        );
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("discard", "Discard");
-        dialog.add_response("save", "Save");
-        dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
-        dialog.set_response_appearance("save", adw::ResponseAppearance::Suggested);
-        dialog.set_default_response(Some("save"));
-        dialog.set_close_response("cancel");
-        dialog.choose(
-            Some(&self.window),
-            gio::Cancellable::NONE,
+        // The latch: the close is resumed by whichever of these finishes, and a failed save
+        // clears it so the window stays open with the work in it.
+        unsaved::close(
+            &self.window,
             glib::clone!(
                 #[strong(rename_to = ui)]
                 self,
-                move |response| match response.as_str() {
-                    // The latch: the close is resumed by whichever of these finishes, and a
-                    // failed save clears it so the window stays open with the work in it.
-                    "save" => {
-                        ui.closing.set(true);
-                        ui.save();
-                    }
-                    "discard" => {
-                        ui.dirty.set(false);
-                        ui.window.close();
-                    }
-                    _ => {}
+                move || {
+                    ui.closing.set(true);
+                    ui.save();
+                }
+            ),
+            glib::clone!(
+                #[strong(rename_to = ui)]
+                self,
+                move || {
+                    ui.dirty.set(false);
+                    ui.window.close();
                 }
             ),
         );

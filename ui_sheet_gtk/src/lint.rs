@@ -2,23 +2,21 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! **What the document says about itself** — `grind sheet lint` with a list in front of it. The
-//! rules, severities, messages and addresses are the core's; this is a dialog and a jump. A dialog
-//! rather than a docked pane, like the calculations explorer: the list is consulted, acted on and
-//! closed, and activating a row closes it. A diagnostic's address is a string a person could type
-//! at the CLI, resolved sheet name first, since a chart's finding names a sheet and `Sheet1` is
-//! also a cell address.
+//! **What the document says about itself** — `grind sheet lint` and `grind text lint` with a list
+//! in front of them. The rules, severities, messages and addresses are the core's; this is a
+//! dialog. A dialog rather than a docked pane: the list is consulted, acted on and closed, and
+//! activating a row closes it.
+//!
+//! Both GNOME windows compile this one file (`#[path]`, `doc/suite.md`): each hands in how its
+//! document is checked, and how it goes to an address.
 
-use std::sync::Arc;
+use std::rc::Rc;
 
-use grind_sheet::lint::{Diagnostic, Options, Report, Severity};
-use grind_sheet::{App, a1};
+use grind_core::lint::{Diagnostic, Options, Report, Severity};
 use libadwaita as adw;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
-use crate::grid::Grid;
-use crate::keymap;
 use gtk::glib;
 
 /// The icon a severity is drawn with — Adwaita's own three, so a theme change carries them.
@@ -30,8 +28,8 @@ pub fn icon(severity: Severity) -> &'static str {
     }
 }
 
-/// The line under a finding: where, and which rule — shown because it is what `grind sheet lint
-/// --off <rule>` takes.
+/// The line under a finding: where, and which rule — shown because it is what `--off <rule>`
+/// takes on the command line.
 pub fn detail(diagnostic: &Diagnostic) -> String {
     if diagnostic.at.is_empty() {
         diagnostic.rule.to_owned()
@@ -71,8 +69,12 @@ pub fn summary(report: &Report) -> String {
     summary
 }
 
-/// Show the findings, with every row a jump to the place it is about.
-pub fn present(window: &adw::ApplicationWindow, app: &Arc<App>, grid: &Grid) {
+/// The findings `check` makes, with every row a jump to the place it is about. `go_to` answers
+/// whether the dialog is done with: `false` leaves it open, for an address it cannot show.
+pub fn dialog(
+    check: impl Fn(&Options) -> Report + 'static,
+    go_to: impl Fn(&str) -> bool + 'static,
+) -> adw::Dialog {
     let hints = gtk::ToggleButton::builder()
         .label("Hints")
         .tooltip_text("Include house-style hints, which are off by default")
@@ -90,14 +92,15 @@ pub fn present(window: &adw::ApplicationWindow, app: &Arc<App>, grid: &Grid) {
         .content_height(520)
         .build();
 
-    let refresh: std::rc::Rc<dyn Fn()> = {
+    let go_to = Rc::new(go_to);
+    let refresh: Rc<dyn Fn()> = {
         let (list, tally, hints) = (list.clone(), tally.clone(), hints.clone());
-        let (app, grid, dialog) = (app.clone(), grid.clone(), dialog.clone());
-        std::rc::Rc::new(move || {
+        let dialog = dialog.clone();
+        Rc::new(move || {
             while let Some(row) = list.first_child() {
                 list.remove(&row);
             }
-            let report = app.lint(&Options {
+            let report = check(&Options {
                 hints: hints.is_active(),
                 off: Vec::new(),
             });
@@ -110,15 +113,13 @@ pub fn present(window: &adw::ApplicationWindow, app: &Arc<App>, grid: &Grid) {
                 row.add_prefix(&gtk::Image::from_icon_name(icon(diagnostic.severity)));
                 row.connect_activated(glib::clone!(
                     #[weak]
-                    grid,
-                    #[weak]
                     dialog,
-                    #[strong(rename_to = app)]
-                    app,
+                    #[strong]
+                    go_to,
                     #[strong(rename_to = address)]
                     diagnostic.at,
                     move |_| {
-                        if go_to(&app, &grid, &address) {
+                        if go_to(&address) {
                             dialog.close();
                         }
                     }
@@ -158,28 +159,7 @@ pub fn present(window: &adw::ApplicationWindow, app: &Arc<App>, grid: &Grid) {
     let view = adw::ToolbarView::builder().content(&scroller).build();
     view.add_top_bar(&adw::HeaderBar::new());
     dialog.set_child(Some(&view));
-    dialog.present(Some(window));
-}
-
-/// Select what a diagnostic is about; `false` when the address names nothing the grid can show,
-/// and the row then leaves the dialog open. Sheet name first: `Sheet1` also parses as column
-/// `SHEET`, row 1.
-fn go_to(app: &Arc<App>, grid: &Grid, address: &str) -> bool {
-    if address.is_empty() {
-        return false;
-    }
-    if let Ok(sheet) = a1::sheet(app, address) {
-        grid.set_sheet(sheet);
-        return true;
-    }
-    match a1::parse(address).and_then(|reference| a1::resolve(app, &reference)) {
-        Ok((sheet, start, _end)) => {
-            grid.set_sheet(sheet);
-            grid.set_selection(keymap::Selection::at(start));
-            true
-        }
-        Err(_) => false,
-    }
+    dialog
 }
 
 #[cfg(test)]
@@ -187,7 +167,7 @@ mod tests {
     use super::*;
 
     /// The tables, which can drift from the core's vocabulary; the widget half is exercised by
-    /// `ui_text_gtk`'s harness.
+    /// `ui_text_gtk/src/view.rs`'s harness.
     #[test]
     fn every_severity_has_an_icon_of_its_own() {
         let icons: Vec<&str> = [Severity::Error, Severity::Warning, Severity::Hint]

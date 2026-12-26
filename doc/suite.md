@@ -93,9 +93,15 @@ have not, because no second caller pulled:
 - **No `Editor` trait** (`core/src/observer.rs` says why): its error type cannot be chosen well
   while each `App` speaks its own crate's `Result`. The suite verbs dispatch on
   `grind_core::kind` in one `match` instead.
-- **No shared GTK crate.** The two GTK shells share an observer bridge, the `--render-to`
-  harness and the window-close latch; three small copies are not yet a seam. What the shells
-  do share moves into the document type's crate instead (`doc/simplicity.md` rule 2).
+- **No shared GTK crate; shared files.** What is the same in both GNOME windows is one file that
+  both compile, the second through `#[path]`: `code.rs`, `licences.rs`, `lint.rs`, `palette.rs`,
+  `preferences.rs`, `report.rs`, `sibling.rs`, `unsaved.rs` and `words.rs` in `ui_sheet_gtk/src/`,
+  and `print.rs` in `ui_text_gtk/src/`. Such a file names neither document type: what differs is
+  handed in, or asked of the window's own `Ui` or `theme::Palette`. A crate would need a trait for
+  those two and gain nothing else. What is still alike in the two `main.rs` is wiring over each
+  window's own fields (the header bar's buttons, the actions, the drop target, the busy state),
+  and stays there. A decision, as against a widget, moves into a core crate (`doc/simplicity.md`
+  rule 2).
 
 ## The two `App`s
 

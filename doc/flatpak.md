@@ -82,7 +82,7 @@ The spreadsheet hands a text document to the word processor, and asks it for the
 word processor hands a spreadsheet back. Inside a Flatpak the other window's program is not this
 one's to start, so neither starts it: each asks the other's application id on the session bus
 through `org.freedesktop.Application` — `Open` with the file, `ActivateAction` with `user-guide`
-(`ui_*_gtk/src/sibling.rs`). The bus starts the other from its D-Bus service file, which the
+(`ui_sheet_gtk/src/sibling.rs`). The bus starts the other from its D-Bus service file, which the
 Flatpak exports and the packages install in `/usr/share/dbus-1/services/`; a running one opens
 the file in a window of its own. Without a service file — a build run from the source tree — the
 program is started as before.

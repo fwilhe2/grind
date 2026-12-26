@@ -139,17 +139,14 @@ the other unless it says so, and everything here is reachable from the CLI (R9).
 
 **The code view is read-only** (`doc/dsl.md` §6). Ctrl+Shift+U puts the document's projection
 on the other page of a `gtk::Stack`; moving the cursor in it puts the caret in the block that line
-projects. A stack rather than a paned split, for `doc/web-shell.md`'s reason. `code.rs` is a copy
-of `ui_sheet_gtk/src/code.rs` with a different address vocabulary — there is no crate a widget
-both GTK shells could use, since `grind-core` may not hold GTK types and neither application crate
-may depend on the other (R8); the `ponytail` in both files says what the upgrade is and what
-triggers it. The widget half is tested once, in `view.rs`'s `the_widget` harness.
+projects. A stack rather than a paned split, for `doc/web-shell.md`'s reason. `code.rs` is the
+spreadsheet window's file, compiled into this crate with `#[path]` (`doc/suite.md`). The widget half
+is tested once, in `view.rs`'s `the_widget` harness.
 
 **Check Document** — `grind lint`'s findings, as a list (`doc/dsl.md` §4.3). F8, the same
-key `grind-sheet-gtk` uses, or the menu. `ui_text_gtk/src/lint.rs` is `ui_sheet_gtk/src/lint.rs`
-with `loc` where that one has `a1`, and the two are copies for `code.rs`'s reason — the
-`ponytail` there covers both. Activating a row puts the caret where the finding is, through the
-same `view::caret_of` the outline dialog and the go-to box already use.
+key `grind-sheet-gtk` uses, or the menu. The dialog is the spreadsheet window's `lint.rs`,
+handed this window's check and its jump. Activating a row puts the caret where the finding is,
+through the same `view::caret_of` the outline dialog and the go-to box already use.
 
 **Both shells.** No replace UI (`grind text replace` exists); `grind-text-gtk` has a find bar
 since the UX pass, and `grind-web`'s palette is its answer. No footnotes, because
@@ -255,10 +252,7 @@ dominating and horizontal only settling a tie.
 What is still owed here: the size ladder and the family list are a shell's, so a document that
 sets `fo:font-size` in `cm` shows *Default* in the drop-down while keeping its own value in the
 file; and Cut/Copy/Paste are plain text, so formatting does not survive a round trip through the
-clipboard even within this window. Then the plumbing: no `grind-ui` crate — `doc/suite.md` extracts a
-seam when a second caller pulls on it, and one *minimal* shell is not that evidence; this one copied the observer bridge, the `--render-to`
-harness and the window-close latch, which is three data points and the right time to look again
-is when either shell grows. No a11y beyond the floor
+clipboard even within this window. No a11y beyond the floor
 (`Accessible::announce` on every caret move, as M9 requires). The document is re-laid-out in
 full whenever it or the width changes, so a very long document costs a pass per resize
 (`ponytail` in `view.rs`).

@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! A long text that scrolls (the import report), and the document's properties.
+//! A long text that scrolls (the import report), and the document's properties. Both
+//! GNOME windows compile this one file (`#[path]`, `doc/suite.md`).
 
 use adw::prelude::*;
 use libadwaita as adw;

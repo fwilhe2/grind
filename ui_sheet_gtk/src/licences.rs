@@ -8,7 +8,7 @@
 //! index — and a link to a dialog where a component's text goes into a `GtkTextView` only when its
 //! row is activated.
 //!
-//! `ui_text_gtk/src/licences.rs` is a copy, for `code.rs`'s reason.
+//! Both GNOME windows compile this one file (`#[path]`, `doc/suite.md`).
 
 use libadwaita as adw;
 use libadwaita::gtk;

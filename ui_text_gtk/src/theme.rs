@@ -73,6 +73,16 @@ impl Palette {
             found: with_alpha(accent, 0.15),
         }
     }
+
+    /// What the code view is painted with.
+    pub fn inks(&self) -> crate::code::Inks {
+        crate::code::Inks {
+            foreground: self.foreground,
+            accent: self.accent,
+            comment: self.dim,
+            current: self.selection,
+        }
+    }
 }
 
 /// Whether an announcement from `widget` reaches anybody. GTK's fallback accessibility context —

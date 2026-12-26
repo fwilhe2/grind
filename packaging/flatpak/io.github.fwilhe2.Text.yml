@@ -23,7 +23,7 @@ finish-args:
   - --filesystem=home
   # The suite's settings and personal dictionary, shared with the other window and the CLI.
   - --filesystem=xdg-config/grind:create
-  # Handing a document or the user guide to the other window (ui_text_gtk/src/sibling.rs).
+  # Handing a document or the user guide to the other window (ui_sheet_gtk/src/sibling.rs).
   - --talk-name=io.github.fwilhe2.Sheet
 # The toolchain is rust-toolchain.toml's, which the SDK's rust-stable extension trails by a
 # release or two, so the build installs it; and cargo fetches the crates.

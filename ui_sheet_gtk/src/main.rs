@@ -40,10 +40,12 @@ mod sibling;
 mod state;
 mod tape;
 mod theme;
+mod unsaved;
 mod utility;
 mod words;
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -2861,58 +2863,31 @@ impl Ui {
             then();
             return;
         }
-        let dialog = adw::AlertDialog::new(
-            Some("Discard unsaved changes?"),
-            Some("This document has changes that have not been saved."),
-        );
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("discard", "Discard");
-        dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
-        dialog.set_close_response("cancel");
-        dialog.choose(
-            Some(&self.window),
-            gio::Cancellable::NONE,
-            move |response| {
-                if response == "discard" {
-                    then();
-                }
-            },
-        );
+        unsaved::discard(&self.window, then);
     }
 
     fn confirm_close(self: &Rc<Self>) -> glib::Propagation {
         if !self.dirty.get() || self.closing.get() {
             return glib::Propagation::Proceed;
         }
-        let dialog = adw::AlertDialog::new(
-            Some("Save changes before closing?"),
-            Some("This document has changes that have not been saved."),
-        );
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("discard", "Discard");
-        dialog.add_response("save", "Save");
-        dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
-        dialog.set_response_appearance("save", adw::ResponseAppearance::Suggested);
-        dialog.set_default_response(Some("save"));
-        dialog.set_close_response("cancel");
-        dialog.choose(
-            Some(&self.window),
-            gio::Cancellable::NONE,
+        // The latch: the close is resumed by whichever of these finishes, and a failed save
+        // clears it so the window stays open with the work in it.
+        unsaved::close(
+            &self.window,
             glib::clone!(
                 #[strong(rename_to = ui)]
                 self,
-                move |response| match response.as_str() {
-                    // The latch: the close is resumed by whichever of these finishes, and a
-                    // failed save clears it so the window stays open with the work in it.
-                    "save" => {
-                        ui.closing.set(true);
-                        ui.save();
-                    }
-                    "discard" => {
-                        ui.dirty.set(false);
-                        ui.window.close();
-                    }
-                    _ => {}
+                move || {
+                    ui.closing.set(true);
+                    ui.save();
+                }
+            ),
+            glib::clone!(
+                #[strong(rename_to = ui)]
+                self,
+                move || {
+                    ui.dirty.set(false);
+                    ui.window.close();
                 }
             ),
         );
@@ -2925,7 +2900,13 @@ impl Ui {
     /// The user guide is a text document, so the word processor shows it, read-only.
     fn user_guide(self: &Rc<Self>) {
         let ui = self.clone();
-        sibling::activate(TEXT_ID, "user-guide", move || {
+        let parameters = (
+            "user-guide",
+            Vec::<glib::Variant>::new(),
+            HashMap::<String, glib::Variant>::new(),
+        );
+        let parameters = parameters.to_variant();
+        sibling::call(TEXT_ID, "ActivateAction", parameters, move || {
             if std::process::Command::new(TEXT_APP)
                 .arg("--user-guide")
                 .spawn()
@@ -3346,6 +3327,27 @@ fn definition_text(expression: &str) -> String {
     }
 }
 
+/// Select what a diagnostic is about; `false` when the address names nothing the grid can show,
+/// and the row then leaves the dialog open. Sheet name first: `Sheet1` also parses as column
+/// `SHEET`, row 1.
+fn go_to_finding(app: &Arc<App>, grid: &Grid, address: &str) -> bool {
+    if address.is_empty() {
+        return false;
+    }
+    if let Ok(sheet) = a1::sheet(app, address) {
+        grid.set_sheet(sheet);
+        return true;
+    }
+    match a1::parse(address).and_then(|reference| a1::resolve(app, &reference)) {
+        Ok((sheet, start, _end)) => {
+            grid.set_sheet(sheet);
+            grid.set_selection(keymap::Selection::at(start));
+            true
+        }
+        Err(_) => false,
+    }
+}
+
 /// Every verb, in the order the palette offers them with nothing typed — grouped by what they
 /// are about rather than alphabetically, because that empty list is one to *read*.
 fn actions() -> Vec<Verb> {
@@ -3468,7 +3470,12 @@ fn actions() -> Vec<Verb> {
         // claims it. `doc/dsl.md` §4.3 — the rules are the core's, this is a list in front
         // of them.
         verb("lint", &["F8"], "Check the Document", "Document", |ui| {
-            lint::present(&ui.window, &ui.app, &ui.grid);
+            let (checked, app, grid) = (ui.app.clone(), ui.app.clone(), ui.grid.clone());
+            lint::dialog(
+                move |options| checked.lint(options),
+                move |address| go_to_finding(&app, &grid, address),
+            )
+            .present(Some(&ui.window));
         }),
         // Ctrl+F and Ctrl+H, the two keys every spreadsheet gives them — Ctrl+H is the same
         // bar with its replace row already open, not a second dialog.

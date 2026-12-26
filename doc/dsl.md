@@ -763,9 +763,8 @@ built, ✗ is by decision.)
 
 `grind lint` landed in the CLI first and in the other three a day later, which is the row's own
 evidence for the paragraph below: each shell owed a list and a way to jump to an address, and
-nothing else. `ui_sheet_gtk/src/lint.rs` and `ui_text_gtk/src/lint.rs` are a dialog each — the
-second a copy of the first with `loc` where it has `a1`, `code.rs`'s `ponytail` covering both —
-and `ui_tui/src/problems.rs` and `ui_web/src/problems.rs` are one pane each, *shared by both
+nothing else. `ui_sheet_gtk/src/lint.rs` is a dialog both GNOME windows compile, each with its own
+jump, and `ui_tui/src/problems.rs` and `ui_web/src/problems.rs` are one pane each, *shared by both
 document types*, which `code.rs` is too but for a weaker reason: a projection is plain text
 either way, and a diagnostic is document-type-neutral by construction. Four widgets, one
 vocabulary, no rule anywhere but the core.

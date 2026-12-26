@@ -92,6 +92,16 @@ impl Palette {
             misspelt: named(widget, "error_color").unwrap_or(RED),
         }
     }
+
+    /// What the code view is painted with.
+    pub fn inks(&self) -> crate::code::Inks {
+        crate::code::Inks {
+            foreground: self.foreground,
+            accent: self.accent,
+            comment: self.header_text,
+            current: with_alpha(self.accent, 0.25),
+        }
+    }
 }
 
 const WHITE: gdk::RGBA = gdk::RGBA::WHITE;

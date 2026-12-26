@@ -4,7 +4,7 @@
 
 //! **Personal Dictionary…** — `grind_spell::personal`'s list with a window in front of it, so a
 //! word added by mistake can be taken back and one added before it is typed. `grind words` is the
-//! same list from a terminal; `ui_text_gtk/src/words.rs` is a copy, for `code.rs`'s reason.
+//! same list from a terminal. Both GNOME windows compile this one file (`#[path]`, `doc/suite.md`).
 
 use std::rc::Rc;
 

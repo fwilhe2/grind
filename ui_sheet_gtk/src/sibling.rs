@@ -6,8 +6,8 @@
 //! `org.freedesktop.Application` interface every `GApplication` answers on. The bus starts it
 //! when it is not running — from its D-Bus service file, and from its Flatpak, where its program
 //! is not this one's to start — and a running one opens the file in a window of its own rather
-//! than raising the window it had. The same file is in `ui_sheet_gtk` and `ui_text_gtk`, but for
-//! [`activate`], which only the spreadsheet asks of the word processor.
+//! than raising the window it had. Both GNOME windows compile this one file
+//! (`#[path]`, `doc/suite.md`).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -22,19 +22,10 @@ pub fn open(id: &'static str, path: &Path, fallback: impl FnOnce() + 'static) {
     call(id, "Open", parameters.to_variant(), fallback);
 }
 
-/// Run the application action `action` of the application `id`.
-pub fn activate(id: &'static str, action: &str, fallback: impl FnOnce() + 'static) {
-    let parameters = (
-        action.to_owned(),
-        Vec::<glib::Variant>::new(),
-        HashMap::<String, glib::Variant>::new(),
-    );
-    call(id, "ActivateAction", parameters.to_variant(), fallback);
-}
-
-/// `fallback` runs when the bus has no such application to start: a build run from the source
-/// tree, whose service file is not installed.
-fn call(
+/// Call `method` of `org.freedesktop.Application` on the application `id`. `fallback` runs when
+/// the bus has no such application to start: a build run from the source tree, whose service file
+/// is not installed.
+pub fn call(
     id: &'static str,
     method: &'static str,
     parameters: glib::Variant,

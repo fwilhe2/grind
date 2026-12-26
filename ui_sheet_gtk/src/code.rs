@@ -8,14 +8,13 @@
 //! **No `GtkSourceView`, and no highlighter**: the colours come from the writer, which knows what
 //! every byte it emits is, applied as one `gtk::TextTag` per [`TokenKind`].
 //!
-//! **Read-only** (§6.4). Moving the cursor in it selects the cell its line projects.
+//! **Read-only** (§6.4). Moving the cursor in it selects what its line projects.
 //!
-//! ponytail: `ui_text_gtk/src/code.rs` is a copy of this — no crate may hold a widget both GTK
-//! shells share (R8). The upgrade is a `grind-gtk` crate when a third GTK shell or a third copy
-//! appears. The widget half is tested once, in `ui_text_gtk/src/view.rs`'s `the_widget` harness;
-//! what is checked here is the tag names, the core's own.
+//! Both GNOME windows compile this one file (`#[path]`, `doc/suite.md`): each window's
+//! `theme::Palette` says what its [`Inks`] are. The widget half is tested in
+//! `ui_text_gtk/src/view.rs`'s `the_widget` harness; what is checked here is the tag names.
 
-use grind_sheet::projection::{Projection, TokenKind};
+use grind_core::projection::{Projection, TokenKind};
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
@@ -27,6 +26,15 @@ fn tag(kind: TokenKind) -> &'static str {
 
 /// The name of the tag marking the line the document's own selection is on.
 const CURRENT: &str = "current";
+
+/// The colours of the running theme the view is painted with.
+pub struct Inks {
+    pub foreground: gtk::gdk::RGBA,
+    pub accent: gtk::gdk::RGBA,
+    pub comment: gtk::gdk::RGBA,
+    /// Behind the line the document's own selection is on.
+    pub current: gtk::gdk::RGBA,
+}
 
 /// Build the view, its buffer and the tags. Monospace, since a projection's alignment means it,
 /// and non-editable, which makes §6.4 structural.
@@ -41,8 +49,8 @@ pub fn build() -> gtk::TextView {
         .bottom_margin(8)
         .build();
     let buffer = view.buffer();
-    let palette = crate::theme::Palette::of(&view);
-    for (kind, colour) in colours(&palette) {
+    let inks = crate::theme::Palette::of(&view).inks();
+    for (kind, colour) in colours(&inks) {
         let tag = gtk::TextTag::builder().name(tag(kind)).build();
         tag.set_foreground_rgba(Some(&colour));
         if kind == TokenKind::Node {
@@ -54,7 +62,7 @@ pub fn build() -> gtk::TextView {
         buffer.tag_table().add(&tag);
     }
     let current = gtk::TextTag::builder().name(CURRENT).build();
-    current.set_background_rgba(Some(&with_alpha(palette.accent, 0.25)));
+    current.set_background_rgba(Some(&inks.current));
     buffer.tag_table().add(&current);
     view
 }
@@ -62,19 +70,15 @@ pub fn build() -> gtk::TextView {
 /// What each kind is painted, from the running theme's ink and accent — never a literal, or the
 /// view stays white in a dark theme. A theme yields about five distinguishable colours, so kinds
 /// share where they can and weight tells them apart.
-fn colours(palette: &crate::theme::Palette) -> [(TokenKind, gtk::gdk::RGBA); 6] {
+fn colours(inks: &Inks) -> [(TokenKind, gtk::gdk::RGBA); 6] {
     [
-        (TokenKind::Node, palette.accent),
-        (TokenKind::Property, mix(palette.accent, palette.foreground)),
-        (TokenKind::Text, palette.foreground),
-        (TokenKind::Number, mix(palette.foreground, palette.accent)),
-        (TokenKind::Keyword, palette.accent),
-        (TokenKind::Comment, palette.header_text),
+        (TokenKind::Node, inks.accent),
+        (TokenKind::Property, mix(inks.accent, inks.foreground)),
+        (TokenKind::Text, inks.foreground),
+        (TokenKind::Number, mix(inks.foreground, inks.accent)),
+        (TokenKind::Keyword, inks.accent),
+        (TokenKind::Comment, inks.comment),
     ]
-}
-
-fn with_alpha(color: gtk::gdk::RGBA, alpha: f32) -> gtk::gdk::RGBA {
-    gtk::gdk::RGBA::new(color.red(), color.green(), color.blue(), alpha)
 }
 
 fn mix(a: gtk::gdk::RGBA, b: gtk::gdk::RGBA) -> gtk::gdk::RGBA {
