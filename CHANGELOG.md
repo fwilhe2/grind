@@ -57,6 +57,8 @@ lands, and the release workflow publishes the section as it stands.
 
 - Importing a damaged Excel or Word file says that part of it is damaged. A sheet that could not be
   read came in empty, without a word, and `--strict` let it pass. What can be read is still kept.
+- Clearing, pasting over or importing into tens of thousands of cells takes less time, and
+  formatting them takes less memory.
 - Typing an address such as `C4` into the name box goes there on every sheet. On any sheet but the
   first it did nothing, or went to the first sheet in the browser and with `:C4` in the terminal.
 - In the Linux window, the cells a formula reads are outlined on every sheet while you edit it, and a

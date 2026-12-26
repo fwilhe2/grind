@@ -11,6 +11,7 @@
 //! well.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 
 use grind_core::odf::{Meta, Read, Unread, Vocabulary};
 use grind_core::{Clash, Outcome, Side, Taken, choose, merge_meta};
@@ -619,7 +620,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
             p.act(Action::SetFormat {
                 sheet: index,
                 pos,
-                format: format.map(Box::new),
+                format: format.map(Arc::new),
             });
         }
         let styles = sheets.map(|s| s.style(pos).cloned());
@@ -628,7 +629,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
             p.act(Action::SetStyle {
                 sheet: index,
                 pos,
-                style: style.map(Box::new),
+                style: style.map(Arc::new),
             });
         }
     }
@@ -665,7 +666,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
             p.act(Action::SetComment {
                 sheet: index,
                 pos,
-                comment: comment.map(std::sync::Arc::new),
+                comment: comment.map(Arc::new),
             });
         }
     }

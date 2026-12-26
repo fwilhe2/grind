@@ -819,6 +819,11 @@ impl Sheet {
         self.formats.get(&pos).map(|f| &**f)
     }
 
+    /// [`Sheet::format`] to give to other cells.
+    pub(crate) fn format_shared(&self, pos: Pos) -> Option<Arc<Format>> {
+        self.formats.get(&pos).cloned()
+    }
+
     pub fn set_format(&mut self, pos: Pos, format: Format) {
         self.formats.insert(pos, Arc::new(format));
     }
@@ -837,6 +842,11 @@ impl Sheet {
     #[must_use]
     pub fn style(&self, pos: Pos) -> Option<&CellStyle> {
         self.styles.get(&pos).map(|s| &**s)
+    }
+
+    /// [`Sheet::style`] to give to other cells.
+    pub(crate) fn style_shared(&self, pos: Pos) -> Option<Arc<CellStyle>> {
+        self.styles.get(&pos).cloned()
     }
 
     /// A style that sets nothing is stored as none, so "plain" has one spelling.

@@ -14,6 +14,8 @@
 //! profile asks.
 //!
 
+use std::collections::VecDeque;
+
 use crate::model::CellValue;
 
 /// What kind of block a value belongs in. Two values of the same kind can share a block.
@@ -32,12 +34,13 @@ fn kind_of(v: &CellValue) -> Kind {
     }
 }
 
-/// Serialised only inside a whole [`crate::Sheet`], for undoing a sheet deletion.
+/// A run of cells of one kind, which gives up its first cell as cheaply as its last. Serialised only
+/// inside a whole [`crate::Sheet`], for undoing a sheet deletion.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 enum Block {
     Empty(u32),
-    Number(Vec<f64>),
-    Other(Vec<CellValue>),
+    Number(VecDeque<f64>),
+    Other(VecDeque<CellValue>),
 }
 
 impl Block {
@@ -69,8 +72,8 @@ impl Block {
     fn one(v: CellValue) -> Block {
         match v {
             CellValue::Empty => Block::Empty(1),
-            CellValue::Number(n) => Block::Number(vec![n]),
-            other => Block::Other(vec![other]),
+            CellValue::Number(n) => Block::Number(VecDeque::from([n])),
+            other => Block::Other(VecDeque::from([other])),
         }
     }
 
@@ -84,6 +87,25 @@ impl Block {
             }
             Block::Number(v) => Block::Number(v.split_off(at as usize)),
             Block::Other(v) => Block::Other(v.split_off(at as usize)),
+        }
+    }
+
+    /// Drop the first cell.
+    fn pop_front(&mut self) {
+        match self {
+            Block::Empty(n) => *n -= 1,
+            Block::Number(v) => drop(v.pop_front()),
+            Block::Other(v) => drop(v.pop_front()),
+        }
+    }
+
+    /// Put `value`, which must be of this block's kind, in front.
+    fn push_front(&mut self, value: CellValue) {
+        match (self, value) {
+            (Block::Empty(n), CellValue::Empty) => *n += 1,
+            (Block::Number(v), CellValue::Number(n)) => v.push_front(n),
+            (Block::Other(v), other) => v.push_front(other),
+            _ => unreachable!("push across kinds"),
         }
     }
 
@@ -174,13 +196,30 @@ impl Column {
         };
 
         // Same kind as the block it lands in: overwrite in place, no reshaping.
-        if self.blocks[bi].kind() == kind_of(&value) {
+        let kind = kind_of(&value);
+        if self.blocks[bi].kind() == kind {
             match (&mut self.blocks[bi], value) {
                 (Block::Empty(_), _) => {}
                 (Block::Number(v), CellValue::Number(n)) => v[off as usize] = n,
                 (Block::Other(v), other) => v[off as usize] = other,
                 _ => unreachable!("kind matched but variants did not"),
             }
+            return;
+        }
+
+        // At the edge of its block and of its neighbour's kind, the cell changes sides: a run
+        // rewritten cell by cell is not copied once for each.
+        let last = self.blocks[bi].len() - 1;
+        if off == 0 && last > 0 && bi > 0 && self.blocks[bi - 1].kind() == kind {
+            self.blocks[bi].pop_front();
+            self.blocks[bi - 1].append(Block::one(value));
+            self.ends[bi - 1] += 1;
+            return;
+        }
+        if off == last && last > 0 && (self.blocks.get(bi + 1)).is_some_and(|b| b.kind() == kind) {
+            drop(self.blocks[bi].split_off(last));
+            self.blocks[bi + 1].push_front(value);
+            self.ends[bi] -= 1;
             return;
         }
 
@@ -487,6 +526,33 @@ mod tests {
         assert_eq!(c.get(1), CellValue::Bool(true));
         assert_eq!(c.get(2), CellValue::Number(1.0));
         check(&c);
+    }
+
+    /// Rewriting a run from either end moves its edge, one cell a step.
+    #[test]
+    fn a_run_rewritten_in_order_is_two_blocks_throughout() {
+        let numbers = || {
+            let mut c = Column::default();
+            (0..100).for_each(|row| c.set(row, 1.0.into()));
+            c
+        };
+        for value in [CellValue::Empty, "text".into()] {
+            let mut down = numbers();
+            for row in 0..99 {
+                down.set(row, value.clone());
+                assert_eq!(block_count(&down), 2);
+                assert_eq!(down.get(row), value);
+                assert_eq!(down.get(row + 1), CellValue::Number(1.0));
+                check(&down);
+            }
+        }
+        let mut up = numbers();
+        for row in (1..100).rev() {
+            up.set(row, "text".into());
+            assert_eq!(block_count(&up), 2);
+            assert_eq!(up.get(row - 1), CellValue::Number(1.0));
+            check(&up);
+        }
     }
 
     /// A deterministic pseudo-random write sequence, checking the invariants and the values

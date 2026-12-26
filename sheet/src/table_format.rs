@@ -12,6 +12,7 @@
 //! formatting by hand, and there is no un-format.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::Result;
 use crate::action::Action;
@@ -286,7 +287,7 @@ fn restyle(sheet: usize, pos: Pos, s: &Sheet, edit: impl FnOnce(&mut CellStyle))
     Action::SetStyle {
         sheet,
         pos,
-        style: Some(Box::new(style)),
+        style: Some(Arc::new(style)),
     }
 }
 

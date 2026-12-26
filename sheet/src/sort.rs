@@ -160,14 +160,14 @@ pub(crate) fn moved_cell(
         out.push(Action::SetFormat {
             sheet,
             pos: to,
-            format: s.format(from).cloned().map(Box::new),
+            format: s.format_shared(from),
         });
     }
     if s.style(from) != s.style(to) {
         out.push(Action::SetStyle {
             sheet,
             pos: to,
-            style: s.style(from).cloned().map(Box::new),
+            style: s.style_shared(from),
         });
     }
     let kind: Option<NumberKind> = s.kind(from);

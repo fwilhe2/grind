@@ -461,7 +461,7 @@ fn a_style_edit_regenerates() {
     let after = edited(grind_sheet::action::Action::SetStyle {
         sheet: 0,
         pos: Pos::new(0, 0),
-        style: Some(Box::new(grind_sheet::style::CellStyle {
+        style: Some(std::sync::Arc::new(grind_sheet::style::CellStyle {
             font_weight: Some("bold".to_owned()),
             ..Default::default()
         })),

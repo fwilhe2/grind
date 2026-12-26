@@ -6,6 +6,8 @@
 //! returns its inverse; the undo stack is a stack of inverses, and no shell implements history of
 //! its own.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 use crate::chart::Chart;
@@ -35,7 +37,7 @@ pub enum Action {
     SetFormat {
         sheet: usize,
         pos: Pos,
-        format: Option<Box<Format>>,
+        format: Option<Arc<Format>>,
     },
     /// Whether a cell's number is a date or a time ([`crate::model::NumberKind`]), `None` a plain
     /// number — what moves with a value that a sort moves.
@@ -49,7 +51,7 @@ pub enum Action {
     SetStyle {
         sheet: usize,
         pos: Pos,
-        style: Option<Box<CellStyle>>,
+        style: Option<Arc<CellStyle>>,
     },
     /// A column's `style:column-width`, `None` back to the default (§5.4) — its own action since a
     /// column style is a different `style:style` family from a cell's.
@@ -109,7 +111,7 @@ pub enum Action {
     SetComment {
         sheet: usize,
         pos: Pos,
-        comment: Option<std::sync::Arc<crate::model::Comment>>,
+        comment: Option<Arc<crate::model::Comment>>,
     },
     /// The links in the text of `pos` (`doc/ods-format.md` §3.10), all of them.
     SetLinks {
@@ -639,9 +641,9 @@ impl Document {
             }
             Action::SetFormat { sheet, pos, format } => {
                 let s = self.sheet_mut(sheet)?;
-                let previous = s.format(pos).cloned().map(Box::new);
+                let previous = s.format_shared(pos);
                 match format {
-                    Some(f) => s.set_format(pos, *f),
+                    Some(f) => s.set_format_shared(pos, f),
                     None => s.clear_format(pos),
                 }
                 Some(Action::SetFormat {
@@ -662,9 +664,9 @@ impl Document {
             }
             Action::SetStyle { sheet, pos, style } => {
                 let s = self.sheet_mut(sheet)?;
-                let previous = s.style(pos).cloned().map(Box::new);
+                let previous = s.style_shared(pos);
                 match style {
-                    Some(style) => s.set_style(pos, *style),
+                    Some(style) => s.set_style_shared(pos, style),
                     None => s.clear_style(pos),
                 }
                 Some(Action::SetStyle {
@@ -777,7 +779,7 @@ impl Document {
                 comment,
             } => {
                 let s = self.sheet_mut(sheet)?;
-                let previous = s.comment(pos).cloned().map(std::sync::Arc::new);
+                let previous = s.comment(pos).cloned().map(Arc::new);
                 s.set_comment(pos, comment);
                 Some(Action::SetComment {
                     sheet,

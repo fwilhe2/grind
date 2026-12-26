@@ -106,14 +106,14 @@ impl App {
                         edits.push(Action::SetFormat {
                             sheet,
                             pos,
-                            format: s.format(source).cloned().map(Box::new),
+                            format: s.format_shared(source),
                         });
                     }
                     if s.style(pos) != s.style(source) {
                         edits.push(Action::SetStyle {
                             sheet,
                             pos,
-                            style: s.style(source).cloned().map(Box::new),
+                            style: s.style_shared(source),
                         });
                     }
                 }

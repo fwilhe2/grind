@@ -891,7 +891,7 @@ impl App {
                             Some(Action::SetFormat {
                                 sheet,
                                 pos: at(row, col),
-                                format: Some(Box::new(format)),
+                                format: Some(Arc::new(format)),
                             })
                         })
                     })
@@ -2795,7 +2795,7 @@ fn typed_edits(
             Action::SetFormat {
                 sheet,
                 pos,
-                format: Some(Box::new(format)),
+                format: Some(Arc::new(format)),
             },
         );
     }

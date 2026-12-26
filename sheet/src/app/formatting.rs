@@ -4,6 +4,8 @@
 //! How cells and tracks look: number formats, cell styles, column widths, row heights, and
 //! hidden tracks.
 
+use std::sync::Arc;
+
 use crate::{
     Action, App, CellValue, Error, MAX_TRACK_RUN, Pos, Range, RecalcMode, Result, State,
     apply_batch, at_most, commit, fit, locale, locale_fix, numfmt, style,
@@ -51,7 +53,7 @@ impl App {
                         edits.push(Action::SetFormat {
                             sheet: index,
                             pos,
-                            format: Some(Box::new(format)),
+                            format: Some(Arc::new(format)),
                         });
                         done.formats += 1;
                     }
@@ -93,6 +95,7 @@ impl App {
         format: Option<numfmt::Format>,
     ) -> Result<usize> {
         let cells = Self::rectangle(start, end)?;
+        let format = format.map(Arc::new);
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
@@ -101,12 +104,12 @@ impl App {
             // undo entry.
             let updates = cells
                 .filter(|pos| {
-                    state.doc.sheet(sheet).and_then(|s| s.format(*pos)) != format.as_ref()
+                    state.doc.sheet(sheet).and_then(|s| s.format(*pos)) != format.as_deref()
                 })
                 .map(|pos| Action::SetFormat {
                     sheet,
                     pos,
-                    format: format.clone().map(Box::new),
+                    format: format.clone(),
                 })
                 .collect::<Vec<_>>();
             self::apply_batch(state, sheet, updates)
@@ -126,17 +129,19 @@ impl App {
         let cells = Self::rectangle(start, end)?;
         // A style that sets nothing is no style, so both spellings of "plain" give the same
         // document.
-        let style = style.filter(|s| !s.is_plain());
+        let style = style.filter(|s| !s.is_plain()).map(Arc::new);
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
             }
             let updates = cells
-                .filter(|pos| state.doc.sheet(sheet).and_then(|s| s.style(*pos)) != style.as_ref())
+                .filter(|pos| {
+                    state.doc.sheet(sheet).and_then(|s| s.style(*pos)) != style.as_deref()
+                })
                 .map(|pos| Action::SetStyle {
                     sheet,
                     pos,
-                    style: style.clone().map(Box::new),
+                    style: style.clone(),
                 })
                 .collect::<Vec<_>>();
             self::apply_batch(state, sheet, updates)
@@ -180,14 +185,14 @@ impl App {
                     updates.push(Action::SetStyle {
                         sheet: to,
                         pos,
-                        style: style.cloned().map(Box::new),
+                        style: source.style_shared(at),
                     });
                 }
                 if target.format(pos) != format {
                     updates.push(Action::SetFormat {
                         sheet: to,
                         pos,
-                        format: format.cloned().map(Box::new),
+                        format: source.format_shared(at),
                     });
                 }
                 changed += usize::from(updates.len() > before);
