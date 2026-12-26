@@ -8,6 +8,7 @@
 //! nowhere at either end), and that a document keeps at least one paragraph. Table blocks move
 //! like any other.
 
+use grind_core::tr;
 use std::ops::RangeInclusive;
 
 use crate::App;
@@ -19,7 +20,7 @@ pub fn shift(app: &App, blocks: RangeInclusive<usize>, up: bool) -> Result<(), S
     let to = match up {
         true if first > 0 => first - 1,
         false if last + 1 < app.block_count() => last + 2,
-        _ => return Err("there is nowhere to move it".to_owned()),
+        _ => return Err(tr!("there is nowhere to move it").to_owned()),
     };
     app.move_blocks(first..last + 1, to)
         .map(|_| ())
@@ -31,7 +32,7 @@ pub fn shift(app: &App, blocks: RangeInclusive<usize>, up: bool) -> Result<(), S
 pub fn remove(app: &App, blocks: RangeInclusive<usize>) -> Result<usize, String> {
     let (first, last) = (*blocks.start(), *blocks.end());
     if first == 0 && last + 1 >= app.block_count() {
-        return Err("a document keeps at least one paragraph".to_owned());
+        return Err(tr!("a document keeps at least one paragraph").to_owned());
     }
     app.delete(first..last + 1)
         .map_err(|error| error.to_string())?;

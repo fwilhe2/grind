@@ -15,6 +15,7 @@
 
 mod recovery;
 
+use grind_core::tr;
 use grind_core::{DocumentKind, Form};
 use std::path::Path;
 
@@ -159,9 +160,9 @@ pub fn save_name(name: &str, kind: DocumentKind, form: Form) -> String {
 #[must_use]
 pub fn cut_short(name: &str) -> String {
     let name = file_name(name);
-    format!(
-        "{name} ends in the middle: it is damaged, and only its beginning could be read. Saving \
-         over it keeps just what is shown here."
+    tr!(
+        "{name} ends in the middle: it is damaged, and only its beginning could be read. Saving over it keeps just what is shown here.",
+        name = name
     )
 }
 
@@ -222,11 +223,13 @@ pub fn dropped(name: &str, bytes: &[u8], onto: Option<DocumentKind>) -> Dropped 
 #[must_use]
 pub fn refusal(name: &str, onto: Option<DocumentKind>) -> String {
     let name = file_name(name);
-    match onto {
-        Some(DocumentKind::Text) => {
-            format!("{name} is neither a document grind opens nor a picture to put in this one.")
-        }
-        _ => format!("{name} is not a document grind opens."),
+    if onto == Some(DocumentKind::Text) {
+        tr!(
+            "{name} is neither a document grind opens nor a picture to put in this one.",
+            name = name
+        )
+    } else {
+        tr!("{name} is not a document grind opens.", name = name)
     }
 }
 
@@ -264,7 +267,10 @@ pub enum Unopened {
 impl std::fmt::Display for Unopened {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Unopened::Other(kind) => write!(f, "it is a {}", kind.label()),
+            Unopened::Other(kind) => f.write_str(&tr!(
+                "it is a {kind}",
+                kind = grind_core::said(kind.label())
+            )),
             Unopened::Failed(why) => f.write_str(why),
         }
     }
@@ -287,7 +293,7 @@ pub fn open(path: &Path, asked: Option<DocumentKind>) -> Result<Opened, Unopened
         (None, Some(asked)) => asked,
         (None, None) => {
             return Err(failed(
-                "not a spreadsheet or text document grind opens".to_owned(),
+                tr!("not a spreadsheet or text document grind opens").to_owned(),
             ));
         }
     };

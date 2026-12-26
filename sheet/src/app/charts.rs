@@ -4,6 +4,7 @@
 //! Charts: adding, reshaping, restyling and removing them, and the data they draw.
 
 use crate::{Action, App, Chart, ChartData, Error, Pos, Result, chart};
+use grind_core::tr;
 
 impl App {
     /// Add a chart at the given place (`x`/`y`/`width`/`height` are ODF lengths), resolving the
@@ -103,7 +104,13 @@ impl App {
                     width: width.to_owned(),
                     height: height.to_owned(),
                 })
-                .ok_or_else(|| Error::BadSheet(format!("sheet {sheet} has no chart {index}")))?;
+                .ok_or_else(|| {
+                    Error::BadSheet(tr!(
+                        "sheet {sheet} has no chart {index}",
+                        sheet = sheet,
+                        index = index
+                    ))
+                })?;
             state.undo.push(inverse);
             state.redo.clear();
             Ok(())
@@ -215,10 +222,13 @@ impl App {
     fn chart(&self, sheet: usize, index: usize) -> Result<Chart> {
         let state = self.state.read().unwrap();
         let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
-        s.charts()
-            .get(index)
-            .cloned()
-            .ok_or_else(|| Error::BadSheet(format!("sheet {sheet} has no chart {index}")))
+        s.charts().get(index).cloned().ok_or_else(|| {
+            Error::BadSheet(tr!(
+                "sheet {sheet} has no chart {index}",
+                sheet = sheet,
+                index = index
+            ))
+        })
     }
 
     /// The write half of the same pair: one `Action::ReplaceChart`, one undo entry.
@@ -231,7 +241,13 @@ impl App {
                     index,
                     chart: Box::new(chart),
                 })
-                .ok_or_else(|| Error::BadSheet(format!("sheet {sheet} has no chart {index}")))?;
+                .ok_or_else(|| {
+                    Error::BadSheet(tr!(
+                        "sheet {sheet} has no chart {index}",
+                        sheet = sheet,
+                        index = index
+                    ))
+                })?;
             state.undo.push(inverse);
             state.redo.clear();
             Ok(())

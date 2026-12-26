@@ -40,8 +40,9 @@ a `.po` file, the core looks it up, and one client after another is moved over.
 - [x] The CLI's own sentences. `SENTENCES_LEFT` in `cli/src/words.rs` counts what a script reads, which stays.
 - [ ] Someone who works in German reads `po/de.po` through.
 - [ ] The language Windows and macOS are set to, for a window and for the CLI there.
-- [ ] The sentences the core crates hand to clients.
-- [x] GNOME, both windows. A core crate's error messages stay English in them until the box above.
+- [x] The sentences the core crates hand to clients. Left in English: what a function does, the syntax errors of a
+      projection or a script, and what is wrong inside a damaged file.
+- [x] GNOME, both windows.
 - [ ] Windows.
 - [ ] Mac.
 - [ ] Browser.

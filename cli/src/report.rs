@@ -1123,17 +1123,25 @@ impl Report {
                     }
                 }
                 if lint.truncated {
-                    println!("(stopped after {} findings)", lint.diagnostics.len());
+                    println!(
+                        "{}",
+                        tr!(
+                            "(stopped after {count} findings)",
+                            count = lint.diagnostics.len()
+                        )
+                    );
                 }
                 println!(
                     "{}: {}",
                     lint.path,
                     if lint.diagnostics.is_empty() {
-                        "no problems found".to_owned()
+                        tr!("no problems found").to_owned()
                     } else {
-                        format!(
-                            "{} error(s), {} warning(s), {} hint(s)",
-                            lint.errors, lint.warnings, lint.hints
+                        tr!(
+                            "{errors} error(s), {warnings} warning(s), {hints} hint(s)",
+                            errors = lint.errors,
+                            warnings = lint.warnings,
+                            hints = lint.hints
                         )
                     }
                 );

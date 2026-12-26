@@ -6,6 +6,7 @@
 //! hiding and showing tracks, a track's size, and a defined name's target are each one core call,
 //! and the only decision is over what.
 
+use grind_core::{tr, tr_later};
 use std::ops::Range;
 
 use crate::formula::display;
@@ -14,11 +15,13 @@ use crate::nav::Selection;
 use crate::{App, CellValue, Comment, Pos};
 
 /// What a window says when a sheet whose first row reads as headings scrolls past it.
-pub const FREEZE_HEADER_OFFER: &str = "Row 1 reads as headings — freeze it to keep it in view?";
+pub const FREEZE_HEADER_OFFER: &str =
+    tr_later!("Row 1 reads as headings — freeze it to keep it in view?");
 /// The button beside [`FREEZE_HEADER_OFFER`].
-pub const FREEZE_HEADER_BUTTON: &str = "Freeze Row 1";
+pub const FREEZE_HEADER_BUTTON: &str = tr_later!("Freeze Row 1");
 /// The terminal's status-line counterpart to [`FREEZE_HEADER_OFFER`].
-pub const FREEZE_HEADER_TUI: &str = "Row 1 reads as headings \u{2014} :freeze 1 keeps it in view";
+pub const FREEZE_HEADER_TUI: &str =
+    tr_later!("Row 1 reads as headings — :freeze 1 keeps it in view");
 
 /// Whether scrolling past row 1 on `sheet` should offer to freeze it: row 1 reads as headings
 /// and is not already frozen.
@@ -42,7 +45,7 @@ pub fn toggle_print_range(app: &App, sheet: usize, selection: Selection) -> crat
         Ok(format!("Only {} prints", crate::a1::range(start, end)))
     } else {
         app.set_print_ranges(sheet, Vec::new())?;
-        Ok("The whole sheet prints".to_owned())
+        Ok(tr!("The whole sheet prints").to_owned())
     }
 }
 
@@ -53,16 +56,19 @@ pub fn toggle_print_repeat(app: &App, sheet: usize, selection: Selection) -> cra
     let (start, end) = selection.rect();
     if print.repeat_rows.or(print.repeat_cols).is_some() {
         clear_print_repeat(app, sheet)?;
-        Ok("No row or column repeats on every printed page".to_owned())
+        Ok(tr!("No row or column repeats on every printed page").to_owned())
     } else if (start.row, end.row) == (0, crate::MAX_ROWS - 1) {
         app.set_repeated_cols(sheet, Some((start.col, end.col)))?;
         let cols = crate::a1::range(start, end);
-        Ok(format!("Columns {cols} repeat on every printed page"))
+        Ok(tr!(
+            "Columns {cols} repeat on every printed page",
+            cols = cols
+        ))
     } else {
         app.set_repeated_rows(sheet, Some((start.row, end.row)))?;
         let last = Pos::new(end.row, crate::MAX_COLS - 1);
         let rows = crate::a1::range(Pos::new(start.row, 0), last);
-        Ok(format!("Rows {rows} repeat on every printed page"))
+        Ok(tr!("Rows {rows} repeat on every printed page", rows = rows))
     }
 }
 
@@ -100,19 +106,21 @@ pub fn comment_on(app: &App, sheet: usize, pos: Pos, text: &str) -> crate::Resul
     let text = text.trim();
     let was = comment_at(app, sheet, pos);
     match was {
-        None if text.is_empty() => Ok("No comment here"),
+        None if text.is_empty() => Ok(tr!("No comment here")),
         Some(_) if text.is_empty() => {
             app.set_comment(sheet, pos, None)?;
-            Ok("Comment removed")
+            Ok(tr!("Comment removed"))
         }
-        Some(was) if one_line(&was.text) == one_line(text) => Ok("The comment stays as it was"),
+        Some(was) if one_line(&was.text) == one_line(text) => {
+            Ok(tr!("The comment stays as it was"))
+        }
         was => {
             let comment = Comment {
                 text: text.to_owned(),
                 ..was.unwrap_or_default()
             };
             app.set_comment(sheet, pos, Some(comment))?;
-            Ok("Comment set")
+            Ok(tr!("Comment set"))
         }
     }
 }
@@ -129,15 +137,15 @@ pub fn link_at(app: &App, sheet: usize, pos: Pos) -> Option<String> {
 pub fn link_on(app: &App, sheet: usize, pos: Pos, address: &str) -> crate::Result<&'static str> {
     let address = address.trim();
     match link_at(app, sheet, pos) {
-        None if address.is_empty() => Ok("No link here"),
+        None if address.is_empty() => Ok(tr!("No link here")),
         Some(_) if address.is_empty() => {
             app.set_link(sheet, pos, None, None)?;
-            Ok("Link removed")
+            Ok(tr!("Link removed"))
         }
-        Some(was) if was == address => Ok("The link stays as it was"),
+        Some(was) if was == address => Ok(tr!("The link stays as it was")),
         _ => {
             app.set_link(sheet, pos, Some(address), None)?;
-            Ok("Link set")
+            Ok(tr!("Link set"))
         }
     }
 }
@@ -266,7 +274,7 @@ pub fn restyle_chart(
         .map_err(|e| e.to_string())?
         .get(index)
         .cloned()
-        .ok_or("there is no such chart")?;
+        .ok_or(tr!("there is no such chart"))?;
     let mut spec = crate::ChartSpec::of(&chart);
     let mut said = Vec::new();
     let (mut width, mut height) = (None, None);
@@ -298,7 +306,10 @@ pub fn restyle_chart(
             "legend=end" => spec.legend = Some(crate::ChartLegend::End),
             _ if let Some((which @ ("width" | "height"), length)) = word.split_once('=') => {
                 if !crate::style::length_mm(length).is_some_and(|mm| mm > 0.0) {
-                    return Err(format!("“{length}” is not a length — 12cm, 4in or 300pt"));
+                    return Err(tr!(
+                        "“{length}” is not a length — 12cm, 4in or 300pt",
+                        length = length
+                    ));
                 }
                 match which {
                     "width" => width = Some(length.to_owned()),
@@ -314,7 +325,7 @@ pub fn restyle_chart(
             }
             _ if let Some(text) = word.strip_prefix("range=") => {
                 let reference = crate::a1::parse(text)
-                    .map_err(|_| format!("“{text}” is not a range — A1:C9"))?;
+                    .map_err(|_| tr!("“{text}” is not a range — A1:C9", text = text))?;
                 let (_, start, end) =
                     crate::a1::resolve_in(app, sheet, &reference).map_err(|e| e.to_string())?;
                 let guessed = app
@@ -339,11 +350,10 @@ pub fn restyle_chart(
                 .strip_prefix("color")
                 .and_then(|rest| rest.split_once('=')) =>
             {
-                let n = n
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|n| *n > 0)
-                    .ok_or_else(|| format!("“{word}” — say which, from 1: color1=red"))?;
+                let n =
+                    n.parse::<usize>().ok().filter(|n| *n > 0).ok_or_else(|| {
+                        tr!("“{word}” — say which, from 1: color1=red", word = word)
+                    })?;
                 let color = match value {
                     "auto" => None,
                     _ => Some(grind_core::style::color(value)?),
@@ -351,21 +361,31 @@ pub fn restyle_chart(
                 colors.push((n - 1, color));
             }
             other => {
-                return Err(format!("“{other}” is not a chart word — {CHART_WORDS}"));
+                return Err(tr!(
+                    "“{word}” is not a chart word — {words}",
+                    word = other,
+                    words = CHART_WORDS
+                ));
             }
         }
         said.push(word);
     }
     if said.is_empty() {
-        return Err(format!("say what to change — {CHART_WORDS}"));
+        return Err(tr!("say what to change — {words}", words = CHART_WORDS));
     }
     // Checked against the chart as it will be, before anything is written.
     let (mut edited, data) = app
         .preview_chart(sheet, &spec, Some(index))
         .map_err(|e| e.to_string())?;
     for (n, color) in &colors {
-        let what = which_colored(&edited);
-        let missing = || format!("the chart has no {what} {}", n + 1);
+        let pie = edited.kind == crate::ChartKind::Pie;
+        let missing = || {
+            if pie {
+                tr!("the chart has no slice {number}", number = n + 1)
+            } else {
+                tr!("the chart has no series {number}", number = n + 1)
+            }
+        };
         match edited.kind {
             crate::ChartKind::Pie => {
                 let slices = data.series.first().map_or(0, |(_, values)| values.len());
@@ -403,7 +423,7 @@ pub fn restyle_chart(
         )
         .map_err(|e| e.to_string())?;
     }
-    Ok("The chart is changed.".to_owned())
+    Ok(tr!("The chart is changed.").to_owned())
 }
 
 /// The chart at `index` turned into a `kind`, everything else kept, one undo step. Returns the
@@ -419,10 +439,15 @@ pub fn set_chart_kind(
         .map_err(|e| e.to_string())?
         .get(index)
         .cloned()
-        .ok_or("there is no such chart")?;
-    let name = kind.name().to_lowercase();
+        .ok_or(tr!("there is no such chart"))?;
+    let name = match kind {
+        crate::ChartKind::Bar => tr!("bar"),
+        crate::ChartKind::Line => tr!("line"),
+        crate::ChartKind::Pie => tr!("pie"),
+        crate::ChartKind::Area => tr!("area"),
+    };
     if chart.kind == kind {
-        return Ok(format!("The chart is already a {name} chart."));
+        return Ok(tr!("The chart is already a {name} chart.", name = name));
     }
     let spec = crate::ChartSpec {
         kind,
@@ -430,7 +455,7 @@ pub fn set_chart_kind(
     };
     app.edit_chart(sheet, index, &spec)
         .map_err(|e| e.to_string())?;
-    Ok(format!("The chart is a {name} chart now."))
+    Ok(tr!("The chart is a {name} chart now.", name = name))
 }
 
 /// A title word's value: between quotes, leaving the words after them, else the rest of the line.
@@ -446,18 +471,10 @@ fn quoted_or_rest(first: &str, rest: &mut &str) -> std::result::Result<String, S
     }
     let (more, after) = rest
         .split_once('"')
-        .ok_or("a title in quotes needs its closing quote")?;
+        .ok_or(tr!("a title in quotes needs its closing quote"))?;
     let title = format!("{quoted} {more}").trim().to_owned();
     *rest = after.trim_start();
     Ok(title)
-}
-
-/// What a `colorN=` counts: a pie's slices, everything else's series.
-fn which_colored(chart: &crate::Chart) -> &'static str {
-    match chart.kind {
-        crate::ChartKind::Pie => "slice",
-        _ => "series",
-    }
 }
 
 /// What a prompt for [`restyle_chart`] says: an example, since a word it does not know is answered
@@ -486,7 +503,7 @@ pub fn move_chart(
         .map_err(|e| e.to_string())?
         .get(index)
         .cloned()
-        .ok_or("there is no such chart")?;
+        .ok_or(tr!("there is no such chart"))?;
     let (x, y) = place(at.col, at.row);
     app.reshape_chart(
         sheet,
@@ -497,9 +514,9 @@ pub fn move_chart(
         &chart.height,
     )
     .map_err(|e| e.to_string())?;
-    Ok(format!(
-        "The chart now starts at {}.",
-        crate::a1::format(None, at)
+    Ok(tr!(
+        "The chart now starts at {cell}.",
+        cell = crate::a1::format(None, at)
     ))
 }
 
@@ -512,8 +529,13 @@ pub fn evaluated(app: &App, sheet: usize, at: Pos, typed: &str) -> Result<String
     } else {
         format!("={typed}")
     };
-    let canonical = display::from_display(&written)
-        .map_err(|error| format!("{} (at character {})", error.message, error.at + 1))?;
+    let canonical = display::from_display(&written).map_err(|error| {
+        tr!(
+            "{what} (at character {at})",
+            what = error.message,
+            at = error.at + 1
+        )
+    })?;
     let value = app
         .preview(sheet, at, &canonical)
         .map_err(|error| error.to_string())?;

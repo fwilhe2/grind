@@ -126,11 +126,11 @@
               + 'It''s'.B2:C3
     point at  1 16 27
 ='Two words'
-    refused   unexpected character '\'' at byte 1
+    refused   unexpected character ''' at byte 1
     coloured  
     point at  1
 ='open
-    refused   unexpected character '\'' at byte 1
+    refused   unexpected character ''' at byte 1
     coloured  
     point at  1
 ="a ""quoted"" text"&"b"

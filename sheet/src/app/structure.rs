@@ -11,6 +11,7 @@ use crate::{
     RecalcMode, Result, Sheet, apply_batch, chart, checkbox_state, commit, formula, model, rule,
     sort, table_format,
 };
+use grind_core::tr;
 
 impl App {
     /// What one cell reads and what reads it, `depth` levels deep: Trace Dependencies.
@@ -70,7 +71,7 @@ impl App {
             .is_some_and(|f| f.keep.values().any(std::collections::BTreeSet::is_empty))
         {
             return Err(Error::BadSheet(
-                "Keep at least one value, or clear the filter to show every row".to_owned(),
+                tr!("Keep at least one value, or clear the filter to show every row").to_owned(),
             ));
         }
         self.mutate(|state| {
@@ -95,12 +96,12 @@ impl App {
     pub fn merge(&self, sheet: usize, start: Pos, end: Pos) -> Result<bool> {
         let (anchor, span) = model::Span::between(start, end);
         if span.is_single() {
-            return Err(Error::BadSheet("one cell is no merge".to_owned()));
+            return Err(Error::BadSheet(tr!("one cell is no merge").to_owned()));
         }
         let last = span.end(anchor);
         if last.row >= MAX_ROWS || last.col >= MAX_COLS {
             return Err(Error::BadSheet(
-                "a merge may not reach past the sheet".to_owned(),
+                tr!("a merge may not reach past the sheet").to_owned(),
             ));
         }
         self.mutate(|state| {
@@ -113,11 +114,7 @@ impl App {
             if let Some((first, array)) = (arrays.iter()).find(|(first, _)| {
                 *first != anchor && first.row >= anchor.row && first.col >= anchor.col
             }) {
-                return Err(Error::BadSheet(format!(
-                    "the array formula in {}:{} would be covered; clear it to merge these cells",
-                    a1::format(None, *first),
-                    a1::format(None, array.end(*first)),
-                )));
+                return Err(Error::BadSheet(tr!("the array formula in {start}:{end} would be covered; clear it to merge these cells", start = a1::format(None, *first), end = a1::format(None, array.end(*first)))));
             }
             let mut actions: Vec<Action> = replaced
                 .iter()
@@ -198,11 +195,12 @@ impl App {
         let comment = comment.map(Comment::storable);
         if let Some(comment) = &comment {
             if comment.text.is_empty() {
-                return Err(Error::BadSheet("a comment needs some text".to_owned()));
+                return Err(Error::BadSheet(tr!("a comment needs some text").to_owned()));
             }
             if let Some(date) = comment.date.as_deref().filter(|d| !Comment::is_date(d)) {
-                return Err(Error::BadSheet(format!(
-                    "{date:?} is not a date and time: write it like 2026-03-04T09:30:00"
+                return Err(Error::BadSheet(tr!(
+                    "\"{date}\" is not a date and time: write it like 2026-03-04T09:30:00",
+                    date = date
                 )));
             }
         }
@@ -239,7 +237,7 @@ impl App {
         if let Some(href) = &href
             && (href.is_empty() || href.chars().any(char::is_control))
         {
-            return Err(Error::BadSheet("a link needs an address".to_owned()));
+            return Err(Error::BadSheet(tr!("a link needs an address").to_owned()));
         }
         self.mutate(|state| {
             let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
@@ -251,9 +249,9 @@ impl App {
                 (None, CellValue::Text(text)) if !formula => text.clone(),
                 (None, CellValue::Empty) if !formula => href.clone().unwrap_or_default(),
                 _ => {
-                    return Err(Error::BadSheet(format!(
-                        "{} holds no text, and only text can be a link: give it one",
-                        crate::a1::format(None, pos)
+                    return Err(Error::BadSheet(tr!(
+                        "{cell} holds no text, and only text can be a link: give it one",
+                        cell = crate::a1::format(None, pos)
                     )));
                 }
             };
@@ -314,13 +312,14 @@ impl App {
         for r in &rules {
             if r.ranges.is_empty() {
                 return Err(Error::Formula(
-                    "a rule needs a range to apply to".to_owned(),
+                    tr!("a rule needs a range to apply to").to_owned(),
                 ));
             }
             if let Err(e) = formula::parse::parse(&r.condition) {
-                return Err(Error::Formula(format!(
-                    "{:?} is not a formula: {e}",
-                    r.condition
+                return Err(Error::Formula(tr!(
+                    "\"{text}\" is not a formula: {why}",
+                    text = r.condition,
+                    why = e
                 )));
             }
         }
@@ -346,7 +345,7 @@ impl App {
     pub fn remove_rule(&self, sheet: usize, index: usize) -> Result<rule::Rule> {
         let mut rules = self.rules(sheet)?;
         if index >= rules.len() {
-            return Err(Error::BadSheet(format!("no rule {}", index + 1)));
+            return Err(Error::BadSheet(tr!("no rule {number}", number = index + 1)));
         }
         let removed = rules.remove(index);
         self.set_rules(sheet, rules)?;
@@ -378,15 +377,19 @@ impl App {
     pub fn set_validation(&self, sheet: usize, rule: Validation) -> Result<()> {
         if rule.ranges.is_empty() {
             return Err(Error::Formula(
-                "a rule needs a range to apply to".to_owned(),
+                tr!("a rule needs a range to apply to").to_owned(),
             ));
         }
         if rule.accepts == Accepts::OneOf(Vec::new()) {
-            return Err(Error::Formula("a list needs an entry".to_owned()));
+            return Err(Error::Formula(tr!("a list needs an entry").to_owned()));
         }
         for formula in rule.accepts.formulas() {
             if let Err(e) = formula::parse::parse(formula) {
-                return Err(Error::Formula(format!("{formula:?} is not a formula: {e}")));
+                return Err(Error::Formula(tr!(
+                    "\"{text}\" is not a formula: {why}",
+                    text = formula,
+                    why = e
+                )));
             }
         }
         self.change_validations(sheet, |held| validation::placed(held, rule))
@@ -430,7 +433,7 @@ impl App {
             let checkbox = s
                 .checkbox(pos)
                 .cloned()
-                .ok_or_else(|| Error::BadSheet("no checkbox in that cell".to_owned()))?;
+                .ok_or_else(|| Error::BadSheet(tr!("no checkbox in that cell").to_owned()))?;
             let now = !checkbox_state(&state.doc, sheet, &checkbox);
             let edit = match &checkbox.link {
                 Some(link) => {
@@ -440,7 +443,9 @@ impl App {
                             .sheets
                             .iter()
                             .position(|s| &s.name == name)
-                            .ok_or_else(|| Error::BadSheet(format!("no such sheet: {name}")))?,
+                            .ok_or_else(|| {
+                                Error::BadSheet(tr!("no such sheet: {name}", name = name))
+                            })?,
                         None => sheet,
                     };
                     // In the cell's own spelling: ticks kept as `1`/`0` stay numbers, so a sum

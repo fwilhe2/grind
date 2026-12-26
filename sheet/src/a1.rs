@@ -20,7 +20,7 @@ use grind_core::tr;
 /// inherits the sheet (§5.8).
 pub fn parse(addr: &str) -> Result<Reference> {
     if addr.trim().is_empty() {
-        return Err(Error::Formula("empty address".to_owned()));
+        return Err(Error::Formula(tr!("empty address").to_owned()));
     }
     let bracketed: Vec<String> = split_range(addr)
         .into_iter()
@@ -41,8 +41,9 @@ pub fn parse_bracketed(source: &str) -> Result<Reference> {
     let tokens = lex::lex(source).map_err(|e| Error::Formula(e.to_string()))?;
     match tokens.as_slice() {
         [Token::Ref(reference)] => Ok(reference.clone()),
-        _ => Err(Error::Formula(format!(
-            "{source}: not a cell address or range"
+        _ => Err(Error::Formula(tr!(
+            "{source}: not a cell address or range",
+            source = source
         ))),
     }
 }
@@ -85,7 +86,7 @@ pub fn resolve_in(app: &App, sheet: usize, reference: &Reference) -> Result<(usi
     };
     if reference.source.is_some() {
         return Err(Error::Formula(
-            "external document references are out of scope".to_owned(),
+            tr!("external document references are out of scope").to_owned(),
         ));
     }
     let (rows, cols) = app.used_extent(sheet)?;
@@ -141,7 +142,10 @@ pub(crate) fn on_sheet(pos: Pos) -> std::result::Result<Pos, String> {
     if pos.row < crate::MAX_ROWS && pos.col < crate::MAX_COLS {
         Ok(pos)
     } else {
-        Err(format!("{} is past the end of the sheet", format_pos(pos)))
+        Err(tr!(
+            "{cell} is past the end of the sheet",
+            cell = format_pos(pos)
+        ))
     }
 }
 
@@ -173,7 +177,7 @@ fn sheet_index(app: &App, name: Option<&str>) -> Result<usize> {
             app.sheet_name(i)
                 .is_ok_and(|n| n.eq_ignore_ascii_case(name))
         })
-        .ok_or_else(|| Error::BadSheet(format!("no such sheet: {name}")))
+        .ok_or_else(|| Error::BadSheet(tr!("no such sheet: {name}", name = name)))
 }
 
 /// A position as a user reads it. The only `+ 1` anywhere.
@@ -240,7 +244,7 @@ pub fn place(footprint: &crate::Footprint) -> String {
 pub fn as_definition(app: &App, reference: &Reference) -> Result<String> {
     if reference.source.is_some() {
         return Err(Error::Formula(
-            "external document references are out of scope".to_owned(),
+            tr!("external document references are out of scope").to_owned(),
         ));
     }
     let default = app.sheet_name(0)?;

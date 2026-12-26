@@ -6,6 +6,7 @@
 //! about its losses is worse than one that refuses. `--strict` turns any loss into a non-zero
 //! exit.
 
+use grind_core::{said, tr, tr_later};
 use std::collections::{BTreeMap, BTreeSet};
 
 use grind_sheet::model::Pos;
@@ -64,29 +65,29 @@ impl Dropped {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Dropped::Chart => "chart",
-            Dropped::PivotTable => "pivot table",
-            Dropped::ConditionalFormat => "conditional format",
-            Dropped::DataValidation => "data validation",
-            Dropped::Comment => "reply to a comment",
-            Dropped::Drawing => "drawing",
-            Dropped::Macro => "macro",
-            Dropped::ArrayFormula => "array formula",
-            Dropped::StructuredReference => "structured reference",
-            Dropped::ExternalLink => "external link",
-            Dropped::SheetLocalName => "sheet-local defined name",
-            Dropped::MergedCells => "merged range",
-            Dropped::RichText => "rich-text formatting within a cell",
-            Dropped::HiddenSheet => "hidden sheet (the data was kept)",
-            Dropped::ThemeColor => "theme colour",
-            Dropped::FontFamily => "font family",
-            Dropped::Protection => "protection",
-            Dropped::FormControl => "form control",
-            Dropped::Hyperlink => "hyperlink on a number, a formula or an empty cell",
-            Dropped::Table => "table (its data kept)",
-            Dropped::PageSetup => "page setup (per sheet)",
-            Dropped::Sparkline => "sparkline",
-            Dropped::DocumentProperties => "document properties",
+            Dropped::Chart => tr_later!("chart"),
+            Dropped::PivotTable => tr_later!("pivot table"),
+            Dropped::ConditionalFormat => tr_later!("conditional format"),
+            Dropped::DataValidation => tr_later!("data validation"),
+            Dropped::Comment => tr_later!("reply to a comment"),
+            Dropped::Drawing => tr_later!("drawing"),
+            Dropped::Macro => tr_later!("macro"),
+            Dropped::ArrayFormula => tr_later!("array formula"),
+            Dropped::StructuredReference => tr_later!("structured reference"),
+            Dropped::ExternalLink => tr_later!("external link"),
+            Dropped::SheetLocalName => tr_later!("sheet-local defined name"),
+            Dropped::MergedCells => tr_later!("merged range"),
+            Dropped::RichText => tr_later!("rich-text formatting within a cell"),
+            Dropped::HiddenSheet => tr_later!("hidden sheet (the data was kept)"),
+            Dropped::ThemeColor => tr_later!("theme colour"),
+            Dropped::FontFamily => tr_later!("font family"),
+            Dropped::Protection => tr_later!("protection"),
+            Dropped::FormControl => tr_later!("form control"),
+            Dropped::Hyperlink => tr_later!("hyperlink on a number, a formula or an empty cell"),
+            Dropped::Table => tr_later!("table (its data kept)"),
+            Dropped::PageSetup => tr_later!("page setup (per sheet)"),
+            Dropped::Sparkline => tr_later!("sparkline"),
+            Dropped::DocumentProperties => tr_later!("document properties"),
             Dropped::Damaged => grind_ooxml::DAMAGED,
         }
     }
@@ -174,16 +175,20 @@ impl Report {
     /// ranked by [`grind_ooxml::rank`].
     fn losses(&self) -> Vec<(usize, String)> {
         let mut losses: Vec<(usize, String)> = Vec::new();
-        losses.extend(self.dropped.iter().map(|(k, n)| (*n, k.label().to_owned())));
+        losses.extend(
+            self.dropped
+                .iter()
+                .map(|(k, n)| (*n, said(k.label()).to_owned())),
+        );
         losses.extend(
             self.appearance_lost
                 .iter()
-                .map(|(k, n)| (*n, k.label().to_owned())),
+                .map(|(k, n)| (*n, said(k.label()).to_owned())),
         );
         losses.extend(
             self.formats_lost
                 .iter()
-                .map(|(k, n)| (*n, format!("{} (format)", k.label()))),
+                .map(|(k, n)| (*n, tr!("{what} (format)", what = said(k.label())))),
         );
         // A refusal that is also a `Dropped` kind (an array formula, a structured reference,
         // an external link) is already in the list above; the rest are counted here once.
@@ -194,16 +199,16 @@ impl Report {
             .map(|(_, n)| n)
             .sum();
         if formulas > 0 {
-            losses.push((formulas, "formula kept as its value".to_owned()));
+            losses.push((formulas, tr!("formula kept as its value").to_owned()));
         }
         if !self.names_lost.is_empty() {
-            losses.push((self.names_lost.len(), "defined name".to_owned()));
+            losses.push((self.names_lost.len(), tr!("defined name").to_owned()));
         }
         if !self.renamed.is_empty() {
-            losses.push((self.renamed.len(), "sheet renamed".to_owned()));
+            losses.push((self.renamed.len(), tr!("sheet renamed").to_owned()));
         }
         if self.over_budget > 0 {
-            losses.push((self.over_budget, "cell past the size limit".to_owned()));
+            losses.push((self.over_budget, tr!("cell past the size limit").to_owned()));
         }
         grind_ooxml::rank(&mut losses);
         losses
@@ -221,52 +226,69 @@ impl Report {
     #[must_use]
     pub fn log(&self, name: &str) -> String {
         use std::fmt::Write as _;
-        let mut log = format!(
-            "{name}, imported from Excel ({})\n{} sheets, {} cells, {} formulas, {} defined \
-             names, {} conditional-format rules, {} data validations; {} cells with a number \
-             format, {} with a style.\n",
-            self.flavour.label(),
-            self.sheets,
-            self.cells,
-            self.formulas,
-            self.names,
-            self.rules,
-            self.validations,
-            self.formatted,
-            self.styled,
+        let mut log = tr!(
+            "{name}, imported from Excel ({flavour})",
+            name = name,
+            flavour = self.flavour.label()
+        );
+        let _ = writeln!(
+            log,
+            "\n{}",
+            tr!(
+                "{sheets} sheets, {cells} cells, {formulas} formulas, {names} defined names, {rules} conditional-format rules, {validations} data validations; {formatted} cells with a number format, {styled} with a style.",
+                sheets = self.sheets,
+                cells = self.cells,
+                formulas = self.formulas,
+                names = self.names,
+                rules = self.rules,
+                validations = self.validations,
+                formatted = self.formatted,
+                styled = self.styled
+            )
         );
         if self.lossless() {
-            log.push_str("\nNothing was lost.\n");
+            let _ = writeln!(log, "\n{}", tr!("Nothing was lost."));
         } else {
-            log.push_str("\nNot carried:\n");
+            let _ = writeln!(log, "\n{}", tr!("Not carried:"));
             for (n, what) in self.losses() {
                 let _ = writeln!(log, "  {what} ×{n}");
             }
         }
         if !self.untranslated.is_empty() {
-            log.push_str("\nFormulas kept as their saved values:\n");
+            let _ = writeln!(log, "\n{}", tr!("Formulas kept as their saved values:"));
             for (sheet, at, why) in &self.untranslated {
                 let cell =
                     grind_sheet::a1::format(self.sheet_names.get(*sheet).map(String::as_str), *at);
-                let _ = writeln!(log, "  {cell}: {}", why.label());
+                let _ = writeln!(log, "  {cell}: {}", said(why.label()));
             }
         }
         if !self.names_lost.is_empty() {
-            log.push_str("\nDefined names not carried:\n");
+            let _ = writeln!(log, "\n{}", tr!("Defined names not carried:"));
             for (lost, why) in &self.names_lost {
-                let _ = writeln!(log, "  {lost}: {}", why.label());
+                let _ = writeln!(log, "  {lost}: {}", said(why.label()));
             }
         }
         if !self.renamed.is_empty() {
-            log.push_str("\nSheets renamed, every reference following:\n");
+            let _ = writeln!(
+                log,
+                "\n{}",
+                tr!("Sheets renamed, every reference following:")
+            );
             for (from, to) in &self.renamed {
-                let _ = writeln!(log, "  “{from}” is now “{to}”");
+                let _ = writeln!(
+                    log,
+                    "  {}",
+                    tr!("“{from}” is now “{to}”", from = from, to = to)
+                );
             }
         }
         if !self.unknown_functions.is_empty() {
-            log.push_str(
-                "\nFunctions grind does not calculate — the formulas came across and show their \
-                 saved values:\n",
+            let _ = writeln!(
+                log,
+                "\n{}",
+                tr!(
+                    "Functions grind does not calculate — the formulas came across and show their saved values:"
+                )
             );
             let _ = writeln!(
                 log,
@@ -279,7 +301,11 @@ impl Report {
             );
         }
         if !self.must_understand.is_empty() {
-            log.push_str("\nExtensions the workbook asks for and grind does not read:\n");
+            let _ = writeln!(
+                log,
+                "\n{}",
+                tr!("Extensions the workbook asks for and grind does not read:")
+            );
             for namespace in &self.must_understand {
                 let _ = writeln!(log, "  {namespace}");
             }
@@ -341,7 +367,7 @@ mod tests {
         report.untranslated.push((0, Pos::new(3, 1), why));
         let log = report.log("book.xlsx");
         assert!(
-            log.contains(&format!("  Sales.B4: {}\n", why.label())),
+            log.contains(&format!("  Sales.B4: {}\n", said(why.label()))),
             "{log}"
         );
     }
@@ -370,7 +396,7 @@ mod tests {
             assert!(log.contains(section), "{section}: {log}");
         }
         for line in [
-            format!("  Total: {}\n", why.label()),
+            format!("  Total: {}\n", said(why.label())),
             "  “A/B” is now “A_B”\n".to_owned(),
             "  XLOOKUP\n".to_owned(),
             "  urn:example\n".to_owned(),

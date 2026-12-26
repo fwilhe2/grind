@@ -10,8 +10,9 @@
 //! still true, as [`crate::App::stale`] counts it. Addresses are `a1`'s, so each can be typed back
 //! at `grind sheet get`.
 
-/// The diagnostic vocabulary, `grind_core`'s, under this crate's path.
 pub use grind_core::lint::{Diagnostic, Options, Report, Rule, Severity};
+/// The diagnostic vocabulary, `grind_core`'s, under this crate's path.
+use grind_core::{tr, tr_n};
 
 use grind_core::style::PALETTE;
 
@@ -369,10 +370,10 @@ fn stale_values(doc: &Document, out: &mut Sink<'_>) {
         if !out.push(
             &STALE_VALUE,
             Address::new(sheet, pos),
-            format!(
-                "holds {} and its formula computes {}",
-                shown(&previous),
-                shown(&computed)
+            tr!(
+                "holds {value} and its formula computes {result}",
+                value = shown(&previous),
+                result = shown(&computed)
             ),
         ) {
             return;
@@ -392,10 +393,7 @@ fn numbers_with_units(doc: &Document, out: &mut Sink<'_>) {
             if !out.push(
                 &NUMBER_WITH_UNIT,
                 Address::new(index, pos),
-                format!(
-                    "holds {text:?} as text, so arithmetic over the column skips it; write {number} \
-                     and put {unit} in the heading or the number format"
-                ),
+                tr!("holds \"{text}\" as text, so arithmetic over the column skips it; write {number} and put {unit} in the heading or the number format", text = text, number = number, unit = unit),
             ) {
                 return;
             }
@@ -427,19 +425,17 @@ fn mixed_locales(doc: &Document, out: &mut Sink<'_>) {
         }
         for (tag, (cells, shown)) in found {
             let (first, more) = cells.split_first().expect("one cell per entry");
-            let count = cells.len();
-            let (cells, them) = if count == 1 {
-                ("this cell formats".to_owned(), "it")
-            } else {
-                (format!("{count} cells from here format"), "them")
-            };
             if !out.push_over(
                 &MIXED_LOCALE,
                 *first,
                 more,
-                format!(
-                    "{cells} numbers in {tag} ({shown}) where the document writes \
-                     {ours}; `grind sheet normalize-locale` makes {them} follow the document"
+                tr_n!(
+                    "this cell formats numbers in {tag} ({shown}) where the document writes {ours}; `grind sheet normalize-locale` makes it follow the document",
+                    "{count} cells from here format numbers in {tag} ({shown}) where the document writes {ours}; `grind sheet normalize-locale` makes them follow the document",
+                    cells.len(),
+                    tag = tag,
+                    shown = shown,
+                    ours = ours
                 ),
             ) {
                 return;
@@ -463,12 +459,7 @@ fn numbers_as_text(doc: &Document, options: &Options, out: &mut Sink<'_>) {
                     if !out.push(
                         &AMBIGUOUS_NUMBER,
                         Address::new(index, found.pos),
-                        format!(
-                            "holds {text:?} as text: {} in this document's spelling, {} in the \
-                             other, which this column also uses; type the one meant",
-                            crate::numfmt::spell_number(found.value, locale),
-                            crate::numfmt::spell_number(other, locale)
-                        ),
+                        tr!("holds \"{text}\" as text: {here} in this document's spelling, {other} in the other, which this column also uses; type the one meant", text = text, here = crate::numfmt::spell_number(found.value, locale), other = crate::numfmt::spell_number(other, locale)),
                     ) {
                         return;
                     }
@@ -494,23 +485,28 @@ fn numbers_as_text(doc: &Document, options: &Options, out: &mut Sink<'_>) {
                     let corner = |row: Option<u32>, col: Option<u32>| {
                         a1::format(None, Pos::new(row.unwrap_or(0), col.unwrap_or(0)))
                     };
-                    format!(
-                        ", as {} {n} more {} in {}:{}",
-                        if n == 1 { "does" } else { "do" },
-                        if n == 1 { "cell" } else { "cells" },
-                        corner(rows().min(), cols().min()),
-                        corner(rows().max(), cols().max())
+                    tr_n!(
+                        ", as does {count} more cell in {start}:{end}",
+                        ", as do {count} more cells in {start}:{end}",
+                        n,
+                        start = corner(rows().min(), cols().min()),
+                        end = corner(rows().max(), cols().max())
                     )
                 }
             };
             let message = if first.spelled == Spelled::Other {
-                format!(
-                    "holds {text:?} as text, a number spelled in another locale{more}; this \
-                     document writes it {}",
-                    crate::numfmt::spell_number(first.value, locale)
+                tr!(
+                    "holds \"{text}\" as text, a number spelled in another locale{more}; this document writes it {number}",
+                    text = text,
+                    more = more,
+                    number = crate::numfmt::spell_number(first.value, locale)
                 )
             } else {
-                format!("holds {text:?} as text among numbers{more}; arithmetic skips them")
+                tr!(
+                    "holds \"{text}\" as text among numbers{more}; arithmetic skips them",
+                    text = text,
+                    more = more
+                )
             };
             let more: Vec<_> = others.iter().map(|c| Address::new(index, c.pos)).collect();
             if !out.push_over(
@@ -648,7 +644,11 @@ fn unreadable_formulas(doc: &Document, out: &mut Sink<'_>) {
     for (index, sheet) in doc.sheets.iter().enumerate() {
         for (pos, formula) in sheet.formulas() {
             let message = match parse(formula) {
-                Err(e) => format!("{formula} does not parse: {e}"),
+                Err(e) => tr!(
+                    "{formula} does not parse: {why}",
+                    formula = formula,
+                    why = e
+                ),
                 Ok(_) => match crate::formula::check(formula.trim_prefix("of:"), |name| {
                     doc.name(name).is_some()
                 }) {
@@ -692,7 +692,10 @@ fn missing_sheets(doc: &Document, out: &mut Sink<'_>) {
                 if !out.push(
                     &MISSING_SHEET,
                     Address::new(index, pos),
-                    format!("names the sheet {name:?}, which this document does not have"),
+                    tr!(
+                        "names the sheet \"{name}\", which this document does not have",
+                        name = name
+                    ),
                 ) {
                     return;
                 }
@@ -754,9 +757,9 @@ fn empty_references(doc: &Document, out: &mut Sink<'_>) {
             if !out.push(
                 &EMPTY_REFERENCE,
                 from,
-                format!(
-                    "reads {}, which is empty",
-                    at(doc, Address::new(area.sheet, pos))
+                tr!(
+                    "reads {cell}, which is empty",
+                    cell = at(doc, Address::new(area.sheet, pos))
                 ),
             ) {
                 return;
@@ -826,11 +829,11 @@ fn inconsistent_formulas(doc: &Document, out: &mut Sink<'_>) {
                     continue;
                 }
                 let holds = match &formulas.get(&middle) {
-                    Some(found) => format!("computes ={found}"),
+                    Some(found) => tr!("computes ={formula}", formula = found),
                     None => match sheet.get(middle) {
-                        CellValue::Number(n) => format!(
-                            "holds the number {}",
-                            crate::formula::value::format_number(n)
+                        CellValue::Number(n) => tr!(
+                            "holds the number {number}",
+                            number = crate::formula::value::format_number(n)
                         ),
                         _ => continue,
                     },
@@ -840,11 +843,13 @@ fn inconsistent_formulas(doc: &Document, out: &mut Sink<'_>) {
                 if !out.push(
                     &INCONSISTENT_FORMULA,
                     Address::new(index, middle),
-                    format!(
-                        "{holds} where {} and {} either side fill ={}; here that would be ={expected}",
-                        address(first),
-                        address(last),
-                        formulas[&first],
+                    tr!(
+                        "{holds} where {first} and {last} either side fill ={formula}; here that would be ={expected}",
+                        holds = holds,
+                        first = address(first),
+                        last = address(last),
+                        formula = formulas[&first],
+                        expected = expected
                     ),
                 ) {
                     return;
@@ -934,8 +939,13 @@ fn short_ranges(doc: &Document, out: &mut Sink<'_>) {
                 let Some(target) = doc.sheets.get(area.sheet) else {
                     continue;
                 };
-                for (outside, edge) in one_short(target, &area) {
-                    found.push((from, area.clone(), Address::new(area.sheet, outside), edge));
+                for (outside, before) in one_short(target, &area) {
+                    found.push((
+                        from,
+                        area.clone(),
+                        Address::new(area.sheet, outside),
+                        before,
+                    ));
                 }
             }
         }
@@ -946,7 +956,7 @@ fn short_ranges(doc: &Document, out: &mut Sink<'_>) {
     for (from, _, outside, _) in &found {
         left_out.entry(*outside).or_default().insert(*from);
     }
-    for (from, area, outside, edge) in found {
+    for (from, area, outside, before) in found {
         if left_out[&outside].len() > 1 {
             continue;
         }
@@ -961,10 +971,19 @@ fn short_ranges(doc: &Document, out: &mut Sink<'_>) {
         if !out.push(
             &SHORT_RANGE,
             from,
-            format!(
-                "reads {range} and leaves out {}, the number just {edge} it",
-                at(doc, outside),
-            ),
+            if before {
+                tr!(
+                    "reads {range} and leaves out {cell}, the number just before it",
+                    range = range,
+                    cell = at(doc, outside)
+                )
+            } else {
+                tr!(
+                    "reads {range} and leaves out {cell}, the number just after it",
+                    range = range,
+                    cell = at(doc, outside)
+                )
+            },
         ) {
             return;
         }
@@ -1006,7 +1025,8 @@ fn aggregated<'e>(expr: &'e Expr, out: &mut Vec<&'e crate::formula::lex::Referen
 
 /// The cell just before or after a one-wide `area` that should have been in it: a typed number
 /// with the look of the area's end cell, beside which the line of numbers stops.
-fn one_short(sheet: &Sheet, area: &Area) -> Vec<(Pos, &'static str)> {
+/// `true` is before.
+fn one_short(sheet: &Sheet, area: &Area) -> Vec<(Pos, bool)> {
     let (along, cell): (std::ops::Range<u32>, Box<dyn Fn(u32) -> Pos>) =
         match (area.rows.len(), area.cols.len()) {
             (2.., 1) => {
@@ -1031,10 +1051,10 @@ fn one_short(sheet: &Sheet, area: &Area) -> Vec<(Pos, &'static str)> {
         && alike(along.start - 1, along.start)
         && (along.start == 1 || !typed(along.start - 2))
     {
-        found.push((cell(along.start - 1), "before"));
+        found.push((cell(along.start - 1), true));
     }
     if alike(along.end, along.end - 1) && !typed(along.end + 1) {
-        found.push((cell(along.end), "after"));
+        found.push((cell(along.end), false));
     }
     found
 }
@@ -1077,10 +1097,11 @@ fn hard_coded_inputs(doc: &Document, out: &mut Sink<'_>) {
                 if !out.push(
                     &HARD_CODED_INPUT,
                     Address::new(index, pos),
-                    format!(
-                        "writes {} where the name {name} ({}) holds it",
-                        crate::formula::value::format_number(n),
-                        at(doc, *input)
+                    tr!(
+                        "writes {number} where the name {name} ({cell}) holds it",
+                        number = crate::formula::value::format_number(n),
+                        name = name,
+                        cell = at(doc, *input)
                     ),
                 ) {
                     return;
@@ -1163,10 +1184,7 @@ fn unread_results(doc: &Document, out: &mut Sink<'_>) {
             if !out.push(
                 &UNREAD_RESULT,
                 here,
-                format!(
-                    "nothing reads it, though {} beside it reads the same cells and computes on",
-                    at(doc, Address::new(number, next))
-                ),
+                tr!("nothing reads it, though {cell} beside it reads the same cells and computes on", cell = at(doc, Address::new(number, next))),
             ) {
                 return;
             }
@@ -1190,7 +1208,10 @@ fn off_palette(doc: &Document, out: &mut Sink<'_>) {
                 if !out.push(
                     &OFF_PALETTE,
                     Address::new(index, pos),
-                    format!("{colour} is not one of the palette's colours"),
+                    tr!(
+                        "{colour} is not one of the palette's colours",
+                        colour = colour
+                    ),
                 ) {
                     return;
                 }
@@ -1242,10 +1263,10 @@ fn misspelt(doc: &Document, lexicon: &dyn Lexicon, out: &mut Sink<'_>) {
             if !out.report(Diagnostic::new(
                 &MISSPELT,
                 wrong.address(&sheet.name),
-                format!(
-                    "{:?} is not in the {} dictionary",
-                    wrong.word,
-                    lexicon.language()
+                tr!(
+                    "\"{word}\" is not in the {language} dictionary",
+                    word = wrong.word,
+                    language = lexicon.language()
                 ),
             )) {
                 return;

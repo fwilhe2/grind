@@ -12,6 +12,7 @@
 //! by locale. A document that says US Letter is still read as US Letter.
 
 use crate::style::length_mm;
+use crate::tr;
 
 /// Millimetres per PostScript point, the unit a PDF's user space is in.
 const MM_PER_PT: f64 = 25.4 / 72.0;
@@ -161,8 +162,9 @@ impl PageGeometry {
             } else if let Some(mm) = crate::style::length_mm(word).filter(|mm| *mm >= 0.0) {
                 page = page.with_margins(mm);
             } else {
-                return Err(format!(
-                    "{word}: not a paper, an orientation or a length like 2cm"
+                return Err(tr!(
+                    "{word}: not a paper, an orientation or a length like 2cm",
+                    word = word
                 ));
             }
         }

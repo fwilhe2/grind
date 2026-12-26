@@ -72,9 +72,9 @@ impl App {
                 .iter()
                 .find(|key| !(start.col..=end.col).contains(&key.col))
             {
-                return Err(Error::BadSheet(format!(
-                    "column {} is outside the range sorted",
-                    formula::lex::column_name(key.col)
+                return Err(Error::BadSheet(tr!(
+                    "column {column} is outside the range sorted",
+                    column = formula::lex::column_name(key.col)
                 )));
             }
             let inside = |pos: Pos| {
@@ -89,17 +89,17 @@ impl App {
             };
             if s.merges().any(|(anchor, span)| overlaps(anchor, span)) {
                 return Err(Error::BadSheet(
-                    "a range with merged cells in it cannot be sorted".into(),
+                    tr!("a range with merged cells in it cannot be sorted").into(),
                 ));
             }
             if s.matrices().any(|(anchor, span)| overlaps(anchor, span)) {
                 return Err(Error::BadSheet(
-                    "a range with an array formula in it cannot be sorted".into(),
+                    tr!("a range with an array formula in it cannot be sorted").into(),
                 ));
             }
             if s.checkboxes().any(|(pos, _)| inside(pos)) {
                 return Err(Error::BadSheet(
-                    "a range with a checkbox in it cannot be sorted".into(),
+                    tr!("a range with a checkbox in it cannot be sorted").into(),
                 ));
             }
             let header = order.header.unwrap_or_else(|| has_header(s, start, end));

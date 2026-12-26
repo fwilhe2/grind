@@ -407,18 +407,15 @@ pub enum Unchecked {
 impl std::fmt::Display for Unchecked {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Unchecked::NoDictionary(tag) => write!(
-                f,
-                "the document is in {tag}, and this build has no dictionary for it"
-            ),
-            Unchecked::NoLanguage => write!(f, "the document says it is in no language"),
-            Unchecked::NotLoaded(language) => {
-                write!(
-                    f,
-                    "the {} dictionary has not been loaded yet",
-                    language.name()
-                )
-            }
+            Unchecked::NoDictionary(tag) => f.write_str(&tr!(
+                "the document is in {tag}, and grind has no dictionary for it",
+                tag = tag
+            )),
+            Unchecked::NoLanguage => f.write_str(tr!("the document says it is in no language")),
+            Unchecked::NotLoaded(language) => f.write_str(&tr!(
+                "the {language} dictionary has not been loaded yet",
+                language = grind_core::said(language.name())
+            )),
         }
     }
 }
@@ -935,7 +932,7 @@ pub mod preference {
 /// document's, so one list serves every language and every document, and nothing here writes it
 /// into a file it saves.
 pub mod personal {
-    use super::{BTreeSet, PathBuf, normalise};
+    use super::{BTreeSet, PathBuf, normalise, tr};
     use std::path::Path;
 
     /// Where the list lives, or `None` with no home directory to put it in.
@@ -968,9 +965,11 @@ pub mod personal {
     pub fn word(typed: &str) -> Result<String, &'static str> {
         let word = normalise(typed.trim());
         match () {
-            () if word.is_empty() => Err("type a word to add"),
-            () if word.chars().any(char::is_whitespace) => Err("one word at a time"),
-            () if word.starts_with('#') => Err("a word cannot begin with #, which marks a comment"),
+            () if word.is_empty() => Err(tr!("type a word to add")),
+            () if word.chars().any(char::is_whitespace) => Err(tr!("one word at a time")),
+            () if word.starts_with('#') => {
+                Err(tr!("a word cannot begin with #, which marks a comment"))
+            }
             () => Ok(word),
         }
     }

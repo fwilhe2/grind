@@ -16,6 +16,7 @@
 //! The shapes are ECMA-376 §18.8.31's, the one written definition of the language; how they meet
 //! ODF's parts is measured against the oracle in `doc/xlsx-format.md` §3.
 
+use grind_core::tr_later;
 use std::collections::BTreeSet;
 
 use super::{Denominator, Format, Kind, Map, Op, Part};
@@ -88,21 +89,23 @@ impl Unspellable {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Unspellable::Fraction => "fraction format",
-            Unspellable::Scientific => "scientific format",
-            Unspellable::Elapsed => "elapsed-time format",
-            Unspellable::Scaling => "thousands display factor",
-            Unspellable::General => "a General section beside others",
-            Unspellable::LocaleCurrency => "built-in currency format (a locale's own symbol)",
-            Unspellable::UnknownBuiltin => "undocumented built-in format id",
-            Unspellable::Section => "number-format section",
-            Unspellable::Colour => "number-format palette colour ([Color N])",
-            Unspellable::FillCharacter => "fill character",
-            Unspellable::BlankWidth => "blank-width padding",
-            Unspellable::BlankDigit => "blank-padded digit",
-            Unspellable::NarrowMonth => "one-letter month",
-            Unspellable::NarrowAmPm => "one-letter AM/PM marker",
-            Unspellable::Locale => "number-format locale",
+            Unspellable::Fraction => tr_later!("fraction format"),
+            Unspellable::Scientific => tr_later!("scientific format"),
+            Unspellable::Elapsed => tr_later!("elapsed-time format"),
+            Unspellable::Scaling => tr_later!("thousands display factor"),
+            Unspellable::General => tr_later!("a General section beside others"),
+            Unspellable::LocaleCurrency => {
+                tr_later!("built-in currency format (a locale's own symbol)")
+            }
+            Unspellable::UnknownBuiltin => tr_later!("undocumented built-in format id"),
+            Unspellable::Section => tr_later!("number-format section"),
+            Unspellable::Colour => tr_later!("number-format palette colour ([Color N])"),
+            Unspellable::FillCharacter => tr_later!("fill character"),
+            Unspellable::BlankWidth => tr_later!("blank-width padding"),
+            Unspellable::BlankDigit => tr_later!("blank-padded digit"),
+            Unspellable::NarrowMonth => tr_later!("one-letter month"),
+            Unspellable::NarrowAmPm => tr_later!("one-letter AM/PM marker"),
+            Unspellable::Locale => tr_later!("number-format locale"),
         }
     }
 }

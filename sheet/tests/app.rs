@@ -2563,7 +2563,7 @@ fn an_entry_says_what_it_read_another_way() {
     let one = note(&["1,5"]).unwrap();
     assert!(one.starts_with("Read 1,5 as 1.5"), "{one}");
     let more = |n: &str| Some(format!("{one} ({n} read the same way.)"));
-    assert_eq!(note(&["1,5", "2,5"]), more("One more cell was"));
+    assert_eq!(note(&["1,5", "2,5"]), more("1 more cell was"));
     assert_eq!(note(&["1,5", "2,5", "3,5"]), more("2 more cells were"));
 }
 

@@ -10,6 +10,7 @@
 
 #![warn(unreachable_pub)]
 
+use grind_core::{tr, tr_n};
 use std::fmt;
 use std::ops::Range;
 use std::path::Path;
@@ -125,13 +126,12 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Odf(e) => write!(f, "{e}"),
-            Error::NoSuchSheet(i) => write!(f, "no such sheet: {i}"),
-            Error::TooLarge { asked, limit } => {
-                write!(
-                    f,
-                    "{asked} is more than one request may cover at once (at most {limit})"
-                )
-            }
+            Error::NoSuchSheet(i) => f.write_str(&tr!("no such sheet: {name}", name = i)),
+            Error::TooLarge { asked, limit } => f.write_str(&tr!(
+                "{asked} is more than one request may cover at once (at most {limit})",
+                asked = asked,
+                limit = limit
+            )),
             Error::BadSheet(e) | Error::Formula(e) | Error::Stale(e) | Error::NotAccepted(e) => {
                 write!(f, "{e}")
             }
@@ -1311,13 +1311,13 @@ impl App {
         self.mutate(|state| {
             if state.doc.sheets.len() <= 1 {
                 return Err(Error::BadSheet(
-                    "a document needs a sheet; this is the last one".to_owned(),
+                    tr!("a document needs a sheet; this is the last one").to_owned(),
                 ));
             }
             let shown = state.doc.sheets.iter().filter(|s| !s.hidden()).count();
             if shown <= 1 && state.doc.sheet(sheet).is_some_and(|s| !s.hidden()) {
                 return Err(Error::BadSheet(
-                    "a document has to show a sheet; this is the last one shown".to_owned(),
+                    tr!("a document has to show a sheet; this is the last one shown").to_owned(),
                 ));
             }
             if state.doc.sheet(sheet).is_none() {
@@ -1371,7 +1371,7 @@ impl App {
             let shown = state.doc.sheets.iter().filter(|s| !s.hidden()).count();
             if hidden && shown <= 1 {
                 return Err(Error::BadSheet(
-                    "a document has to show a sheet; this is the last one shown".to_owned(),
+                    tr!("a document has to show a sheet; this is the last one shown").to_owned(),
                 ));
             }
             let inverse = state
@@ -2261,10 +2261,7 @@ impl App {
             let spoiled = beyond_this_build(&state.doc, [&inverse], &errors);
             let mut inverses = vec![inverse];
             if spoiled > 0 {
-                outcome.stale.push(format!(
-                    "{spoiled} cells hold results this program cannot compute, so no formula was \
-                     recalculated"
-                ));
+                outcome.stale.push(tr!("{spoiled} cells hold results this program cannot compute, so no formula was recalculated", spoiled = spoiled));
             } else if let Some(inverse) = state.doc.apply(Action::Batch(updates)) {
                 inverses.insert(0, inverse);
             }
@@ -2434,8 +2431,12 @@ impl EnterOutcome {
         let sentence = self.reading.as_ref()?.sentence(locale);
         Some(match self.readings {
             0 | 1 => sentence,
-            2 => format!("{sentence} (One more cell was read the same way.)"),
-            n => format!("{sentence} ({} more cells were read the same way.)", n - 1),
+            n => tr_n!(
+                "{sentence} ({count} more cell was read the same way.)",
+                "{sentence} ({count} more cells were read the same way.)",
+                n - 1,
+                sentence = sentence
+            ),
         })
     }
 }
@@ -2903,11 +2904,11 @@ fn whole_arrays(doc: &Document, edits: &[Action]) -> Result<()> {
             continue;
         };
         if !removed.contains(&(*sheet, anchor)) {
-            return Err(Error::BadSheet(format!(
-                "{} is part of the array formula in {}:{}; clear all of it to change it",
-                a1::format(None, *pos),
-                a1::format(None, anchor),
-                a1::format(None, span.end(anchor)),
+            return Err(Error::BadSheet(tr!(
+                "{cell} is part of the array formula in {start}:{end}; clear all of it to change it",
+                cell = a1::format(None, *pos),
+                start = a1::format(None, anchor),
+                end = a1::format(None, span.end(anchor))
             )));
         }
     }
@@ -2962,7 +2963,7 @@ pub struct Recalc {
 /// refused, and so is a case-insensitive duplicate, since that is how a reference resolves (§5.8).
 fn check_sheet_name(doc: &Document, name: &str, except: Option<usize>) -> Result<()> {
     if name.trim().is_empty() {
-        return Err(Error::BadSheet("a sheet needs a name".to_owned()));
+        return Err(Error::BadSheet(tr!("a sheet needs a name").to_owned()));
     }
     let taken = doc
         .sheets
@@ -2970,8 +2971,9 @@ fn check_sheet_name(doc: &Document, name: &str, except: Option<usize>) -> Result
         .enumerate()
         .any(|(i, s)| Some(i) != except && s.name.eq_ignore_ascii_case(name));
     if taken {
-        Err(Error::BadSheet(format!(
-            "a sheet is already called {name:?}"
+        Err(Error::BadSheet(tr!(
+            "a sheet is already called \"{name}\"",
+            name = name
         )))
     } else {
         Ok(())
@@ -2990,21 +2992,25 @@ fn check_sheet_name(doc: &Document, name: &str, except: Option<usize>) -> Result
 /// reference, so `SUM(SALES)` is unambiguous.
 pub(crate) fn validate_name(name: &str) -> Result<()> {
     let refused = |why: &str| {
-        Err(Error::Formula(format!(
-            "{name:?} is not a valid name: {why}"
+        Err(Error::Formula(tr!(
+            "\"{name}\" is not a valid name: {why}",
+            name = name,
+            why = why
         )))
     };
     match formula::lex::lex(name) {
         Ok(tokens) => match tokens.as_slice() {
             [formula::lex::Token::Name(n)] if n == name => {}
             _ => {
-                return refused(
-                    "a name is one identifier — a letter or _, then letters, digits or _",
-                );
+                return refused(tr!(
+                    "a name is one identifier — a letter or _, then letters, digits or _"
+                ));
             }
         },
         Err(_) => {
-            return refused("a name is one identifier — a letter or _, then letters, digits or _");
+            return refused(tr!(
+                "a name is one identifier — a letter or _, then letters, digits or _"
+            ));
         }
     }
     // Lexing the name as `[.name]` asks a reader's question with the reader's own lexer; both axes
@@ -3015,7 +3021,9 @@ pub(crate) fn validate_name(name: &str) -> Result<()> {
         && r.start.col.is_some()
         && r.start.on_a_sheet()
     {
-        return refused("it is also a cell address, and everything reads that first");
+        return refused(tr!(
+            "it is also a cell address, and everything reads that first"
+        ));
     }
     Ok(())
 }

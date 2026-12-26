@@ -12,6 +12,7 @@
 //! The handles and the drag are `grind_core::Frame`'s, which a picture on a page shares.
 
 use grind_core::Frame;
+use grind_core::tr;
 
 /// How far an arrow key nudges a selected chart (Shift+arrow: further), in CSS pixels at 1×.
 pub const NUDGE: f64 = 2.0;
@@ -45,7 +46,10 @@ pub fn kept_on_sheet(frame: Frame) -> Frame {
 /// The sentence a deletion says, naming how to get the chart back.
 #[must_use]
 pub fn deleted_sentence(undo_key: &str) -> String {
-    format!("Chart deleted — {undo_key} brings it back")
+    tr!(
+        "Chart deleted — {undo_key} brings it back",
+        undo_key = undo_key
+    )
 }
 
 #[cfg(test)]

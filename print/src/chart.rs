@@ -68,7 +68,12 @@ pub fn export_chart(
     let png = match ending.map(str::to_ascii_lowercase).as_deref() {
         Some("svg") => false,
         Some("png") => true,
-        _ => return Err(format!("{name}: a chart is saved as .svg or .png")),
+        _ => {
+            return Err(grind_core::tr!(
+                "{name}: a chart is saved as .svg or .png",
+                name = name
+            ));
+        }
     };
     let (svg, size, fonts) = svg(app, sheet, index, fonts)?;
     Ok(if png {
@@ -114,7 +119,7 @@ pub(crate) fn svg(
     let charts = app.charts(sheet).map_err(|e| e.to_string())?;
     let chart = charts
         .get(index)
-        .ok_or_else(|| format!("the sheet has no chart {index}"))?;
+        .ok_or_else(|| grind_core::tr!("the sheet has no chart {index}", index = index))?;
     let data = app.chart_data(sheet, index).map_err(|e| e.to_string())?;
     let pixels = |length: &str, least: f64| {
         let mm = length_mm(length).filter(|mm| mm.is_finite());

@@ -11,6 +11,7 @@
 //! identifier followed immediately by `(` lexes as [`Token::Func`] and any other as
 //! [`Token::Name`].
 
+use grind_core::tr;
 use std::fmt;
 
 use super::value::FormulaError;
@@ -25,7 +26,11 @@ pub struct SyntaxError {
 
 impl fmt::Display for SyntaxError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} at character {}", self.message, self.at)
+        f.write_str(&tr!(
+            "{what} at character {at}",
+            what = self.message,
+            at = self.at
+        ))
     }
 }
 
@@ -267,7 +272,7 @@ pub(crate) fn lex_extents(src: &str) -> Result<Extents, SyntaxError> {
                 } else {
                     let (name, next) = identifier(&src, i + 2);
                     if name.is_empty() {
-                        return err("expected a name after `$$`", i);
+                        return err(tr!("expected a name after `$$`"), i);
                     }
                     (name, next)
                 };
@@ -285,7 +290,7 @@ pub(crate) fn lex_extents(src: &str) -> Result<Extents, SyntaxError> {
                 });
                 i = next;
             }
-            c => return err(format!("unexpected character {c:?}"), i),
+            c => return err(tr!("unexpected character '{c}'", c = c), i),
         }
     }
     ends.resize(out.len(), src.len());
@@ -330,7 +335,7 @@ fn string(src: &[char], start: usize) -> Result<(String, usize), SyntaxError> {
             }
         }
     }
-    err("unterminated string", start)
+    err(tr!("unterminated string"), start)
 }
 
 /// `'` … `'`, a literal `'` doubled (§5.2 `SingleQuoted`). Used for sheet names and for
@@ -351,7 +356,7 @@ fn single_quoted(src: &[char], start: usize) -> Result<(String, usize), SyntaxEr
             }
         }
     }
-    err("unterminated quoted name", start)
+    err(tr!("unterminated quoted name"), start)
 }
 
 /// §5.3 Constant Numbers. Locale-free by definition: `.` is the decimal separator and there
@@ -385,7 +390,7 @@ fn number(src: &[char], start: usize) -> Result<(f64, usize), SyntaxError> {
     match text.parse::<f64>() {
         Ok(n) if n.is_finite() => Ok((n, i)),
         // Overflow to infinity: syntactically a Number, but §4.3.1 has no value for it.
-        _ => err(format!("{text} is not a number"), start),
+        _ => err(tr!("{text} is not a number", text = text), start),
     }
 }
 
@@ -405,7 +410,7 @@ fn error_name(src: &[char], start: usize) -> Result<(FormulaError, usize), Synta
     // fails only when there was no error name at all.
     match FormulaError::from_name(&text) {
         Some(e) if text.len() > 1 => Ok((e, i)),
-        _ => err("expected an error name after `#`", start),
+        _ => err(tr!("expected an error name after `#`"), start),
     }
 }
 
@@ -438,7 +443,7 @@ fn reference(src: &[char], start: usize) -> Result<(Token, usize), SyntaxError> 
             }
         }
     }
-    err("unterminated reference", start)
+    err(tr!("unterminated reference"), start)
 }
 
 /// The inside of a `[…]`, minus the brackets.
@@ -489,8 +494,7 @@ fn parse_reference(inside: &str, at: usize) -> Result<Reference, SyntaxError> {
                 if e.message == NO_DOT {
                     SyntaxError {
                         message:
-                            "the second end of a range needs its own `.` too (as in [.A1:.B2] or \
-                          [Sheet1.A1:.B2])"
+                            tr!("the second end of a range needs its own `.` too (as in [.A1:.B2] or [Sheet1.A1:.B2])")
                                 .into(),
                         ..e
                     }
@@ -541,7 +545,7 @@ fn parse_cell_ref(src: &[char], at: usize) -> Result<CellRef, SyntaxError> {
     i += 1;
     if matches!(src.get(i + usize::from(src.get(i) == Some(&'$'))), Some(c) if c.is_ascii_lowercase())
     {
-        return err("a column is written in capitals (as in [.A1])", at);
+        return err(tr!("a column is written in capitals (as in [.A1])"), at);
     }
 
     // `Column ::= '$'? [A-Z]+`: a `$` with no letter after it is the row's.
@@ -557,7 +561,7 @@ fn parse_cell_ref(src: &[char], at: usize) -> Result<CellRef, SyntaxError> {
     let col = if i > letters_start {
         Some(Axis {
             index: column_index(&src[letters_start..i]).ok_or_else(|| SyntaxError {
-                message: "column out of range".into(),
+                message: tr!("column out of range").into(),
                 at,
             })?,
             absolute: col_absolute,
@@ -577,11 +581,11 @@ fn parse_cell_ref(src: &[char], at: usize) -> Result<CellRef, SyntaxError> {
     let row = if i > digits_start {
         let text: String = src[digits_start..i].iter().collect();
         let n: u32 = text.parse().map_err(|_| SyntaxError {
-            message: "row out of range".into(),
+            message: tr!("row out of range").into(),
             at,
         })?;
         if n == 0 {
-            return err("rows are 1-based", at);
+            return err(tr!("rows count from 1"), at);
         }
         Some(Axis {
             index: n - 1,
@@ -592,7 +596,7 @@ fn parse_cell_ref(src: &[char], at: usize) -> Result<CellRef, SyntaxError> {
     };
 
     if i != src.len() || (col.is_none() && row.is_none()) {
-        return err("not a cell address", at);
+        return err(tr!("not a cell address"), at);
     }
     Ok(CellRef {
         sheet,

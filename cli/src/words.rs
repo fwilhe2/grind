@@ -85,12 +85,14 @@ mod tests {
     /// rest of this crate, where they are what a script reads or a file holds; and of the GNOME
     /// windows. They only go down.
     const HELP_LEFT: usize = 1;
-    const SENTENCES_LEFT: usize = 92;
+    const SENTENCES_LEFT: usize = 90;
     const WINDOWS_LEFT: usize = 54;
 
     /// The crates of the GNOME windows, and the ones under them that say something.
     const WINDOWS: [&str; 2] = ["ui_sheet_gtk", "ui_text_gtk"];
-    const UNDER: [&str; 6] = ["core", "sheet", "text", "open", "spell", "print"];
+    const UNDER: [&str; 10] = [
+        "core", "sheet", "text", "open", "spell", "print", "ooxml", "xlsx", "docx", "grammar",
+    ];
 
     /// Every text of the help that a person can be shown in another language.
     fn help() -> BTreeSet<String> {
@@ -260,7 +262,9 @@ mod tests {
             );
             if wrapped.contains(english) {
                 for form in german.of(english).unwrap() {
-                    assert_eq!(names(form), names(english), "{form:?}");
+                    let count = BTreeSet::from(["count"]);
+                    let (form, english) = (names(form), names(english));
+                    assert_eq!(&form - &count, &english - &count, "{form:?}");
                 }
             }
         }

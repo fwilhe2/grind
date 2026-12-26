@@ -22,6 +22,7 @@
 //! The mapping tables — border widths, alignment values — are the oracle's conversion read back
 //! (`doc/xlsx-format.md` §4).
 
+use grind_core::tr_later;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -120,26 +121,28 @@ impl Appearance {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Appearance::Underline => "double underline (drawn single)",
-            Appearance::Script => "superscript or subscript",
-            Appearance::PatternFill => "pattern fill",
-            Appearance::GradientFill => "gradient fill",
-            Appearance::BorderPattern => "dash-dot border (drawn dashed)",
-            Appearance::Diagonal => "diagonal border",
-            Appearance::Fill => "fill alignment (repeated content)",
-            Appearance::CenterAcross => "centred across a selection",
-            Appearance::Distributed => "distributed alignment",
-            Appearance::VerticalJustify => "justified vertical alignment",
-            Appearance::Shrink => "shrink to fit",
-            Appearance::Indent => "indent from the right",
-            Appearance::Rotation => "stacked text",
-            Appearance::UnknownColour => "colour outside the palette",
-            Appearance::ZeroSize => "zero-size row or column (carried hidden)",
-            Appearance::Outline => "row or column outline (per sheet)",
-            Appearance::Pane => "split panes (per sheet)",
-            Appearance::FilterCriterion => "autofilter criterion (per column)",
-            Appearance::SheetDefaultWidth => "sheet default column width (per sheet)",
-            Appearance::RuleFormat => "number format applied by a conditional rule (per rule)",
+            Appearance::Underline => tr_later!("double underline (drawn single)"),
+            Appearance::Script => tr_later!("superscript or subscript"),
+            Appearance::PatternFill => tr_later!("pattern fill"),
+            Appearance::GradientFill => tr_later!("gradient fill"),
+            Appearance::BorderPattern => tr_later!("dash-dot border (drawn dashed)"),
+            Appearance::Diagonal => tr_later!("diagonal border"),
+            Appearance::Fill => tr_later!("fill alignment (repeated content)"),
+            Appearance::CenterAcross => tr_later!("centred across a selection"),
+            Appearance::Distributed => tr_later!("distributed alignment"),
+            Appearance::VerticalJustify => tr_later!("justified vertical alignment"),
+            Appearance::Shrink => tr_later!("shrink to fit"),
+            Appearance::Indent => tr_later!("indent from the right"),
+            Appearance::Rotation => tr_later!("stacked text"),
+            Appearance::UnknownColour => tr_later!("colour outside the palette"),
+            Appearance::ZeroSize => tr_later!("zero-size row or column (carried hidden)"),
+            Appearance::Outline => tr_later!("row or column outline (per sheet)"),
+            Appearance::Pane => tr_later!("split panes (per sheet)"),
+            Appearance::FilterCriterion => tr_later!("autofilter criterion (per column)"),
+            Appearance::SheetDefaultWidth => tr_later!("sheet default column width (per sheet)"),
+            Appearance::RuleFormat => {
+                tr_later!("number format applied by a conditional rule (per rule)")
+            }
         }
     }
 }

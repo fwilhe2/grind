@@ -96,27 +96,19 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Xml(e) => write!(f, "xml: {e}"),
-            Error::CutShort => write!(f, "the file ends in the middle"),
+            Error::CutShort => f.write_str(crate::tr!("the file ends in the middle")),
             Error::Package(e) => write!(f, "package: {e}"),
-            Error::Encrypted => write!(f, "password-protected document"),
+            Error::Encrypted => f.write_str(crate::tr!("password-protected document")),
             Error::Projection(e) => write!(f, "projection: {e}"),
             Error::UnsupportedKind(Some(kind)) => match kind.command() {
-                Some(command) => write!(f, "that is a {}; try `grind {command}`", kind.label()),
-                None => write!(f, "{}s are not something this build opens", kind.label()),
+                Some(command) => f.write_str(&crate::tr!("that is a {kind}; try `grind {command}`", kind = said(kind.label()), command = command)),
+                None => f.write_str(&crate::tr!("{kind}s are not something grind opens", kind = said(kind.label()))),
             },
-            Error::UnsupportedKind(None) => write!(f, "not an OpenDocument file"),
-            Error::WouldLose(what) => write!(
-                f,
-                "not saved: saving over this file would drop what this build cannot carry ({}) \
-                 — undo the edit that changed it",
-                what.join(", ")
-            ),
+            Error::UnsupportedKind(None) => f.write_str(crate::tr!("not an OpenDocument file")),
+            Error::WouldLose(what) => f.write_str(&crate::tr!("not saved: saving over this file would drop what grind cannot carry ({what}) — undo the edit that changed it", what = what.join(", "))),
             Error::Refused(why) => f.write_str(why),
-            Error::ReadOnly => write!(f, "this document is read-only"),
-            Error::Unsayable { format, what } => write!(
-                f,
-                "{format} has no way to say {what}: save a copy as OpenDocument to use it"
-            ),
+            Error::ReadOnly => f.write_str(crate::tr!("this document is read-only")),
+            Error::Unsayable { format, what } => f.write_str(&crate::tr!("{format} has no way to say {what}: save a copy as OpenDocument to use it", format = format, what = what)),
             Error::Io(e) => write!(f, "io: {e}"),
         }
     }

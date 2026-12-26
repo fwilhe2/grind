@@ -8,6 +8,7 @@
 use crate::{
     Action, App, Arc, Caret, Error, Range, Result, Run, block_at, loc, model, paragraph, spell,
 };
+use grind_core::tr;
 
 impl App {
     /// Check spelling against `lexicon` from now on, or with `None` stop. Observers are not told,
@@ -87,10 +88,12 @@ impl App {
             let (cut, tail) = model::split_runs(&rest, len);
             let found: String = cut.iter().map(Run::text).collect();
             if found != word {
-                return Err(Error::Refused(format!(
-                    "{}+{} reads {found:?}, not {word:?}",
-                    loc::format(at.block),
-                    at.offset
+                return Err(Error::Refused(tr!(
+                    "{at}+{offset} reads \"{found}\", not \"{word}\"",
+                    at = loc::format(at.block),
+                    offset = at.offset,
+                    found = found,
+                    word = word
                 )));
             }
             let (style, props, href) = cut

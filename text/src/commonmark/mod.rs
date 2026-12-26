@@ -22,6 +22,7 @@
 //! GitHub does not show `data:` URIs and base64 makes diffs unreadable. `![alt "long"]` carries
 //! `svg:title` and `svg:desc`, so alternative text comes back.
 
+use grind_core::{tr, tr_n};
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::ops::Range;
@@ -886,24 +887,24 @@ pub(crate) fn unsayable(style: &CharStyle) -> Option<&'static str> {
         .is_none_or(|f| f.eq_ignore_ascii_case(MONOSPACE));
     let set = |value: &Option<String>| value.as_deref().is_some_and(|v| v != "none");
     [
-        (style.is_underlined(), "underline"),
-        (set(&style.color), "a colour"),
-        (set(&style.background), "a highlight"),
-        (style.font_size.is_some(), "a size"),
-        (!code, "a font"),
+        (style.is_underlined(), tr!("underline")),
+        (set(&style.color), tr!("a colour")),
+        (set(&style.background), tr!("a highlight")),
+        (style.font_size.is_some(), tr!("a size")),
+        (!code, tr!("a font")),
         (
             style.letter_spacing.is_some() || style.letter_kerning.is_some(),
-            "letter spacing",
+            tr!("letter spacing"),
         ),
         (
             style.text_position.is_some(),
-            "a raised or lowered position",
+            tr!("a raised or lowered position"),
         ),
         (
             set(&style.font_variant) && style.font_variant.as_deref() != Some("normal"),
-            "small capitals",
+            tr!("small capitals"),
         ),
-        (set(&style.text_transform), "a change of case"),
+        (set(&style.text_transform), tr!("a change of case")),
     ]
     .into_iter()
     .find_map(|(found, what)| found.then_some(what))
@@ -1032,11 +1033,13 @@ impl Exported {
             .map(|p| p.path.rsplit_once('/').map_or(".", |(dir, _)| dir))
             .collect();
         match self.pictures.len() {
-            0 => format!("Wrote {name}."),
-            n => format!(
-                "Wrote {name}, and {n} picture{} in {}.",
-                if n == 1 { "" } else { "s" },
-                dirs.into_iter().collect::<Vec<_>>().join(", ")
+            0 => tr!("Wrote {name}.", name = name),
+            n => tr_n!(
+                "Wrote {name}, and {count} picture in {place}.",
+                "Wrote {name}, and {count} pictures in {place}.",
+                n,
+                name = name,
+                place = dirs.iter().copied().collect::<Vec<_>>().join(", ")
             ),
         }
     }

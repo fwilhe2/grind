@@ -6,6 +6,7 @@
 //! typed into the cells of its ranges, and what to say to whoever types something else. No cell has
 //! two. [`crate::App::enter`] asks it; nothing already in a cell is changed or hidden.
 
+use grind_core::{tr, tr_later};
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
@@ -141,7 +142,7 @@ impl Test {
         let bound = |text: &str| -> Result<String, String> {
             let text = text.trim();
             if text.is_empty() {
-                return Err("a test needs a value: 1..5, >=18, !=0".to_owned());
+                return Err(tr!("a test needs a value: 1..5, >=18, !=0").to_owned());
             }
             match crate::iso_typed(text, null_date) {
                 Some(serial) => Ok(Expr::Number(serial).to_string()),
@@ -159,7 +160,7 @@ impl Test {
             return Ok(Test { is, bound, to });
         }
         if is == Is::NotBetween {
-            return Err("`not` takes two values: not 1..5".to_owned());
+            return Err(tr!("`not` takes two values: not 1..5").to_owned());
         }
         let signs = Is::SIGNS.iter().chain(&[("<>", Is::NotEqual)]);
         let (is, rest) = signs
@@ -264,25 +265,28 @@ impl Test {
             Ok(Expr::Number(n)) => crate::numfmt::general(&CellValue::Number(n), kind, null_date),
             _ => displayed(formula),
         };
-        let words = match (self.is, kind.is_some()) {
+        match (self.is, kind.is_some()) {
             (Is::Between | Is::NotBetween, _) => {
-                let not = if self.is == Is::Between { "" } else { "not " };
-                let to = self.to.as_deref().unwrap_or(&self.bound);
-                return format!("{not}from {} to {}", shown(&self.bound), shown(to));
+                let min = shown(&self.bound);
+                let max = shown(self.to.as_deref().unwrap_or(&self.bound));
+                if self.is == Is::Between {
+                    tr!("from {min} to {max}", min = min, max = max)
+                } else {
+                    tr!("not from {min} to {max}", min = min, max = max)
+                }
             }
-            (Is::Equal, true) => "on",
-            (Is::Equal, false) => "equal to",
-            (Is::NotEqual, _) => "other than",
-            (Is::Less, true) => "before",
-            (Is::Less, false) => "less than",
-            (Is::AtMost, true) => "no later than",
-            (Is::AtMost, false) => "at most",
-            (Is::Greater, true) => "after",
-            (Is::Greater, false) => "greater than",
-            (Is::AtLeast, true) => "no earlier than",
-            (Is::AtLeast, false) => "at least",
-        };
-        format!("{words} {}", shown(&self.bound))
+            (Is::Equal, true) => tr!("on {value}", value = shown(&self.bound)),
+            (Is::Equal, false) => tr!("equal to {value}", value = shown(&self.bound)),
+            (Is::NotEqual, _) => tr!("other than {value}", value = shown(&self.bound)),
+            (Is::Less, true) => tr!("before {value}", value = shown(&self.bound)),
+            (Is::Less, false) => tr!("less than {value}", value = shown(&self.bound)),
+            (Is::AtMost, true) => tr!("no later than {value}", value = shown(&self.bound)),
+            (Is::AtMost, false) => tr!("at most {value}", value = shown(&self.bound)),
+            (Is::Greater, true) => tr!("after {value}", value = shown(&self.bound)),
+            (Is::Greater, false) => tr!("greater than {value}", value = shown(&self.bound)),
+            (Is::AtLeast, true) => tr!("no earlier than {value}", value = shown(&self.bound)),
+            (Is::AtLeast, false) => tr!("at least {value}", value = shown(&self.bound)),
+        }
     }
 }
 
@@ -360,14 +364,14 @@ impl Accepts {
     #[must_use]
     pub fn words(&self, null_date: i64) -> String {
         match self {
-            Accepts::Anything => "anything".to_owned(),
+            Accepts::Anything => tr!("anything").to_owned(),
             Accepts::Measured(measure, test) => {
                 let what = match measure {
-                    Measure::Whole => "a whole number",
-                    Measure::Decimal => "a number",
-                    Measure::Date => "a date",
-                    Measure::Time => "a time",
-                    Measure::Length => "text whose length is",
+                    Measure::Whole => tr!("a whole number"),
+                    Measure::Decimal => tr!("a number"),
+                    Measure::Date => tr!("a date"),
+                    Measure::Time => tr!("a time"),
+                    Measure::Length => tr!("text whose length is"),
                 };
                 format!("{what} {}", test.words(*measure, null_date))
             }
@@ -375,10 +379,14 @@ impl Accepts {
                 const SHOWN: usize = 8;
                 let more = match entries.len() {
                     0..=SHOWN => String::new(),
-                    n => format!(" or {} more", n - SHOWN),
+                    n => tr!(" or {count} more", count = n - SHOWN),
                 };
                 let first = &entries[..entries.len().min(SHOWN)];
-                format!("one of {}{more}", first.join(", "))
+                tr!(
+                    "one of {entries}{more}",
+                    entries = first.join(", "),
+                    more = more
+                )
             }
             Accepts::From(formula) => {
                 // Cells are the same ones everywhere, which `$` says to a formula alone.
@@ -394,12 +402,15 @@ impl Accepts {
                     }
                     _ => displayed(formula),
                 };
-                format!("one of the values of {cells}")
+                tr!("one of the values of {cells}", cells = cells)
             }
             Accepts::While(formula) => {
-                format!("anything for which {} is true", displayed(formula))
+                tr!(
+                    "anything for which {formula} is true",
+                    formula = displayed(formula)
+                )
             }
-            Accepts::Unread(_) => "anything (its condition is not understood)".to_owned(),
+            Accepts::Unread(_) => tr!("anything (its condition is not understood)").to_owned(),
         }
     }
 
@@ -479,10 +490,10 @@ pub fn summary(rule: &Validation, null_date: i64) -> String {
             .join(": ")
     });
     let otherwise = match (shown, rule.severity) {
-        (None, _) => "nothing is refused",
-        (_, Severity::Stop) => "refused",
-        (_, Severity::Warning) => "warned about",
-        (_, Severity::Information) => "remarked on",
+        (None, _) => tr!("nothing is refused"),
+        (_, Severity::Stop) => tr!("refused"),
+        (_, Severity::Warning) => tr!("warned about"),
+        (_, Severity::Information) => tr!("remarked on"),
     };
     let accepts = rule.accepts.words(null_date);
     let mut out = format!("{}\t{accepts}\t{otherwise}", ranges.join(" "));
@@ -722,7 +733,11 @@ pub(crate) fn objection(
     }
     let text = if error.text.trim().is_empty() {
         let at = crate::a1::format(None, pos);
-        format!("{at} accepts {}", rule.accepts.words(doc.null_date))
+        tr!(
+            "{cell} accepts {what}",
+            cell = at,
+            what = rule.accepts.words(doc.null_date)
+        )
     } else {
         error.text.clone()
     };
@@ -892,8 +907,9 @@ fn source_kind(app: &crate::App, sheet: usize, formula: &str) -> Option<NumberKi
 }
 
 /// What a window says beside the field [`accept`] reads.
-pub const LINE_HELP: &str = "A list such as red, green, blue, cells to take one from such as \
-    =D1:D9, or bounds such as 1..5 or >=2026-01-01. Leave it empty to accept anything.";
+pub const LINE_HELP: &str = tr_later!(
+    "A list such as red, green, blue, cells to take one from such as =D1:D9, or bounds such as 1..5 or >=2026-01-01. Leave it empty to accept anything."
+);
 
 /// What the selection's first cell accepts, as [`accept`] takes it: empty without a rule, and for
 /// one a line cannot say.
@@ -924,13 +940,13 @@ pub fn accept(
     let was = app.validation_at(sheet, start)?;
     if line.trim() == accepted_line(app, sheet, selection) {
         return Ok(match was {
-            None => "No rule here",
-            Some(_) => "The rule stays as it was",
+            None => tr!("No rule here"),
+            Some(_) => tr!("The rule stays as it was"),
         });
     }
     let Some(accepts) = from_line(app, line)? else {
         app.clear_validation(sheet, start, end)?;
-        return Ok("Rule removed: anything may be typed here");
+        return Ok(tr!("Rule removed: anything may be typed here"));
     };
     let new = Validation::over(start, end, accepts);
     let rule = match was {
@@ -944,7 +960,7 @@ pub fn accept(
         },
     };
     app.set_validation(sheet, rule)?;
-    Ok("Rule set for what is typed here")
+    Ok(tr!("Rule set for what is typed here"))
 }
 
 const WORDS: [(&str, Measure); 4] = [

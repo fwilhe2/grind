@@ -7,6 +7,7 @@
 
 use crate::nav::Selection;
 use crate::{App, Pos, a1, summary};
+use grind_core::tr;
 
 /// What the name box shows for a selection: what it is called, or where its active cell is.
 pub fn name_box(app: &App, sheet: usize, selection: Selection) -> String {
@@ -85,13 +86,14 @@ pub fn follow(app: &App, sheet: usize, pos: Pos) -> Option<Result<Goes, String>>
         return Some(if grind_core::is_web_or_mail(href) {
             Ok(Goes::Out(href.clone()))
         } else {
-            Err(format!(
-                "grind opens web and mail addresses only, not {href}"
+            Err(tr!(
+                "grind opens web and mail addresses only, not {href}",
+                href = href
             ))
         });
     };
     let goes = linked_place(app, sheet, &place.replace("%20", " "));
-    Some(goes.ok_or_else(|| format!("{href} is no place in this document")))
+    Some(goes.ok_or_else(|| tr!("{href} is no place in this document", href = href)))
 }
 
 /// Where a link's `Data.B2`, `$'My Data'.$B$2`, `Data!B2`, `total` or `Data` is. A word that is a

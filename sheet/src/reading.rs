@@ -17,6 +17,7 @@
 use crate::csv;
 use crate::locale::{self, Locale};
 use crate::numfmt;
+use grind_core::tr;
 
 /// A number read in a way the person typing it should be told about.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,25 +36,29 @@ impl Reading {
         let (decimal, group) = locale::separators(locale);
         let decimal_name = locale::separator_name(decimal);
         match self {
-            Reading::Other { typed, value } => format!(
-                "Read {typed} as {}: this document writes decimals with a {decimal_name}. \
-                 Type '{typed} to keep it as text.",
-                numfmt::spell_number(*value, locale)
+            Reading::Other { typed, value } => tr!(
+                "Read {typed} as {shown}: this document writes decimals with a {sign}. Type '{typed} to keep it as text.",
+                typed = typed,
+                shown = numfmt::spell_number(*value, locale),
+                sign = decimal_name
             ),
             Reading::Ambiguous { typed, value } => {
                 let shown = numfmt::spell_number(*value, locale);
                 if typed.contains(decimal) {
-                    format!(
-                        "Read {typed} as {shown}, a decimal: this document writes decimals with \
-                     a {decimal_name}. For a thousand and more, type {}.",
-                        typed.replace(decimal, "")
+                    tr!(
+                        "Read {typed} as {shown}, a decimal: this document writes decimals with a {sign}. For a thousand and more, type {instead}.",
+                        typed = typed,
+                        shown = shown,
+                        sign = decimal_name,
+                        instead = typed.replace(decimal, "")
                     )
                 } else {
-                    format!(
-                        "Read {typed} as {shown}: in this document a {} groups thousands. For a \
-                     decimal, type {}.",
-                        locale::separator_name(group),
-                        typed.replace(group, &decimal.to_string())
+                    tr!(
+                        "Read {typed} as {shown}: in this document a {sign} groups thousands. For a decimal, type {instead}.",
+                        typed = typed,
+                        shown = shown,
+                        sign = locale::separator_name(group),
+                        instead = typed.replace(group, &decimal.to_string())
                     )
                 }
             }

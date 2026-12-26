@@ -96,7 +96,7 @@ of:=[.A1:B2]
     refused   the second end of a range needs its own `.` too (as in [.A1:.B2] or [Sheet1.A1:.B2]) at character 4
 of:=[.A0]
     intro     ‹of:=›
-    refused   rows are 1-based at character 4
+    refused   rows count from 1 at character 4
 of:=[.A99999999999]
     intro     ‹of:=›
     refused   row out of range at character 4

@@ -17,6 +17,7 @@
 //! Text→number conversion in formulas stays ISO-only (`formula::value`): Part 4 §6.3.6 makes it
 //! host-locale dependent, which needs a locale in the evaluator's value model.
 
+use crate::tr;
 use serde::{Deserialize, Serialize};
 
 /// A document's spelling of a locale: `number:language="de" number:country="DE"`.
@@ -231,11 +232,11 @@ pub fn badge(locale: Option<&Locale>) -> String {
 #[must_use]
 pub fn separator_name(c: char) -> &'static str {
     match c {
-        ',' => "comma",
-        '.' => "point",
-        '\'' | '\u{2019}' => "apostrophe",
-        c if c.is_whitespace() => "space",
-        _ => "sign",
+        ',' => tr!("comma"),
+        '.' => tr!("point"),
+        '\'' | '\u{2019}' => tr!("apostrophe"),
+        c if c.is_whitespace() => tr!("space"),
+        _ => tr!("sign"),
     }
 }
 

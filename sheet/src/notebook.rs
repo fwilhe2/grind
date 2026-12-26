@@ -8,6 +8,7 @@
 
 use crate::formula::assist::{self, Assist, Piece};
 use crate::{Result, Tape, TapeSpan};
+use grind_core::tr;
 
 /// A row of the notebook.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -334,7 +335,10 @@ impl TapeEditor {
                 self.book = Notebook::default();
                 self.landed(Row::Blank(self.tape.len()));
                 if self.note.is_empty() {
-                    self.note = format!("Opened {name}; Undo brings back the lines it replaced");
+                    self.note = tr!(
+                        "Opened {name}; Undo brings back the lines it replaced",
+                        name = name
+                    );
                 }
                 true
             }
@@ -383,7 +387,10 @@ impl TapeEditor {
 
     fn say_circles(&mut self) {
         self.note = self.tape.circles().map_or_else(String::new, |circles| {
-            format!("{circles}: #NUM! until the circle is broken")
+            tr!(
+                "{circles}: #NUM! until the circle is broken",
+                circles = circles
+            )
         });
     }
 }

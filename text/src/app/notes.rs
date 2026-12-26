@@ -8,6 +8,7 @@
 use crate::{
     Action, App, BlockKind, Caret, Document, Error, Result, block_at, marginal, model, odf, sayable,
 };
+use grind_core::tr;
 
 impl App {
     /// Run `edit` on the text of the note whose mark is at `mark`: an `App` holding the note's
@@ -21,8 +22,7 @@ impl App {
             let (index, note) = note_at(doc, mark)?;
             let blocks = note.blocks(doc).ok_or_else(|| {
                 Error::Refused(
-                    "that note holds more than text (a field, a picture, a link or a list), \
-                     which editing it would lose"
+                    tr!("that note holds more than text (a field, a picture, a link or a list), which editing it would lose")
                         .to_owned(),
                 )
             })?;
@@ -40,7 +40,7 @@ impl App {
                 .any(|block| block.cell.is_some() || !matches!(block.kind, BlockKind::Paragraph))
             {
                 return Err(Error::Refused(
-                    "a note's paragraphs hold text, tabs and line breaks only".to_owned(),
+                    tr!("a note's paragraphs hold text, tabs and line breaks only").to_owned(),
                 ));
             }
             let edited = note.with_blocks(&blocks);
@@ -67,13 +67,18 @@ impl App {
     /// on the page, in a Markdown document, and where its class is counted again on every page.
     pub fn insert_note(&self, at: Caret, endnote: bool, text: &str) -> Result<()> {
         self.mutate(|state| {
-            let what = if endnote { "an endnote" } else { "a footnote" };
+            let what = if endnote {
+tr!("an endnote")
+} else {
+tr!("a footnote")
+};
             sayable(state, Some(what))?;
             let mut block = block_at(state, at.block)?;
             if block.cell.is_some() {
-                return Err(Error::Refused(format!(
-                    "{what} in a table cell is not set on the page; cite it outside the table"
-                )));
+                return Err(Error::Refused(tr!(
+"{what} in a table cell is not set on the page; cite it outside the table",
+what = what
+)));
             }
             let look = &state.doc.note_look;
             if (if endnote {
@@ -83,10 +88,10 @@ impl App {
             })
             .restarts
             {
-                return Err(Error::Refused(format!(
-                    "this document counts its notes again on every page or chapter, which \
-                     needs its pages; {what} is not inserted"
-                )));
+                return Err(Error::Refused(tr!(
+"this document counts its notes again on every page or chapter, which needs its pages; {what} is not inserted",
+what = what
+)));
             }
             let note = marginal::Note::new(&state.doc, endnote, text);
             let (mut runs, tail) = model::split_runs(&block.runs, at.offset.min(block.len()));
@@ -185,7 +190,7 @@ fn note_at(doc: &Document, mark: Caret) -> Result<(usize, marginal::Note)> {
     let block = doc
         .blocks
         .get(mark.block)
-        .ok_or_else(|| Error::Refused("that block is not in the document".to_owned()))?;
+        .ok_or_else(|| Error::Refused(tr!("that block is not in the document").to_owned()))?;
     let mut offset = 0;
     for (index, run) in block.runs.iter().enumerate() {
         if offset == mark.offset
@@ -199,7 +204,7 @@ fn note_at(doc: &Document, mark: Caret) -> Result<(usize, marginal::Note)> {
         }
     }
     Err(Error::Refused(
-        "no footnote or endnote is cited there".to_owned(),
+        tr!("no footnote or endnote is cited there").to_owned(),
     ))
 }
 

@@ -5,6 +5,7 @@
 //! The rules that run on every paragraph, whatever its language.
 
 use grind_core::grammar::{Finding, Kind};
+use grind_core::tr;
 
 use crate::Language;
 use crate::tokens::{Sort, Token};
@@ -50,7 +51,7 @@ pub(crate) fn repeated_word(tokens: &[Token], language: Option<Language>, out: &
             "repeated-word",
             Kind::Grammar,
             (space, second),
-            format!("\u{201c}{}\u{201d} twice", second.text),
+            tr!("“{word}” twice", word = second.text),
             vec![String::new()],
         ));
     }
@@ -89,7 +90,7 @@ pub(crate) fn space_before_punctuation(
             "space-before-punctuation",
             Kind::Punctuation,
             (space, space),
-            format!("No space before \u{201c}{}\u{201d}", mark.text),
+            tr!("No space before “{mark}”", mark = mark.text),
             vec![String::new()],
         ));
     }
@@ -120,7 +121,7 @@ pub(crate) fn double_space(tokens: &[Token], picky: bool, out: &mut Vec<Finding>
             "double-space",
             kind,
             (space, space),
-            "More than one space".to_owned(),
+            tr!("More than one space").to_owned(),
             vec![" ".to_owned()],
         ));
     }
@@ -144,7 +145,7 @@ pub(crate) fn repeated_punctuation(tokens: &[Token], out: &mut Vec<Finding>) {
                 "repeated-punctuation",
                 Kind::Punctuation,
                 (first, &tokens[at + run - 1]),
-                format!("\u{201c}{}\u{201d} more than once", first.text),
+                tr!("“{mark}” more than once", mark = first.text),
                 vec![first.text.clone()],
             ));
         }
@@ -209,7 +210,7 @@ pub(crate) fn missing_space_after(tokens: &[Token], out: &mut Vec<Finding>) {
                 "missing-space-after",
                 Kind::Punctuation,
                 (mark, mark),
-                format!("A space after \u{201c}{}\u{201d}", mark.text),
+                tr!("A space after “{mark}”", mark = mark.text),
                 vec![format!("{} ", mark.text)],
             ));
         }
@@ -309,7 +310,7 @@ pub(crate) fn sentence_start_lowercase(
             "sentence-start-lowercase",
             Kind::Grammar,
             (word, word),
-            "A sentence starts with a capital".to_owned(),
+            tr!("A sentence starts with a capital").to_owned(),
             vec![capital],
         ));
     }
@@ -360,7 +361,7 @@ fn unpaired(token: &Token) -> Finding {
         "unpaired-bracket",
         Kind::Punctuation,
         (token, token),
-        format!("\u{201c}{}\u{201d} is not paired", token.text),
+        tr!("“{mark}” is not paired", mark = token.text),
         Vec::new(),
     )
 }

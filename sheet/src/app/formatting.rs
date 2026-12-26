@@ -4,6 +4,7 @@
 //! How cells and tracks look: number formats, cell styles, column widths, row heights, and
 //! hidden tracks.
 
+use grind_core::tr;
 use grind_core::tr_n;
 use std::sync::Arc;
 
@@ -365,7 +366,10 @@ impl App {
         match size {
             Some(size) => match style::length_mm(&size) {
                 Some(mm) if mm > 0.0 => Ok(Some(size)),
-                _ => Err(Error::Formula(format!("not a positive ODF length: {size}"))),
+                _ => Err(Error::Formula(tr!(
+                    "not a positive ODF length: {size}",
+                    size = size
+                ))),
             },
             None => Ok(None),
         }

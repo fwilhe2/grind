@@ -7,6 +7,7 @@
 //! the caller's: pages are set by whoever measures text, so [`App::update_contents`] is handed
 //! where each heading landed.
 
+use grind_core::tr;
 use std::collections::HashMap;
 
 use crate::model::{Block, BlockId, BlockKind, Contents, Document, Generated, Run};
@@ -29,16 +30,17 @@ impl App {
     /// [`App::update_contents`] is told where the headings are.
     pub fn insert_contents(&self, at: usize, levels: u32, title: &str) -> Result<()> {
         if !(1..=10).contains(&levels) {
-            return Err(Error::Refused(format!(
-                "a table of contents lists levels 1 to 10, not {levels}"
+            return Err(Error::Refused(tr!(
+                "a table of contents lists levels 1 to 10, not {levels}",
+                levels = levels
             )));
         }
         self.mutate(|state| {
-            sayable(state, Some("a table of contents"))?;
+            sayable(state, Some(tr!("a table of contents")))?;
             let doc = &mut state.doc;
             if at > doc.blocks.len() {
                 return Err(Error::Refused(
-                    "that block is not in the document".to_owned(),
+                    tr!("that block is not in the document").to_owned(),
                 ));
             }
             if doc
@@ -47,7 +49,7 @@ impl App {
                 .is_some_and(|block| block.generated.is_some())
             {
                 return Err(Error::Refused(
-                    "a table of contents cannot go inside another index".to_owned(),
+                    tr!("a table of contents cannot go inside another index").to_owned(),
                 ));
             }
             declare_styles(doc, levels);

@@ -18,6 +18,7 @@
 //! rule covers it), and encodings other than UTF-8 (refused, naming `iconv`).
 
 use crate::locale::{self, Locale};
+use grind_core::{tr, tr_n};
 
 /// How a file spells its rows: which character separates fields and which quotes them. Records end
 /// however the file ends them, and the escape is RFC 4180's doubled quote.
@@ -96,12 +97,13 @@ impl Dialect {
 }
 
 /// What [`decode`] says when the bytes are not UTF-8; the caller puts the file's name in front.
-pub const NOT_UTF8: &str = "not UTF-8 — convert it first, e.g. iconv -f windows-1252 -t utf-8";
+pub const NOT_UTF8: &str =
+    grind_core::tr_later!("not UTF-8 — convert it first, e.g. iconv -f windows-1252 -t utf-8");
 
 /// A file's bytes as text, or [`NOT_UTF8`] — never a guessed encoding (`doc/not-doing.md`, "CSV
 /// encodings"). A byte-order mark is left for [`parse`] to strip.
 pub fn decode(bytes: Vec<u8>) -> Result<String, &'static str> {
-    String::from_utf8(bytes).map_err(|_| NOT_UTF8)
+    String::from_utf8(bytes).map_err(|_| grind_core::said(NOT_UTF8))
 }
 
 /// Whether a file name is a delimited file — `.csv`, `.tsv` or `.tab`, in any case. Plain text has
@@ -164,24 +166,21 @@ fn open_delimited(name: &str, bytes: &[u8]) -> Result<Opened, String> {
 
     let rows = parse(&text, &options.dialect);
     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
-    let plural = |n: usize, one: &str| match n {
-        1 => format!("1 {one}"),
-        n => format!("{n} {one}s"),
-    };
-    let separated = match options.dialect.delimiter {
-        ',' => "comma".to_owned(),
-        ';' => "semicolon".to_owned(),
-        '\t' => "tab".to_owned(),
-        '|' => "bar".to_owned(),
+    let separator = match options.dialect.delimiter {
+        ',' => tr!("comma").to_owned(),
+        ';' => tr!("semicolon").to_owned(),
+        '\t' => tr!("tab").to_owned(),
+        '|' => tr!("pipe").to_owned(),
         other => format!("{other:?}"),
     };
     Ok(Opened {
         name: format!("{}{stem}.fods", &name[..name.len() - file.len()]),
         odf,
-        summary: format!(
-            "Imported from CSV: {} × {}, {separated}-separated.",
-            plural(rows.len(), "row"),
-            plural(columns, "column")
+        summary: tr!(
+            "Imported from CSV: {rows} × {columns}, {separator}-separated.",
+            rows = tr_n!("{count} row", "{count} rows", rows.len()),
+            columns = tr_n!("{count} column", "{count} columns", columns),
+            separator = separator
         ),
     })
 }
@@ -378,17 +377,17 @@ impl Import {
                         "space" => ' ',
                         one if one.chars().count() == 1 => one.chars().next().unwrap_or(','),
                         _ => {
-                            return Err(format!(
-                                "delimiter {value:?} is not comma, semicolon, tab, pipe, space or one character"
+                            return Err(tr!(
+                                "delimiter \"{value}\" is not comma, semicolon, tab, pipe, space or one character",
+                                value = value
                             ));
                         }
                     }
                 }
                 Some(("locale" | "l", value)) => {
-                    self.locale = Some(
-                        Locale::parse(value)
-                            .ok_or_else(|| format!("{value:?} is not a locale (try de-DE)"))?,
-                    );
+                    self.locale = Some(Locale::parse(value).ok_or_else(|| {
+                        tr!("\"{value}\" is not a locale (try de-DE)", value = value)
+                    })?);
                 }
                 None if word == "text" => self.text = true,
                 None if word == "formulas" => self.formulas = true,
@@ -396,8 +395,9 @@ impl Import {
                 None if word == "no-dates" => self.dates = false,
                 None if word == "trim" => self.trim = true,
                 _ => {
-                    return Err(format!(
-                        "{word:?} is not an import option — delimiter=, locale=, text, formulas, dates, no-dates, trim"
+                    return Err(tr!(
+                        "\"{word}\" is not an import option — delimiter=, locale=, text, formulas, dates, no-dates, trim",
+                        word = word
                     ));
                 }
             }

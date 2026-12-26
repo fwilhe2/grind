@@ -10,6 +10,7 @@
 //! `theirs` that say the same, and where there is none, or `mine` changed something the model does
 //! not read ([`Unread`]), that is a clash about the document.
 
+use grind_core::tr;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::ops::Range;
@@ -47,7 +48,8 @@ pub(crate) fn merge(
         .any(|doc| doc.markdown.is_some())
     {
         return Err(Error::Refused(
-            "a Markdown file is text, which git and any merge tool combine line by line".to_owned(),
+            tr!("a Markdown file is text, which git and any merge tool combine line by line")
+                .to_owned(),
         ));
     }
     // Read back from what they save, so that all are the documents their files say.
@@ -824,7 +826,7 @@ impl Planner<'_> {
         let [b, m, t] = of.each_ref().map(|columns| shares(columns));
         let side = match choose(&b, &m, &t) {
             Taken::From(side) => side,
-            Taken::Clash => self.clash(at.clone(), "column widths", vec![m], vec![t]),
+            Taken::Clash => self.clash(at.clone(), tr!("column widths"), vec![m], vec![t]),
         };
         if side == Side::Mine {
             self.out.named.push(format!("{at}: column widths"));

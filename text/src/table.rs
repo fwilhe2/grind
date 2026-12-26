@@ -8,6 +8,7 @@
 //! paragraph to one (`doc/odt-format.md` §5b).
 
 use crate::{App, BlockKind, Result};
+use grind_core::tr;
 
 /// `3x4`, `3 4`, `3×4` or `3, 4` — rows, then columns, each at least one and not absurd.
 #[must_use]
@@ -43,9 +44,9 @@ pub fn toggle_header_row(app: &App, block: usize) -> Result<&'static str> {
     let headed = app.table(block).is_some_and(|table| table.header_rows > 0);
     app.set_header_rows(block, u32::from(!headed))?;
     Ok(if headed {
-        "No row of this table repeats now"
+        tr!("No row of this table repeats now")
     } else {
-        "The table's first row repeats on every page it goes on over"
+        tr!("The table's first row repeats on every page it goes on over")
     })
 }
 

@@ -6,6 +6,7 @@
 //! has laid out yet (`doc/calc.md` §3). Entry `i` is cell `B(i+1)` of a private one-sheet
 //! document, so the engine evaluates it, and a name is a named range over that cell.
 
+use grind_core::tr;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -189,9 +190,10 @@ impl ExprList {
     fn check_new_name(&self, name: &str, except: Option<usize>) -> Result<()> {
         crate::validate_name(name)?;
         match self.index_of(name) {
-            Some(i) if Some(i) != except => Err(Error::Formula(format!(
-                "{name} is already #{}; edit that line instead",
-                i + 1
+            Some(i) if Some(i) != except => Err(Error::Formula(tr!(
+                "{name} is already #{line}; edit that line instead",
+                name = name,
+                line = i + 1
             ))),
             _ => Ok(()),
         }
@@ -440,11 +442,18 @@ pub(crate) fn replace_literal(
     });
     let shown = Expr::Number(value).to_string();
     match (seen.get(), nth, found.get()) {
-        (0, _, _) => Err(format!("there is no {shown} in it")),
-        (n @ 2.., None, _) => Err(format!("{shown} occurs {n} times: say which, 1 to {n}")),
+        (0, _, _) => Err(tr!("there is no {shown} in it", shown = shown)),
+        (n @ 2.., None, _) => Err(tr!(
+            "{shown} occurs {count} times: say which, 1 to {count}",
+            shown = shown,
+            count = n
+        )),
         (_, _, Some(found)) => Ok((out, found)),
-        (n, _, None) => Err(format!(
-            "{shown} occurs {n} times, so there is no number {wanted}"
+        (n, _, None) => Err(tr!(
+            "{shown} occurs {count} times, so there is no number {wanted}",
+            shown = shown,
+            count = n,
+            wanted = wanted
         )),
     }
 }

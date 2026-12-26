@@ -9,6 +9,7 @@
 
 use crate::tracks::Sizes;
 use crate::{App, MAX_COLS, MAX_ROWS, Pos};
+use grind_core::tr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dir {
@@ -467,12 +468,12 @@ pub fn insert(
     let at = match side {
         Dir::Up | Dir::Down if selection.is_cols() => {
             return Err(crate::Error::BadSheet(
-                "Select cells or rows to say where the rows go".to_owned(),
+                tr!("Select cells or rows to say where the rows go").to_owned(),
             ));
         }
         Dir::Left | Dir::Right if selection.is_rows() => {
             return Err(crate::Error::BadSheet(
-                "Select cells or columns to say where the columns go".to_owned(),
+                tr!("Select cells or columns to say where the columns go").to_owned(),
             ));
         }
         Dir::Up | Dir::Left => start,
@@ -481,7 +482,7 @@ pub fn insert(
     };
     if at.row + rows > MAX_ROWS || at.col + cols > MAX_COLS {
         return Err(crate::Error::BadSheet(
-            "The sheet ends here: there is no room after it".to_owned(),
+            tr!("The sheet ends here: there is no room after it").to_owned(),
         ));
     }
     match side {

@@ -15,6 +15,7 @@
 //! ponytail: built on demand and discarded, so asking per keystroke re-walks every formula.
 //! Invalidating only what is downstream of an edit needs an owner with a lifetime.
 
+use grind_core::{tr, tr_n};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::formula::eval::{
@@ -549,17 +550,21 @@ impl Incomplete {
     /// The reason as a sentence, for any client to show.
     pub fn says(&self, app: &crate::App) -> crate::Result<String> {
         Ok(match self {
-            Incomplete::Evaluated(at) => format!(
-                "{} calls OFFSET or INDIRECT, which read cells only calculating knows",
-                crate::a1::format(Some(&app.sheet_name(at.sheet)?), at.pos)
+            Incomplete::Evaluated(at) => tr!(
+                "{cell} calls OFFSET or INDIRECT, which read cells only calculating knows",
+                cell = crate::a1::format(Some(&app.sheet_name(at.sheet)?), at.pos)
             ),
             Incomplete::EvaluatedElsewhere(count) => {
-                format!("{count} formula(s) call OFFSET or INDIRECT and may read this cell too")
+                tr_n!(
+                    "{count} formula calls OFFSET or INDIRECT and may read this cell too",
+                    "{count} formulas call OFFSET or INDIRECT and may read this cell too",
+                    *count
+                )
             }
             Incomplete::IndexFull => {
-                "the document has too many references to list them all".to_owned()
+                tr!("the document has too many references to list them all").to_owned()
             }
-            Incomplete::Cut => "the list stops here; ask for fewer levels".to_owned(),
+            Incomplete::Cut => tr!("the list stops here; ask for fewer levels").to_owned(),
         })
     }
 }
@@ -1381,7 +1386,7 @@ mod tests {
         );
         assert_eq!(
             says(Incomplete::EvaluatedElsewhere(2)),
-            "2 formula(s) call OFFSET or INDIRECT and may read this cell too"
+            "2 formulas call OFFSET or INDIRECT and may read this cell too"
         );
         assert_eq!(
             says(Incomplete::IndexFull),

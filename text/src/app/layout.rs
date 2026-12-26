@@ -10,16 +10,16 @@ use crate::{
     App, Caret, CharStyle, Error, Faces, Layout, Metrics, Result, Run, block_at, caret_formatting,
     changes, lay_out, lay_out_kept, layout, loc, model, set_out,
 };
+use grind_core::tr;
 
 impl App {
     /// Break one block into lines at `width`, in `metrics`' unit; zero or less means do not wrap.
     /// A plain value with the x of every caret position, for painting and discarding.
     pub fn layout_block(&self, index: usize, width: f32, metrics: &dyn Metrics) -> Result<Layout> {
         let state = self.state.read().unwrap();
-        let block = state
-            .doc
-            .block(index)
-            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(index))))?;
+        let block = state.doc.block(index).ok_or_else(|| {
+            Error::Refused(tr!("no block {address}", address = loc::format(index)))
+        })?;
         Ok(lay_out(block, width, metrics, &state.doc))
     }
 
@@ -32,10 +32,9 @@ impl App {
         setting: &layout::Setting,
     ) -> Result<Layout> {
         let state = self.state.read().unwrap();
-        let block = state
-            .doc
-            .block(index)
-            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(index))))?;
+        let block = state.doc.block(index).ok_or_else(|| {
+            Error::Refused(tr!("no block {address}", address = loc::format(index)))
+        })?;
         Ok(lay_out_kept(
             block,
             width,
@@ -72,9 +71,9 @@ impl App {
             model::coalesce(&mut runs);
             block.runs = runs;
             let Some(slot) = state.doc.blocks.get_mut(at.block) else {
-                return Err(Error::Refused(format!(
-                    "no block {}",
-                    loc::format(at.block)
+                return Err(Error::Refused(tr!(
+                    "no block {address}",
+                    address = loc::format(at.block)
                 )));
             };
             state.composing = Some((at.block, std::mem::replace(slot, block)));
@@ -89,10 +88,9 @@ impl App {
     /// survives a change of face: x is the screen's.
     pub fn caret_x(&self, at: Caret, faces: &dyn Faces) -> Result<f32> {
         let state = self.state.read().unwrap();
-        let block = state
-            .doc
-            .block(at.block)
-            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(at.block))))?;
+        let block = state.doc.block(at.block).ok_or_else(|| {
+            Error::Refused(tr!("no block {address}", address = loc::format(at.block)))
+        })?;
         Ok(set_out(block, at.block, faces, &state.doc, &self.layouts).x_at(at.offset))
     }
 
@@ -111,10 +109,9 @@ impl App {
         let blocks = state.doc.blocks.len();
         let mut block = at.block;
         let mut layout = set_out(
-            state
-                .doc
-                .block(block)
-                .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(block))))?,
+            state.doc.block(block).ok_or_else(|| {
+                Error::Refused(tr!("no block {address}", address = loc::format(block)))
+            })?,
             block,
             faces,
             &state.doc,
@@ -157,10 +154,9 @@ impl App {
     /// The two ends of the caret's own visual line — Home and End — as a pair.
     pub fn caret_line_bounds(&self, at: Caret, faces: &dyn Faces) -> Result<(Caret, Caret)> {
         let state = self.state.read().unwrap();
-        let block = state
-            .doc
-            .block(at.block)
-            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(at.block))))?;
+        let block = state.doc.block(at.block).ok_or_else(|| {
+            Error::Refused(tr!("no block {address}", address = loc::format(at.block)))
+        })?;
         let layout = set_out(block, at.block, faces, &state.doc, &self.layouts);
         let line = layout.lines()[layout.line_at(at.offset)];
         Ok((

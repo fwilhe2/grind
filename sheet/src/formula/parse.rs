@@ -11,6 +11,7 @@
 //! Not parsed: the automatic-intersection and quoted-label forms (§5.10), outside the Small Group
 //! (§2.3.2). They fail as syntax errors.
 
+use grind_core::tr;
 use std::ops::Range;
 
 use super::lex::{Op, Reference, SyntaxError, Token, lex_extents};
@@ -142,7 +143,7 @@ fn parse_with(formula: &str, spanned: bool) -> Result<(Expr, Option<Shape>), Syn
         if p.pos == p.tokens.len() {
             Ok((expr, shape))
         } else {
-            p.fail("unexpected trailing input")
+            p.fail(tr!("unexpected trailing input"))
         }
     });
     let length = body.chars().count();
@@ -279,8 +280,9 @@ impl Parser {
                 break;
             }
             if depth >= MAX_DEPTH {
-                return self.fail(&format!(
-                    "the formula is more than {MAX_DEPTH} operations deep"
+                return self.fail(&tr!(
+                    "the formula is more than {most} operations deep",
+                    most = MAX_DEPTH
                 ));
             }
             self.pos += 1;
@@ -305,8 +307,9 @@ impl Parser {
         inner: impl FnOnce(&mut Self) -> Result<T, SyntaxError>,
     ) -> Result<T, SyntaxError> {
         if self.nesting >= MAX_NESTING {
-            return self.fail(&format!(
-                "the formula nests more than {MAX_NESTING} levels deep"
+            return self.fail(&tr!(
+                "the formula nests more than {most} levels deep",
+                most = MAX_NESTING
             ));
         }
         self.nesting += 1;
@@ -378,7 +381,9 @@ impl Parser {
             }
         }
         if rows.iter().any(|row| row.len() != rows[0].len()) {
-            return self.fail("every row of an inline array needs the same number of values");
+            return self.fail(tr!(
+                "every row of an inline array needs the same number of values"
+            ));
         }
         Ok((rows, deepest, shapes))
     }

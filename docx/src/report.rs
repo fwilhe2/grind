@@ -6,6 +6,7 @@
 //! that lies about its losses is worse than one that refuses, and `--strict` turns any loss into a
 //! non-zero exit.
 
+use grind_core::{said, tr, tr_later};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
@@ -70,25 +71,25 @@ impl Dropped {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Dropped::Comment => "comment",
-            Dropped::TrackedChange => "tracked change (accepted)",
-            Dropped::TextBox => "text box (its text kept in the flow)",
-            Dropped::Drawing => "drawing",
-            Dropped::Equation => "equation",
-            Dropped::EmbeddedObject => "embedded object",
-            Dropped::LinkedPicture => "linked picture",
-            Dropped::FloatingPosition => "floating picture's position",
-            Dropped::PictureCrop => "picture's crop",
-            Dropped::Field => "field (kept as its text)",
-            Dropped::FormField => "form field (kept as its text)",
-            Dropped::ContentControl => "content control (kept as its text)",
-            Dropped::Columns => "multi-column section",
-            Dropped::Frame => "positioned paragraph",
-            Dropped::Macro => "macro",
+            Dropped::Comment => tr_later!("comment"),
+            Dropped::TrackedChange => tr_later!("tracked change (accepted)"),
+            Dropped::TextBox => tr_later!("text box (its text kept in the flow)"),
+            Dropped::Drawing => tr_later!("drawing"),
+            Dropped::Equation => tr_later!("equation"),
+            Dropped::EmbeddedObject => tr_later!("embedded object"),
+            Dropped::LinkedPicture => tr_later!("linked picture"),
+            Dropped::FloatingPosition => tr_later!("floating picture's position"),
+            Dropped::PictureCrop => tr_later!("picture's crop"),
+            Dropped::Field => tr_later!("field (kept as its text)"),
+            Dropped::FormField => tr_later!("form field (kept as its text)"),
+            Dropped::ContentControl => tr_later!("content control (kept as its text)"),
+            Dropped::Columns => tr_later!("multi-column section"),
+            Dropped::Frame => tr_later!("positioned paragraph"),
+            Dropped::Macro => tr_later!("macro"),
             Dropped::Damaged => grind_ooxml::DAMAGED,
-            Dropped::FormatChange => "tracked formatting change (applied)",
-            Dropped::LineNumbering => "line numbering",
-            Dropped::DocumentProperties => "document properties",
+            Dropped::FormatChange => tr_later!("tracked formatting change (applied)"),
+            Dropped::LineNumbering => tr_later!("line numbering"),
+            Dropped::DocumentProperties => tr_later!("document properties"),
         }
     }
 }
@@ -138,7 +139,7 @@ impl Report {
         let mut losses: Vec<(usize, String)> = self
             .dropped
             .iter()
-            .map(|(k, n)| (*n, k.label().to_owned()))
+            .map(|(k, n)| (*n, said(k.label()).to_owned()))
             .collect();
         grind_ooxml::rank(&mut losses);
         losses
@@ -154,30 +155,41 @@ impl Report {
     /// The whole report, one finding a line, for a shell's import report.
     #[must_use]
     pub fn log(&self, name: &str) -> String {
-        let mut log = format!(
-            "{name}, imported from Word ({})\n{} paragraphs, {} headings, {} list items, {} \
-             tables, {} pictures, {} notes, {} comments, {} tracked changes, {} styles.\n",
-            self.flavour.label(),
-            self.paragraphs,
-            self.headings,
-            self.list_items,
-            self.tables,
-            self.images,
-            self.notes,
-            self.comments,
-            self.changes,
-            self.styles,
+        let mut log = tr!(
+            "{name}, imported from Word ({flavour})",
+            name = name,
+            flavour = self.flavour.label()
+        );
+        let _ = writeln!(
+            log,
+            "\n{}",
+            tr!(
+                "{paragraphs} paragraphs, {headings} headings, {items} list items, {tables} tables, {pictures} pictures, {notes} notes, {comments} comments, {changes} tracked changes, {styles} styles.",
+                paragraphs = self.paragraphs,
+                headings = self.headings,
+                items = self.list_items,
+                tables = self.tables,
+                pictures = self.images,
+                notes = self.notes,
+                comments = self.comments,
+                changes = self.changes,
+                styles = self.styles
+            )
         );
         if self.lossless() {
-            log.push_str("\nNothing was lost.\n");
+            let _ = writeln!(log, "\n{}", tr!("Nothing was lost."));
         } else {
-            log.push_str("\nNot carried:\n");
+            let _ = writeln!(log, "\n{}", tr!("Not carried:"));
             for (n, what) in self.losses() {
                 let _ = writeln!(log, "  {what} ×{n}");
             }
         }
         if !self.must_understand.is_empty() {
-            log.push_str("\nExtensions the document asks for and grind does not read:\n");
+            let _ = writeln!(
+                log,
+                "\n{}",
+                tr!("Extensions the document asks for and grind does not read:")
+            );
             for namespace in &self.must_understand {
                 let _ = writeln!(log, "  {namespace}");
             }

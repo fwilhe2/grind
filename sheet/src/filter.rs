@@ -15,6 +15,7 @@
 //! `filter_matches_libreoffice` (`sheet/tests/filter.rs`) holds the computed rows to the ones
 //! LibreOffice marked. Matching is exact, on display text: set membership needs no collation.
 
+use grind_core::tr;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -106,7 +107,7 @@ impl Filter {
         if end.row > start.row && end.col >= start.col {
             Ok(Self::new(ANONYMOUS, start, end))
         } else {
-            Err("Select the rows to filter, including their headings.")
+            Err(tr!("Select the rows to filter, including their headings."))
         }
     }
 

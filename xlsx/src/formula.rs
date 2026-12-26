@@ -29,6 +29,7 @@
 //! cell keeps Excel's cached value, loses its formula, and is counted.
 
 use crate::tables::Scope;
+use grind_core::tr_later;
 use grind_sheet::formula::lex::{Axis, CellRef, Op, Reference};
 use grind_sheet::formula::parse::Expr;
 use grind_sheet::formula::value::FormulaError;
@@ -82,12 +83,12 @@ impl Refusal {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Refusal::Array => "array formula",
-            Refusal::InlineArray => "inline array",
-            Refusal::StructuredReference => "structured reference",
-            Refusal::ExternalLink => "external link",
-            Refusal::Syntax => "unreadable expression",
-            Refusal::SheetLocalName => "sheet-local name",
+            Refusal::Array => tr_later!("array formula"),
+            Refusal::InlineArray => tr_later!("inline array"),
+            Refusal::StructuredReference => tr_later!("structured reference"),
+            Refusal::ExternalLink => tr_later!("external link"),
+            Refusal::Syntax => tr_later!("unreadable expression"),
+            Refusal::SheetLocalName => tr_later!("sheet-local name"),
         }
     }
 }

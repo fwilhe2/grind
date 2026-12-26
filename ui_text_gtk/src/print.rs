@@ -89,7 +89,7 @@ fn pdf_filters() -> gio::ListStore {
 pub fn export_pdf(ui: &Rc<Ui>) {
     let dialog = adw::AlertDialog::new(
         Some(tr!("Export PDF")),
-        Some(grind_print::Properties::QUESTION),
+        Some(grind_core::said(grind_print::Properties::QUESTION)),
     );
     let body = gtk::Box::new(gtk::Orientation::Vertical, 4);
     let remembered = grind_print::Properties::remembered();

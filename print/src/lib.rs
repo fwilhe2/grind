@@ -27,9 +27,8 @@ pub mod text;
 pub mod view;
 
 use grind_core::page::PageGeometry;
-use grind_core::tr_later;
+use grind_core::{tr, tr_later, tr_n};
 use grind_text::App;
-use std::fmt::Write as _;
 
 pub use chart::{chart_name, export_chart};
 pub use fonts::Fonts;
@@ -65,7 +64,7 @@ impl Properties {
         [Properties::All, Properties::Anonymous, Properties::Without];
 
     /// What a window asks above [`Properties::CHOICES`].
-    pub const QUESTION: &str = "What should the PDF say about the document?";
+    pub const QUESTION: &str = tr_later!("What should the PDF say about the document?");
 
     /// The choice, as a window lists it.
     #[must_use]
@@ -108,30 +107,34 @@ impl Report {
             let mm = |v: f64| (v * 10.0).round() / 10.0;
             format!("{} × {} mm", mm(self.page.width), mm(self.page.height))
         });
-        let mut out = format!(
-            "{} page{}, {paper}.",
+        let mut out = tr_n!(
+            "{count} page, {paper}.",
+            "{count} pages, {paper}.",
             self.pages,
-            if self.pages == 1 { "" } else { "s" }
+            paper = paper
         );
         for sub in &self.substitutions {
-            let _ = write!(
-                out,
-                " \u{201c}{}\u{201d} set in {}{}.",
-                sub.asked,
-                sub.used,
-                if sub.compatible {
-                    " (same metrics)"
-                } else {
-                    ""
-                }
-            );
+            out.push(' ');
+            out += &if sub.compatible {
+                tr!(
+                    "“{asked}” set in {used} (same metrics).",
+                    asked = sub.asked,
+                    used = sub.used
+                )
+            } else {
+                tr!(
+                    "“{asked}” set in {used}.",
+                    asked = sub.asked,
+                    used = sub.used
+                )
+            };
         }
         if self.missing_glyphs > 0 {
-            let _ = write!(
-                out,
-                " {} character{} had no glyph in any font.",
-                self.missing_glyphs,
-                if self.missing_glyphs == 1 { "" } else { "s" }
+            out.push(' ');
+            out += &tr_n!(
+                "{count} character had no glyph in any font.",
+                "{count} characters had no glyph in any font.",
+                self.missing_glyphs
             );
         }
         out
@@ -268,10 +271,11 @@ pub fn preview(
     let (doc, setter) = typeset(app, fonts, options);
     let count = doc.pages.len();
     let page = doc.pages.get(page).ok_or_else(|| {
-        format!(
-            "there is no page {}: the document is {count} page{}",
-            page + 1,
-            if count == 1 { "" } else { "s" }
+        tr_n!(
+            "there is no page {page}: the document is {count} page",
+            "there is no page {page}: the document is {count} pages",
+            count,
+            page = page + 1
         )
     })?;
     Ok(raster::render(page, setter.fonts(), scale))

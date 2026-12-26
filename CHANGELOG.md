@@ -67,8 +67,8 @@ lands, and the release workflow publishes the section as it stands.
   `:format currency` takes any currency code, such as `chf`. A currency brings its own decimals: an
   amount in yen has none.
 - The command line and the GNOME windows speak German. They follow the system's language; Preferences, or
-  `grind settings set language de` or `en`, chooses one. Many
-  error messages are still in English, and so are the names and descriptions of functions.
+  `grind settings set language de` or `en`, chooses one. The
+  names and descriptions of functions are still in English.
 
 ### Fixes
 

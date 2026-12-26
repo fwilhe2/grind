@@ -5,6 +5,7 @@
 //! Rows and columns put into a table and taken out of it, as Writer does but for what it loses
 //! (`doc/odt-format.md` §5c fact 104).
 
+use grind_core::tr;
 use grind_core::tr_later;
 use std::ops::Range;
 
@@ -150,22 +151,24 @@ impl App {
 impl Edit {
     fn of(state: &State, axis: Axis, from: usize, to: usize) -> Result<Self> {
         let doc = &state.doc;
-        let outside = || Error::Refused(format!("{} is not in a table", loc::format(from)));
+        let outside = || {
+            Error::Refused(tr!(
+                "{address} is not in a table",
+                address = loc::format(from)
+            ))
+        };
         let blocks = doc.table(from).ok_or_else(outside)?;
         let (table, widths) = column_widths(doc, from).ok_or_else(outside)?;
         if !blocks.contains(&to) {
             return Err(Error::Refused(
-                "select rows or columns of one table".to_owned(),
+                tr!("select rows or columns of one table").to_owned(),
             ));
         }
         let calculated = |table: &crate::odf::source::TableSource| {
             table.cells.values().any(|tag| tag.contains(":formula="))
         };
         if (doc.source.iter()).any(|source| source.tables.values().any(calculated)) {
-            let verb = "rows and columns cannot be put in or taken out here";
-            return Err(Error::Refused(format!(
-                "{verb}: a table of this document calculates, and its formulas would mean other cells"
-            )));
+            return Err(Error::Refused(tr!("rows and columns cannot be put in or taken out here: a table of this document calculates, and its formulas would mean other cells").to_owned()));
         }
         let covered = |at: usize| doc.blocks[at].cell.as_ref().map(|cell| axis.of(cell));
         let [one, beside] = covered(from).ok_or_else(outside)?;

@@ -6,6 +6,7 @@
 //! its own (`draw:frame`/`draw:object`, rng:5088/5539); this is the part of it that is read and
 //! written. It holds ranges rather than values, so editing the data moves the chart.
 
+use grind_core::tr;
 use grind_core::tr_later;
 use serde::{Deserialize, Serialize};
 
@@ -128,7 +129,7 @@ impl Scale {
         }
         match text.parse::<f64>() {
             Ok(value) if value.is_finite() => Ok(Some(value)),
-            _ => Err(format!("“{text}” is not a number")),
+            _ => Err(tr!("“{text}” is not a number", text = text)),
         }
     }
 
@@ -136,15 +137,15 @@ impl Scale {
     #[must_use]
     pub fn summary(&self) -> String {
         let ends = match (self.min, self.max) {
-            (Some(min), Some(max)) => format!("from {min} to {max}"),
-            (Some(min), None) => format!("from {min}"),
-            (None, Some(max)) => format!("to {max}"),
+            (Some(min), Some(max)) => tr!("from {min} to {max}", min = min, max = max),
+            (Some(min), None) => tr!("from {min}", min = min),
+            (None, Some(max)) => tr!("to {max}", max = max),
             (None, None) => String::new(),
         };
         match (self.log, ends.is_empty()) {
             (false, _) => ends,
             (true, true) => "logarithmic".to_owned(),
-            (true, false) => format!("{ends}, logarithmic"),
+            (true, false) => tr!("{ends}, logarithmic", ends = ends),
         }
     }
 }

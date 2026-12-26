@@ -3067,6 +3067,1441 @@ msgstr "  rückgängig: {step}"
 msgid "  redo: {step}"
 msgstr "  wiederholen: {step}"
 
+msgid "the file ends in the middle"
+msgstr "die Datei endet mittendrin"
+
+msgid "password-protected document"
+msgstr "mit einem Passwort geschütztes Dokument"
+
+msgid "that is a {kind}; try `grind {command}`"
+msgstr "das ist ein {kind}; versuchen Sie `grind {command}`"
+
+msgid "{kind}s are not something grind opens"
+msgstr "{kind} öffnet grind nicht"
+
+msgid "not an OpenDocument file"
+msgstr "keine OpenDocument-Datei"
+
+msgid "not saved: saving over this file would drop what grind cannot carry ({what}) — undo the edit that changed it"
+msgstr "nicht gespeichert: beim Speichern ginge verloren, was grind nicht übernehmen kann ({what}) – machen Sie die Änderung daran rückgängig"
+
+msgid "this document is read-only"
+msgstr "dieses Dokument ist schreibgeschützt"
+
+msgid "{format} has no way to say {what}: save a copy as OpenDocument to use it"
+msgstr "{format} kennt {what} nicht: speichern Sie dafür eine Kopie als OpenDocument"
+
+msgid "{file} is a {found}, not a {asked}"
+msgstr "{file} ist ein {found}, kein {asked}"
+
+msgid "{word}: not a paper, an orientation or a length like 2cm"
+msgstr "{word}: weder ein Papier noch eine Ausrichtung noch eine Länge wie 2cm"
+
+msgid "{value}: expected #rrggbb, transparent, or a palette name ({names})"
+msgstr "{value}: erwartet wird #rrggbb, transparent oder ein Name aus der Palette ({names})"
+
+msgid "{value}: expected a width, a line and a colour, e.g. \"0.5pt solid #000000\""
+msgstr "{value}: erwartet werden Breite, Linie und Farbe, z. B. \"0.5pt solid #000000\""
+
+msgid "A setting was not used. {first}"
+msgstr "Eine Einstellung wurde nicht benutzt. {first}"
+
+msgid "Some settings were not used. {first} (and {more} more)"
+msgstr "Einige Einstellungen wurden nicht benutzt. {first} (und {more} weitere)"
+
+msgid "no home directory to keep settings in"
+msgstr "kein persönliches Verzeichnis, in dem Einstellungen liegen könnten"
+
+msgid "The setting was not remembered: {name} is set and decides"
+msgstr "Die Einstellung wurde nicht gemerkt: {name} ist gesetzt und entscheidet"
+
+msgid "The setting was not remembered: {why}"
+msgstr "Die Einstellung wurde nicht gemerkt: {why}"
+
+msgid "; did you mean {near}?"
+msgstr "; meinten Sie {near}?"
+
+msgid "{key} is no setting{near}"
+msgstr "{key} ist keine Einstellung{near}"
+
+msgid "line {line} cannot be read: {why}"
+msgstr "Zeile {line} kann nicht gelesen werden: {why}"
+
+msgid "{key} cannot be changed here; edit the file"
+msgstr "{key} kann hier nicht geändert werden; bearbeiten Sie die Datei"
+
+msgid "no setting has this variable; did you mean {near}?"
+msgstr "keine Einstellung hat diese Variable; meinten Sie {near}?"
+
+msgid "cannot be read: {error}"
+msgstr "kann nicht gelesen werden: {error}"
+
+msgid "cannot be read: {why}"
+msgstr "kann nicht gelesen werden: {why}"
+
+msgid "{key} is there more than once"
+msgstr "{key} steht mehrmals da"
+
+msgid "there is nowhere to move it"
+msgstr "es gibt keinen Platz, an den es verschoben werden kann"
+
+msgid "a document keeps at least one paragraph"
+msgstr "ein Dokument behält mindestens einen Absatz"
+
+msgid "that range runs backwards"
+msgstr "dieser Bereich läuft rückwärts"
+
+msgid "no block {address}"
+msgstr "kein Block {address}"
+
+msgid "that block is not in the document"
+msgstr "dieser Block steht nicht im Dokument"
+
+msgid "that page break is the paragraph style's own; change the style"
+msgstr "dieser Seitenumbruch gehört zur Absatzvorlage; ändern Sie die Vorlage"
+
+msgid "nothing follows {address}"
+msgstr "auf {address} folgt nichts"
+
+msgid "{address} and the block after it are in different table cells"
+msgstr "{address} und der Block danach stehen in verschiedenen Tabellenzellen"
+
+msgid "{address} is an entry of a table of contents or an index, made from the document: edit the heading, then update the table"
+msgstr "{address} ist ein Eintrag eines Inhaltsverzeichnisses oder Index und entsteht aus dem Dokument: ändern Sie die Überschrift und aktualisieren Sie dann das Verzeichnis"
+
+msgid "{what} is not a location — try p12, p12+40, p12:p20, #bookmark or §2.1.3"
+msgstr "{what} ist keine Adresse – versuchen Sie p12, p12+40, p12:p20, #textmarke oder §2.1.3"
+
+msgid "an empty address"
+msgstr "eine leere Adresse"
+
+msgid "blocks are numbered from 1, so there is no p0"
+msgstr "Blöcke werden ab 1 gezählt, p0 gibt es also nicht"
+
+msgid "bookmark {name} points nowhere"
+msgstr "die Textmarke {name} zeigt auf nichts"
+
+msgid "no section {section}"
+msgstr "kein Abschnitt {section}"
+
+msgid "heading level {level} follows level {before}"
+msgstr "auf eine Überschrift der Ebene {before} folgt Ebene {level}"
+
+msgid "links to #{target}, which nothing in this document declares"
+msgstr "verweist auf #{target}, was in diesem Dokument nirgends steht"
+
+msgid "uses the style \"{name}\", which the document does not declare"
+msgstr "benutzt die Vorlage „{name}“, die das Dokument nicht erklärt"
+
+msgid "{colour} is not one of the palette's colours"
+msgstr "{colour} gehört nicht zu den Farben der Palette"
+
+msgid "\"{word}\" is not in the {language} dictionary"
+msgstr "„{word}“ steht nicht im Wörterbuch {language}"
+
+msgid "empty address"
+msgstr "leere Adresse"
+
+msgid "{source}: not a cell address or range"
+msgstr "{source}: weder Zelladresse noch Bereich"
+
+msgid "external document references are out of scope"
+msgstr "Bezüge auf andere Dokumente gibt es nicht"
+
+msgid "{cell} is past the end of the sheet"
+msgstr "{cell} liegt hinter dem Ende des Blatts"
+
+msgid "no such sheet: {name}"
+msgstr "dieses Blatt gibt es nicht: {name}"
+
+msgid "{asked} is more than one request may cover at once (at most {limit})"
+msgstr "{asked} ist mehr, als auf einmal geht (höchstens {limit})"
+
+msgid "#{line} reads itself"
+msgstr "#{line} liest sich selbst"
+
+msgid "{lines} read each other in a circle"
+msgstr "{lines} lesen einander im Kreis"
+
+msgid "there is no line #{line}"
+msgstr "es gibt keine Zeile #{line}"
+
+msgid "{circles}; break the circle before saving"
+msgstr "{circles}; lösen Sie den Kreis vor dem Speichern auf"
+
+msgid "not a tape: {why}"
+msgstr "kein Band: {why}"
+
+msgid "it has {count} sheets, and a tape is one"
+msgstr "es hat {count} Blätter, und ein Band ist eines"
+
+msgid "{cell} holds something, and a tape is columns A and B"
+msgstr "in {cell} steht etwas, und ein Band besteht aus den Spalten A und B"
+
+msgid "A{line} is not a name or #{line}, the label a tape writes"
+msgstr "A{line} ist weder ein Name noch #{line}, wie ein Band es schreibt"
+
+msgid "A{line}, {label}, is not a name"
+msgstr "A{line}, {label}, ist kein Name"
+
+msgid "B{line}'s formula does not read"
+msgstr "die Formel in B{line} ist nicht lesbar"
+
+msgid "B{line} reads {cell}, and a tape reads only its own lines"
+msgstr "B{line} liest {cell}, und ein Band liest nur seine eigenen Zeilen"
+
+msgid "B{line}'s number format is not one a tape writes"
+msgstr "das Zahlenformat von B{line} schreibt kein Band"
+
+msgid "B{line} is neither a number nor a formula"
+msgstr "B{line} ist weder Zahl noch Formel"
+
+msgid "{cell}'s formula is not the one its line promotes to"
+msgstr "die Formel in {cell} ist nicht die, die aus der Zeile entsteht"
+
+msgid "{cell} is not what its line promotes to"
+msgstr "{cell} ist nicht das, was aus der Zeile entsteht"
+
+msgid "{cell}'s number format is not the one its line has"
+msgstr "das Zahlenformat von {cell} ist nicht das der Zeile"
+
+msgid "its named ranges are not the names its lines have{stray}"
+msgstr "die benannten Bereiche sind nicht die Namen der Zeilen{stray}"
+
+msgid "{text} is not a number in {locale}: write {sample}"
+msgstr "{text} ist in {locale} keine Zahl: schreiben Sie {sample}"
+
+msgid "the line has no expression"
+msgstr "die Zeile enthält keinen Ausdruck"
+
+msgid "{cell} is a cell, and a tape has no cells: name a line or write #n"
+msgstr "{cell} ist eine Zelle, und ein Band hat keine: benennen Sie eine Zeile oder schreiben Sie #n"
+
+msgid "a tape has no cells: name a line or write #n"
+msgstr "ein Band hat keine Zellen: benennen Sie eine Zeile oder schreiben Sie #n"
+
+msgid "lines count from #1"
+msgstr "Zeilen werden ab #1 gezählt"
+
+msgid "{run} has a currency on both sides: write one"
+msgstr "{run} hat auf beiden Seiten eine Währung: schreiben Sie nur eine"
+
+msgid "“{text}” is not a number"
+msgstr "„{text}“ ist keine Zahl"
+
+msgid "from {min} to {max}"
+msgstr "von {min} bis {max}"
+
+msgid "from {min}"
+msgstr "ab {min}"
+
+msgid "to {max}"
+msgstr "bis {max}"
+
+msgid "{ends}, logarithmic"
+msgstr "{ends}, logarithmisch"
+
+msgid "Chart deleted — {undo_key} brings it back"
+msgstr "Diagramm gelöscht – {undo_key} bringt es zurück"
+
+msgid "not UTF-8 — convert it first, e.g. iconv -f windows-1252 -t utf-8"
+msgstr "kein UTF-8 – wandeln Sie die Datei vorher um, z. B. mit iconv -f windows-1252 -t utf-8"
+
+msgid "delimiter \"{value}\" is not comma, semicolon, tab, pipe, space or one character"
+msgstr "das Trennzeichen „{value}“ ist weder comma, semicolon, tab, pipe, space noch ein einzelnes Zeichen"
+
+msgid "\"{value}\" is not a locale (try de-DE)"
+msgstr "„{value}“ ist kein Gebietsschema (versuchen Sie de-DE)"
+
+msgid "\"{word}\" is not an import option — delimiter=, locale=, text, formulas, dates, no-dates, trim"
+msgstr "„{word}“ ist keine Importoption – delimiter=, locale=, text, formulas, dates, no-dates, trim"
+
+msgid "Select the rows to filter, including their headings."
+msgstr "Wählen Sie die zu filternden Zeilen samt Überschriften aus."
+
+msgid "{cell} calls OFFSET or INDIRECT, which read cells only calculating knows"
+msgstr "{cell} ruft OFFSET oder INDIRECT auf; welche Zellen sie lesen, weiß erst die Berechnung"
+
+msgid "the document has too many references to list them all"
+msgstr "das Dokument hat zu viele Bezüge, um alle aufzulisten"
+
+msgid "the list stops here; ask for fewer levels"
+msgstr "die Liste endet hier; verlangen Sie weniger Ebenen"
+
+msgid "{formula} does not parse: {why}"
+msgstr "{formula} ist ungültig: {why}"
+
+msgid "names the sheet \"{name}\", which this document does not have"
+msgstr "nennt das Blatt „{name}“, das dieses Dokument nicht hat"
+
+msgid "reads {cell}, which is empty"
+msgstr "liest {cell}, und die Zelle ist leer"
+
+msgid "holds {value} and its formula computes {result}"
+msgstr "enthält {value}, und die Formel ergibt {result}"
+
+msgid "holds \"{text}\" as text, so arithmetic over the column skips it; write {number} and put {unit} in the heading or the number format"
+msgstr "enthält „{text}“ als Text, sodass Berechnungen über die Spalte es auslassen; schreiben Sie {number}, und {unit} in die Überschrift oder das Zahlenformat"
+
+msgid "holds \"{text}\" as text: {here} in this document's spelling, {other} in the other, which this column also uses; type the one meant"
+msgstr "enthält „{text}“ als Text: {here} in der Schreibweise dieses Dokuments, {other} in der anderen, die diese Spalte auch benutzt; geben Sie die gemeinte Zahl ein"
+
+msgid "writes {number} where the name {name} ({cell}) holds it"
+msgstr "schreibt {number}, wo der Name {name} ({cell}) die Zahl enthält"
+
+msgid "nothing reads it, though {cell} beside it reads the same cells and computes on"
+msgstr "nichts liest sie, obwohl {cell} daneben dieselben Zellen liest und weiterrechnet"
+
+msgid "Select cells or rows to say where the rows go"
+msgstr "Wählen Sie Zellen oder Zeilen aus, damit klar ist, wohin die Zeilen kommen"
+
+msgid "Select cells or columns to say where the columns go"
+msgstr "Wählen Sie Zellen oder Spalten aus, damit klar ist, wohin die Spalten kommen"
+
+msgid "The sheet ends here: there is no room after it"
+msgstr "Das Blatt endet hier: dahinter ist kein Platz"
+
+msgid "Opened {name}; Undo brings back the lines it replaced"
+msgstr "{name} geöffnet; Rückgängig bringt die ersetzten Zeilen zurück"
+
+msgid "{circles}: #NUM! until the circle is broken"
+msgstr "{circles}: #NUM!, bis der Kreis aufgelöst ist"
+
+msgid "grind opens web and mail addresses only, not {href}"
+msgstr "grind öffnet nur Web- und E-Mail-Adressen, nicht {href}"
+
+msgid "{href} is no place in this document"
+msgstr "{href} ist keine Stelle in diesem Dokument"
+
+msgid "A rule's ranges must all be on one sheet"
+msgstr "Die Bereiche einer Regel müssen auf einem Blatt liegen"
+
+msgid "A rule needs a range to apply to"
+msgstr "Eine Regel braucht einen Bereich, für den sie gilt"
+
+msgid "A rule needs a condition: a formula that is true where it applies"
+msgstr "Eine Regel braucht eine Bedingung: eine Formel, die wahr ist, wo sie gilt"
+
+msgid "The condition is not a formula: {why}"
+msgstr "Die Bedingung ist keine Formel: {why}"
+
+msgid "other formatting"
+msgstr "andere Formatierung"
+
+msgid "a test needs a value: 1..5, >=18, !=0"
+msgstr "eine Prüfung braucht einen Wert: 1..5, >=18, !=0"
+
+msgid "`not` takes two values: not 1..5"
+msgstr "`not` nimmt zwei Werte: not 1..5"
+
+msgid "No rule here"
+msgstr "Keine Regel hier"
+
+msgid "The rule stays as it was"
+msgstr "Die Regel bleibt, wie sie war"
+
+msgid "Rule removed: anything may be typed here"
+msgstr "Regel entfernt: hier darf alles eingegeben werden"
+
+msgid "Rule set for what is typed here"
+msgstr "Regel für Eingaben hier gesetzt"
+
+msgid "The whole sheet prints"
+msgstr "Das ganze Blatt wird gedruckt"
+
+msgid "No row or column repeats on every printed page"
+msgstr "Keine Zeile oder Spalte wiederholt sich auf jeder gedruckten Seite"
+
+msgid "Columns {cols} repeat on every printed page"
+msgstr "Die Spalten {cols} wiederholen sich auf jeder gedruckten Seite"
+
+msgid "Rows {rows} repeat on every printed page"
+msgstr "Die Zeilen {rows} wiederholen sich auf jeder gedruckten Seite"
+
+msgid "No comment here"
+msgstr "Kein Kommentar hier"
+
+msgid "Comment removed"
+msgstr "Kommentar entfernt"
+
+msgid "The comment stays as it was"
+msgstr "Der Kommentar bleibt, wie er war"
+
+msgid "Comment set"
+msgstr "Kommentar gesetzt"
+
+msgid "No link here"
+msgstr "Kein Link hier"
+
+msgid "Link removed"
+msgstr "Link entfernt"
+
+msgid "The link stays as it was"
+msgstr "Der Link bleibt, wie er war"
+
+msgid "Link set"
+msgstr "Link gesetzt"
+
+msgid "there is no such chart"
+msgstr "dieses Diagramm gibt es nicht"
+
+msgid "“{length}” is not a length — 12cm, 4in or 300pt"
+msgstr "„{length}“ ist keine Länge – 12cm, 4in oder 300pt"
+
+msgid "“{text}” is not a range — A1:C9"
+msgstr "„{text}“ ist kein Bereich – A1:C9"
+
+msgid "“{word}” — say which, from 1: color1=red"
+msgstr "„{word}“ – sagen Sie, welche, ab 1: color1=red"
+
+msgid "The chart is changed."
+msgstr "Das Diagramm ist geändert."
+
+msgid "The chart now starts at {cell}."
+msgstr "Das Diagramm beginnt jetzt bei {cell}."
+
+msgid "a title in quotes needs its closing quote"
+msgstr "ein Titel in Anführungszeichen braucht das schließende"
+
+msgid "a document needs a sheet; this is the last one"
+msgstr "ein Dokument braucht ein Blatt; das ist das letzte"
+
+msgid "a document has to show a sheet; this is the last one shown"
+msgstr "ein Dokument muss ein Blatt zeigen; das ist das letzte sichtbare"
+
+msgid "{spoiled} cells hold results this program cannot compute, so no formula was recalculated"
+msgstr "{spoiled} Zellen enthalten Ergebnisse, die dieses Programm nicht berechnen kann, daher wurde keine Formel neu berechnet"
+
+msgid "{cell} is part of the array formula in {start}:{end}; clear all of it to change it"
+msgstr "{cell} gehört zur Matrixformel in {start}:{end}; leeren Sie zum Ändern den ganzen Bereich"
+
+msgid "a sheet needs a name"
+msgstr "ein Blatt braucht einen Namen"
+
+msgid "a sheet is already called \"{name}\""
+msgstr "ein Blatt heißt schon „{name}“"
+
+msgid "\"{name}\" is not a valid name: {why}"
+msgstr "„{name}“ ist kein gültiger Name: {why}"
+
+msgid "a name is one identifier — a letter or _, then letters, digits or _"
+msgstr "ein Name ist ein Wort – ein Buchstabe oder _, dann Buchstaben, Ziffern oder _"
+
+msgid "it is also a cell address, and everything reads that first"
+msgstr "er ist auch eine Zelladresse und wird überall zuerst als solche gelesen"
+
+msgid "not a positive ODF length: {size}"
+msgstr "keine positive ODF-Länge: {size}"
+
+msgid "{to} is already a name; delete it first, or pick another"
+msgstr "{to} ist schon ein Name; löschen Sie ihn vorher oder wählen Sie einen anderen"
+
+msgid "{name} does not parse, so it cannot be inlined: {why}"
+msgstr "{name} ist ungültig und kann daher nicht eingesetzt werden: {why}"
+
+msgid "{name} uses itself, so it cannot be written out of existence"
+msgstr "{name} benutzt sich selbst und kann daher nicht durch Einsetzen verschwinden"
+
+msgid "{cell} may use {name} and does not parse; fix it before inlining"
+msgstr "{cell} benutzt vielleicht {name} und ist ungültig; berichtigen Sie das vor dem Einsetzen"
+
+msgid "the name {other} may use {name} and does not parse; fix it before inlining"
+msgstr "der Name {other} benutzt vielleicht {name} und ist ungültig; berichtigen Sie ihn vor dem Einsetzen"
+
+msgid "a rule at {cell} may use {name} and does not parse; fix it before inlining"
+msgstr "eine Regel bei {cell} benutzt vielleicht {name} und ist ungültig; berichtigen Sie sie vor dem Einsetzen"
+
+msgid "{typed} is not a number"
+msgstr "{typed} ist keine Zahl"
+
+msgid "{here} holds no formula"
+msgstr "{here} enthält keine Formel"
+
+msgid "{cell} is not empty, and extracting never overwrites"
+msgstr "{cell} ist nicht leer, und Auslagern überschreibt nie"
+
+msgid "{name} is already a name"
+msgstr "{name} ist schon ein Name"
+
+msgid "{here} would change from {before} to {after}, so the number stays"
+msgstr "{here} würde sich von {before} zu {after} ändern, daher bleibt die Zahl"
+
+msgid "rows and columns cannot be inserted or deleted through an array formula: clear it first"
+msgstr "durch eine Matrixformel hindurch können keine Zeilen oder Spalten eingefügt oder gelöscht werden: leeren Sie sie vorher"
+
+msgid "column {column} is outside the range sorted"
+msgstr "Spalte {column} liegt außerhalb des sortierten Bereichs"
+
+msgid "a range with merged cells in it cannot be sorted"
+msgstr "ein Bereich mit verbundenen Zellen kann nicht sortiert werden"
+
+msgid "a range with an array formula in it cannot be sorted"
+msgstr "ein Bereich mit einer Matrixformel kann nicht sortiert werden"
+
+msgid "a range with a checkbox in it cannot be sorted"
+msgstr "ein Bereich mit einem Kontrollkästchen kann nicht sortiert werden"
+
+msgid "{at} holds no typed text"
+msgstr "{at} enthält keinen eingegebenen Text"
+
+msgid "{at}+{offset} reads \"{found}\", not \"{word}\""
+msgstr "bei {at}+{offset} steht „{found}“, nicht „{word}“"
+
+msgid "Keep at least one value, or clear the filter to show every row"
+msgstr "Behalten Sie mindestens einen Wert, oder setzen Sie den Filter zurück, um alle Zeilen anzuzeigen"
+
+msgid "one cell is no merge"
+msgstr "eine Zelle ist kein Zellverbund"
+
+msgid "a merge may not reach past the sheet"
+msgstr "ein Zellverbund darf nicht über das Blatt hinausreichen"
+
+msgid "the array formula in {start}:{end} would be covered; clear it to merge these cells"
+msgstr "die Matrixformel in {start}:{end} würde verdeckt; leeren Sie sie, um diese Zellen zu verbinden"
+
+msgid "a comment needs some text"
+msgstr "ein Kommentar braucht Text"
+
+msgid "\"{date}\" is not a date and time: write it like 2026-03-04T09:30:00"
+msgstr "„{date}“ ist kein Datum mit Uhrzeit: schreiben Sie es wie 2026-03-04T09:30:00"
+
+msgid "a link needs an address"
+msgstr "ein Link braucht eine Adresse"
+
+msgid "{cell} holds no text, and only text can be a link: give it one"
+msgstr "{cell} enthält keinen Text, und nur Text kann ein Link sein: geben Sie einen an"
+
+msgid "a rule needs a range to apply to"
+msgstr "eine Regel braucht einen Bereich, für den sie gilt"
+
+msgid "\"{text}\" is not a formula: {why}"
+msgstr "„{text}“ ist keine Formel: {why}"
+
+msgid "no rule {number}"
+msgstr "keine Regel {number}"
+
+msgid "a list needs an entry"
+msgstr "eine Liste braucht einen Eintrag"
+
+msgid "no checkbox in that cell"
+msgstr "kein Kontrollkästchen in dieser Zelle"
+
+msgid "{what} at character {at}"
+msgstr "{what} bei Zeichen {at}"
+
+msgid "{what} (at character {at})"
+msgstr "{what} (bei Zeichen {at})"
+
+msgid "expected a name after `$$`"
+msgstr "nach `$$` fehlt ein Name"
+
+msgid "unexpected character '{c}'"
+msgstr "unerwartetes Zeichen '{c}'"
+
+msgid "unterminated string"
+msgstr "das Anführungszeichen am Ende des Texts fehlt"
+
+msgid "unterminated quoted name"
+msgstr "das Anführungszeichen am Ende des Namens fehlt"
+
+msgid "{text} is not a number"
+msgstr "{text} ist keine Zahl"
+
+msgid "expected an error name after `#`"
+msgstr "nach `#` fehlt der Name eines Fehlers"
+
+msgid "unterminated reference"
+msgstr "die Klammer am Ende des Bezugs fehlt"
+
+msgid "the second end of a range needs its own `.` too (as in [.A1:.B2] or [Sheet1.A1:.B2])"
+msgstr "auch das zweite Ende eines Bereichs braucht seinen `.` (wie in [.A1:.B2] oder [Sheet1.A1:.B2])"
+
+msgid "a column is written in capitals (as in [.A1])"
+msgstr "eine Spalte wird in Großbuchstaben geschrieben (wie in [.A1])"
+
+msgid "column out of range"
+msgstr "diese Spalte gibt es nicht"
+
+msgid "row out of range"
+msgstr "diese Zeile gibt es nicht"
+
+msgid "rows count from 1"
+msgstr "Zeilen werden ab 1 gezählt"
+
+msgid "not a cell address"
+msgstr "keine Zelladresse"
+
+msgid "there is no {shown} in it"
+msgstr "{shown} kommt darin nicht vor"
+
+msgid "{shown} occurs {count} times: say which, 1 to {count}"
+msgstr "{shown} kommt {count}-mal vor: sagen Sie welche, 1 bis {count}"
+
+msgid "{shown} occurs {count} times, so there is no number {wanted}"
+msgstr "{shown} kommt {count}-mal vor, es gibt also keine Nummer {wanted}"
+
+msgid "{name} is already #{line}; edit that line instead"
+msgstr "{name} ist schon #{line}; ändern Sie stattdessen diese Zeile"
+
+msgid "{name} is Excel's name: an ODF formula writes it {odf}"
+msgstr "{name} heißt sie in Excel: eine ODF-Formel schreibt {odf}"
+
+msgid "{sheet}!{cells} is Excel's way to name a sheet; an ODF formula writes [{sheet}.{written}]"
+msgstr "{sheet}!{cells} schreibt Excel; eine ODF-Formel schreibt [{sheet}.{written}]"
+
+msgid "{written} is not a reference in an ODF formula, which brackets every reference: write {right}"
+msgstr "{written} ist in einer ODF-Formel kein Bezug, jeder Bezug steht dort in Klammern: schreiben Sie {right}"
+
+msgid "unexpected trailing input"
+msgstr "dahinter steht noch etwas Unerwartetes"
+
+msgid "the formula is more than {most} operations deep"
+msgstr "die Formel ist mehr als {most} Rechenschritte tief"
+
+msgid "the formula nests more than {most} levels deep"
+msgstr "die Formel ist mehr als {most} Ebenen tief verschachtelt"
+
+msgid "every row of an inline array needs the same number of values"
+msgstr "jede Zeile einer Matrix in der Formel braucht gleich viele Werte"
+
+msgid "{name} ends in the middle: it is damaged, and only its beginning could be read. Saving over it keeps just what is shown here."
+msgstr "{name} endet mittendrin: die Datei ist beschädigt, und nur ihr Anfang konnte gelesen werden. Wenn Sie sie überschreiben, bleibt nur, was hier zu sehen ist."
+
+msgid "{name} is neither a document grind opens nor a picture to put in this one."
+msgstr "{name} ist weder ein Dokument, das grind öffnet, noch ein Bild für dieses."
+
+msgid "{name} is not a document grind opens."
+msgstr "{name} ist kein Dokument, das grind öffnet."
+
+msgid "it is a {kind}"
+msgstr "es ist ein {kind}"
+
+msgid "not a spreadsheet or text document grind opens"
+msgstr "weder ein Tabellen- noch ein Textdokument, das grind öffnet"
+
+msgid "another window has it open"
+msgstr "ein anderes Fenster hat es geöffnet"
+
+msgid "the document is in {tag}, and grind has no dictionary for it"
+msgstr "das Dokument ist in {tag}, und dafür hat grind kein Wörterbuch"
+
+msgid "the document says it is in no language"
+msgstr "das Dokument gibt an, in keiner Sprache zu sein"
+
+msgid "type a word to add"
+msgstr "geben Sie ein Wort ein"
+
+msgid "one word at a time"
+msgstr "nur ein Wort auf einmal"
+
+msgid "a word cannot begin with #, which marks a comment"
+msgstr "ein Wort kann nicht mit # beginnen, das kennzeichnet einen Kommentar"
+
+msgid "the {language} dictionary has not been loaded yet"
+msgstr "das Wörterbuch {language} ist noch nicht geladen"
+
+msgid "this cell formats numbers in {tag} ({shown}) where the document writes {ours}; `grind sheet normalize-locale` makes it follow the document"
+msgid_plural "{count} cells from here format numbers in {tag} ({shown}) where the document writes {ours}; `grind sheet normalize-locale` makes them follow the document"
+msgstr[0] "diese Zelle schreibt Zahlen in {tag} ({shown}), das Dokument schreibt {ours}; `grind sheet normalize-locale` gleicht sie dem Dokument an"
+msgstr[1] "{count} Zellen ab hier schreiben Zahlen in {tag} ({shown}), das Dokument schreibt {ours}; `grind sheet normalize-locale` gleicht sie dem Dokument an"
+
+msgid ", as does {count} more cell in {start}:{end}"
+msgid_plural ", as do {count} more cells in {start}:{end}"
+msgstr[0] ", ebenso {count} weitere Zelle in {start}:{end}"
+msgstr[1] ", ebenso {count} weitere Zellen in {start}:{end}"
+
+msgid "holds \"{text}\" as text, a number spelled in another locale{more}; this document writes it {number}"
+msgstr "enthält „{text}“ als Text, eine Zahl in fremder Schreibweise{more}; dieses Dokument schreibt sie {number}"
+
+msgid "holds \"{text}\" as text among numbers{more}; arithmetic skips them"
+msgstr "enthält „{text}“ als Text zwischen Zahlen{more}; Berechnungen lassen das aus"
+
+msgid "computes ={formula}"
+msgstr "berechnet ={formula}"
+
+msgid "holds the number {number}"
+msgstr "enthält die Zahl {number}"
+
+msgid "{holds} where {first} and {last} either side fill ={formula}; here that would be ={expected}"
+msgstr "{holds}, während {first} und {last} zu beiden Seiten ={formula} fortsetzen; hier wäre das ={expected}"
+
+msgid "reads {range} and leaves out {cell}, the number just before it"
+msgstr "liest {range} und lässt {cell} aus, die Zahl direkt davor"
+
+msgid "reads {range} and leaves out {cell}, the number just after it"
+msgstr "liest {range} und lässt {cell} aus, die Zahl direkt danach"
+
+msgid "Every number is already spelled one way."
+msgstr "Alle Zahlen sind schon einheitlich geschrieben."
+
+msgid "{count} cell now formats numbers as {locale} writes them"
+msgid_plural "{count} cells now format numbers as {locale} writes them"
+msgstr[0] "{count} Zelle schreibt Zahlen jetzt wie in {locale}"
+msgstr[1] "{count} Zellen schreiben Zahlen jetzt wie in {locale}"
+
+msgid "{count} cell now formats numbers with no locale"
+msgid_plural "{count} cells now format numbers with no locale"
+msgstr[0] "{count} Zelle schreibt Zahlen jetzt ohne Gebietsschema"
+msgstr[1] "{count} Zellen schreiben Zahlen jetzt ohne Gebietsschema"
+
+msgid "{count} cell of text is a number now"
+msgid_plural "{count} cells of text are numbers now"
+msgstr[0] "{count} Zelle mit Text ist jetzt eine Zahl"
+msgstr[1] "{count} Zellen mit Text sind jetzt Zahlen"
+
+msgid " {cell} is left as text: only you can say which number it means."
+msgid_plural " {count} cells such as {cell} are left as text: only you can say which number they mean."
+msgstr[0] " {cell} bleibt Text: nur Sie wissen, welche Zahl gemeint ist."
+msgstr[1] " {count} Zellen wie {cell} bleiben Text: nur Sie wissen, welche Zahlen gemeint sind."
+
+msgid "looks like a heading ({look}) and is not one, so the outline and a table of contents leave it out"
+msgstr "sieht aus wie eine Überschrift ({look}) und ist keine, fehlt also in Gliederung und Inhaltsverzeichnis"
+
+msgid "this whole paragraph is formatted by hand ({look}): a named style would say it once"
+msgid_plural "{count} whole paragraphs are formatted by hand ({look}), this one first: a named style would say it once"
+msgstr[0] "dieser ganze Absatz ist von Hand formatiert ({look}): eine Vorlage würde es einmal festlegen"
+msgstr[1] "{count} ganze Absätze sind von Hand formatiert ({look}), dieser zuerst: eine Vorlage würde es einmal festlegen"
+
+msgid "bold"
+msgstr "fett"
+
+msgid "italic"
+msgstr "kursiv"
+
+msgid "underlined"
+msgstr "unterstrichen"
+
+msgid "indented"
+msgstr "eingerückt"
+
+msgid "centred"
+msgstr "zentriert"
+
+msgid "right-aligned"
+msgstr "rechtsbündig"
+
+msgid "not from {min} to {max}"
+msgstr "nicht von {min} bis {max}"
+
+msgid "on {value}"
+msgstr "am {value}"
+
+msgid "equal to {value}"
+msgstr "gleich {value}"
+
+msgid "other than {value}"
+msgstr "ungleich {value}"
+
+msgid "before {value}"
+msgstr "vor {value}"
+
+msgid "less than {value}"
+msgstr "kleiner als {value}"
+
+msgid "no later than {value}"
+msgstr "spätestens {value}"
+
+msgid "at most {value}"
+msgstr "höchstens {value}"
+
+msgid "after {value}"
+msgstr "nach {value}"
+
+msgid "greater than {value}"
+msgstr "größer als {value}"
+
+msgid "no earlier than {value}"
+msgstr "frühestens {value}"
+
+msgid "at least {value}"
+msgstr "mindestens {value}"
+
+msgid "anything"
+msgstr "alles"
+
+msgid "a whole number"
+msgstr "eine ganze Zahl"
+
+msgid "a number"
+msgstr "eine Zahl"
+
+msgid "a date"
+msgstr "ein Datum"
+
+msgid "a time"
+msgstr "eine Uhrzeit"
+
+msgid "text whose length is"
+msgstr "Text mit der Länge"
+
+msgid " or {count} more"
+msgstr " oder {count} weitere"
+
+msgid "one of {entries}{more}"
+msgstr "eines von {entries}{more}"
+
+msgid "one of the values of {cells}"
+msgstr "einen der Werte aus {cells}"
+
+msgid "anything for which {formula} is true"
+msgstr "alles, wofür {formula} wahr ist"
+
+msgid "anything (its condition is not understood)"
+msgstr "alles (die Bedingung wird nicht verstanden)"
+
+msgid "{cell} accepts {what}"
+msgstr "{cell} nimmt an: {what}"
+
+msgid "nothing is refused"
+msgstr "nichts wird abgelehnt"
+
+msgid "refused"
+msgstr "abgelehnt"
+
+msgid "warned about"
+msgstr "mit Warnung"
+
+msgid "remarked on"
+msgstr "mit Hinweis"
+
+msgid "A list such as red, green, blue, cells to take one from such as =D1:D9, or bounds such as 1..5 or >=2026-01-01. Leave it empty to accept anything."
+msgstr "Eine Liste wie rot, grün, blau, Zellen mit der Auswahl wie =D1:D9 oder Grenzen wie 1..5 oder >=2026-01-01. Leer lassen, um alles anzunehmen."
+
+msgid "comma"
+msgstr "Komma"
+
+msgid "point"
+msgstr "Punkt"
+
+msgid "apostrophe"
+msgstr "Apostroph"
+
+msgid "space"
+msgstr "Leerzeichen"
+
+msgid "sign"
+msgstr "Zeichen"
+
+msgid "semicolon"
+msgstr "Semikolon"
+
+msgid "tab"
+msgstr "Tabulator"
+
+msgid "bar"
+msgstr "Balken"
+
+msgid "line"
+msgstr "Linien"
+
+msgid "pie"
+msgstr "Kreis"
+
+msgid "area"
+msgstr "Flächen"
+
+msgid "Read {typed} as {shown}: this document writes decimals with a {sign}. Type '{typed} to keep it as text."
+msgstr "{typed} als {shown} gelesen: das Dezimaltrennzeichen dieses Dokuments ist {sign}. Geben Sie '{typed} ein, damit es Text bleibt."
+
+msgid "Read {typed} as {shown}, a decimal: this document writes decimals with a {sign}. For a thousand and more, type {instead}."
+msgstr "{typed} als Dezimalzahl {shown} gelesen: das Dezimaltrennzeichen dieses Dokuments ist {sign}. Für Tausende geben Sie {instead} ein."
+
+msgid "Read {typed} as {shown}: in this document a {sign} groups thousands. For a decimal, type {instead}."
+msgstr "{typed} als {shown} gelesen: das Tausendertrennzeichen dieses Dokuments ist {sign}. Für eine Dezimalzahl geben Sie {instead} ein."
+
+msgid "{count} formula calls OFFSET or INDIRECT and may read this cell too"
+msgid_plural "{count} formulas call OFFSET or INDIRECT and may read this cell too"
+msgstr[0] "{count} Formel ruft OFFSET oder INDIRECT auf und liest diese Zelle vielleicht auch"
+msgstr[1] "{count} Formeln rufen OFFSET oder INDIRECT auf und lesen diese Zelle vielleicht auch"
+
+msgid "Imported from CSV: {rows} × {columns}, {separator}-separated."
+msgstr "Aus CSV importiert: {rows} × {columns}, Trennzeichen {separator}."
+
+msgid "{sentence} ({count} more cell was read the same way.)"
+msgid_plural "{sentence} ({count} more cells were read the same way.)"
+msgstr[0] "{sentence} ({count} weitere Zelle wurde ebenso gelesen.)"
+msgstr[1] "{sentence} ({count} weitere Zellen wurden ebenso gelesen.)"
+
+msgid "“{word}” is not a chart word — {words}"
+msgstr "„{word}“ ist kein Wort für Diagramme – {words}"
+
+msgid "say what to change — {words}"
+msgstr "sagen Sie, was sich ändern soll – {words}"
+
+msgid "the chart has no slice {number}"
+msgstr "das Diagramm hat kein Segment {number}"
+
+msgid "the chart has no series {number}"
+msgstr "das Diagramm hat keine Datenreihe {number}"
+
+msgid "The chart is already a {name} chart."
+msgstr "Das Diagramm ist schon vom Typ {name}."
+
+msgid "The chart is a {name} chart now."
+msgstr "Das Diagramm ist jetzt vom Typ {name}."
+
+msgid "Row 1 reads as headings — freeze it to keep it in view?"
+msgstr "Zeile 1 enthält wohl Überschriften – fixieren, damit sie sichtbar bleibt?"
+
+msgid "Freeze Row 1"
+msgstr "Zeile 1 fixieren"
+
+msgid "Row 1 reads as headings — :freeze 1 keeps it in view"
+msgstr "Zeile 1 enthält wohl Überschriften – :freeze 1 hält sie sichtbar"
+
+msgid "pipe"
+msgstr "senkrechter Strich"
+
+msgid "no problems found"
+msgstr "keine Probleme gefunden"
+
+msgid "{errors} error(s), {warnings} warning(s), {hints} hint(s)"
+msgstr "Fehler: {errors}, Warnungen: {warnings}, Hinweise: {hints}"
+
+msgid "(stopped after {count} findings)"
+msgstr "(nach {count} Funden aufgehört)"
+
+msgid "a page break"
+msgstr "einen Seitenumbruch"
+
+msgid "a table of contents"
+msgstr "ein Inhaltsverzeichnis"
+
+msgid "a named style"
+msgstr "eine benannte Vorlage"
+
+msgid "a picture's size"
+msgstr "die Größe eines Bilds"
+
+msgid "a repeated heading row"
+msgstr "eine wiederholte Kopfzeile"
+
+msgid "merged cells"
+msgstr "verbundene Zellen"
+
+msgid "unmerged cells"
+msgstr "geteilte Zellen"
+
+msgid "column widths"
+msgstr "Spaltenbreiten"
+
+msgid "a page setup"
+msgstr "eine Seiteneinrichtung"
+
+msgid "{address} is past the end; the document has {count} block(s)"
+msgstr "{address} liegt hinter dem Ende; das Dokument hat {count} Blöcke"
+
+msgid "{start} comes after {end}"
+msgstr "{start} kommt nach {end}"
+
+msgid "a table of contents lists levels 1 to 10, not {levels}"
+msgstr "ein Inhaltsverzeichnis führt die Ebenen 1 bis 10 auf, nicht {levels}"
+
+msgid "a table of contents cannot go inside another index"
+msgstr "ein Inhaltsverzeichnis kann nicht in einem anderen Verzeichnis stehen"
+
+msgid "a link needs somewhere to point"
+msgstr "ein Link braucht ein Ziel"
+
+msgid "that range runs past the end"
+msgstr "dieser Bereich reicht über das Ende hinaus"
+
+msgid "that note holds more than text (a field, a picture, a link or a list), which editing it would lose"
+msgstr "diese Anmerkung enthält mehr als Text (ein Feld, ein Bild, einen Link oder eine Liste), und das ginge beim Bearbeiten verloren"
+
+msgid "a note's paragraphs hold text, tabs and line breaks only"
+msgstr "die Absätze einer Anmerkung enthalten nur Text, Tabulatoren und Zeilenumbrüche"
+
+msgid "no footnote or endnote is cited there"
+msgstr "dort steht kein Verweis auf eine Fuß- oder Endnote"
+
+msgid "the table has only {count} columns"
+msgstr "die Tabelle hat nur {count} Spalten"
+
+msgid "a table's only column is as wide as the table"
+msgstr "die einzige Spalte einer Tabelle ist so breit wie die Tabelle"
+
+msgid "{length} is not a length, e.g. 5cm"
+msgstr "{length} ist keine Länge wie 5cm"
+
+msgid "a table needs at least one row and one column"
+msgstr "eine Tabelle braucht mindestens eine Zeile und eine Spalte"
+
+msgid "{address} is past the end"
+msgstr "{address} liegt hinter dem Ende"
+
+msgid "a table cannot hold a table"
+msgstr "eine Tabelle kann keine Tabelle enthalten"
+
+msgid "the table has only {count} rows"
+msgstr "die Tabelle hat nur {count} Zeilen"
+
+msgid "only cells of one table can be merged"
+msgstr "nur Zellen einer Tabelle können verbunden werden"
+
+msgid "select the cells to merge"
+msgstr "wählen Sie die Zellen aus, die verbunden werden sollen"
+
+msgid "a heading row cannot be merged with a row under it"
+msgstr "eine Kopfzeile kann nicht mit einer Zeile darunter verbunden werden"
+
+msgid "that cell is not merged"
+msgstr "diese Zelle ist nicht verbunden"
+
+msgid "a column beside another {both} cm wide in all can be {from} to {to} cm wide"
+msgstr "zwei Spalten, zusammen {both} cm breit: jede kann {from} bis {to} cm breit sein"
+
+msgid "that block is not a heading"
+msgstr "dieser Block ist keine Überschrift"
+
+msgid "a section cannot be moved into itself"
+msgstr "ein Abschnitt kann nicht in sich selbst verschoben werden"
+
+msgid "there is no heading above this"
+msgstr "darüber steht keine Überschrift"
+
+msgid "this is the last section"
+msgstr "das ist der letzte Abschnitt"
+
+msgid "this is the first section"
+msgstr "das ist der erste Abschnitt"
+
+msgid "a range cannot be moved into the middle of itself"
+msgstr "ein Bereich kann nicht in seine eigene Mitte verschoben werden"
+
+msgid "a cell's text cannot leave its cell: move the whole table"
+msgstr "der Text einer Zelle kann sie nicht verlassen: verschieben Sie die ganze Tabelle"
+
+msgid "{address}+{offset} is not in front of a picture"
+msgstr "{address}+{offset} steht nicht vor einem Bild"
+
+msgid "select rows or columns of one table"
+msgstr "wählen Sie Zeilen oder Spalten einer Tabelle aus"
+
+msgid "No row of this table repeats now"
+msgstr "Keine Zeile dieser Tabelle wiederholt sich mehr"
+
+msgid "The table's first row repeats on every page it goes on over"
+msgstr "Die erste Zeile der Tabelle wiederholt sich auf jeder Seite, über die sie geht"
+
+msgid "Say what the picture shows, as you would to someone who cannot see it."
+msgstr "Sagen Sie, was das Bild zeigt, wie Sie es jemandem beschreiben würden, der es nicht sieht."
+
+msgid "No need to say it is a picture — a screen reader already does."
+msgstr "Dass es ein Bild ist, müssen Sie nicht sagen – das tut schon der Screenreader."
+
+msgid "That is long to hear — put the detail in the description."
+msgstr "Das ist lang zum Anhören – schreiben Sie Einzelheiten in die Beschreibung."
+
+msgid "Wrote {name}."
+msgstr "{name} geschrieben."
+
+msgid "letter spacing"
+msgstr "Zeichenabstand"
+
+msgid "a raised or lowered position"
+msgstr "eine hoch- oder tiefgestellte Position"
+
+msgid "small capitals"
+msgstr "Kapitälchen"
+
+msgid "a change of case"
+msgstr "geänderte Groß- und Kleinschreibung"
+
+msgid "holds a {mime} image of {bytes} bytes, which the projection has no node for"
+msgstr "enthält ein Bild vom Typ {mime} mit {bytes} Bytes, wofür die Projektion keinen Knoten hat"
+
+msgid "a Markdown file is text, which git and any merge tool combine line by line"
+msgstr "eine Markdown-Datei ist Text, den git und jedes Merge-Werkzeug zeilenweise zusammenführen"
+
+msgid "an endnote"
+msgstr "eine Endnote"
+
+msgid "a footnote"
+msgstr "eine Fußnote"
+
+msgid "{what} in a table cell is not set on the page; cite it outside the table"
+msgstr "{what} in einer Tabellenzelle wird auf der Seite nicht gesetzt; verweisen Sie außerhalb der Tabelle darauf"
+
+msgid "this document counts its notes again on every page or chapter, which needs its pages; {what} is not inserted"
+msgstr "dieses Dokument zählt seine Anmerkungen auf jeder Seite oder in jedem Kapitel neu, was die Seiten voraussetzt; {what} wird nicht eingefügt"
+
+msgid "rows and columns cannot be put in or taken out here: a table of this document calculates, and its formulas would mean other cells"
+msgstr "hier können keine Zeilen und Spalten eingefügt oder entfernt werden: eine Tabelle dieses Dokuments rechnet, und ihre Formeln würden andere Zellen meinen"
+
+msgid "underline"
+msgstr "Unterstreichung"
+
+msgid "a colour"
+msgstr "eine Farbe"
+
+msgid "a highlight"
+msgstr "eine Hervorhebung"
+
+msgid "a size"
+msgstr "eine Schriftgröße"
+
+msgid "a font"
+msgstr "eine Schriftart"
+
+msgid "Wrote {name}, and {count} picture in {place}."
+msgid_plural "Wrote {name}, and {count} pictures in {place}."
+msgstr[0] "{name} und {count} Bild in {place} geschrieben."
+msgstr[1] "{name} und {count} Bilder in {place} geschrieben."
+
+msgid "(untyped)"
+msgstr "(unbekannt)"
+
+msgid "chart"
+msgstr "Diagramm"
+
+msgid "pivot table"
+msgstr "Pivot-Tabelle"
+
+msgid "conditional format"
+msgstr "bedingte Formatierung"
+
+msgid "data validation"
+msgstr "Gültigkeitsregel"
+
+msgid "reply to a comment"
+msgstr "Antwort auf einen Kommentar"
+
+msgid "drawing"
+msgstr "Zeichnung"
+
+msgid "macro"
+msgstr "Makro"
+
+msgid "array formula"
+msgstr "Matrixformel"
+
+msgid "structured reference"
+msgstr "strukturierter Verweis"
+
+msgid "external link"
+msgstr "Verknüpfung nach außen"
+
+msgid "sheet-local defined name"
+msgstr "Name, der nur auf einem Blatt gilt"
+
+msgid "merged range"
+msgstr "verbundener Bereich"
+
+msgid "rich-text formatting within a cell"
+msgstr "Formatierung einzelner Zeichen in einer Zelle"
+
+msgid "hidden sheet (the data was kept)"
+msgstr "ausgeblendetes Blatt (die Daten sind da)"
+
+msgid "theme colour"
+msgstr "Designfarbe"
+
+msgid "font family"
+msgstr "Schriftart"
+
+msgid "protection"
+msgstr "Schutz"
+
+msgid "form control"
+msgstr "Formularsteuerelement"
+
+msgid "hyperlink on a number, a formula or an empty cell"
+msgstr "Link an einer Zahl, einer Formel oder einer leeren Zelle"
+
+msgid "table (its data kept)"
+msgstr "Tabelle (die Daten sind da)"
+
+msgid "page setup (per sheet)"
+msgstr "Seiteneinrichtung (je Blatt)"
+
+msgid "sparkline"
+msgstr "Sparkline"
+
+msgid "document properties"
+msgstr "Dokumenteigenschaften"
+
+msgid "comment"
+msgstr "Kommentar"
+
+msgid "tracked change (accepted)"
+msgstr "nachverfolgte Änderung (angenommen)"
+
+msgid "text box (its text kept in the flow)"
+msgstr "Textfeld (der Text steht im Dokument)"
+
+msgid "equation"
+msgstr "Formel"
+
+msgid "embedded object"
+msgstr "eingebettetes Objekt"
+
+msgid "linked picture"
+msgstr "verknüpftes Bild"
+
+msgid "floating picture's position"
+msgstr "Position eines frei stehenden Bilds"
+
+msgid "picture's crop"
+msgstr "Zuschnitt eines Bilds"
+
+msgid "field (kept as its text)"
+msgstr "Feld (der Text ist da)"
+
+msgid "form field (kept as its text)"
+msgstr "Formularfeld (der Text ist da)"
+
+msgid "content control (kept as its text)"
+msgstr "Inhaltssteuerelement (der Text ist da)"
+
+msgid "multi-column section"
+msgstr "mehrspaltiger Abschnitt"
+
+msgid "positioned paragraph"
+msgstr "frei positionierter Absatz"
+
+msgid "tracked formatting change (applied)"
+msgstr "nachverfolgte Formatänderung (angewandt)"
+
+msgid "line numbering"
+msgstr "Zeilennummern"
+
+msgid "double underline (drawn single)"
+msgstr "doppelte Unterstreichung (einfach gezeichnet)"
+
+msgid "superscript or subscript"
+msgstr "Hoch- oder Tiefstellung"
+
+msgid "pattern fill"
+msgstr "Musterfüllung"
+
+msgid "gradient fill"
+msgstr "Farbverlauf"
+
+msgid "dash-dot border (drawn dashed)"
+msgstr "Rahmen aus Strichen und Punkten (gestrichelt gezeichnet)"
+
+msgid "diagonal border"
+msgstr "diagonaler Rahmen"
+
+msgid "fill alignment (repeated content)"
+msgstr "Ausrichtung „Ausfüllen“ (wiederholter Inhalt)"
+
+msgid "centred across a selection"
+msgstr "über eine Auswahl zentriert"
+
+msgid "distributed alignment"
+msgstr "verteilte Ausrichtung"
+
+msgid "justified vertical alignment"
+msgstr "senkrechter Blocksatz"
+
+msgid "shrink to fit"
+msgstr "an Zellgröße verkleinert"
+
+msgid "indent from the right"
+msgstr "Einzug von rechts"
+
+msgid "stacked text"
+msgstr "gestapelter Text"
+
+msgid "colour outside the palette"
+msgstr "Farbe außerhalb der Palette"
+
+msgid "zero-size row or column (carried hidden)"
+msgstr "Zeile oder Spalte der Größe null (ausgeblendet)"
+
+msgid "row or column outline (per sheet)"
+msgstr "Gliederung von Zeilen oder Spalten (je Blatt)"
+
+msgid "split panes (per sheet)"
+msgstr "geteiltes Fenster (je Blatt)"
+
+msgid "autofilter criterion (per column)"
+msgstr "Filterbedingung (je Spalte)"
+
+msgid "sheet default column width (per sheet)"
+msgstr "Standardspaltenbreite (je Blatt)"
+
+msgid "number format applied by a conditional rule (per rule)"
+msgstr "Zahlenformat einer bedingten Regel (je Regel)"
+
+msgid "inline array"
+msgstr "Matrix in der Formel"
+
+msgid "unreadable expression"
+msgstr "nicht lesbarer Ausdruck"
+
+msgid "sheet-local name"
+msgstr "Name, der nur auf einem Blatt gilt"
+
+msgid "fraction format"
+msgstr "Bruchformat"
+
+msgid "scientific format"
+msgstr "wissenschaftliches Format"
+
+msgid "elapsed-time format"
+msgstr "Format für verstrichene Zeit"
+
+msgid "thousands display factor"
+msgstr "Anzeige in Tausendern"
+
+msgid "a General section beside others"
+msgstr "ein Abschnitt „Standard“ neben anderen"
+
+msgid "built-in currency format (a locale's own symbol)"
+msgstr "eingebautes Währungsformat (Symbol des Gebietsschemas)"
+
+msgid "undocumented built-in format id"
+msgstr "undokumentiertes eingebautes Format"
+
+msgid "number-format section"
+msgstr "Abschnitt eines Zahlenformats"
+
+msgid "number-format palette colour ([Color N])"
+msgstr "Palettenfarbe im Zahlenformat ([Color N])"
+
+msgid "fill character"
+msgstr "Füllzeichen"
+
+msgid "blank-width padding"
+msgstr "Leerraum in Zeichenbreite"
+
+msgid "blank-padded digit"
+msgstr "mit Leerzeichen aufgefüllte Ziffer"
+
+msgid "one-letter month"
+msgstr "Monat als ein Buchstabe"
+
+msgid "one-letter AM/PM marker"
+msgstr "AM/PM als ein Buchstabe"
+
+msgid "number-format locale"
+msgstr "Gebietsschema eines Zahlenformats"
+
+msgid "formula kept as its value"
+msgstr "Formel, die nur ihren Wert behielt"
+
+msgid "defined name"
+msgstr "definierter Name"
+
+msgid "sheet renamed"
+msgstr "umbenanntes Blatt"
+
+msgid "cell past the size limit"
+msgstr "Zelle über der Größengrenze"
+
+msgid "Nothing was lost."
+msgstr "Es ging nichts verloren."
+
+msgid "Not carried:"
+msgstr "Nicht übernommen:"
+
+msgid "Formulas kept as their saved values:"
+msgstr "Formeln, die nur ihren gespeicherten Wert behielten:"
+
+msgid "Defined names not carried:"
+msgstr "Nicht übernommene definierte Namen:"
+
+msgid "Sheets renamed, every reference following:"
+msgstr "Umbenannte Blätter, alle Bezüge folgen:"
+
+msgid "Extensions the workbook asks for and grind does not read:"
+msgstr "Erweiterungen, die die Arbeitsmappe verlangt und grind nicht liest:"
+
+msgid "Functions grind does not calculate — the formulas came across and show their saved values:"
+msgstr "Funktionen, die grind nicht berechnet – die Formeln sind da und zeigen ihre gespeicherten Werte:"
+
+msgid "“{from}” is now “{to}”"
+msgstr "„{from}“ heißt jetzt „{to}“"
+
+msgid "Extensions the document asks for and grind does not read:"
+msgstr "Erweiterungen, die das Dokument verlangt und grind nicht liest:"
+
+msgid "damaged part of the file"
+msgstr "beschädigter Teil der Datei"
+
+msgid " and {count} more kind"
+msgid_plural " and {count} more kinds"
+msgstr[0] " und {count} weitere Art"
+msgstr[1] " und {count} weitere Arten"
+
+msgid "Not everything in {name} came across: {losses}{more}."
+msgstr "Nicht alles aus {name} wurde übernommen: {losses}{more}."
+
+msgid "not an Excel workbook: no workbook part"
+msgstr "keine Excel-Arbeitsmappe: darin ist keine"
+
+msgid "not a Word document: no document part"
+msgstr "kein Word-Dokument: darin ist keins"
+
+msgid "{what} (format)"
+msgstr "{what} (Format)"
+
+msgid "{name}, imported from Excel ({flavour})"
+msgstr "{name}, aus Excel importiert ({flavour})"
+
+msgid "{sheets} sheets, {cells} cells, {formulas} formulas, {names} defined names, {rules} conditional-format rules, {validations} data validations; {formatted} cells with a number format, {styled} with a style."
+msgstr "Blätter: {sheets}, Zellen: {cells}, Formeln: {formulas}, definierte Namen: {names}, Regeln für bedingte Formatierung: {rules}, Gültigkeitsregeln: {validations}; Zellen mit Zahlenformat: {formatted}, mit Formatierung: {styled}."
+
+msgid "{name}, imported from Word ({flavour})"
+msgstr "{name}, aus Word importiert ({flavour})"
+
+msgid "{paragraphs} paragraphs, {headings} headings, {items} list items, {tables} tables, {pictures} pictures, {notes} notes, {comments} comments, {changes} tracked changes, {styles} styles."
+msgstr "Absätze: {paragraphs}, Überschriften: {headings}, Listenpunkte: {items}, Tabellen: {tables}, Bilder: {pictures}, Anmerkungen: {notes}, Kommentare: {comments}, nachverfolgte Änderungen: {changes}, Vorlagen: {styles}."
+
+msgid "What should the PDF say about the document?"
+msgstr "Was soll das PDF über das Dokument verraten?"
+
+msgid "{count} page, {paper}."
+msgid_plural "{count} pages, {paper}."
+msgstr[0] "{count} Seite, {paper}."
+msgstr[1] "{count} Seiten, {paper}."
+
+msgid "“{asked}” set in {used} (same metrics)."
+msgstr "„{asked}“ gesetzt in {used} (gleiche Maße)."
+
+msgid "“{asked}” set in {used}."
+msgstr "„{asked}“ gesetzt in {used}."
+
+msgid "{count} character had no glyph in any font."
+msgid_plural "{count} characters had no glyph in any font."
+msgstr[0] "{count} Zeichen fehlt in allen Schriften."
+msgstr[1] "{count} Zeichen fehlen in allen Schriften."
+
+msgid "there is no page {page}: the document is {count} page"
+msgid_plural "there is no page {page}: the document is {count} pages"
+msgstr[0] "es gibt keine Seite {page}: das Dokument hat {count} Seite"
+msgstr[1] "es gibt keine Seite {page}: das Dokument hat {count} Seiten"
+
+msgid "{name}: a chart is saved as .svg or .png"
+msgstr "{name}: ein Diagramm wird als .svg oder .png gespeichert"
+
+msgid "the sheet has no chart {index}"
+msgstr "das Blatt hat kein Diagramm {index}"
+
+msgid "“{word}” twice"
+msgstr "„{word}“ steht zweimal da"
+
+msgid "No space before “{mark}”"
+msgstr "Kein Leerzeichen vor „{mark}“"
+
+msgid "More than one space"
+msgstr "Mehr als ein Leerzeichen"
+
+msgid "“{mark}” more than once"
+msgstr "„{mark}“ mehr als einmal"
+
+msgid "A space after “{mark}”"
+msgstr "Ein Leerzeichen nach „{mark}“"
+
+msgid "A sentence starts with a capital"
+msgstr "Ein Satz beginnt groß"
+
+msgid "“{mark}” is not paired"
+msgstr "zu „{mark}“ fehlt das Gegenstück"
+
 # The help of the command line.
 
 msgid "Drive the ODF suite from the shell"

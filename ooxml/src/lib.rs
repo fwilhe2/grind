@@ -10,6 +10,7 @@
 
 #![warn(unreachable_pub)]
 
+use grind_core::{said, tr, tr_n};
 use std::fmt;
 
 mod mce;
@@ -20,13 +21,14 @@ pub mod xml;
 pub use names::Flavour;
 
 /// How a report names a part of the package that could not be read, or not to its end.
-pub const DAMAGED: &str = "damaged part of the file";
+pub const DAMAGED: &str = grind_core::tr_later!("damaged part of the file");
 
-/// Losses in the order a report names them: damage first, since anything may have been in it, then
+/// Losses, each in the person's language, in the order a report names them: damage first, since anything may have been in it, then
 /// the largest.
 pub fn rank(losses: &mut [(usize, String)]) {
     losses.sort_by(|(n, a), (m, b)| {
-        let damage = (b == DAMAGED).cmp(&(a == DAMAGED));
+        let damaged = said(DAMAGED);
+        let damage = (b == damaged).cmp(&(a == damaged));
         damage.then_with(|| m.cmp(n)).then_with(|| a.cmp(b))
     });
 }
@@ -42,12 +44,13 @@ pub fn warning(name: &str, losses: &[(usize, String)]) -> String {
         .collect();
     let more = match losses.len().saturating_sub(3) {
         0 => String::new(),
-        1 => " and 1 more kind".to_owned(),
-        n => format!(" and {n} more kinds"),
+        n => tr_n!(" and {count} more kind", " and {count} more kinds", n),
     };
-    format!(
-        "Not everything in {name} came across: {}{more}.",
-        named.join(", ")
+    tr!(
+        "Not everything in {name} came across: {losses}{more}.",
+        name = name,
+        losses = named.join(", "),
+        more = more
     )
 }
 
@@ -78,10 +81,10 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Package(e) => write!(f, "package: {e}"),
-            Error::Encrypted => write!(f, "password-protected document"),
+            Error::Encrypted => f.write_str(tr!("password-protected document")),
             Error::Xml(e) => write!(f, "xml: {e}"),
-            Error::NotSpreadsheet => write!(f, "not an Excel workbook: no workbook part"),
-            Error::NotWordDocument => write!(f, "not a Word document: no document part"),
+            Error::NotSpreadsheet => f.write_str(tr!("not an Excel workbook: no workbook part")),
+            Error::NotWordDocument => f.write_str(tr!("not a Word document: no document part")),
             Error::Io(e) => write!(f, "io: {e}"),
         }
     }

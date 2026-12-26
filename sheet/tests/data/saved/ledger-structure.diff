@@ -288,7 +288,7 @@
 + <table:table-cell>
 + <draw:control draw:control="grind5053d82b712e0a-0-1" svg:x="0cm" svg:y="0cm" svg:width="0.5cm" svg:height="0.5cm"/>
 == a checkbox renamed
-! not saved: saving over this file would drop what this build cannot carry (form:checkbox@form:label) — undo the edit that changed it
+! not saved: saving over this file would drop what grind cannot carry (form:checkbox@form:label) — undo the edit that changed it
 == a checkbox ticked
   ⏎      <form:checkbox form:id="c1" form:name="Paid" form:label="Paid" form:linked-cell="Ledger.D2" form:visual-effect="flat"/>
 - ⏎      <form:checkbox form:id="c2" form:name="Seen" form:label="Seen" form:current-state="checked"/>

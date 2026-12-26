@@ -11,6 +11,7 @@
 //! every dialog shows under the field.
 
 use crate::{App, BlockKind, BlockView, Caret, ImageView, Result};
+use grind_core::tr;
 
 /// A picture anchored to its paragraph that takes no room: `style:wrap="run-through"`, drawn over
 /// the text where its graphic style puts it (`doc/odt-format.md` §5c fact 63). Each axis as the
@@ -362,7 +363,9 @@ pub fn advice(title: &str) -> Option<&'static str> {
     let title = title.trim();
     let lower = title.to_lowercase();
     if title.is_empty() {
-        return Some("Say what the picture shows, as you would to someone who cannot see it.");
+        return Some(tr!(
+            "Say what the picture shows, as you would to someone who cannot see it."
+        ));
     }
     if [
         "image of",
@@ -375,10 +378,14 @@ pub fn advice(title: &str) -> Option<&'static str> {
     .iter()
     .any(|lead| lower.starts_with(lead))
     {
-        return Some("No need to say it is a picture — a screen reader already does.");
+        return Some(tr!(
+            "No need to say it is a picture — a screen reader already does."
+        ));
     }
     if title.chars().count() > SHORT {
-        return Some("That is long to hear — put the detail in the description.");
+        return Some(tr!(
+            "That is long to hear — put the detail in the description."
+        ));
     }
     None
 }

@@ -7,6 +7,7 @@ use crate::{
     Action, App, CellValue, Error, Pos, Result, Unchanged, a1, conditions_rewritten, formula,
     validate_name,
 };
+use grind_core::tr;
 
 impl App {
     /// Define or redefine a named expression (§5.11). `expression` is OpenFormula without `of:=` —
@@ -41,11 +42,12 @@ impl App {
         self.mutate(|state| {
             let doc = &state.doc;
             let Some(expression) = doc.names.get(&from.to_lowercase()).cloned() else {
-                return Err(Error::Formula(format!("no such name: {from}")));
+                return Err(Error::Formula(tr!("no such name: {name}", name = from)));
             };
             if !from.eq_ignore_ascii_case(to) && doc.names.contains_key(&to.to_lowercase()) {
-                return Err(Error::Formula(format!(
-                    "{to} is already a name; delete it first, or pick another"
+                return Err(Error::Formula(tr!(
+                    "{to} is already a name; delete it first, or pick another",
+                    to = to
                 )));
             }
             let mut actions = vec![
@@ -115,17 +117,13 @@ impl App {
             let doc = &state.doc;
             let key = name.to_lowercase();
             let Some(expression) = doc.names.get(&key).cloned() else {
-                return Err(Error::Formula(format!("no such name: {name}")));
+                return Err(Error::Formula(tr!("no such name: {name}", name = name)));
             };
             let definition = formula::parse::parse(&expression).map_err(|e| {
-                Error::Formula(format!(
-                    "{name} does not parse, so it cannot be inlined: {e}"
-                ))
+                Error::Formula(tr!("{name} does not parse, so it cannot be inlined: {why}", name = name, why = e))
             })?;
             if formula::rename::uses_name(&definition, name) {
-                return Err(Error::Formula(format!(
-                    "{name} uses itself, so it cannot be written out of existence"
-                )));
+                return Err(Error::Formula(tr!("{name} uses itself, so it cannot be written out of existence", name = name)));
             }
             let unreadable = |text: &str| {
                 formula::parse::parse(text).is_err() && text.to_lowercase().contains(&key)
@@ -137,10 +135,7 @@ impl App {
             for (index, sheet) in doc.sheets.iter().enumerate() {
                 for (pos, text) in sheet.formulas() {
                     if unreadable(text) {
-                        return Err(Error::Formula(format!(
-                            "{} may use {name} and does not parse; fix it before inlining",
-                            a1::format(Some(&sheet.name), pos)
-                        )));
+                        return Err(Error::Formula(tr!("{cell} may use {name} and does not parse; fix it before inlining", cell = a1::format(Some(&sheet.name), pos), name = name)));
                     }
                     if let Some(formula) =
                         formula::rename::inline_name_in_formula(text, name, &definition)
@@ -159,9 +154,7 @@ impl App {
                     continue;
                 }
                 if unreadable(text) {
-                    return Err(Error::Formula(format!(
-                        "the name {other} may use {name} and does not parse; fix it before inlining"
-                    )));
+                    return Err(Error::Formula(tr!("the name {other} may use {name} and does not parse; fix it before inlining", other = other, name = name)));
                 }
                 if let Some(rewritten) =
                     formula::rename::inline_name_in_formula(text, name, &definition)
@@ -177,10 +170,7 @@ impl App {
                 let validated = (sheet.validations().iter())
                     .flat_map(|v| v.accepts.formulas().map(|formula| (v.base, formula)));
                 if let Some((base, _)) = ruled.chain(validated).find(|(_, f)| unreadable(f)) {
-                    return Err(Error::Formula(format!(
-                        "a rule at {} may use {name} and does not parse; fix it before inlining",
-                        a1::format(Some(&sheet.name), base)
-                    )));
+                    return Err(Error::Formula(tr!("a rule at {cell} may use {name} and does not parse; fix it before inlining", cell = a1::format(Some(&sheet.name), base), name = name)));
                 }
                 actions.extend(conditions_rewritten(sheet, index, |condition| {
                     formula::rename::inline_name_in_formula(condition, name, &definition)
@@ -240,22 +230,22 @@ impl App {
             .trim_end_matches('%')
             .trim()
             .parse()
-            .map_err(|_| Error::Formula(format!("{typed} is not a number")))?;
+            .map_err(|_| Error::Formula(tr!("{typed} is not a number", typed = typed)))?;
         self.mutate(|state| {
             let doc = &state.doc;
             let s = doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
             let here = a1::format(None, pos);
             let Some(text) = s.formula(pos) else {
-                return Err(Error::Formula(format!("{here} holds no formula")));
+                return Err(Error::Formula(tr!("{here} holds no formula", here = here)));
             };
             if !s.get(target).is_empty() || s.formula(target).is_some() {
-                return Err(Error::Formula(format!(
-                    "{} is not empty, and extracting never overwrites",
-                    a1::format(None, target)
+                return Err(Error::Formula(tr!(
+                    "{cell} is not empty, and extracting never overwrites",
+                    cell = a1::format(None, target)
                 )));
             }
             if doc.names.contains_key(&name.to_lowercase()) {
-                return Err(Error::Formula(format!("{name} is already a name")));
+                return Err(Error::Formula(tr!("{name} is already a name", name = name)));
             }
             let expr = formula::parse::parse(text).map_err(|e| Error::Formula(e.to_string()))?;
             let (rewritten, found) = formula::list::replace_literal(
@@ -305,10 +295,11 @@ impl App {
             let after = formula::eval::Engine::new(&state.doc).value(at);
             if after != before {
                 let _ = state.doc.apply(inverse);
-                return Err(Error::Formula(format!(
-                    "{here} would change from {} to {}, so the number stays",
-                    shown(&before),
-                    shown(&after)
+                return Err(Error::Formula(tr!(
+                    "{here} would change from {before} to {after}, so the number stays",
+                    here = here,
+                    before = shown(&before),
+                    after = shown(&after)
                 )));
             }
             state.undo.push(inverse);

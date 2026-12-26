@@ -6,7 +6,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # An interface in more than one language
 
-**Status:** the mechanism, the command line with its help, and both GNOME windows are built, with German.
+**Status:** the mechanism, the command line with its help, what the core crates say, and both GNOME windows
+are built, with German.
 What is left is `issues/interface-language.md`.
 
 By 1.0 the interface can be translated, and German is the first translation. This is about what
@@ -56,6 +57,8 @@ the English.
 - **The language** is the setting `language`, over it `GRIND_LANGUAGE`, and else the system's:
   `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`, or what Windows, macOS or the browser says. It is
   separate from `locale`: German numbers in an English window stay possible.
+- **A grammar rule for one language** says what it found in that language; a rule for all of them says it in
+  the interface's.
 - **A window looks labels up itself** (`grind_core::said`) where a crate's list is also what a file or a
   command spells, as a chart's kinds and the fields of a document's properties are.
 - **GTK's own words**, Ctrl and Shift in a menu and the buttons of a file dialog, are translated by GTK, in
@@ -67,7 +70,10 @@ the English.
 ## 4. What stays English
 
 - With `--format json`, everything, the message of a failure too. Rule ids, verbs, flags, exit statuses, and
-  the columns and reports on standard output: what a script reads.
+  the columns on standard output: what a script reads. A sentence standing in one, a `lint` finding's or
+  a refusal's, is translated.
+- What a function does, the syntax errors of a projection or a script, and what is wrong inside a
+  damaged file: read beside English syntax or the ODF names, or by whoever reports the bug.
 - Function names in formulas, and month and weekday names in number formats (`doc/not-doing.md` §3).
 - What is written into a document, apart from what a person asked for by name.
 - The user guide, the release notes and `doc/`. A translated guide is a decision of its own.

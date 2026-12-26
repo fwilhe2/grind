@@ -9,6 +9,7 @@ use crate::{
     App, Arc, BlockKind, BlockView, CharStyle, ParagraphDefaults, Result, marginal, model,
     numbering, paragraph, sayable, table_look,
 };
+use grind_core::tr;
 
 impl App {
     /// The page this document says it is set on, or `None` — in which case printing uses A4
@@ -21,7 +22,7 @@ impl App {
     /// master page's layout and nothing else (`doc/page-model.md`). One undo step.
     pub fn set_page(&self, page: grind_core::page::PageGeometry) -> Result<()> {
         self.mutate(|state| {
-            sayable(state, Some("a page setup"))?;
+            sayable(state, Some(tr!("a page setup")))?;
             Self::commit(state, crate::action::Action::SetPage { page: Some(page) })
         })
     }

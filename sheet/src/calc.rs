@@ -5,6 +5,7 @@
 //! The tape: a scratch calculator whose lines become a spreadsheet's rows (`doc/calc.md`). A line is `[name =] expression`, `#n` reads line n, and numbers are read in the
 //! tape's locale with the CSV import's rule.
 
+use grind_core::tr;
 use std::fmt::Write as _;
 use std::ops::Range;
 use std::path::Path;
@@ -220,8 +221,8 @@ impl Tape {
             .cycles()
             .iter()
             .map(|cycle| match cycle.as_slice() {
-                [one] => format!("#{one} reads itself"),
-                many => format!("{} read each other in a circle", handles(many)),
+                [one] => tr!("#{line} reads itself", line = one),
+                many => tr!("{lines} read each other in a circle", lines = handles(many)),
             })
             .collect();
         (!said.is_empty()).then(|| said.join("; "))
@@ -409,7 +410,10 @@ impl Tape {
         let (literal, _) = strip_currency(literal.trim());
         let value = self.number(literal.trim_end_matches('%').trim())?;
         let Some(entry) = self.list.entries().get(at) else {
-            return Err(Error::Formula(format!("there is no line #{}", at + 1)));
+            return Err(Error::Formula(tr!(
+                "there is no line #{line}",
+                line = at + 1
+            )));
         };
         let expr = parse(&entry.formula).map_err(|e| Error::Formula(e.to_string()))?;
         let with = Expr::Name(name.to_owned());
@@ -498,8 +502,9 @@ impl Tape {
     /// reference to it. Refused while there is a cycle.
     pub fn promote(&self) -> Result<Document> {
         if let Some(circles) = self.circles() {
-            return Err(Error::Formula(format!(
-                "{circles}; break the circle before saving"
+            return Err(Error::Formula(tr!(
+                "{circles}; break the circle before saving",
+                circles = circles
             )));
         }
         let mut doc = self.list.document();
@@ -539,11 +544,11 @@ impl Tape {
     /// promote to the same cells, names and number formats. Anything else a sheet holds — widths,
     /// fonts, fills — a tape has nowhere to keep.
     pub(crate) fn from_sheet(doc: &Document) -> Result<Tape> {
-        let not = |why: String| Error::Formula(format!("not a tape: {why}"));
+        let not = |why: String| Error::Formula(tr!("not a tape: {why}", why = why));
         let [sheet] = doc.sheets.as_slice() else {
-            return Err(not(format!(
-                "it has {} sheets, and a tape is one",
-                doc.sheets.len()
+            return Err(not(tr!(
+                "it has {count} sheets, and a tape is one",
+                count = doc.sheets.len()
             )));
         };
         let held = |pos: Pos| sheet.formula(pos).is_some() || sheet.get(pos) != CellValue::Empty;
@@ -555,9 +560,9 @@ impl Tape {
                     continue;
                 }
                 if col > 1 {
-                    return Err(not(format!(
-                        "{} holds something, and a tape is columns A and B",
-                        crate::a1::format(None, pos)
+                    return Err(not(tr!(
+                        "{cell} holds something, and a tape is columns A and B",
+                        cell = crate::a1::format(None, pos)
                     )));
                 }
                 rows = rows.max(row + 1);
@@ -575,26 +580,34 @@ impl Tape {
             let line = row as usize + 1;
             let (a, b) = (Pos::new(row, 0), Pos::new(row, 1));
             let CellValue::Text(label) = sheet.get(a) else {
-                return Err(not(format!(
-                    "A{line} is not a name or #{line}, the label a tape writes"
+                return Err(not(tr!(
+                    "A{line} is not a name or #{line}, the label a tape writes",
+                    line = line
                 )));
             };
             let name = if label == format!("#{line}") {
                 None
             } else {
-                crate::validate_name(&label)
-                    .map_err(|_| not(format!("A{line}, {label}, is not a name")))?;
+                crate::validate_name(&label).map_err(|_| {
+                    not(tr!(
+                        "A{line}, {label}, is not a name",
+                        line = line,
+                        label = label
+                    ))
+                })?;
                 Some(label)
             };
             let (formula, money) = match (sheet.formula(b), sheet.get(b)) {
                 (Some(formula), _) => {
                     let formula = formula.strip_prefix("of:=").unwrap_or(formula);
                     let expr = parse(formula)
-                        .map_err(|_| not(format!("B{line}'s formula does not read")))?;
+                        .map_err(|_| not(tr!("B{line}'s formula does not read", line = line)))?;
                     let expr = spans(&expr, &line_named);
                     if let Some(cell) = outside_the_tape(&expr) {
-                        return Err(not(format!(
-                            "B{line} reads {cell}, and a tape reads only its own lines"
+                        return Err(not(tr!(
+                            "B{line} reads {cell}, and a tape reads only its own lines",
+                            line = line,
+                            cell = cell
                         )));
                     }
                     let mut numbers = Vec::new();
@@ -608,7 +621,10 @@ impl Tape {
                             .chain(Currency::every().map(Kind::Money))
                             .find(|kind| kind.format(n, 15).as_ref() == Some(format))
                             .ok_or_else(|| {
-                                not(format!("B{line}'s number format is not one a tape writes"))
+                                not(tr!(
+                                    "B{line}'s number format is not one a tape writes",
+                                    line = line
+                                ))
                             })?;
                         if let Kind::Money(currency) = kind {
                             (shortest(n), vec![Some(currency)])
@@ -619,13 +635,16 @@ impl Tape {
                     }
                 },
                 _ => {
-                    return Err(not(format!("B{line} is neither a number nor a formula")));
+                    return Err(not(tr!(
+                        "B{line} is neither a number nor a formula",
+                        line = line
+                    )));
                 }
             };
             let at = tape.len();
             tape.list
                 .insert(at, name.as_deref(), &formula)
-                .map_err(|e| not(format!("line {line}: {e}")))?;
+                .map_err(|e| not(tr!("line {line}: {why}", line = line, why = e)))?;
             tape.money.push(money);
         }
         tape.read_kinds(sheet);
@@ -722,16 +741,18 @@ impl Tape {
             for (col, letter) in [(0, 'A'), (1, 'B')] {
                 let (pos, cell) = (Pos::new(row, col), format!("{letter}{line}"));
                 if formula(pos).as_deref() != again.formula(pos) {
-                    return Err(format!(
-                        "{cell}'s formula is not the one its line promotes to"
+                    return Err(tr!(
+                        "{cell}'s formula is not the one its line promotes to",
+                        cell = cell
                     ));
                 }
                 if sheet.formula(pos).is_none() && sheet.get(pos) != again.get(pos) {
-                    return Err(format!("{cell} is not what its line promotes to"));
+                    return Err(tr!("{cell} is not what its line promotes to", cell = cell));
                 }
                 if sheet.format(pos) != again.format(pos) {
-                    return Err(format!(
-                        "{cell}'s number format is not the one its line has"
+                    return Err(tr!(
+                        "{cell}'s number format is not the one its line has",
+                        cell = cell
                     ));
                 }
             }
@@ -751,8 +772,9 @@ impl Tape {
                 .iter()
                 .find(|entry| !want.contains(entry))
                 .map_or_else(String::new, |(name, _)| format!(": {name}"));
-            return Err(format!(
-                "its named ranges are not the names its lines have{stray}"
+            return Err(tr!(
+                "its named ranges are not the names its lines have{stray}",
+                stray = stray
             ));
         }
         Ok(())
@@ -814,10 +836,11 @@ impl Tape {
         crate::csv::number(text, decimal, group)
             .and_then(|n| n.parse().ok())
             .ok_or_else(|| {
-                Error::Formula(format!(
-                    "{text} is not a number in {}: write {}",
-                    self.locale_name(),
-                    locale::sample(self.locale.as_ref())
+                Error::Formula(tr!(
+                    "{text} is not a number in {locale}: write {sample}",
+                    text = text,
+                    locale = self.locale_name(),
+                    sample = locale::sample(self.locale.as_ref())
                 ))
             })
     }
@@ -836,14 +859,14 @@ impl Tape {
             },
         };
         if expression.trim().is_empty() {
-            return Err(Error::Formula("the line has no expression".into()));
+            return Err(Error::Formula(tr!("the line has no expression").into()));
         }
         let (typed, money) = self.canonical_numbers(expression)?;
         for span in display::spans(&typed) {
             if span.kind == display::TokenKind::Ref && !typed[span.range.clone()].starts_with('[') {
-                return Err(Error::Formula(format!(
-                    "{} is a cell, and a tape has no cells: name a line or write #n",
-                    &typed[span.range]
+                return Err(Error::Formula(tr!(
+                    "{cell} is a cell, and a tape has no cells: name a line or write #n",
+                    cell = &typed[span.range.clone()]
                 )));
             }
         }
@@ -913,7 +936,7 @@ impl Tape {
                 i = end;
             } else if c == '[' {
                 return Err(Error::Formula(
-                    "a tape has no cells: name a line or write #n".into(),
+                    tr!("a tape has no cells: name a line or write #n").into(),
                 ));
             } else if c == '#' && chars.get(i + 1).is_some_and(char::is_ascii_digit) {
                 let digits: String = chars[i + 1..]
@@ -922,7 +945,7 @@ impl Tape {
                     .collect();
                 let n: usize = digits.parse().unwrap_or(0);
                 if n == 0 {
-                    return Err(Error::Formula("lines count from #1".into()));
+                    return Err(Error::Formula(tr!("lines count from #1").into()));
                 }
                 out.push_str(&ExprList::reference(n - 1));
                 i += 1 + digits.len();
@@ -953,10 +976,11 @@ impl Tape {
                 }
                 let run: String = chars[start..i].iter().collect();
                 let number = crate::csv::number(&run, decimal, group).ok_or_else(|| {
-                    Error::Formula(format!(
-                        "{run} is not a number in {}: write {}",
-                        self.locale_name(),
-                        locale::sample(self.locale.as_ref())
+                    Error::Formula(tr!(
+                        "{text} is not a number in {locale}: write {sample}",
+                        text = run,
+                        locale = self.locale_name(),
+                        sample = locale::sample(self.locale.as_ref())
                     ))
                 })?;
                 out.push_str(&number);
@@ -981,8 +1005,9 @@ impl Tape {
                 let before = pending.take();
                 money.push(match (before, after) {
                     (Some(_), Some(_)) => {
-                        return Err(Error::Formula(format!(
-                            "{run} has a currency on both sides: write one"
+                        return Err(Error::Formula(tr!(
+                            "{run} has a currency on both sides: write one",
+                            run = run
                         )));
                     }
                     (Some(c), None) => Some(c),

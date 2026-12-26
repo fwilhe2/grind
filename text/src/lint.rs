@@ -6,8 +6,9 @@
 //! diagnostic is (R8). [`RULES`] is checked against §4.3's table by `cli/tests/lint.rs`. Addresses
 //! are `loc.rs`'s, so each can be typed back at `grind text get`.
 
-/// The diagnostic vocabulary, `grind_core`'s, under this crate's path.
 pub use grind_core::lint::{Diagnostic, Options, Report, Rule, Severity};
+/// The diagnostic vocabulary, `grind_core`'s, under this crate's path.
+use grind_core::{tr, tr_later, tr_n};
 
 use grind_core::style::{PALETTE, length_mm};
 
@@ -190,7 +191,11 @@ fn heading_skips(doc: &Document, report: &mut Report) {
             let ok = report.push(Diagnostic::new(
                 &HEADING_SKIP,
                 at(index),
-                format!("heading level {level} follows level {before}"),
+                tr!(
+                    "heading level {level} follows level {before}",
+                    level = level,
+                    before = before
+                ),
             ));
             if !ok {
                 return;
@@ -218,7 +223,10 @@ fn unknown_bookmarks(doc: &Document, report: &mut Report) {
             if !report.push(Diagnostic::new(
                 &UNKNOWN_BOOKMARK,
                 at(index),
-                format!("links to #{target}, which nothing in this document declares"),
+                tr!(
+                    "links to #{target}, which nothing in this document declares",
+                    target = target
+                ),
             )) {
                 return;
             }
@@ -244,7 +252,10 @@ fn undeclared_styles(doc: &Document, report: &mut Report) {
             if !report.push(Diagnostic::new(
                 &UNDECLARED_STYLE,
                 at(index),
-                format!("uses the style {name:?}, which the document does not declare"),
+                tr!(
+                    "uses the style \"{name}\", which the document does not declare",
+                    name = name
+                ),
             )) {
                 return;
             }
@@ -289,7 +300,10 @@ fn off_palette(doc: &Document, report: &mut Report) {
                 if !report.push(Diagnostic::new(
                     &OFF_PALETTE,
                     at(index),
-                    format!("{colour} is not one of the palette's colours"),
+                    tr!(
+                        "{colour} is not one of the palette's colours",
+                        colour = colour
+                    ),
                 )) {
                     return;
                 }
@@ -345,9 +359,9 @@ fn direct(doc: &Document, options: &Options, report: &mut Report) {
                 && !report.push(Diagnostic::new(
                     &DIRECT_HEADING,
                     at(index),
-                    format!(
-                        "looks like a heading ({says}) and is not one, so the \
-                         outline and a table of contents leave it out"
+                    tr!(
+                        "looks like a heading ({look}) and is not one, so the outline and a table of contents leave it out",
+                        look = says
                     ),
                 ))
             {
@@ -364,11 +378,12 @@ fn direct(doc: &Document, options: &Options, report: &mut Report) {
         return;
     }
     for (says, first, count) in found {
-        let what = match count {
-            1 => format!("this whole paragraph is formatted by hand ({says})"),
-            _ => format!("{count} whole paragraphs are formatted by hand ({says}), this one first"),
-        };
-        let message = format!("{what}: a named style would say it once");
+        let message = tr_n!(
+            "this whole paragraph is formatted by hand ({look}): a named style would say it once",
+            "{count} whole paragraphs are formatted by hand ({look}), this one first: a named style would say it once",
+            count,
+            look = says
+        );
         if !report.push(Diagnostic::new(&DIRECT_FORMATTING, at(first), message)) {
             return;
         }
@@ -423,8 +438,8 @@ fn look(doc: &Document, block: &Block) -> Option<Look> {
             .as_deref()
             .filter(|align| Some(*align) != named.text_align.as_deref())
             .and_then(|align| match align {
-                "center" => Some("centred"),
-                "end" | "right" => Some("right-aligned"),
+                "center" => Some(tr_later!("centred")),
+                "end" | "right" => Some(tr_later!("right-aligned")),
                 _ => None,
             }),
         direct: direct.without(&base),
@@ -456,14 +471,14 @@ impl Look {
         let direct = &self.direct;
         let flag = |on: bool, what: &'static str| on.then_some(what);
         [
-            flag(direct.is_bold(), "bold"),
-            flag(direct.is_italic(), "italic"),
-            flag(direct.is_underlined(), "underlined"),
+            flag(direct.is_bold(), tr!("bold")),
+            flag(direct.is_italic(), tr!("italic")),
+            flag(direct.is_underlined(), tr!("underlined")),
             direct.font_size.as_deref(),
             direct.font_family.as_deref(),
             direct.color.as_deref(),
-            flag(self.indented, "indented"),
-            self.aligned,
+            flag(self.indented, tr!("indented")),
+            self.aligned.map(grind_core::said),
         ]
         .into_iter()
         .flatten()
@@ -524,14 +539,14 @@ fn unspellable(doc: &Document, report: &mut Report) {
             if !report.push(Diagnostic::new(
                 &UNSPELLABLE,
                 at(index),
-                format!(
-                    "holds a {} image of {} bytes, which the projection has no node for",
-                    if mime.is_empty() {
-                        "(untyped)"
+                tr!(
+                    "holds a {mime} image of {bytes} bytes, which the projection has no node for",
+                    mime = if mime.is_empty() {
+                        tr!("(untyped)")
                     } else {
                         mime.as_str()
                     },
-                    data.len()
+                    bytes = data.len()
                 ),
             )) {
                 return;
@@ -550,10 +565,10 @@ fn misspelt(doc: &Document, lexicon: &dyn Lexicon, report: &mut Report) {
         if !report.push(Diagnostic::new(
             &MISSPELT,
             wrong.address(),
-            format!(
-                "{:?} is not in the {} dictionary",
-                wrong.word,
-                lexicon.language()
+            tr!(
+                "\"{word}\" is not in the {language} dictionary",
+                word = wrong.word,
+                language = lexicon.language()
             ),
         )) {
             return;

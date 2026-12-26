@@ -14,6 +14,7 @@
 //! lose the element.
 
 /// Which edge a border is on. The array order of a style's four border slots.
+use crate::tr;
 pub const EDGES: [&str; 4] = ["left", "right", "top", "bottom"];
 
 /// The colours a shell offers by default, and the names a person may spell them by
@@ -61,9 +62,10 @@ pub fn color(value: &str) -> Result<String, String> {
     if value == "transparent" || (hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit())) {
         return Ok(value.to_owned());
     }
-    Err(format!(
-        "{value}: expected #rrggbb, transparent, or a palette name ({})",
-        PALETTE
+    Err(tr!(
+        "{value}: expected #rrggbb, transparent, or a palette name ({names})",
+        value = value,
+        names = PALETTE
             .iter()
             .map(|(name, _)| *name)
             .collect::<Vec<_>>()
@@ -76,9 +78,9 @@ pub fn color(value: &str) -> Result<String, String> {
 /// silently. The width is kept exactly as it was typed; only the colour is rewritten.
 pub fn border(value: &str) -> Result<String, String> {
     let malformed = || {
-        format!(
-            "{value}: expected a width, a line and a colour, \
-             e.g. \"0.5pt solid #000000\""
+        tr!(
+            "{value}: expected a width, a line and a colour, e.g. \"0.5pt solid #000000\"",
+            value = value
         )
     };
     let fields: Vec<&str> = value.split_whitespace().collect();

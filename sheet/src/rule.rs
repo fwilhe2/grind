@@ -13,6 +13,7 @@
 //! style in the range, applying a named style from `office:styles`; LibreOffice's `calcext:` copy
 //! is neither needed nor written.
 
+use grind_core::tr;
 use grind_core::tr_later;
 use serde::{Deserialize, Serialize};
 
@@ -390,7 +391,7 @@ pub fn look_text(style: &CellStyle) -> String {
         out.push(size.clone());
     }
     if out.is_empty() {
-        "other formatting".to_owned()
+        tr!("other formatting").to_owned()
     } else {
         out.join(", ")
     }
@@ -428,19 +429,21 @@ pub fn add_from_input(
         let (s, start, end) =
             crate::a1::resolve_in(app, sheet, &reference).map_err(|e| format!("{piece}: {e}"))?;
         if on.is_some_and(|first| first != s) {
-            return Err("A rule's ranges must all be on one sheet".to_owned());
+            return Err(tr!("A rule's ranges must all be on one sheet").to_owned());
         }
         on = Some(s);
         rects.push((start, end));
     }
     let (Some(on), Some(&(base, _))) = (on, rects.first()) else {
-        return Err("A rule needs a range to apply to".to_owned());
+        return Err(tr!("A rule needs a range to apply to").to_owned());
     };
     if condition.trim().trim_start_matches('=').trim().is_empty() {
-        return Err("A rule needs a condition: a formula that is true where it applies".to_owned());
+        return Err(
+            tr!("A rule needs a condition: a formula that is true where it applies").to_owned(),
+        );
     }
     let condition = condition_from_display(condition)
-        .map_err(|e| format!("The condition is not a formula: {}", e.message))?;
+        .map_err(|e| tr!("The condition is not a formula: {why}", why = e.message))?;
     let rule = Rule {
         ranges: rects,
         base,

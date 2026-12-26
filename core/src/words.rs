@@ -102,15 +102,15 @@ macro_rules! tr_later {
     };
 }
 
-/// [`tr!`] for a number of things, which both sentences call `{count}`:
+/// [`tr!`] for a number of things, which either sentence may call `{count}`:
 /// `tr_n!("{count} row", "{count} rows", rows)`.
 #[macro_export]
 macro_rules! tr_n {
     ($one:literal, $many:literal, $count:expr $(, $name:ident = $value:expr)* $(,)?) => {{
         let count: usize = $count;
         if false {
-            let _ = ::std::format!($one, count = count, $($name = $value),*);
-            let _ = ::std::format!($many, count = count, $($name = $value),*);
+            let _ = ::std::format!(::std::concat!($one, "{count}"), count = count, $($name = $value),*);
+            let _ = ::std::format!(::std::concat!($many, "{count}"), count = count, $($name = $value),*);
         }
         $crate::fill(
             $crate::said_of($one, $many, count),

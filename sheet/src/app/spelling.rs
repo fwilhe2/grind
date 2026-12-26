@@ -7,6 +7,7 @@
 use crate::{
     Action, App, Arc, CellValue, Error, Pos, Recalc, RecalcMode, Result, a1, commit, spell,
 };
+use grind_core::tr;
 
 impl App {
     /// Check spelling against `lexicon` from now on, or with `None` stop. Observers are not told,
@@ -68,14 +69,18 @@ impl App {
             let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
             let at = a1::format(Some(&s.name), pos);
             let (CellValue::Text(text), None) = (s.get(pos), s.formula(pos)) else {
-                return Err(Error::Stale(format!("{at} holds no typed text")));
+                return Err(Error::Stale(tr!("{at} holds no typed text", at = at)));
             };
             let chars: Vec<char> = text.chars().collect();
             let len = word.chars().count();
             let found: String = chars.iter().skip(offset).take(len).collect();
             if found != word || offset + len > chars.len() {
-                return Err(Error::Stale(format!(
-                    "{at}+{offset} reads {found:?}, not {word:?}"
+                return Err(Error::Stale(tr!(
+                    "{at}+{offset} reads \"{found}\", not \"{word}\"",
+                    at = at,
+                    offset = offset,
+                    found = found,
+                    word = word
                 )));
             }
             let corrected: String = chars[..offset]

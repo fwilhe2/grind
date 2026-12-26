@@ -218,8 +218,7 @@ fn movable(doc: &Document, sheet: usize, edit: Edit) -> Result<&Sheet> {
     });
     if split {
         return Err(Error::BadSheet(
-            "rows and columns cannot be inserted or deleted through an array formula: clear it \
-             first"
+            tr!("rows and columns cannot be inserted or deleted through an array formula: clear it first")
                 .into(),
         ));
     }

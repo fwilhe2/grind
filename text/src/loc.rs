@@ -20,6 +20,7 @@
 //! clamps ([`resolve_caret`]). `s` is accepted for `§`.
 
 use crate::model::{Block, Document};
+use grind_core::tr;
 
 /// A place in the document: a block and a character offset in it — a caret, what a shell holds as
 /// its cursor. Ordered by document position. Both 0-based; [`format_offset`] spells `p12+40`.
@@ -70,8 +71,9 @@ impl std::fmt::Display for ParseError {
 impl std::error::Error for ParseError {}
 
 fn bad(what: &str) -> ParseError {
-    ParseError(format!(
-        "{what} is not a location — try p12, p12+40, p12:p20, #bookmark or \u{a7}2.1.3"
+    ParseError(tr!(
+        "{what} is not a location — try p12, p12+40, p12:p20, #bookmark or §2.1.3",
+        what = what
     ))
 }
 
@@ -79,7 +81,7 @@ fn bad(what: &str) -> ParseError {
 pub fn parse(text: &str) -> Result<Loc, ParseError> {
     let text = text.trim();
     if text.is_empty() {
-        return Err(bad("an empty address"));
+        return Err(bad(tr!("an empty address")));
     }
     let (text, offset) = split_offset(text);
     Ok(Loc {
@@ -134,7 +136,7 @@ fn parse_target(text: &str) -> Result<Target, ParseError> {
     let number: usize = number.parse().map_err(|_| bad(text))?;
     if number == 0 {
         return Err(ParseError(
-            "blocks are numbered from 1, so there is no p0".to_owned(),
+            tr!("blocks are numbered from 1, so there is no p0").to_owned(),
         ));
     }
     Ok(Target::Block(number - 1))
@@ -187,10 +189,10 @@ pub fn resolve(doc: &Document, loc: &Loc) -> Result<usize, ParseError> {
     match &loc.target {
         Target::Block(index) => {
             if *index >= doc.blocks.len() {
-                return Err(ParseError(format!(
-                    "{} is past the end; the document has {} block(s)",
-                    format(*index),
-                    doc.blocks.len()
+                return Err(ParseError(tr!(
+                    "{address} is past the end; the document has {count} block(s)",
+                    address = format(*index),
+                    count = doc.blocks.len()
                 )));
             }
             Ok(*index)
@@ -199,12 +201,12 @@ pub fn resolve(doc: &Document, loc: &Loc) -> Result<usize, ParseError> {
             let id = doc
                 .bookmarks
                 .get(name)
-                .ok_or_else(|| ParseError(format!("no bookmark named {name}")))?;
+                .ok_or_else(|| ParseError(tr!("no bookmark named {name}", name = name)))?;
             doc.index_of(*id)
-                .ok_or_else(|| ParseError(format!("bookmark {name} points nowhere")))
+                .ok_or_else(|| ParseError(tr!("bookmark {name} points nowhere", name = name)))
         }
         Target::Outline(path) => outline_index(doc, path)
-            .ok_or_else(|| ParseError(format!("no section {}", format_outline(path)))),
+            .ok_or_else(|| ParseError(tr!("no section {section}", section = format_outline(path)))),
     }
 }
 
@@ -260,10 +262,10 @@ pub fn resolve_range(doc: &Document, range: &Range) -> Result<std::ops::Range<us
     let start = resolve(doc, &range.start)?;
     let end = resolve(doc, &range.end)?;
     if end < start {
-        return Err(ParseError(format!(
-            "{} comes after {}",
-            format(start),
-            format(end)
+        return Err(ParseError(tr!(
+            "{start} comes after {end}",
+            start = format(start),
+            end = format(end)
         )));
     }
     Ok(start..end + 1)
@@ -294,10 +296,10 @@ pub fn resolve_caret_range(doc: &Document, range: &Range) -> Result<(Caret, Care
         offset: range.end.offset.unwrap_or(len).min(len),
     };
     if end < start {
-        return Err(ParseError(format!(
-            "{} comes after {}",
-            format_offset(start.block, start.offset),
-            format_offset(end.block, end.offset)
+        return Err(ParseError(tr!(
+            "{start} comes after {end}",
+            start = format_offset(start.block, start.offset),
+            end = format_offset(end.block, end.offset)
         )));
     }
     Ok((start, end))

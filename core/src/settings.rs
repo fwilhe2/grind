@@ -437,8 +437,12 @@ impl Settings {
     pub fn notice(&self) -> Option<String> {
         let (first, more) = self.problems.split_first()?;
         Some(match more.len() {
-            0 => format!("A setting was not used. {first}"),
-            more => format!("Some settings were not used. {first} (and {more} more)"),
+            0 => tr!("A setting was not used. {first}", first = first),
+            more => tr!(
+                "Some settings were not used. {first} (and {more} more)",
+                first = first,
+                more = more
+            ),
         })
     }
 
@@ -456,7 +460,7 @@ impl Settings {
     ) -> Result<Settings, String> {
         // A key or value that is wrong is wrong in any file.
         Settings::changed("", changes, dictionary)?;
-        let path = path(&var).ok_or("no home directory to keep settings in")?;
+        let path = path(&var).ok_or(tr!("no home directory to keep settings in"))?;
         let said = |why: &dyn fmt::Display| format!("{}: {why}", path.display());
         let old = text_of(&path).map_err(|why| said(&why))?;
         let new = Settings::changed(&old, changes, dictionary).map_err(|why| said(&why))?;
@@ -481,13 +485,14 @@ impl Settings {
             .iter()
             .find_map(|(key, _)| Settings::outranked(var, key))
         {
-            return Err(format!(
-                "The setting was not remembered: {name} is set and decides"
+            return Err(tr!(
+                "The setting was not remembered: {name} is set and decides",
+                name = name
             ));
         }
         Settings::change(var, changes, |_| true, false)
             .map(|_| ())
-            .map_err(|why| format!("The setting was not remembered: {why}"))
+            .map_err(|why| tr!("The setting was not remembered: {why}", why = why))
     }
 }
 
@@ -505,8 +510,10 @@ impl Settings {
         for (key, values) in changes {
             let setting = Setting::named(key).ok_or_else(|| {
                 let near = nearest(key, |setting| setting.key.to_owned())
-                    .map_or_else(String::new, |near| format!("; did you mean {near}?"));
-                format!("{key} is no setting{near}")
+                    .map_or_else(String::new, |near| {
+                        tr!("; did you mean {near}?", near = near)
+                    });
+                tr!("{key} is no setting{near}", key = key, near = near)
             })?;
             let values = match values {
                 Some(words) => Some(
@@ -517,8 +524,9 @@ impl Settings {
                 ),
                 None => None,
             };
-            let document =
-                parse(&text).map_err(|(line, why)| format!("line {line} cannot be read: {why}"))?;
+            let document = parse(&text).map_err(|(line, why)| {
+                tr!("line {line} cannot be read: {why}", line = line, why = why)
+            })?;
             let at = LIST.iter().position(|one| one.key == *key).unwrap_or(0);
             let new = match &values {
                 Some(values) => with(&text, &document, key, values),
@@ -528,7 +536,10 @@ impl Settings {
             let filed = Filed::read(&new, "", dictionary);
             let broken = filed.problems.iter().any(|problem| problem.key.is_empty());
             if broken || filed.values[at] != values {
-                return Err(format!("{key} cannot be changed here; edit the file"));
+                return Err(tr!(
+                    "{key} cannot be changed here; edit the file",
+                    key = key
+                ));
             }
             text = new;
         }
@@ -555,7 +566,10 @@ impl Settings {
                 let near = nearest(&name, Setting::variable)?;
                 Some(Problem {
                     key: String::new(),
-                    message: format!("no setting has this variable; did you mean {near}?"),
+                    message: tr!(
+                        "no setting has this variable; did you mean {near}?",
+                        near = near
+                    ),
                     place: name,
                 })
             })
@@ -625,7 +639,7 @@ fn path(var: &impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
 fn text_of(path: &Path) -> Result<String, String> {
     match std::fs::read_to_string(path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        read => read.map_err(|error| format!("cannot be read: {error}")),
+        read => read.map_err(|error| tr!("cannot be read: {error}", error = error)),
     }
 }
 
@@ -654,7 +668,10 @@ impl Filed {
         let document = match parse(text) {
             Ok(document) => document,
             Err((line, why)) => {
-                return Filed::broken(format!("{place}:{line}"), format!("cannot be read: {why}"));
+                return Filed::broken(
+                    format!("{place}:{line}"),
+                    tr!("cannot be read: {why}", why = why),
+                );
             }
         };
         let mut filed = Filed {
@@ -675,7 +692,7 @@ impl Filed {
                     filed.values[at] = None;
                     filed
                         .problems
-                        .push(problem(format!("{key} is there more than once")));
+                        .push(problem(tr!("{key} is there more than once", key = key)));
                     continue;
                 }
                 let words = words(node);
@@ -695,10 +712,14 @@ impl Filed {
                     .push(problem(format!("{key} takes its entries in {{ }}")));
             } else {
                 let near = nearest(&key, |setting| setting.key.to_owned())
-                    .map_or_else(String::new, |near| format!("; did you mean {near}?"));
-                filed
-                    .unknown
-                    .push(problem(format!("{key} is no setting{near}")));
+                    .map_or_else(String::new, |near| {
+                        tr!("; did you mean {near}?", near = near)
+                    });
+                filed.unknown.push(problem(tr!(
+                    "{key} is no setting{near}",
+                    key = key,
+                    near = near
+                )));
             }
         }
         filed

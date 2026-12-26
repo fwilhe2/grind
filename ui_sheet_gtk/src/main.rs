@@ -1308,8 +1308,8 @@ impl Ui {
                     && self.freeze_offered.borrow_mut().insert(name)
                 {
                     let toast = adw::Toast::builder()
-                        .title(grind_sheet::verbs::FREEZE_HEADER_OFFER)
-                        .button_label(grind_sheet::verbs::FREEZE_HEADER_BUTTON)
+                        .title(grind_core::said(grind_sheet::verbs::FREEZE_HEADER_OFFER))
+                        .button_label(grind_core::said(grind_sheet::verbs::FREEZE_HEADER_BUTTON))
                         .build();
                     toast.connect_button_clicked(glib::clone!(
                         #[strong(rename_to = ui)]
@@ -2729,7 +2729,7 @@ impl Ui {
         let (sheet, selection) = (self.grid.sheet(), self.grid.selection());
         self.ask_line(
             tr!("Accepted Entries"),
-            Some(grind_sheet::validation::LINE_HELP),
+            Some(grind_core::said(grind_sheet::validation::LINE_HELP)),
             &grind_sheet::validation::accepted_line(&self.app, sheet, selection),
             move |app, text| grind_sheet::validation::accept(app, sheet, selection, text),
         );

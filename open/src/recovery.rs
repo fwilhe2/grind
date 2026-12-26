@@ -303,7 +303,7 @@ impl Left {
             .truncate(false)
             .open(self.copy.with_extension("lock"))?;
         if matches!(lock.try_lock(), Err(TryLockError::WouldBlock)) {
-            return Err(io::Error::other("another window has it open"));
+            return Err(io::Error::other(tr!("another window has it open")));
         }
         let mut copy = BufReader::new(File::open(&self.copy)?);
         heading(&mut copy)?;

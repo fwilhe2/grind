@@ -5,6 +5,7 @@
 //! Editing by block: inserting, deleting, moving and retyping blocks, and the tables, pictures
 //! and Markdown that arrive as blocks.
 
+use grind_core::tr;
 use grind_core::tr_later;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -25,11 +26,14 @@ pub(crate) fn column_reach(
     at: usize,
 ) -> std::result::Result<(usize, f64, f64), String> {
     if at >= widths.len() {
-        return Err(format!("the table has only {} columns", widths.len()));
+        return Err(tr!(
+            "the table has only {count} columns",
+            count = widths.len()
+        ));
     }
     let other = (at + 1 < widths.len()).then_some(at + 1);
     let Some(other) = other.or(at.checked_sub(1)) else {
-        return Err("a table's only column is as wide as the table".to_owned());
+        return Err(tr!("a table's only column is as wide as the table").to_owned());
     };
     let least = |at: usize| LEAST_COLUMN.min(widths[at]);
     let widest = widths[at] + widths[other] - least(other);
@@ -174,13 +178,14 @@ impl App {
     pub fn resize_image(&self, at: Caret, width: String, height: String) -> Result<()> {
         for length in [&width, &height] {
             if grind_core::style::length_mm(length).is_none_or(|mm| mm <= 0.0) {
-                return Err(Error::Refused(format!(
-                    "{length} is not a length, e.g. 5cm"
+                return Err(Error::Refused(tr!(
+                    "{length} is not a length, e.g. 5cm",
+                    length = length
                 )));
             }
         }
         self.mutate(|state| {
-            sayable(state, Some("a picture's size"))?;
+            sayable(state, Some(tr!("a picture's size")))?;
             let mut block = block_at(state, at.block)?;
             let index = image_run(&block, at)?;
             if let Run::Image {
@@ -292,17 +297,19 @@ impl App {
         self.mutate(|state| {
             if columns == 0 {
                 return Err(Error::Refused(
-                    "a table needs at least one row and one column".to_owned(),
+                    tr!("a table needs at least one row and one column").to_owned(),
                 ));
             }
             if index > state.doc.blocks.len() {
-                return Err(Error::Refused(format!(
-                    "{} is past the end",
-                    loc::format(index)
+                return Err(Error::Refused(tr!(
+                    "{address} is past the end",
+                    address = loc::format(index)
                 )));
             }
             if cell_at(&state.doc.blocks, index).is_some() {
-                return Err(Error::Refused("a table cannot hold a table".to_owned()));
+                return Err(Error::Refused(
+                    tr!("a table cannot hold a table").to_owned(),
+                ));
             }
             let name = name.unwrap_or_else(|| unused_table_name(&table_names(&state.doc)));
             let mut batch = Vec::with_capacity(cells.len() * columns);
@@ -339,10 +346,15 @@ impl App {
         let index = {
             let state = self.state.read().unwrap();
             let block = state.doc.blocks.get(at.block).ok_or_else(|| {
-                Error::Refused(format!("{} is past the end", loc::format(at.block)))
+                Error::Refused(tr!(
+                    "{address} is past the end",
+                    address = loc::format(at.block)
+                ))
             })?;
             if block.cell.is_some() {
-                return Err(Error::Refused("a table cannot hold a table".to_owned()));
+                return Err(Error::Refused(
+                    tr!("a table cannot hold a table").to_owned(),
+                ));
             }
             at.block + usize::from(at.offset > 0)
         };
@@ -361,9 +373,9 @@ impl App {
     ) -> Result<usize> {
         self.mutate(|state| {
             if index > state.doc.blocks.len() {
-                return Err(Error::Refused(format!(
-                    "{} is past the end",
-                    loc::format(index)
+                return Err(Error::Refused(tr!(
+                    "{address} is past the end",
+                    address = loc::format(index)
                 )));
             }
             let mut blocks = commonmark::parse(markdown, &mut state.doc, resolve);
@@ -398,7 +410,9 @@ impl App {
         let state = self.state.read().unwrap();
         let doc = state.committed();
         if range.start > range.end || range.end > doc.blocks.len() {
-            return Err(Error::Refused("that range runs past the end".to_owned()));
+            return Err(Error::Refused(
+                tr!("that range runs past the end").to_owned(),
+            ));
         }
         Ok(commonmark::export(&doc, range, pictures))
     }
@@ -426,16 +440,19 @@ impl App {
     /// repeat on every page it goes on over; none with 0. One undo step.
     pub fn set_header_rows(&self, index: usize, rows: u32) -> Result<()> {
         self.mutate(|state| {
-            sayable(state, Some("a repeated heading row"))?;
+            sayable(state, Some(tr!("a repeated heading row")))?;
             let Some(blocks) = state.doc.table(index) else {
-                return Err(Error::Refused(format!(
-                    "{} is not in a table",
-                    loc::format(index)
+                return Err(Error::Refused(tr!(
+                    "{address} is not in a table",
+                    address = loc::format(index)
                 )));
             };
             let (count, _) = state.doc.table_extent(blocks.clone());
             if rows > count {
-                return Err(Error::Refused(format!("the table has only {count} rows")));
+                return Err(Error::Refused(tr!(
+                    "the table has only {count} rows",
+                    count = count
+                )));
             }
             let cell = state.doc.blocks[blocks.start].cell.as_ref();
             let table = cell.map_or_default(|cell| cell.table.clone());
@@ -454,11 +471,11 @@ impl App {
     /// undo step.
     pub fn merge_cells(&self, from: usize, to: usize) -> Result<usize> {
         self.mutate(|state| {
-            sayable(state, Some("merged cells"))?;
+            sayable(state, Some(tr!("merged cells")))?;
             let refused = |why: &str| Err(Error::Refused(why.to_owned()));
             let table = state.doc.table(from);
             let Some(table) = table.filter(|table| table.contains(&to)) else {
-                return refused("only cells of one table can be merged");
+                return refused(tr!("only cells of one table can be merged"));
             };
             let was = &state.doc.blocks[table.clone()];
             let cells = || was.iter().filter_map(|block| block.cell.as_ref());
@@ -467,21 +484,21 @@ impl App {
                 .filter_map(|at| state.doc.blocks[*at].cell.as_ref())
                 .collect();
             let Some(area) = enclosing(cells(), &ends) else {
-                return refused("only cells of one table can be merged");
+                return refused(tr!("only cells of one table can be merged"));
             };
             let inside = |cell: &Cell| area.covers(cell.row, cell.column);
             if cells()
                 .filter(|cell| inside(cell))
                 .all(|cell| cell.is_same(ends[0]))
             {
-                return refused("select the cells to merge");
+                return refused(tr!("select the cells to merge"));
             }
             let look = state.doc.table_looks.get(&area.table);
             let mut heading = (area.row..area.row + area.rows_spanned)
                 .map(|row| look.is_some_and(|look| look.header_rows.contains(&row)));
             let first = heading.next();
             if !heading.all(|row| Some(row) == first) {
-                return refused("a heading row cannot be merged with a row under it");
+                return refused(tr!("a heading row cannot be merged with a row under it"));
             }
 
             let (merged, others): (Vec<Block>, Vec<Block>) = was
@@ -522,12 +539,12 @@ impl App {
     /// step.
     pub fn unmerge_cells(&self, index: usize) -> Result<()> {
         self.mutate(|state| {
-            sayable(state, Some("unmerged cells"))?;
+            sayable(state, Some(tr!("unmerged cells")))?;
             let (Some(own), Some(table)) = (state.doc.cell_blocks(index), state.doc.table(index))
             else {
-                return Err(Error::Refused(format!(
-                    "{} is not in a table",
-                    loc::format(index)
+                return Err(Error::Refused(tr!(
+                    "{address} is not in a table",
+                    address = loc::format(index)
                 )));
             };
             let style = state.doc.blocks[own.start].style.clone();
@@ -536,7 +553,7 @@ impl App {
                 .clone()
                 .filter(|c| c.area() > 1)
             else {
-                return Err(Error::Refused("that cell is not merged".to_owned()));
+                return Err(Error::Refused(tr!("that cell is not merged").to_owned()));
             };
             let mut now = state.doc.blocks[table.clone()].to_vec();
             for block in &mut now[own.start - table.start..own.end - table.start] {
@@ -587,11 +604,11 @@ impl App {
             let both = widths[at] + widths[other];
             // A width as it is shown, in tenths of a millimetre, is never just out of reach.
             if !(from - 0.05..=to + 0.05).contains(&width) {
-                return Err(format!(
-                    "a column beside another {:.1} cm wide in all can be {:.1} to {:.1} cm wide",
-                    both / 10.0,
-                    from / 10.0,
-                    to / 10.0
+                return Err(tr!(
+                    "a column beside another {both} cm wide in all can be {from} to {to} cm wide",
+                    both = format!("{:.1}", both / 10.0),
+                    from = format!("{:.1}", from / 10.0),
+                    to = format!("{:.1}", to / 10.0)
                 ));
             }
             widths[at] = width.clamp(from, to);
@@ -611,11 +628,11 @@ impl App {
         change: impl FnOnce(Vec<f64>) -> std::result::Result<Vec<f64>, String>,
     ) -> Result<()> {
         self.mutate(|state| {
-            sayable(state, Some("column widths"))?;
+            sayable(state, Some(tr!("column widths")))?;
             let Some((table, widths)) = column_widths(&state.doc, index) else {
-                return Err(Error::Refused(format!(
-                    "{} is not in a table",
-                    loc::format(index)
+                return Err(Error::Refused(tr!(
+                    "{address} is not in a table",
+                    address = loc::format(index)
                 )));
             };
             let columns = change(widths.clone()).map_err(Error::Refused)?;
@@ -658,7 +675,9 @@ impl App {
     pub fn delete(&self, blocks: Range<usize>) -> Result<usize> {
         self.mutate(|state| {
             if blocks.end > state.doc.blocks.len() {
-                return Err(Error::Refused("that range runs past the end".to_owned()));
+                return Err(Error::Refused(
+                    tr!("that range runs past the end").to_owned(),
+                ));
             }
             let mut batch = Vec::new();
             let mut index = blocks.start;
@@ -745,7 +764,7 @@ impl App {
     /// dropped in an outline: before it when coming from below, after its section when coming from
     /// above. One undo step; returns where the section now is. Into itself is refused.
     pub fn move_section(&self, heading: usize, onto: usize) -> Result<Range<usize>> {
-        let not_a_heading = || Error::Refused("that block is not a heading".to_owned());
+        let not_a_heading = || Error::Refused(tr!("that block is not a heading").to_owned());
         let from = self.section(heading).ok_or_else(not_a_heading)?;
         let target = self.section(onto).ok_or_else(not_a_heading)?;
         let up = match onto.cmp(&heading) {
@@ -754,7 +773,7 @@ impl App {
         };
         if from.contains(&onto) {
             return Err(Error::Refused(
-                "a section cannot be moved into itself".to_owned(),
+                tr!("a section cannot be moved into itself").to_owned(),
             ));
         }
         let to = if up { onto } else { target.end };
@@ -770,7 +789,7 @@ impl App {
         let at = headings
             .iter()
             .rposition(|&index| index <= block)
-            .ok_or_else(|| Error::Refused("there is no heading above this".to_owned()))?;
+            .ok_or_else(|| Error::Refused(tr!("there is no heading above this").to_owned()))?;
         let heading = headings[at];
         let onto = if down {
             self.section(heading)
@@ -781,9 +800,9 @@ impl App {
         let onto = *onto.ok_or_else(|| {
             Error::Refused(
                 if down {
-                    "this is the last section"
+                    tr!("this is the last section")
                 } else {
-                    "this is the first section"
+                    tr!("this is the first section")
                 }
                 .to_owned(),
             )
@@ -797,11 +816,13 @@ impl App {
     pub fn move_blocks(&self, blocks: Range<usize>, to: usize) -> Result<usize> {
         self.mutate(|state| {
             if blocks.end > state.doc.blocks.len() || to > state.doc.blocks.len() {
-                return Err(Error::Refused("that range runs past the end".to_owned()));
+                return Err(Error::Refused(
+                    tr!("that range runs past the end").to_owned(),
+                ));
             }
             if to > blocks.start && to < blocks.end {
                 return Err(Error::Refused(
-                    "a range cannot be moved into the middle of itself".to_owned(),
+                    tr!("a range cannot be moved into the middle of itself").to_owned(),
                 ));
             }
             let mut moved: Vec<Block> = state.doc.blocks[blocks.clone()].to_vec();
@@ -819,7 +840,7 @@ impl App {
                 };
                 if blocks.clone().any(split) {
                     return Err(Error::Refused(
-                        "a cell's text cannot leave its cell: move the whole table".to_owned(),
+                        tr!("a cell's text cannot leave its cell: move the whole table").to_owned(),
                     ));
                 }
                 if let Some(cell) = cell_at(&state.doc.blocks, to) {
@@ -932,7 +953,9 @@ fn cell_at(blocks: &[Block], index: usize) -> Option<Cell> {
 /// Puts `blocks` in `cell`, refusing a table among them.
 fn into_cell(blocks: &mut [Block], cell: &Cell) -> Result<()> {
     if blocks.iter().any(|block| block.cell.is_some()) {
-        return Err(Error::Refused("a table cannot hold a table".to_owned()));
+        return Err(Error::Refused(
+            tr!("a table cannot hold a table").to_owned(),
+        ));
     }
     for block in blocks {
         block.cell = Some(cell.clone());
@@ -952,10 +975,10 @@ fn image_run(block: &Block, at: Caret) -> Result<usize> {
             here == at.offset && matches!(run, Run::Image { .. })
         })
         .ok_or_else(|| {
-            Error::Refused(format!(
-                "{}+{} is not in front of a picture",
-                loc::format(at.block),
-                at.offset
+            Error::Refused(tr!(
+                "{address}+{offset} is not in front of a picture",
+                address = loc::format(at.block),
+                offset = at.offset
             ))
         })
 }

@@ -24,6 +24,7 @@ pub mod value;
 pub(crate) mod wildcard;
 
 pub use array::one_cell_array_is_plain;
+use grind_core::tr;
 pub(crate) use list::{Entry, ExprList};
 
 /// What typing a formula refuses, with what to write instead: a formula that does not parse, a
@@ -38,22 +39,26 @@ pub fn check(input: &str, defined: impl Fn(&str) -> bool) -> Result<(), String> 
     for name in funcs::used(input).unwrap_or_default() {
         let odf = format!("COM.MICROSOFT.{name}");
         if !implemented.contains(&name.as_str()) && implemented.contains(&odf.as_str()) {
-            return Err(format!(
-                "{name} is Excel's name: an ODF formula writes it {odf}"
+            return Err(tr!(
+                "{name} is Excel's name: an ODF formula writes it {odf}",
+                name = name,
+                odf = odf
             ));
         }
     }
     if let Some((sheet, cells)) = excel_sheet(&defined, &expr) {
-        return Err(format!(
-            "{sheet}!{cells} is Excel's way to name a sheet; an ODF formula writes [{sheet}.{}]",
-            cells.replace(':', ":.")
+        return Err(tr!(
+            "{sheet}!{cells} is Excel's way to name a sheet; an ODF formula writes [{sheet}.{written}]",
+            sheet = sheet,
+            cells = cells,
+            written = cells.replace(':', ":.")
         ));
     }
     match unbracketed(&defined, &expr) {
-        Some(written) => Err(format!(
-            "{written} is not a reference in an ODF formula, which brackets every reference: \
-             write {}",
-            bracketed(&written)
+        Some(written) => Err(tr!(
+            "{written} is not a reference in an ODF formula, which brackets every reference: write {right}",
+            written = written,
+            right = bracketed(&written)
         )),
         None => Ok(()),
     }

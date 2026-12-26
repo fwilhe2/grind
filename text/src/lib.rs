@@ -62,6 +62,7 @@ pub mod word;
 
 pub use action::Action;
 pub use grind_core::layout::{self, Fixed, Layout, Metrics};
+use grind_core::tr;
 pub use grind_core::{Clash, DocumentKind, Error, Form, Observer, Outcome, Result, Side, kind};
 pub use loc::{Caret, Loc, Target};
 pub use model::{
@@ -823,7 +824,7 @@ impl App {
         let mut inverse = state
             .doc
             .apply(action)
-            .ok_or_else(|| Error::Refused("that block is not in the document".to_owned()))?;
+            .ok_or_else(|| Error::Refused(tr!("that block is not in the document").to_owned()))?;
         let moved = note::marks(&state.doc).into_iter().ne(before
             .iter()
             .map(|(endnote, mark)| (*endnote, mark.as_str())));
@@ -1107,7 +1108,7 @@ impl App {
             .doc
             .block(index)
             .map(Block::text)
-            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(index))))
+            .ok_or_else(|| Error::Refused(tr!("no block {address}", address = loc::format(index))))
     }
 
     /// Resolve an address — `p12`, `#intro`, `§2.1.3` — against the document as it now is.
@@ -1505,7 +1506,7 @@ impl App {
     pub fn erase(&self, from: Caret, to: Caret) -> Result<usize> {
         self.mutate(|state| {
             if to < from {
-                return Err(Error::Refused("that range runs backwards".to_owned()));
+                return Err(Error::Refused(tr!("that range runs backwards").to_owned()));
             }
             let first = block_at(state, from.block)?;
             let last = block_at(state, to.block)?;
@@ -1617,7 +1618,7 @@ impl App {
     /// new page's first block joins them again, and the break goes with the join.
     pub fn break_page(&self, at: Caret) -> Result<()> {
         self.mutate(|state| {
-            sayable(state, Some("a page break"))?;
+            sayable(state, Some(tr!("a page break")))?;
             let (block, mut second) = Self::split_parts(state, at)?;
             second.page_break = true;
             Self::commit_split(state, at.block, block, second)
@@ -1630,7 +1631,7 @@ impl App {
     /// fuller automatic style carries is refused: it is the style's to change.
     pub fn set_page_break(&self, index: usize, on: bool) -> Result<()> {
         self.mutate(|state| {
-            sayable(state, on.then_some("a page break"))?;
+            sayable(state, on.then_some(tr!("a page break")))?;
             let mut block = block_at(state, index)?;
             if on {
                 if block.page_break {
@@ -1654,7 +1655,7 @@ impl App {
                     }
                     _ => {
                         return Err(Error::Refused(
-                            "that page break is the paragraph style's own; change the style"
+                            tr!("that page break is the paragraph style's own; change the style")
                                 .to_owned(),
                         ));
                     }
@@ -1738,10 +1739,12 @@ impl App {
     pub fn join_block(&self, index: usize) -> Result<()> {
         self.mutate(|state| {
             let mut block = block_at(state, index)?;
-            let next =
-                state.doc.block(index + 1).cloned().ok_or_else(|| {
-                    Error::Refused(format!("nothing follows {}", loc::format(index)))
-                })?;
+            let next = state.doc.block(index + 1).cloned().ok_or_else(|| {
+                Error::Refused(tr!(
+                    "nothing follows {address}",
+                    address = loc::format(index)
+                ))
+            })?;
             // Never across a table cell's edge: the survivor's cell would swallow the other's text
             // and leave a cell with no block, which a save writes as an empty cell. Backspace at
             // the front of a cell does nothing in every word processor.
@@ -1751,9 +1754,9 @@ impl App {
                 _ => false,
             };
             if !same_cell {
-                return Err(Error::Refused(format!(
-                    "{} and the block after it are in different table cells",
-                    loc::format(index)
+                return Err(Error::Refused(tr!(
+                    "{address} and the block after it are in different table cells",
+                    address = loc::format(index)
                 )));
             }
             block.runs.extend(next.runs);
@@ -1925,13 +1928,19 @@ impl App {
     /// What [`App::undo`] would take back, as a menu names it after *Undo* — `Typing`.
     pub fn undo_name(&self) -> Option<&'static str> {
         let state = self.state.read().unwrap();
-        state.undo.last().map(|a| a.name(&state.doc, true))
+        state
+            .undo
+            .last()
+            .map(|a| grind_core::said(a.name(&state.doc, true)))
     }
 
     /// What [`App::redo`] would bring back, as a menu names it after *Redo*.
     pub fn redo_name(&self) -> Option<&'static str> {
         let state = self.state.read().unwrap();
-        state.redo.last().map(|a| a.name(&state.doc, false))
+        state
+            .redo
+            .last()
+            .map(|a| grind_core::said(a.name(&state.doc, false)))
     }
 
     pub fn can_undo(&self) -> bool {
@@ -2509,12 +2518,11 @@ fn block_at(state: &State, index: usize) -> Result<Block> {
     let block = state
         .doc
         .block(index)
-        .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(index))))?;
+        .ok_or_else(|| Error::Refused(tr!("no block {address}", address = loc::format(index))))?;
     if block.generated.is_some() {
-        return Err(Error::Refused(format!(
-            "{} is an entry of a table of contents or an index, made from the document: edit \
-             the heading, then update the table",
-            loc::format(index)
+        return Err(Error::Refused(tr!(
+            "{address} is an entry of a table of contents or an index, made from the document: edit the heading, then update the table",
+            address = loc::format(index)
         )));
     }
     Ok(block.clone())

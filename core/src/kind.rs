@@ -8,6 +8,7 @@
 //! spreadsheet to the text reader produces an empty document rather than an error. Sniffed from
 //! content, never from the file name: `.fods` content turns up under `.xml`.
 
+use crate::{said, tr, tr_later};
 use std::io::Read;
 
 use quick_xml::NsReader;
@@ -59,9 +60,9 @@ impl DocumentKind {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            DocumentKind::Spreadsheet => "spreadsheet",
-            DocumentKind::Text => "text document",
-            DocumentKind::Presentation => "presentation",
+            DocumentKind::Spreadsheet => tr_later!("spreadsheet"),
+            DocumentKind::Text => tr_later!("text document"),
+            DocumentKind::Presentation => tr_later!("presentation"),
         }
     }
 
@@ -95,10 +96,11 @@ pub fn reconcile(
     shown: &str,
 ) -> Result<DocumentKind, String> {
     match asked {
-        Some(asked) if asked != found => Err(format!(
-            "{shown} is a {}, not a {}",
-            found.label(),
-            asked.label()
+        Some(asked) if asked != found => Err(tr!(
+            "{file} is a {found}, not a {asked}",
+            file = shown,
+            found = said(found.label()),
+            asked = said(asked.label())
         )),
         _ => Ok(found),
     }

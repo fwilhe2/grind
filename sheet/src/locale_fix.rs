@@ -9,6 +9,7 @@
 use crate::locale::Locale;
 use crate::model::{CellValue, Document};
 use crate::numfmt::Format;
+use grind_core::{tr, tr_n};
 
 /// How a text cell spells the number it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,30 +99,37 @@ impl Normalized {
     #[must_use]
     pub fn sentence(&self, locale: Option<&Locale>) -> String {
         if !self.changed && self.ambiguous.is_empty() {
-            return "Every number is already spelled one way.".to_owned();
+            return tr!("Every number is already spelled one way.").to_owned();
         }
-        let formats = match self.formats {
-            1 => "1 cell now formats numbers".to_owned(),
-            n => format!("{n} cells now format numbers"),
+        let formats = if let Some(locale) = locale {
+            tr_n!(
+                "{count} cell now formats numbers as {locale} writes them",
+                "{count} cells now format numbers as {locale} writes them",
+                self.formats,
+                locale = locale.tag()
+            )
+        } else {
+            tr_n!(
+                "{count} cell now formats numbers with no locale",
+                "{count} cells now format numbers with no locale",
+                self.formats
+            )
         };
-        let converted = match self.converted {
-            1 => "1 cell of text is a number now".to_owned(),
-            n => format!("{n} cells of text are numbers now"),
-        };
-        let spelling = locale.map_or_else(
-            || "with no locale".to_owned(),
-            |l| format!("as {} writes them", l.tag()),
+        let converted = tr_n!(
+            "{count} cell of text is a number now",
+            "{count} cells of text are numbers now",
+            self.converted
         );
         let left = match self.ambiguous.as_slice() {
             [] => String::new(),
-            [one] => format!(" {one} is left as text: only you can say which number it means."),
-            many => format!(
-                " {} cells such as {} are left as text: only you can say which number they mean.",
-                many.len(),
-                many[0]
+            [first, ..] => tr_n!(
+                " {cell} is left as text: only you can say which number it means.",
+                " {count} cells such as {cell} are left as text: only you can say which number they mean.",
+                self.ambiguous.len(),
+                cell = first
             ),
         };
-        format!("{formats} {spelling}; {converted}.{left}")
+        format!("{formats}; {converted}.{left}")
     }
 }
 
