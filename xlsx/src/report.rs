@@ -54,8 +54,8 @@ pub enum Dropped {
     Sparkline,
     /// A title, subject, description, keywords or category in `docProps/core.xml`.
     DocumentProperties,
-    /// A part of the package that is missing or would not unpack, or a sheet or the strings whose XML stops
-    /// being well formed. What came before the damage is kept.
+    /// A part of the package that is missing or would not unpack, or a sheet, the strings or the comments
+    /// whose XML stops being well formed. What came before the damage is kept.
     Damaged,
 }
 

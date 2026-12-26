@@ -67,8 +67,8 @@ pub(crate) fn read(
         };
         let Some(bytes) = part else { continue };
         match rel.kind {
-            RelType::Comments => comments.extend(notes(&bytes)),
-            RelType::ThreadedComment => threads.extend(threaded(&bytes, persons)),
+            RelType::Comments => comments.extend(notes(&bytes, report)),
+            RelType::ThreadedComment => threads.extend(threaded(&bytes, persons, report)),
             _ => hidden.extend(hidden_notes(&bytes)),
         }
     }
@@ -105,14 +105,14 @@ pub(crate) fn read(
 type Found = (Option<Pos>, Option<Comment>);
 
 /// The `<comment>`s of a comments part.
-fn notes(bytes: &[u8]) -> Vec<Found> {
+fn notes(bytes: &[u8], report: &mut Report) -> Vec<Found> {
     let mut out = Vec::new();
     let mut authors: Vec<String> = Vec::new();
     let mut reader = Reader::new(bytes);
     if !matches!(reader.root(), Ok(Some((ref root, _))) if root.is("comments")) {
         return out;
     }
-    let _ = reader.children(|reader, name, _| {
+    let read = reader.children(|reader, name, _| {
         if name.is("authors") {
             reader.children(|reader, name, _| {
                 if !name.is("author") {
@@ -154,17 +154,20 @@ fn notes(bytes: &[u8]) -> Vec<Found> {
         })?;
         Ok(Handled::Yes)
     });
+    if read.is_err() {
+        report.drop_one(Dropped::Damaged);
+    }
     out
 }
 
 /// The `<threadedComment>`s of a thread's part.
-fn threaded(bytes: &[u8], persons: &Persons) -> Vec<Found> {
+fn threaded(bytes: &[u8], persons: &Persons, report: &mut Report) -> Vec<Found> {
     let mut out = Vec::new();
     let mut reader = Reader::new(bytes);
     if !matches!(reader.root(), Ok(Some(_))) {
         return out;
     }
-    let _ = reader.children(|reader, name, attrs| {
+    let read = reader.children(|reader, name, attrs| {
         if name.local != "threadedComment" {
             return Ok(Handled::No);
         }
@@ -195,6 +198,9 @@ fn threaded(bytes: &[u8], persons: &Persons) -> Vec<Found> {
         out.push((at, Some(comment)));
         Ok(Handled::Yes)
     });
+    if read.is_err() {
+        report.drop_one(Dropped::Damaged);
+    }
     out
 }
 
@@ -250,6 +256,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_part_that_breaks_off_keeps_its_first_comments_and_counts() {
+        let xml = format!(
+            r#"<comments xmlns="{}"><commentList><comment ref="A1"><text><t>kept</t></text></comment>
+               <comment ref="A2"></oops></comments>"#,
+            crate::names::MAIN_T
+        );
+        let mut report = Report::default();
+        let found = notes(xml.as_bytes(), &mut report);
+        assert_eq!(found[0].0, Some(Pos::new(0, 0)));
+        assert_eq!(report.dropped.get(&Dropped::Damaged), Some(&1));
+    }
+
+    #[test]
     fn a_comment_is_its_author_and_its_runs_joined() {
         let xml = format!(
             r#"<comments xmlns="{}"><authors><author>Ana</author><author/></authors><commentList>
@@ -268,14 +287,14 @@ mod tests {
             })
         };
         assert_eq!(
-            notes(xml.as_bytes()),
+            notes(xml.as_bytes(), &mut Report::default()),
             [
                 (Some(Pos::new(0, 0)), of("one", Some("Ana"))),
                 (Some(Pos::new(1, 1)), of("two\nruns", None)),
                 (None, of("lost", None)),
             ]
         );
-        assert_eq!(notes(b"<nonsense/>"), []);
+        assert_eq!(notes(b"<nonsense/>", &mut Report::default()), []);
     }
 
     #[test]
@@ -292,7 +311,10 @@ mod tests {
             shown: false,
         };
         let at = Some(Pos::new(1, 1));
-        assert_eq!(threaded(xml, &persons), [(at, Some(first)), (at, None)]);
+        assert_eq!(
+            threaded(xml, &persons, &mut Report::default()),
+            [(at, Some(first)), (at, None)]
+        );
     }
 
     #[test]

@@ -1251,6 +1251,43 @@ fn damage_part_way_through_keeps_what_came_before() {
     assert_eq!(report.dropped.get(&Dropped::Damaged), Some(&1));
 }
 
+/// A note, a comment and a header are read as far as they go too, and each damage counts.
+#[test]
+fn damage_in_a_note_a_comment_or_a_header_is_counted() {
+    let part = |root: &str, inner: &str| {
+        format!(
+            r#"<w:{root} xmlns:w="{W}">{inner}<w:p><w:r><w:t>kept</w:t></w:r></w:p><w:p></w:x></w:{root}>"#
+        )
+        .into_bytes()
+    };
+    let body = r#"<w:p><w:r><w:t>Body</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>
+        <w:sectPr><w:headerReference w:type="default" r:id="rId3"/></w:sectPr>"#;
+    let bytes = docx(
+        body,
+        &[
+            (
+                "word/footnotes.xml",
+                "footnotes",
+                part("footnotes", r#"<w:footnote w:id="1">"#),
+            ),
+            (
+                "word/comments.xml",
+                "comments",
+                part("comments", r#"<w:comment w:id="1">"#),
+            ),
+            ("word/header1.xml", "header", part("hdr", "")),
+        ],
+    );
+    let (odf, report) = grind_docx::convert(&bytes).unwrap();
+    assert_eq!(report.dropped.get(&Dropped::Damaged), Some(&3));
+    let odf = String::from_utf8(odf).unwrap();
+    assert_eq!(
+        odf.matches("kept").count(),
+        2,
+        "the footnote and the header: {odf}"
+    );
+}
+
 #[test]
 fn a_relationship_out_of_the_package_reaches_nothing() {
     let body = r#"<w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId1"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"#;

@@ -327,8 +327,15 @@ fn story(ctx: &mut Ctx, part: &str) -> Option<Vec<Block>> {
     let bytes = ctx.package.part(part)?;
     ctx.enter(part);
     let mut reader = Reader::new(&bytes);
-    reader.root().ok()??;
-    let blocks = body::read_blocks(&mut reader, ctx).ok()?;
+    let mut blocks = Vec::new();
+    let read = match reader.root() {
+        Ok(Some(_)) => body::blocks_into(&mut reader, ctx, &mut blocks),
+        Ok(None) => return None,
+        Err(e) => Err(e),
+    };
+    if read.is_err() {
+        ctx.report.drop_one(Dropped::Damaged);
+    }
     Some(body::page_breaks(blocks))
 }
 
@@ -345,7 +352,7 @@ fn notes(ctx: &mut Ctx, part: &str) -> HashMap<String, Vec<Block>> {
     if !matches!(reader.root(), Ok(Some(_))) {
         return out;
     }
-    let _ = reader.children(|r, name, attrs| {
+    let read = reader.children(|r, name, attrs| {
         if !(name.w("footnote") || name.w("endnote")) {
             return Ok(Handled::No);
         }
@@ -355,10 +362,14 @@ fn notes(ctx: &mut Ctx, part: &str) -> HashMap<String, Vec<Block>> {
         let Some(id) = attrs.w("id").map(str::to_owned) else {
             return Ok(Handled::No);
         };
-        let blocks = body::read_blocks(r, ctx)?;
+        let mut blocks = Vec::new();
+        let read = body::blocks_into(r, ctx, &mut blocks);
         out.insert(id, body::page_breaks(blocks));
-        Ok(Handled::Yes)
+        read.map(|()| Handled::Yes)
     });
+    if read.is_err() {
+        ctx.report.drop_one(Dropped::Damaged);
+    }
     out
 }
 
@@ -373,7 +384,7 @@ fn comments(ctx: &mut Ctx, part: &str) -> HashMap<String, emit::Comment> {
     if !matches!(reader.root(), Ok(Some(_))) {
         return out;
     }
-    let _ = reader.children(|r, name, attrs| {
+    let read = reader.children(|r, name, attrs| {
         if !name.w("comment") {
             return Ok(Handled::No);
         }
@@ -382,7 +393,8 @@ fn comments(ctx: &mut Ctx, part: &str) -> HashMap<String, emit::Comment> {
         };
         let author = attrs.w("author").map(str::to_owned);
         let date = attrs.w("date").map(str::to_owned);
-        let blocks = body::read_blocks(r, ctx)?;
+        let mut blocks = Vec::new();
+        let read = body::blocks_into(r, ctx, &mut blocks);
         out.insert(
             id,
             emit::Comment {
@@ -391,8 +403,11 @@ fn comments(ctx: &mut Ctx, part: &str) -> HashMap<String, emit::Comment> {
                 blocks: body::page_breaks(blocks),
             },
         );
-        Ok(Handled::Yes)
+        read.map(|()| Handled::Yes)
     });
+    if read.is_err() {
+        ctx.report.drop_one(Dropped::Damaged);
+    }
     out
 }
 
