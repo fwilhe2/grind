@@ -114,6 +114,7 @@ pub struct App {
     redraw: Arc<RedrawFlag>,
     path: Option<PathBuf>,
     /// [`RedrawFlag::edits`] as of the last open or save: a count past it is unsaved work.
+    recovery: crate::recovery::Recovery,
     saved_at: u64,
     sheet: usize,
     active: Pos,
@@ -233,6 +234,7 @@ impl App {
             redraw,
             path,
             saved_at,
+            recovery: crate::recovery::Recovery::default(),
             sheet,
             active: Pos::new(0, 0),
             top: Pos::new(0, 0),
@@ -334,6 +336,35 @@ impl App {
             self.import_report = Some(imported.report);
             self.imported = Some(imported.name);
         }
+        self
+    }
+
+    /// Tell the recovery copy how the document stands after an event.
+    pub fn keep(&mut self) {
+        let name = self.document_name();
+        let now = crate::recovery::Now {
+            edits: self.redraw.edits(),
+            unsaved: self.unsaved(),
+            name: &name,
+            path: self.path.as_deref(),
+        };
+        let core = &self.core;
+        self.recovery
+            .keep(&now, || grind_open::copy_sheet(core.clone()));
+    }
+
+    /// The pane is left for good, its work saved or not wanted.
+    pub fn let_go(&mut self) {
+        self.recovery.let_go();
+    }
+
+    /// Start with work that was left behind: unsaved, and going on with its copy.
+    pub fn recovered(mut self, from: crate::recovery::Recovered) -> Self {
+        let copier = grind_open::copy_sheet(self.core.clone());
+        self.recovery = crate::recovery::Recovery::resumed(from.taken, copier);
+        self.saved_at = u64::MAX;
+        self.imported = Some(from.name);
+        self.status = from.said;
         self
     }
 

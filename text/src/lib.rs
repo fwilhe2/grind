@@ -950,6 +950,17 @@ impl App {
         grind_core::odf::scrub(&bytes, &moment)
     }
 
+    /// Take the document as it is now, to be written out on another thread while this one is
+    /// edited: what a recovery copy is made of, in the form it was read in, or a package where
+    /// that is none or cannot hold it.
+    /// `None` once a panic has left an edit half made.
+    pub fn copy_to_write(&self) -> Option<impl FnOnce() -> Result<Vec<u8>> + Send + use<>> {
+        let form = self.state.read().is_ok().then(|| self.source_form())?;
+        let form = form.unwrap_or(Form::Package);
+        let doc = self.state.read().ok()?.committed().into_owned();
+        Some(move || write_bytes(&doc, form).or_else(|_| write_bytes(&doc, Form::Package)))
+    }
+
     /// The form the document was read in, or `None` for one that was not read from a file.
     pub fn source_form(&self) -> Option<Form> {
         let state = self.state.read().unwrap();

@@ -5,7 +5,7 @@
 //! The pane with no document in it — what `grind-tui` shows when given nothing to open and no kind
 //! to start. Its choices are each a key: `s` a new spreadsheet, `t` a new text document, `o` a path
 //! to open, `c` the scratch calculator, a letter of each starter's title for one from it; then the
-//! recent documents, `1` to `9`. The arrows and Enter work too, and the open prompt is the only
+//! work an earlier session left unsaved and the recent documents, `1` to `9` between them. The arrows and Enter work too, and the open prompt is the only
 //! text it takes. It owns no document, so it hands back an
 //! [`crate::app::Switch`].
 
@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use grind_core::DocumentKind;
+use grind_open::Left;
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
@@ -62,7 +63,7 @@ fn cards() -> Vec<(Card, &'static str, char, &'static str)> {
         ),
     ];
     for (at, starter) in grind_open::STARTERS.iter().enumerate() {
-        let taken = |c: char| "qjk".contains(c) || cards.iter().any(|card| card.2 == c);
+        let taken = |c: char| "qjkx".contains(c) || cards.iter().any(|card| card.2 == c);
         let key = starter
             .title
             .chars()
@@ -74,14 +75,19 @@ fn cards() -> Vec<(Card, &'static str, char, &'static str)> {
     cards
 }
 
-/// How many recent documents are listed, each on a digit key.
-const RECENT_MAX: usize = 9;
+/// How many documents are listed, each on a digit key, and how many of them may be unsaved work.
+const LISTED_MAX: usize = 9;
+const LEFT_MAX: usize = 4;
 
 pub struct Welcome {
     cards: Vec<(Card, &'static str, char, &'static str)>,
     redraw: Arc<RedrawFlag>,
-    /// A card, or past the cards a recent document.
+    /// A card, or past the cards what [`Welcome::left`] and then [`Welcome::recent`] list.
     selected: usize,
+    /// Work an earlier session left unsaved, newest first, and whether discarding the selected
+    /// one is being asked about.
+    left: Vec<Left>,
+    discarding: bool,
     recent: Vec<PathBuf>,
     /// `Some` while the open prompt is up: the path typed so far.
     typing: Option<String>,
@@ -92,16 +98,24 @@ pub struct Welcome {
 
 impl Welcome {
     pub fn new(redraw: Arc<RedrawFlag>) -> Self {
-        let mut recent = crate::recent::list();
-        recent.truncate(RECENT_MAX);
-        Self::with_recent(redraw, recent)
+        Self::listing(
+            redraw,
+            crate::recovery::left_behind(),
+            crate::recent::list(),
+        )
     }
 
-    fn with_recent(redraw: Arc<RedrawFlag>, recent: Vec<PathBuf>) -> Self {
+    fn listing(redraw: Arc<RedrawFlag>, mut left: Vec<Left>, mut recent: Vec<PathBuf>) -> Self {
+        left.truncate(LEFT_MAX);
+        recent.truncate(LISTED_MAX - left.len());
+        let cards = cards();
         Self {
-            cards: cards(),
+            // Work that is nowhere else is what somebody is here for.
+            selected: if left.is_empty() { 0 } else { cards.len() },
+            cards,
             redraw,
-            selected: 0,
+            left,
+            discarding: false,
             recent,
             typing: None,
             message: String::new(),
@@ -140,6 +154,13 @@ impl Welcome {
         if self.typing.is_some() {
             return self.on_path_key(key);
         }
+        if std::mem::take(&mut self.discarding) {
+            self.message.clear();
+            if key.code == KeyCode::Char('y') {
+                self.discard();
+            }
+            return;
+        }
         match key.code {
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => self.quit = true,
             KeyCode::Char(letter) if self.cards.iter().any(|card| card.2 == letter) => {
@@ -152,8 +173,15 @@ impl Welcome {
             }
             KeyCode::Char(digit @ '1'..='9') => {
                 let n = digit as usize - '1' as usize;
-                if n < self.recent.len() {
+                if n < self.left.len() + self.recent.len() {
                     self.choose(self.cards.len() + n);
+                }
+            }
+            KeyCode::Char('x') | KeyCode::Delete => {
+                if let Some(left) = self.left_at(self.selected) {
+                    let name = left.name();
+                    self.message = format!("Discard {name}? It is kept nowhere else. y discards");
+                    self.discarding = true;
                 }
             }
             KeyCode::Char('q') | KeyCode::Esc => self.quit = true,
@@ -169,7 +197,20 @@ impl Welcome {
     }
 
     fn targets(&self) -> usize {
-        self.cards.len() + self.recent.len()
+        self.cards.len() + self.left.len() + self.recent.len()
+    }
+
+    /// The unsaved work `target` names, if it names any.
+    fn left_at(&self, target: usize) -> Option<&Left> {
+        self.left.get(target.checked_sub(self.cards.len())?)
+    }
+
+    fn discard(&mut self) {
+        if let Some(left) = self.left_at(self.selected) {
+            left.discard();
+            self.left.remove(self.selected - self.cards.len());
+            self.selected = self.selected.min(self.targets() - 1);
+        }
     }
 
     fn choose(&mut self, target: usize) {
@@ -181,7 +222,12 @@ impl Welcome {
             Some(Card::Open) => self.typing = Some(String::new()),
             Some(Card::Tape) => self.switch = Some(Switch::Tape),
             None => {
-                if let Some(path) = self.recent.get(target - self.cards.len()).cloned() {
+                if let Some(left) = self.left_at(target) {
+                    self.switch = Some(Switch::Recover(left.clone()));
+                    return;
+                }
+                let at = target - self.cards.len() - self.left.len();
+                if let Some(path) = self.recent.get(at).cloned() {
                     self.open(path);
                 }
             }
@@ -242,21 +288,24 @@ impl Welcome {
                     Style::default().add_modifier(Modifier::BOLD),
                 ));
             }
-            let on = i == self.selected;
-            let marker = if on { "▸" } else { " " };
-            let style = if on {
-                Style::default().add_modifier(Modifier::REVERSED)
-            } else {
-                Style::default()
-            };
-            lines.push(Line::from(vec![
-                Span::styled(format!(" {marker} [{key}] {name} "), style),
-                Span::raw("  "),
-                Span::styled(
-                    (*hint).to_owned(),
-                    Style::default().fg(ratatui::style::Color::DarkGray),
-                ),
-            ]));
+            let name = format!("[{key}] {name} ");
+            lines.push(entry(i == self.selected, &name, (*hint).to_owned()));
+        }
+        if !self.left.is_empty() {
+            let now = std::time::SystemTime::now();
+            let mut work = vec![Line::styled(
+                "Unsaved work, from a session that ended without saving it",
+                Style::default().add_modifier(Modifier::BOLD),
+            )];
+            for (i, left) in self.left.iter().enumerate() {
+                let name = format!("[{}] {} ", i + 1, left.name());
+                let on = self.cards.len() + i == self.selected;
+                let kind = left.kind.label();
+                work.push(entry(on, &name, format!("{kind}, {}", left.ago(now))));
+            }
+            work.push(Line::raw(""));
+            // Above the cards, where a short terminal still shows it.
+            lines.splice(..0, work);
         }
         if !self.recent.is_empty() {
             lines.push(Line::raw(""));
@@ -266,26 +315,12 @@ impl Welcome {
             ));
         }
         for (i, path) in self.recent.iter().enumerate() {
-            let on = self.cards.len() + i == self.selected;
-            let marker = if on { "▸" } else { " " };
-            let style = if on {
-                Style::default().add_modifier(Modifier::REVERSED)
-            } else {
-                Style::default()
-            };
+            let at = self.left.len() + i;
             let name = path.file_name().unwrap_or(path.as_os_str());
+            let name = format!("[{}] {} ", at + 1, name.to_string_lossy());
             let dir = path.parent().map(|dir| dir.display().to_string());
-            lines.push(Line::from(vec![
-                Span::styled(
-                    format!(" {marker} [{}] {} ", i + 1, name.to_string_lossy()),
-                    style,
-                ),
-                Span::raw("  "),
-                Span::styled(
-                    dir.unwrap_or_default(),
-                    Style::default().fg(ratatui::style::Color::DarkGray),
-                ),
-            ]));
+            let on = self.cards.len() + at == self.selected;
+            lines.push(entry(on, &name, dir.unwrap_or_default()));
         }
         lines.push(Line::raw(""));
         match &self.typing {
@@ -298,6 +333,9 @@ impl Welcome {
 
         let hint = match self.typing {
             Some(_) => " Enter opens · Esc goes back",
+            None if self.left_at(self.selected).is_some() => {
+                " Enter recovers it · x discards it · ↑ ↓ choose something else · q quits"
+            }
             None if !self.recent.is_empty() => {
                 " s sheet · t text · o open · 1–9 recent · Enter chooses · q quits"
             }
@@ -310,6 +348,21 @@ impl Welcome {
             rows[2],
         );
     }
+}
+
+/// A line somebody can choose: its key and name, and a word about it.
+fn entry(on: bool, name: &str, about: String) -> Line<'static> {
+    let (marker, style) = if on {
+        ("▸", Style::default().add_modifier(Modifier::REVERSED))
+    } else {
+        (" ", Style::default())
+    };
+    let quiet = Style::default().fg(ratatui::style::Color::DarkGray);
+    Line::from(vec![
+        Span::styled(format!(" {marker} {name}"), style),
+        Span::raw("  "),
+        Span::styled(about, quiet),
+    ])
 }
 
 fn center(area: Rect, width: u16, height: u16) -> Rect {
@@ -390,6 +443,50 @@ mod tests {
         assert!(w.typing.is_none());
     }
 
+    /// Unsaved work comes first: chosen already, on the first digits, and gone only when asked twice.
+    #[test]
+    fn work_left_behind_is_offered_before_anything_else() {
+        let folder = std::env::temp_dir().join("grind-tui-welcome-left");
+        let _ = std::fs::remove_dir_all(&folder);
+        let core = Arc::new(grind_sheet::App::new());
+        let copier = grind_open::copy_sheet(core);
+        let keeper = grind_open::Keeper::new(folder.clone(), copier);
+        keeper.belongs("Plan.fods", None);
+        keeper.edited();
+        drop(keeper);
+        let left = grind_open::left_behind(&folder);
+        assert_eq!(left.len(), 1);
+
+        let recent = vec![PathBuf::from("/r.fods")];
+        let mut w = Welcome::listing(Arc::new(RedrawFlag::default()), left.clone(), recent);
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        terminal.draw(|frame| w.draw(frame)).unwrap();
+        let shown = format!("{}", terminal.backend());
+        assert!(
+            shown.contains("[1] Plan.fods   spreadsheet, just now"),
+            "{shown}"
+        );
+        assert!(shown.contains("[2] r.fods"), "{shown}");
+
+        let recover = Some(Switch::Recover(left[0].clone()));
+        press(&mut w, KeyCode::Enter);
+        assert_eq!(w.take_switch(), recover);
+        press(&mut w, KeyCode::Char('1'));
+        assert_eq!(w.take_switch(), recover);
+        press(&mut w, KeyCode::Char('2'));
+        assert_eq!(w.take_switch(), Some(Switch::Open("/r.fods".into())));
+
+        press(&mut w, KeyCode::Up);
+        press(&mut w, KeyCode::Char('x'));
+        press(&mut w, KeyCode::Char('n'));
+        assert_eq!(grind_open::left_behind(&folder).len(), 1);
+        press(&mut w, KeyCode::Char('x'));
+        press(&mut w, KeyCode::Char('y'));
+        assert_eq!(grind_open::left_behind(&folder), []);
+        press(&mut w, KeyCode::Char('1'));
+        assert_eq!(w.take_switch(), Some(Switch::Open("/r.fods".into())));
+    }
+
     #[test]
     fn a_recent_document_opens_on_its_digit_and_by_the_arrows() {
         let dir = std::env::temp_dir().join("grind-tui-welcome-recent");
@@ -402,7 +499,11 @@ mod tests {
                 .unwrap(),
         )
         .unwrap();
-        let mut w = Welcome::with_recent(Arc::new(RedrawFlag::default()), vec![path.clone()]);
+        let mut w = Welcome::listing(
+            Arc::new(RedrawFlag::default()),
+            Vec::new(),
+            vec![path.clone()],
+        );
         let opened = Some(Switch::Open(path));
         press(&mut w, KeyCode::Char('2'));
         assert_eq!(w.take_switch(), None, "there is no second one");

@@ -802,6 +802,8 @@ Type `:` and a command, then **Enter**.
 
 y copies to the system clipboard as well, in terminals that allow it, so you can paste into other programs. :help lists every command, and ↑ and ↓ on the command line bring back the ones you ran lately.
 
+If the terminal closes or grind stops before you saved, start grind-tui without a file. It offers your unsaved work first: Enter goes on with it, and x discards it. Then save it as usual. When you leave with :q! your changes are discarded, and nothing is offered later.
+
 # **7. Using grind in the browser**
 
 ![A spreadsheet in the browser](user-guide.images/img-97d430c47076b6bd.png)*Figure 10: A spreadsheet in the browser*

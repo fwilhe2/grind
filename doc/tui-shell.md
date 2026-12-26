@@ -350,3 +350,7 @@ either pane, refusing over unsaved work like `:new`; `:welcome!` discards. Below
 lists up to nine recent documents, `1` to `9` (`ui_tui/src/recent.rs`): every file opened or
 written goes to the head of `$XDG_STATE_HOME/grind/recent`, one path a line, and one that no longer
 exists drops out.
+
+Work that a killed or crashed session left unsaved comes above the cards, chosen already: Enter
+recovers it, `x` and then `y` discards it (`doc/recovery.md`). The digits count through it first and
+the recent documents after it.

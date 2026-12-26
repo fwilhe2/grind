@@ -55,13 +55,14 @@ Decisions:
 ## To do
 
 - [x] Decide.
-- [ ] `doc/not-doing.md`: its autosave row says that a recovery copy is something else.
-- [ ] Measure what a copy costs: time to write the largest R7 document, and the 1.6-million-cell
+- [x] `doc/not-doing.md`: its autosave row says that a recovery copy is something else.
+- [x] Measure what a copy costs: time to write the largest R7 document, and the 1.6-million-cell
       workbook of `doc/feature-matrix.md`, off the window's thread.
-- [ ] The rules in one place, tested without a window: when to write, when to drop, what to offer.
-- [ ] Terminal first, since `ui_tui` can be killed and restarted in a test; then GNOME.
-- [ ] A test per client that kills the process after an edit and finds the work again.
-- [ ] `doc/feature-matrix.md`, the user guide, `CHANGELOG.md`.
+- [x] The rules in one place, tested without a window: when to write, when to drop, what to offer.
+- [x] The terminal (`doc/recovery.md`, `ui_tui/tests/recovery.rs`).
+- [ ] The two GNOME windows.
+- [ ] A test of a GNOME window killed after an edit, which finds the work again.
+- [ ] GNOME in `doc/feature-matrix.md`, the user guide, `CHANGELOG.md`.
 
 ## Caveats
 

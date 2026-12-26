@@ -53,12 +53,13 @@ fn remember_at(store: &Path, document: &Path, seen: Remembered) -> io::Result<()
 
 /// The file it is kept in.
 fn store(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    state(var, "windows")
+    state_file(var, "windows")
 }
 
 /// A file of remembered state named `name`: in the XDG state directory, Application Support on a
 /// Mac, the local application data on Windows.
-pub(crate) fn state(var: impl Fn(&str) -> Option<OsString>, name: &str) -> Option<PathBuf> {
+#[must_use]
+pub fn state_file(var: impl Fn(&str) -> Option<OsString>, name: &str) -> Option<PathBuf> {
     let set = |name: &str| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     let dir = if cfg!(target_os = "macos") {
         set("HOME").map(|home| home.join("Library/Application Support"))

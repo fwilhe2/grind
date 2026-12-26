@@ -12,7 +12,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::Duration;
 
 use grind_core::DocumentKind;
-use grind_open::{Document, Imported, Opened, Unopened};
+use grind_open::{Document, Imported, Left, Opened, Unopened};
 use grind_print::session::Prepared;
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -20,6 +20,7 @@ use ratatui::layout::Rect;
 use ratatui::widgets::{Clear, Paragraph};
 
 use crate::app::RedrawFlag;
+use crate::recovery::Recovered;
 use crate::{Pane, chrome, sheet, text};
 
 /// How long an open may take before the screen says so: most files are there sooner, and would
@@ -37,6 +38,8 @@ const STACK: usize = 8 << 20;
 pub struct Opening {
     path: PathBuf,
     asked: Option<DocumentKind>,
+    /// Whether it is work left behind, which no file of this name holds.
+    recovered: bool,
     answer: Receiver<Result<Ready, Unopened>>,
 }
 
@@ -47,25 +50,43 @@ enum Ready {
     Text {
         app: Box<grind_text::App>,
         pages: Box<Prepared>,
+        path: Option<PathBuf>,
         imported: Option<Imported>,
+        recovered: Option<Box<Recovered>>,
     },
 }
 
 impl Opening {
     /// Start opening `path`, as a document of the kind `asked` for if one was.
     pub fn start(path: PathBuf, asked: Option<DocumentKind>) -> Self {
-        let (send, answer) = channel();
         let given = path.clone();
+        Self::on_worker(path, asked, false, move || ready(&given, asked))
+    }
+
+    /// Start opening work left behind.
+    pub fn recover(left: Left) -> Self {
+        let name = PathBuf::from(left.name());
+        Self::on_worker(name, None, true, move || recovered(&left))
+    }
+
+    fn on_worker(
+        path: PathBuf,
+        asked: Option<DocumentKind>,
+        recovered: bool,
+        ready: impl FnOnce() -> Result<Ready, Unopened> + Send + 'static,
+    ) -> Self {
+        let (send, answer) = channel();
         let worker = std::thread::Builder::new()
             .name(WORKER.to_owned())
             .stack_size(STACK)
             // Nobody listens once the open was given up; what it read is then dropped here.
-            .spawn(move || drop(send.send(ready(&given, asked))));
+            .spawn(move || drop(send.send(ready())));
         // A thread that could not start leaves no sender, which `wait` reports.
         drop(worker);
         Opening {
             path,
             asked,
+            recovered,
             answer,
         }
     }
@@ -80,9 +101,14 @@ impl Opening {
             )),
         };
         Some(match answer {
+            Ok(ready) if self.recovered => Ok(ready.pane()),
             Ok(ready) => {
                 crate::recent::note(&self.path);
-                Ok(ready.pane(&self.path))
+                let mut pane = ready.pane();
+                if let Some(notice) = crate::recovery::notice(&self.path) {
+                    pane.shell().say(notice);
+                }
+                Ok(pane)
             }
             Err(why) => Err(self.explain(&why)),
         })
@@ -128,14 +154,52 @@ impl Opening {
     }
 }
 
-fn ready(path: &Path, asked: Option<DocumentKind>) -> Result<Ready, Unopened> {
-    let Opened { document, imported } = grind_open::open(path, asked)?;
+fn load(core: &grind_sheet::App, document: grind_sheet::Document) -> Result<(), Unopened> {
+    core.open_document(document)
+        .map_err(|error| Unopened::Failed(error.to_string()))
+}
+
+/// Work left behind, as it was: unsaved, and written where it was before unless that file has
+/// been written since.
+fn recovered(left: &Left) -> Result<Ready, Unopened> {
+    let (document, taken) = left.open()?;
+    let path = left.saves_to().map(Path::to_owned);
+    // Over a file written since, it goes by a name of its own, or `:w` would offer that file's.
+    let (name, said) = if left.is_overtaken() {
+        let said = "recovered \u{2014} its file was changed since: :w a new name to save it";
+        (format!("Recovered {}", left.name()), said)
+    } else {
+        (left.name().to_owned(), "recovered \u{2014} :w to save it")
+    };
+    let recovered = Recovered {
+        name,
+        taken,
+        said: said.to_owned(),
+    };
     Ok(match document {
         Document::Sheet(document) => {
             let core = grind_sheet::App::new();
-            core.open_document(*document)
-                .map_err(|error| Unopened::Failed(error.to_string()))?;
-            let path = saves_to(path, imported.as_ref());
+            load(&core, *document)?;
+            let pane = crate::sheet_pane(core, path, None).recovered(recovered);
+            Ready::Sheet(Box::new(pane))
+        }
+        Document::Text(app) => Ready::Text {
+            pages: Box::new(Prepared::new(&app, false)),
+            app,
+            path,
+            imported: None,
+            recovered: Some(Box::new(recovered)),
+        },
+    })
+}
+
+fn ready(path: &Path, asked: Option<DocumentKind>) -> Result<Ready, Unopened> {
+    let Opened { document, imported } = grind_open::open(path, asked)?;
+    let path = saves_to(path, imported.as_ref());
+    Ok(match document {
+        Document::Sheet(document) => {
+            let core = grind_sheet::App::new();
+            load(&core, *document)?;
             Ready::Sheet(Box::new(crate::sheet_pane(core, path, imported)))
         }
         Document::Text(app) => {
@@ -143,7 +207,9 @@ fn ready(path: &Path, asked: Option<DocumentKind>) -> Result<Ready, Unopened> {
             Ready::Text {
                 app,
                 pages,
+                path,
                 imported,
+                recovered: None,
             }
         }
     })
@@ -156,17 +222,18 @@ fn saves_to(path: &Path, imported: Option<&Imported>) -> Option<PathBuf> {
 }
 
 impl Ready {
-    fn pane(self, path: &Path) -> Pane {
+    fn pane(self) -> Pane {
         match self {
             Ready::Sheet(pane) => Pane::Sheet(pane),
             Ready::Text {
                 app,
                 pages,
+                path,
                 imported,
+                recovered,
             } => {
                 let redraw = Arc::new(RedrawFlag::default());
                 redraw.raise();
-                let path = saves_to(path, imported.as_ref());
                 let pane = text::app::App::new(Arc::new(*app), redraw, path)
                     .spelling()
                     .grammar()
@@ -174,7 +241,10 @@ impl Ready {
                     .noticed(imported)
                     .paged_with(*pages)
                     .warned();
-                Pane::Text(Box::new(pane))
+                Pane::Text(Box::new(match recovered {
+                    Some(recovered) => pane.recovered(*recovered),
+                    None => pane,
+                }))
             }
         }
     }

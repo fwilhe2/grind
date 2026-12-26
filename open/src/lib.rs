@@ -13,10 +13,17 @@
 
 #![warn(unreachable_pub)]
 
+mod recovery;
+
 use grind_core::{DocumentKind, Form};
 use std::path::Path;
 
 /// How a Markdown file's pictures are found, so a shell needs no `grind-text` to pass one.
+pub use recovery::{
+    Copier, Keeper, Left, RECOVERY_WORKER, Taken, ago, copy_sheet, copy_text, left_behind,
+    recovery_folder, recovery_pause,
+};
+
 pub use grind_text::commonmark::{Resolve, beside, nowhere};
 
 /// A file imported to flat ODF, for `App::open_bytes`.

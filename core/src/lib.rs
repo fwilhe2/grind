@@ -51,7 +51,7 @@ pub use settings::{
     Answer, Changes, HasDictionary, LIST as SETTINGS, Problem, Setting, Settings, Source, Takes,
     config_home,
 };
-pub use window::{Remembered, recall_window, remember_window};
+pub use window::{Remembered, recall_window, remember_window, state_file};
 
 /// What can go wrong with an ODF document, whatever kind of document it is. Each document type's
 /// own error enum wraps this one (R8).

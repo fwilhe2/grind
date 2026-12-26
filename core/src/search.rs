@@ -114,7 +114,7 @@ impl Lately {
     }
 
     fn path(program: &str) -> Option<std::path::PathBuf> {
-        crate::window::state(|name| std::env::var_os(name), &format!("palette-{program}"))
+        crate::window::state_file(|name| std::env::var_os(name), &format!("palette-{program}"))
     }
 
     fn recall_at(path: &std::path::Path) -> Lately {

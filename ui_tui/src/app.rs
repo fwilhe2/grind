@@ -27,6 +27,8 @@ pub enum Switch {
     Tape,
     /// The user guide, read-only, what `:guide` opens.
     Guide,
+    /// Work left behind by a session that ended without saving it.
+    Recover(grind_open::Left),
     /// A new document from `grind_open::STARTERS[n]`.
     Starter(usize),
 }

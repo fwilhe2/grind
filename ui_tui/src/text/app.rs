@@ -18,7 +18,7 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ratatui::Frame;
@@ -261,6 +261,9 @@ pub struct App {
     redraw: Arc<RedrawFlag>,
     path: Option<PathBuf>,
     /// [`RedrawFlag::edits`] as of the last open or save: a count past it is unsaved work.
+    recovery: crate::recovery::Recovery,
+    /// The name an imported document goes by until it is saved.
+    imported: Option<String>,
     saved_at: u64,
     caret: Caret,
     /// The blocks the last undo or redo wrote, marked until the next key.
@@ -365,6 +368,8 @@ impl App {
             redraw,
             path,
             saved_at,
+            recovery: crate::recovery::Recovery::default(),
+            imported: None,
             caret: Caret {
                 block: 0,
                 offset: 0,
@@ -1340,6 +1345,7 @@ impl App {
                 self.status = crate::help::import_warning(warning);
             }
             self.import_report = Some(imported.report);
+            self.imported = Some(imported.name);
         }
         self
     }
@@ -1496,6 +1502,35 @@ impl App {
                 false
             }
         }
+    }
+
+    /// Tell the recovery copy how the document stands after an event.
+    pub fn keep(&mut self) {
+        let name = self.document_name();
+        let now = crate::recovery::Now {
+            edits: self.redraw.edits(),
+            unsaved: self.unsaved(),
+            name: &name,
+            path: self.path.as_deref(),
+        };
+        let core = &self.core;
+        self.recovery
+            .keep(&now, || grind_open::copy_text(core.clone()));
+    }
+
+    /// The pane is left for good, its work saved or not wanted.
+    pub fn let_go(&mut self) {
+        self.recovery.let_go();
+    }
+
+    /// Start with work that was left behind: unsaved, and going on with its copy.
+    pub fn recovered(mut self, from: crate::recovery::Recovered) -> Self {
+        let copier = grind_open::copy_text(self.core.clone());
+        self.recovery = crate::recovery::Recovery::resumed(from.taken, copier);
+        self.saved_at = u64::MAX;
+        self.imported = Some(from.name);
+        self.status = from.said;
+        self
     }
 
     /// Whether there is anything a quit would lose.
@@ -3361,7 +3396,8 @@ impl App {
         if self.core.is_read_only() {
             return "User Guide (read-only)".to_owned();
         }
-        chrome::file_name(self.path.as_deref())
+        let imported = self.imported.as_deref().map(Path::new);
+        chrome::file_name(self.path.as_deref().or(imported))
     }
 
     /// Which section the caret is in — the last heading at or before it, as `\u{a7}2.1 Costs` —

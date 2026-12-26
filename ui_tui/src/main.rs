@@ -22,6 +22,7 @@ mod paper;
 mod pick;
 mod problems;
 mod recent;
+mod recovery;
 mod sheet;
 mod tape;
 mod text;
@@ -44,6 +45,7 @@ use ratatui::crossterm::terminal::{
 
 use app::RedrawFlag;
 use grind_core::DocumentKind;
+use grind_open::RECOVERY_WORKER;
 use opening::Opening;
 
 type Tui = Terminal<CrosstermBackend<Stdout>>;
@@ -149,28 +151,40 @@ fn session(first: Pane) -> io::Result<()> {
 /// The panes that come and go in the terminal: `:new`, `:open` and the like (`app::Switch`)
 /// replace one by the next, and one that cannot be made leaves the pane as it was, saying why.
 fn panes(terminal: &mut Tui, mut pane: Pane) -> io::Result<()> {
-    while let Some(switch) = event_loop(terminal, pane.shell())? {
+    // An error on the way leaves the recovery copy where it is; every other way out has asked.
+    while let Some(switch) = event_loop(terminal, &mut pane)? {
         let next = match switch {
             app::Switch::New(kind) => Ok(new_pane(kind)),
-            app::Switch::Open(path) => {
-                let opening = Opening::start(path, None);
-                match opening.wait(opening::SOON) {
-                    Some(done) => done,
-                    None => wait(terminal, Some(pane.shell()), &opening)?
-                        .unwrap_or_else(|| Err(opening.given_up())),
-                }
-            }
+            app::Switch::Open(path) => over(terminal, &mut pane, &Opening::start(path, None))?,
+            app::Switch::Recover(left) => over(terminal, &mut pane, &Opening::recover(left))?,
             app::Switch::Welcome => Ok(welcome_pane()),
             app::Switch::Tape => Ok(tape_pane()),
             app::Switch::Guide => guide_pane(),
             app::Switch::Starter(at) => starter_pane(at),
         };
         match next {
-            Ok(next) => pane = next,
+            Ok(next) => {
+                pane.let_go();
+                pane = next;
+            }
             Err(why) => pane.shell().say(why),
         }
     }
+    pane.let_go();
     Ok(())
+}
+
+/// The pane `opening` comes to, waited for over the one still open.
+fn over(
+    terminal: &mut Tui,
+    pane: &mut Pane,
+    opening: &Opening,
+) -> io::Result<Result<Pane, String>> {
+    if let Some(done) = opening.wait(opening::SOON) {
+        return Ok(done);
+    }
+    let waited = wait(terminal, Some(pane.shell()), opening)?;
+    Ok(waited.unwrap_or_else(|| Err(opening.given_up())))
 }
 
 /// Wait for `opening` over the pane that is still open, if one is. `None` when it was given up.
@@ -219,6 +233,22 @@ impl Pane {
             Pane::Text(pane) => &mut **pane,
             Pane::Welcome(pane) => &mut **pane,
             Pane::Tape(pane) => &mut **pane,
+        }
+    }
+
+    fn keep(&mut self) {
+        match self {
+            Pane::Sheet(pane) => pane.keep(),
+            Pane::Text(pane) => pane.keep(),
+            Pane::Welcome(_) | Pane::Tape(_) => {}
+        }
+    }
+
+    fn let_go(&mut self) {
+        match self {
+            Pane::Sheet(pane) => pane.let_go(),
+            Pane::Text(pane) => pane.let_go(),
+            Pane::Welcome(_) | Pane::Tape(_) => {}
         }
     }
 }
@@ -351,11 +381,13 @@ shell!(text::app::App);
 shell!(welcome::Welcome);
 shell!(tape::TapePane);
 
-fn event_loop(terminal: &mut Tui, shell: &mut dyn Shell) -> io::Result<Option<app::Switch>> {
-    let redraw = shell.redraw();
+fn event_loop(terminal: &mut Tui, pane: &mut Pane) -> io::Result<Option<app::Switch>> {
+    let redraw = pane.shell().redraw();
     // The terminal is shared by successive panes, and the last one's picture is still on it.
     terminal.clear()?;
-    while !shell.should_quit() {
+    while !pane.shell().should_quit() {
+        pane.keep();
+        let shell = pane.shell();
         if redraw.take() {
             terminal.draw(|frame| shell.draw(frame))?;
         }
@@ -387,10 +419,11 @@ fn setup_terminal() -> io::Result<Tui> {
     )?;
 
     // From here on a panic would leave the terminal unusable, so teardown runs first — but for the
-    // worker's, which ends an open and not the session.
+    // worker's, which end an open or a recovery copy and not the session.
     let previous_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        if std::thread::current().name() != Some(opening::WORKER) {
+        let here = std::thread::current();
+        if !matches!(here.name(), Some(opening::WORKER | RECOVERY_WORKER)) {
             restore_terminal();
             previous_hook(info);
         }

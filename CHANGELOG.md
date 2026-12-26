@@ -47,6 +47,9 @@ lands, and the release workflow publishes the section as it stands.
   windows and `:accept` in the terminal set such a rule, change it or take it away. Selecting a cell
   shows the rule's help text, and an entry that is refused stays open to be corrected.
 - Importing an Excel workbook keeps its data validation. It dropped the rules.
+- In the terminal, a crash, a closed terminal or a power cut no longer takes your unsaved work with
+  it. The next start without a file offers it: Enter goes on with it, `x` discards it. It is kept
+  readable by you alone, apart from the document, which is still written only when you save.
 
 ### Fixes
 

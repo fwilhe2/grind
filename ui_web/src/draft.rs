@@ -9,9 +9,11 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use grind_open::{ago, recovery_pause};
 use js_sys::{Array, Function, Object, Promise, Reflect};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
@@ -25,11 +27,6 @@ use crate::{Mode, Shell, confirm, element, embedded, listen, recent, storage, wi
 const DRAFT: &str = "grind.draft.";
 /// The lock a tab holds for as long as it lives.
 const TAB: &str = "grind.tab.";
-/// How long after an edit a draft is written, in milliseconds, and how many times longer than
-/// the writing took, so a document that is slow to write is not written all the time.
-const PAUSE: f64 = 1500.0;
-const SHARE: f64 = 20.0;
-const LONGEST: f64 = 60_000.0;
 
 /// This tab's draft.
 pub(crate) struct Drafts {
@@ -38,7 +35,7 @@ pub(crate) struct Drafts {
     /// The edits the draft holds.
     kept: Cell<Option<u64>>,
     waiting: Cell<bool>,
-    pause: Cell<f64>,
+    pause: Cell<Duration>,
 }
 
 impl Drafts {
@@ -51,7 +48,7 @@ impl Drafts {
             document: Cell::new(0),
             kept: Cell::new(None),
             waiting: Cell::new(false),
-            pause: Cell::new(PAUSE),
+            pause: Cell::new(recovery_pause(Duration::ZERO)),
         }
     }
 
@@ -94,16 +91,8 @@ impl Draft {
     }
 }
 
-/// How long ago `then` was, as a person says it.
-fn ago(now: f64, then: f64) -> String {
-    let minutes = ((now - then) / 60_000.0).max(0.0) as u64;
-    let some = |n: u64, what: &str| format!("{n} {what}{} ago", if n == 1 { "" } else { "s" });
-    match minutes {
-        0 => "just now".to_owned(),
-        1..60 => some(minutes, "minute"),
-        60..1440 => some(minutes / 60, "hour"),
-        _ => some(minutes / 1440, "day"),
-    }
+fn minutes(now: f64, then: f64) -> u64 {
+    ((now - then) / 60_000.0).max(0.0) as u64
 }
 
 /// `navigator.locks`, which a browser gives a page over HTTPS or from this computer.
@@ -192,7 +181,7 @@ impl Shell {
         let later = Closure::once_into_js(|| with_rc_shell(|shell| shell.keep_draft()));
         let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
             later.unchecked_ref(),
-            drafts.pause.get() as i32,
+            drafts.pause.get().as_millis() as i32,
         );
     }
 
@@ -220,8 +209,9 @@ impl Shell {
         // Work nobody saved goes before copies of files there are.
         while storage.set_item(&drafts.key(), &draft).is_err() && recent::drop_oldest() {}
         drafts.kept.set(edits);
-        let took = js_sys::Date::now() - began;
-        drafts.pause.set((took * SHARE).clamp(PAUSE, LONGEST));
+        let took = (js_sys::Date::now() - began).max(0.0) as u64;
+        let pause = recovery_pause(Duration::from_millis(took));
+        drafts.pause.set(pause);
     }
 
     /// Write the draft again although nothing was edited: where it belongs has changed.
@@ -238,7 +228,7 @@ impl Shell {
             let _ = storage.remove_item(&self.drafts.key());
         }
         self.drafts.document.set(self.drafts.document.get() + 1);
-        self.drafts.pause.set(PAUSE);
+        self.drafts.pause.set(recovery_pause(Duration::ZERO));
     }
 
     /// The welcome pane's list of what was never saved.
@@ -259,7 +249,7 @@ impl Shell {
                 open.dataset().set("draft", key)?;
                 let when = document.create_element("span")?;
                 when.set_class_name("draft-when");
-                when.set_text_content(Some(&ago(js_sys::Date::now(), draft.at)));
+                when.set_text_content(Some(&ago(minutes(js_sys::Date::now(), draft.at))));
                 open.append_child(&when)?;
                 let discard: HtmlButtonElement = document.create_element("button")?.dyn_into()?;
                 discard.set_type("button");
@@ -379,12 +369,8 @@ mod tests {
     }
 
     #[test]
-    fn how_long_ago_is_said_in_one_unit() {
-        const MINUTE: f64 = 60_000.0;
-        assert_eq!(ago(MINUTE / 2.0, 0.0), "just now");
-        assert_eq!(ago(0.0, MINUTE), "just now");
-        assert_eq!(ago(MINUTE, 0.0), "1 minute ago");
-        assert_eq!(ago(150.0 * MINUTE, 0.0), "2 hours ago");
-        assert_eq!(ago(3000.0 * MINUTE, 0.0), "2 days ago");
+    fn a_clock_set_back_makes_a_draft_new() {
+        assert_eq!(minutes(150_000.0, 0.0), 2);
+        assert_eq!(minutes(0.0, 60_000.0), 0);
     }
 }
