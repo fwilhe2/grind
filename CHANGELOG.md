@@ -54,6 +54,8 @@ lands, and the release workflow publishes the section as it stands.
   offers that name. It was called Untitled.
 - `grind-wasi`, which runs grind in a sandbox, can stop a run that takes too long or too much memory:
   `--timeout` in seconds and `--memory` in megabytes.
+- One edit can cover a whole column, 1,048,576 cells. Sorting, pasting, clearing, formatting and
+  importing or opening a CSV file stopped at 65,536.
 
 ### Fixes
 

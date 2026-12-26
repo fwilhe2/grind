@@ -72,8 +72,7 @@ body — one or more document-level nodes — and it is executable, not illustra
 
 Every address is a place on the sheet, `A1` to `XFD1048576`, whichever node it is on; past it the line
 is an error. A `style` or a `format` covers at most 65,536 cells
-([`MAX_FORMATTED_CELLS`](../sheet/src/lib.rs), the limit of one request everywhere else), and all of
-them in one file at most 4,000,000, what the ODF reader lays out from one file. Each such cell is
+([`MAX_LINE_CELLS`](../sheet/src/projection/mod.rs)), and all of them in one file at most 4,000,000, what the ODF reader lays out from one file. Each such cell is
 stored by itself, and a file is read again while somebody types in it: without a limit, `A1:C1048576`
 on the way to `A1:C10` took the machine's memory. The writer splits a larger block into several lines.
 

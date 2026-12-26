@@ -50,7 +50,7 @@ was read out of its source.
    scripting to sort with. The links in a cell's text go with the text.
 4. **Refused, rather than half done:** a merged cell or an array formula overlapping the range
    (§1.9 — LibreOffice silently does nothing with a merge), a checkbox in it, a key outside it,
-   more than `MAX_FORMATTED_CELLS` cells.
+   more than `MAX_EDITED_CELLS` cells.
 5. **The header is guessed unless the caller says** (`--header`, `--no-header`): the first row is
    one when it is a filter's range, whose first row holds the buttons, or when it holds text —
    typed, not computed — and nothing else, over rows where some cell is not text. A list of names

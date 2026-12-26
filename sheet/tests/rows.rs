@@ -653,10 +653,10 @@ fn an_insertion_stops_at_the_end_of_the_sheet() {
 #[test]
 fn a_deletion_is_bounded_and_none_is_nothing() {
     let app = App::new();
-    app.set_cell(0, p(299, 255), 1.0).unwrap();
-    let error = app.delete_rows(0, 0, 257).unwrap_err().to_string();
-    assert!(error.starts_with("65792 is more"), "{error}");
-    app.delete_rows(0, 0, 256).unwrap();
+    app.set_cell(0, p(4139, 255), 1.0).unwrap();
+    let error = app.delete_rows(0, 0, 4097).unwrap_err().to_string();
+    assert!(error.starts_with("1048832 is more"), "{error}");
+    app.delete_rows(0, 0, 4096).unwrap();
     assert_eq!(value(&app, 0, p(43, 255)), CellValue::Number(1.0));
     app.set_cell(0, p(0, 0), 1.0).unwrap();
     app.delete_rows(0, 0, 0).unwrap();

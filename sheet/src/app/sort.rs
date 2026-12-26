@@ -8,8 +8,8 @@ use std::cmp::Ordering;
 
 use crate::sort::{collator, compare, has_header, moved_cell, sorts_as};
 use crate::{
-    Action, App, CellValue, Error, Footprint, MAX_FORMATTED_CELLS, Pos, RecalcMode, Result,
-    SortKey, SortOrder, Span, a1, at_most, chart, commit, formula,
+    Action, App, CellValue, Error, Footprint, MAX_EDITED_CELLS, Pos, RecalcMode, Result, SortKey,
+    SortOrder, Span, a1, at_most, chart, commit, formula,
 };
 
 /// What [`App::sort`] sorted, for a window to select and name.
@@ -30,7 +30,7 @@ impl App {
     /// guessed (§2.4). A moved formula moves as a copy does, and its format, style, date kind and
     /// hidden state move with it; nothing outside the range is rewritten. One undo step,
     /// recalculated. Refused for a key outside the range, a merged cell, an array formula or a
-    /// checkbox in it, or more than [`MAX_FORMATTED_CELLS`] cells.
+    /// checkbox in it, or more than [`MAX_EDITED_CELLS`] cells.
     pub fn sort(&self, sheet: usize, start: Pos, end: Pos, order: &SortOrder) -> Result<Sorted> {
         let sorted = self.sort_rows(sheet, start, end, order)?;
         if sorted.moved > 0 {
@@ -57,7 +57,7 @@ impl App {
                 )
             };
             let cells = u64::from(end.row - start.row + 1) * u64::from(end.col - start.col + 1);
-            at_most(cells, MAX_FORMATTED_CELLS)?;
+            at_most(cells, MAX_EDITED_CELLS)?;
             let default = [SortKey {
                 col: start.col,
                 descending: false,

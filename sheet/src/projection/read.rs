@@ -19,7 +19,7 @@ use crate::numfmt::{self, Format, Kind, Map, Op, Part};
 use crate::odf::MAX_MATERIALISED_CELLS;
 use crate::style::CellStyle;
 use crate::validation::{Accepts, Listing, Message, Severity, Validation};
-use crate::{Error, MAX_FORMATTED_CELLS, Result, a1, filter, formula, locale, style};
+use crate::{Error, Result, a1, filter, formula, locale, style};
 
 /// Read a projection, with a `Source` beside it (`grind_core::projection::source`): the text and
 /// where every cell sits in it, so saving one edited cell rewrites one value and keeps comments,
@@ -825,10 +825,13 @@ fn rectangle(node: &KdlNode, index: usize) -> Result<(Pos, Pos)> {
 fn cells_of(node: &KdlNode, budget: &mut u64) -> Result<impl Iterator<Item = Pos> + use<>> {
     let (start, end) = span(node, 0)?;
     let count = u64::from(end.row - start.row + 1) * u64::from(end.col - start.col + 1);
-    if count > MAX_FORMATTED_CELLS {
+    if count > super::MAX_LINE_CELLS {
         return Err(at(
             node,
-            format!("covers {count} cells, and one line may cover {MAX_FORMATTED_CELLS}"),
+            format!(
+                "covers {count} cells, and one line may cover {}",
+                super::MAX_LINE_CELLS
+            ),
         ));
     }
     *budget = budget.checked_sub(count).ok_or_else(|| {

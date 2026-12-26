@@ -354,12 +354,12 @@ fn a_file_that_is_not_utf8_is_refused_before_a_cell_is_touched() {
 fn a_file_bigger_than_one_paste_is_refused_by_name() {
     let app = empty();
     let row = "1,2,3,4,5,6,7,8,9,10\n";
-    let text = row.repeat(7000);
+    let text = row.repeat(104_858);
     let error = app
         .import_csv(0, Pos::new(0, 0), &text, &Import::default(), RecalcMode::No)
         .unwrap_err()
         .to_string();
-    assert!(error.contains("70000"), "{error}");
+    assert!(error.contains("1048580"), "{error}");
     // And nothing landed: the size check runs before the document is touched.
     assert_eq!(value(&app, "A1"), CellValue::Empty);
 }

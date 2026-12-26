@@ -10,8 +10,8 @@ use crate::formula::rows::{Edit, Line, moved_in_formula, range, single};
 use crate::model::Span;
 use crate::validation::Validation;
 use crate::{
-    Action, App, CellValue, Document, Error, MAX_COLS, MAX_FORMATTED_CELLS, MAX_ROWS, Pos,
-    RecalcMode, Result, Sheet, State, at_most, commit_after, conditions_rewritten, formula, rule,
+    Action, App, CellValue, Document, Error, MAX_COLS, MAX_EDITED_CELLS, MAX_ROWS, Pos, RecalcMode,
+    Result, Sheet, State, at_most, commit_after, conditions_rewritten, formula, rule,
 };
 
 impl App {
@@ -90,7 +90,7 @@ impl App {
             };
             let last = at.saturating_add(count).min(used);
             let cells = u64::from(last.saturating_sub(at)) * u64::from(across);
-            at_most(cells, MAX_FORMATTED_CELLS)?;
+            at_most(cells, MAX_EDITED_CELLS)?;
             if count == 0 {
                 return Ok(());
             }

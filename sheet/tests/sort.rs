@@ -356,9 +356,9 @@ fn a_windows_sort_keys_on_the_cursors_column_and_selects_what_it_sorted() {
 fn a_sort_stops_at_the_limit() {
     let app = App::new();
     let sorted = |rows: u32, cols: u32| app.sort(0, p(3, 3), p(2 + rows, 2 + cols), &by(3, false));
-    assert!(sorted(256, 256).is_ok());
-    assert!(sorted(257, 256).is_err());
-    assert!(sorted(256, 257).is_err());
+    assert!(sorted(4096, 256).is_ok());
+    assert!(sorted(4097, 256).is_err());
+    assert!(sorted(4096, 257).is_err());
 }
 
 /// A checkbox beside or below the range is not in it.

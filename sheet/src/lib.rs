@@ -104,7 +104,7 @@ pub enum Error {
     Odf(grind_core::Error),
     NoSuchSheet(usize),
     /// A request whose size is the problem: `asked` against the `limit` it passed —
-    /// [`MAX_FORMATTED_CELLS`], [`MAX_TRACK_RUN`] or [`MAX_VIEWPORT_CELLS`].
+    /// [`MAX_EDITED_CELLS`], [`MAX_TRACK_RUN`] or [`MAX_VIEWPORT_CELLS`].
     TooLarge {
         asked: u64,
         limit: u64,
@@ -178,9 +178,9 @@ fn at_most(asked: u64, limit: u64) -> Result<()> {
 pub const MAX_ROWS: u32 = 1_048_576;
 pub const MAX_COLS: u32 = 16_384;
 
-/// How many cells one [`App::set_format`] may cover. Formats are stored per cell, so this bounds
-/// the memory one command can ask for: well above any selection, well below a whole sheet.
-pub const MAX_FORMATTED_CELLS: u64 = 1 << 16;
+/// How many cells one edit may cover: one whole column. Each is stored and undone by itself, so this
+/// bounds the memory one command can ask for.
+pub const MAX_EDITED_CELLS: u64 = MAX_ROWS as u64;
 
 /// How many cells the array formulas of a document may fill when it is calculated: twice a whole
 /// column.
@@ -778,7 +778,7 @@ impl App {
 
     /// Fill a rectangle from `anchor`, one row per row — the core half of a paste. Every cell goes
     /// through [`App::enter`]'s rule, and the whole paste and its recalculation are one undo step.
-    /// Ragged rows are fine. Bounded by [`MAX_FORMATTED_CELLS`].
+    /// Ragged rows are fine. Bounded by [`MAX_EDITED_CELLS`].
     pub fn enter_range(
         &self,
         sheet: usize,
@@ -835,7 +835,7 @@ impl App {
     ///
     /// [`csv::Import::dates`] formats the target cells as dates first, because the typing rule
     /// reads an ISO date only into a cell formatted as one; then the fields are read, and both
-    /// passes are one undo entry. Bounded by [`MAX_FORMATTED_CELLS`] like any paste; bulk data
+    /// passes are one undo entry. Bounded by [`MAX_EDITED_CELLS`] like any paste; bulk data
     /// wants a generator.
     pub fn import_csv(
         &self,
@@ -974,7 +974,7 @@ impl App {
 
     /// Replicate `source` across a rectangle, as a drag handle or Ctrl+D/Ctrl+R does: relative
     /// references shift by each target's offset ([`formula::shift`]), absolute ones do not, and a
-    /// plain value is copied. One undo step, bounded by [`MAX_FORMATTED_CELLS`].
+    /// plain value is copied. One undo step, bounded by [`MAX_EDITED_CELLS`].
     pub fn fill(
         &self,
         sheet: usize,
@@ -1119,7 +1119,7 @@ impl App {
     }
 
     /// Empty every cell in a rectangle, formulas included, as one undo step bounded by
-    /// [`MAX_FORMATTED_CELLS`]; already empty cells are left out. Returns how many were not
+    /// [`MAX_EDITED_CELLS`]; already empty cells are left out. Returns how many were not
     /// already empty.
     pub fn clear_range(&self, sheet: usize, start: Pos, end: Pos) -> Result<usize> {
         let cells = Self::rectangle(start, end)?;
@@ -1199,7 +1199,7 @@ impl App {
     /// goes back through the typing rule: a formula stays a formula, a date cell reads its ISO
     /// spelling, and `12` replaced into `123` is a number. A cell whose result is a formula that
     /// will not parse is left alone and listed in [`find::Replaced::refused`]. Bounded by
-    /// [`MAX_FORMATTED_CELLS`] changed cells; with [`RecalcMode::Document`] the recalculation
+    /// [`MAX_EDITED_CELLS`] changed cells; with [`RecalcMode::Document`] the recalculation
     /// lands in the same entry.
     pub fn replace(
         &self,
@@ -1225,7 +1225,7 @@ impl App {
                 edits.extend(typed_edits(&state.doc, hit.sheet, hit.pos, &input).1);
                 cells += 1;
             }
-            at_most(cells as u64, MAX_FORMATTED_CELLS)?;
+            at_most(cells as u64, MAX_EDITED_CELLS)?;
             let recalc = match cells {
                 0 => None,
                 _ => commit(state, search.sheet.unwrap_or(0), edits, recalc)?,
@@ -1454,7 +1454,7 @@ impl App {
     fn rectangle(start: Pos, end: Pos) -> Result<impl Iterator<Item = Pos> + use<>> {
         let rows = u64::from(end.row.saturating_sub(start.row)) + 1;
         let cols = u64::from(end.col.saturating_sub(start.col)) + 1;
-        at_most(rows.saturating_mul(cols), MAX_FORMATTED_CELLS)?;
+        at_most(rows.saturating_mul(cols), MAX_EDITED_CELLS)?;
         Ok((start.row..=end.row)
             .flat_map(move |row| (start.col..=end.col).map(move |col| Pos::new(row, col))))
     }

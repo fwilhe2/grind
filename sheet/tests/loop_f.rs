@@ -480,7 +480,7 @@ fn a_block_larger_than_one_line_may_cover_is_written_in_several() {
         ..Default::default()
     };
     let (rows, cols) = (300, 301);
-    assert!(u64::from(rows * cols) > grind_sheet::MAX_FORMATTED_CELLS);
+    assert!(u64::from(rows * cols) > 65_536);
     for row in 0..rows {
         for col in 0..cols {
             doc.sheets[0].set_style(Pos::new(row, col), bold.clone());

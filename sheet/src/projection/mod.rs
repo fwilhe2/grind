@@ -56,6 +56,10 @@ pub(crate) mod write;
 /// `grind_core::projection`'s container types, under this crate's path.
 pub use grind_core::projection::{Anchor, Emitter, Projection, Token, TokenKind};
 
+/// How many cells one `style` or `format` line may cover. A file is read again at every keystroke in
+/// an editor, so a slip in a range must stay cheap; the writer splits a larger block.
+const MAX_LINE_CELLS: u64 = 1 << 16;
+
 use crate::Result;
 use crate::model::Document;
 

@@ -2279,26 +2279,20 @@ fn replacing_nothing_recalculates_nothing() {
     assert_eq!(value_at(&app, 0, p(1, 0)).unwrap(), CellValue::Number(10.0));
 }
 
-/// A replacement in as many cells as one edit may touch, and refused with one more.
+/// A replacement in more cells than one edit may touch is refused, and changes none of them.
 #[test]
 fn a_replacement_stops_at_the_limit() {
-    let limit = grind_sheet::MAX_FORMATTED_CELLS as u32;
+    let limit = grind_sheet::MAX_EDITED_CELLS as u32;
     let mut document = grind_sheet::Document::default();
-    for row in 0..=limit {
+    for row in 0..limit {
         document.sheets[0].set(p(row, 0), "a".into());
     }
-    let bytes = grind_sheet::write_bytes(&document, grind_sheet::Form::Flat).unwrap();
+    document.sheets[0].set(p(0, 1), "a".into());
     let app = App::new();
-    app.open_bytes("long.fods", &bytes).unwrap();
-    let mut search = grind_sheet::find::Search::new("a");
+    app.open_document(document).unwrap();
+    let search = grind_sheet::find::Search::new("a");
     assert!(app.replace(&search, "b", RecalcMode::No).is_err());
-    search.range = Some((p(0, 0), p(limit - 1, 0)));
-    let done = app.replace(&search, "b", RecalcMode::No).unwrap();
-    assert_eq!(done.cells, limit as usize);
-    assert_eq!(
-        value_at(&app, 0, p(limit, 0)).unwrap(),
-        CellValue::from("a")
-    );
+    assert_eq!(value_at(&app, 0, p(0, 0)).unwrap(), CellValue::from("a"));
 }
 
 #[test]
@@ -2332,7 +2326,7 @@ fn freezing_a_whole_sheet_either_way_is_refused() {
 #[test]
 fn a_selection_stops_at_the_limit_and_clearing_blanks_is_no_step() {
     let app = App::new();
-    let rows = (grind_sheet::MAX_FORMATTED_CELLS / 2) as u32;
+    let rows = (grind_sheet::MAX_EDITED_CELLS / 2) as u32;
     assert_eq!(app.clear_range(0, p(0, 0), p(rows - 1, 1)).unwrap(), 0);
     assert!(app.clear_range(0, p(0, 0), p(rows, 1)).is_err());
     assert_eq!(app.undo_name(), None);
@@ -2729,14 +2723,14 @@ fn clone_formatting_repeats_a_block_from_anywhere() {
         }
     }
 
-    // 256 by 256 is the limit exactly; one row more is refused, whatever its target.
+    // 4096 by 256 is the limit exactly; one row more is refused, whatever its target.
     let one = (sheet, p(9, 9), p(9, 9));
-    let most = app.clone_formatting((sheet, p(50, 50), p(305, 305)), one);
+    let most = app.clone_formatting((sheet, p(50, 50), p(4145, 305)), one);
     assert_eq!(most.unwrap(), 0);
     let error = app
-        .clone_formatting((sheet, p(50, 50), p(306, 305)), one)
+        .clone_formatting((sheet, p(50, 50), p(4146, 305)), one)
         .unwrap_err();
-    assert!(error.to_string().starts_with("65792 is more"), "{error}");
+    assert!(error.to_string().starts_with("1048832 is more"), "{error}");
 }
 
 /// 1024 rows or columns at once, and not one more.

@@ -15,7 +15,6 @@ use grind_core::projection::Emitter;
 use grind_core::projection::kdl::KdlValue;
 
 use super::Projection;
-use crate::MAX_FORMATTED_CELLS;
 use crate::a1;
 use crate::formula::date;
 use crate::model::{CellValue, Document, NumberKind, Pos, Sheet};
@@ -903,7 +902,7 @@ fn range(start: Pos, end: Pos) -> String {
 /// [`rectangles`], none of more cells than the reader takes in one line.
 fn lines(cells: &BTreeSet<Pos>) -> impl Iterator<Item = (Pos, Pos)> {
     rectangles(cells).into_iter().flat_map(|(start, end)| {
-        let rows = MAX_FORMATTED_CELLS as u32 / (end.col - start.col + 1);
+        let rows = super::MAX_LINE_CELLS as u32 / (end.col - start.col + 1);
         (start.row..=end.row)
             .step_by(rows as usize)
             .map(move |row| {

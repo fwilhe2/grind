@@ -402,7 +402,7 @@ italic, text and background color, alignment, wrap (`set_style`, read-merge-writ
 `style_at`); a number-format menu of exactly `numfmt::preset`'s kinds + decimals +
 grouping + currency symbol + locale — the same parameters `sheet format` takes, so CLI-
 and GUI-formatted documents are identical by construction. Selection-sized, one undo
-step, bounded by `MAX_FORMATTED_CELLS` like the CLI.
+step, bounded by `MAX_EDITED_CELLS` like the CLI.
 
 ### Recalculation policy
 
