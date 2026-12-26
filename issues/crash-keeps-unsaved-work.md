@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# A crash does not lose unsaved work in the GNOME, Windows and terminal clients
+# A crash does not lose unsaved work in the GNOME and terminal clients
 
 ## Problem
 
@@ -30,20 +30,21 @@ code is careful about panics, and still:
 
 ## Proposal
 
-The four clients keep a recovery copy beside grind's own settings, never beside the document, and
+**Decided 2026-12-26:** yes, for the two GNOME windows and the terminal. Windows is left out until
+its window is tested in CI (`windows-window-tested-in-ci.md`).
+
+These three clients keep a recovery copy beside grind's own settings, never beside the document, and
 offer it at the next start.
 
-This needs a decision first, because `doc/not-doing.md` keeps **autosave** to the Mac: a GNOME,
+This is not what `doc/not-doing.md` rules out. It keeps **autosave** to the Mac: a GNOME,
 Windows or terminal user expects a save when they ask for one. A recovery copy leaves the document
 alone, so it is not that autosave, and the browser's drafts already are this feature.
 
 Decisions:
 
-- **Whether to do it at all.** If not, `doc/not-doing.md` says so in a row of its own, and this
-  issue is deleted.
 - **Where the browser's rules hold.** `ui_web/src/draft.rs` has answered when to write (a pause
   after an edit, longer when writing is slow), when to drop a copy (saved, or let go of) and how to
-  offer it. Those rules move into a crate the four can use (`doc/simplicity.md` rule 2).
+  offer it. Those rules move into a crate these clients can use (`doc/simplicity.md` rule 2).
 - **What it keeps of a document that is private.** A copy holds the document's contents in a second
   place. It is readable by its owner only, goes when the document is saved or closed, and a setting
   turns it off only if somebody needs that (rule 3).
@@ -53,11 +54,12 @@ Decisions:
 
 ## To do
 
-- [ ] Decide, and write the decision into `doc/not-doing.md`.
+- [x] Decide.
+- [ ] `doc/not-doing.md`: its autosave row says that a recovery copy is something else.
 - [ ] Measure what a copy costs: time to write the largest R7 document, and the 1.6-million-cell
       workbook of `doc/feature-matrix.md`, off the window's thread.
 - [ ] The rules in one place, tested without a window: when to write, when to drop, what to offer.
-- [ ] Terminal first, since `ui_tui` can be killed and restarted in a test; then GNOME, then Windows.
+- [ ] Terminal first, since `ui_tui` can be killed and restarted in a test; then GNOME.
 - [ ] A test per client that kills the process after an edit and finds the work again.
 - [ ] `doc/feature-matrix.md`, the user guide, `CHANGELOG.md`.
 

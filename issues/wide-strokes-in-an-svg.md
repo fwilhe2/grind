@@ -23,12 +23,11 @@ numbers written into their SVG are bounded (`num`, `print/src/metafile/mod.rs`).
 
 ## Proposal
 
-It is upstream's to fix: report it to resvg with the picture above. Reading an SVG's numbers
-ourselves before `usvg` does would be a second SVG reader, which a hostile file alone does not
-justify.
+Wait for resvg to fix it. **Decided 2026-12-26:** it is not reported, and grind does not read an SVG's
+numbers itself before `usvg` does, which would be a second SVG reader for a file only somebody
+hostile writes.
 
 ## To do
 
-- [ ] Report it to resvg (needs the author: it is posted in their name).
-- [ ] When a release fixes it and `krilla-svg` has moved to it, add the picture above to
+- [ ] When `usvg` moves (with `krilla-svg`), try the picture above again. Once it is quick, add it to
       `print/src/raster.rs`'s test and delete this file.

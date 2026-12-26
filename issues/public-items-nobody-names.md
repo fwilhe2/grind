@@ -26,5 +26,6 @@ Go through the two lists, make each item `pub(crate)`, and delete what the compi
       changed.
 - [x] The items in `text`, the same, and in the other libraries. What is left public and unnamed is
       a type that a public function takes or returns.
-- [ ] Decide on clippy's `allow_attributes`, which asks for `expect` in place of `allow` and so
-      reports an exception that is no longer needed. On 2026-12-26 three of 27 were not.
+- [ ] An `#[allow]` that holds on every platform and in every build becomes `#[expect]`, and one no
+      longer needed goes; the platform-specific ones stay. Clippy's `allow_attributes` is not turned
+      on (decided 2026-12-26).

@@ -353,12 +353,11 @@ Facts that are easy to get wrong:
 
 ### Outside this repository
 
-[clerk](https://github.com/fwilhe2/clerk), the document organizer, takes grind's crates as a git
-dependency on `main` — `grind-open`, and through it `grind-core`, `grind-sheet` and `grind-text`
-— to read documents' text. Nothing is published to crates.io; clerk's `Cargo.lock` pins a grind
-commit and moves only when clerk runs `cargo update -p grind-open`. Public items are still
-removed rather than deprecated here, but a change to one clerk calls breaks clerk at its next
-update: check `../clerk` for callers, and name the change in the commit message.
+[clerk](https://github.com/fwilhe2/clerk), the document organizer, takes `grind-open` as a git
+dependency pinned to a release tag, and calls `grind_open::text` to read documents' text. Nothing
+is published to crates.io. Public items are still removed rather than deprecated here, but a change
+to what clerk calls breaks it when its tag is moved: check its code for callers, and name the change
+in the commit message.
 
 ## Conventions
 
