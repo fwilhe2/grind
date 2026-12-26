@@ -9,6 +9,9 @@
 //!
 //! `PROPTEST_CASES=20000 cargo test -p grind-text --release properties` tries more of them.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
 
@@ -286,7 +289,7 @@ fn entries(app: &App) -> usize {
 /// A heading, a few paragraphs, a list and a table, with nothing to undo.
 fn letter() -> App {
     let app = App::new();
-    let text = "# Plan\n\nBuy *bread* and milk.\n\n- one\n- two\n\nThe **end** of it.\n";
+    let text = "# Plan\n\nBuy *bread* and milk.\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nThe **end** of it.\n";
     app.import_markdown(0, text, &commonmark::nowhere).unwrap();
     let bytes = app.save_bytes(Form::Flat).unwrap();
     let app = App::new();
@@ -383,6 +386,32 @@ proptest! {
         for state in &states[1..] {
             prop_assert!(app.redo());
             same(&now(&app), state, "redone")?;
+        }
+    }
+
+    /// The saved bytes too, which show what a state compared by value does not, and nobody told.
+    #[test]
+    fn a_refused_edit_changes_nothing(steps in steps()) {
+        #[derive(Default)]
+        struct Told(AtomicUsize);
+        impl crate::Observer for Told {
+            fn changed(&self) {
+                self.0.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        let app = letter();
+        let told = Arc::new(Told::default());
+        app.set_observer(told.clone());
+        let all = |app: &App| {
+            let bytes = app.save_bytes(Form::Flat).unwrap();
+            (bytes, entries(app), told.0.load(Ordering::Relaxed))
+        };
+        let mut before = all(&app);
+        for step in &steps {
+            let done = take(&app, step);
+            let after = all(&app);
+            prop_assert!(done || after == before, "{:?} was refused and changed something", step);
+            before = after;
         }
     }
 

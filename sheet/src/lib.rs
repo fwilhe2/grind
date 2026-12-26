@@ -856,6 +856,17 @@ impl App {
             let at =
                 |row: usize, col: usize| Pos::new(anchor.row + row as u32, anchor.col + col as u32);
 
+            // Asked before anything is applied: a refusal leaves the document as it was.
+            let cleared: Vec<Action> = (fields.iter().enumerate())
+                .flat_map(|(row, line)| (0..line.len()).map(move |col| at(row, col)))
+                .map(|pos| Action::SetCell {
+                    sheet,
+                    pos,
+                    value: CellValue::Empty,
+                })
+                .collect();
+            whole_arrays(&state.doc, &cleared)?;
+
             // Pass one: the formats date and duration fields need, applied now, since `typed`
             // reads the document rather than the batch. `--text` outranks it.
             let mut inverses = Vec::new();

@@ -624,3 +624,42 @@ fn a_bracketed_or_signed_range_is_computed_cell_by_cell() {
         assert_eq!(plain(&format!("=INDEX({{1.2;3.4}};{index})")), value_error);
     }
 }
+
+/// Only a cell that shows can hold an array formula in a file (rng:16102).
+#[test]
+fn a_merge_that_would_cover_an_array_formula_is_refused() {
+    let app = opened();
+    let refused = app.merge(0, p("B1"), p("C1")).unwrap_err().to_string();
+    assert!(refused.contains("C1:C4"), "{refused}");
+    assert!(!app.can_undo());
+    // The merged cell is the array's first, or the array begins above it.
+    assert!(app.merge(0, p("C1"), p("C4")).unwrap());
+    assert!(app.merge(0, p("G2"), p("H3")).unwrap());
+    let arrays = |doc: &grind_sheet::Document| doc.sheet(0).unwrap().matrices().count();
+    assert_eq!(arrays(&saved(&app)), 7);
+}
+
+/// A CSV formats its date cells before it writes them; one that lands on part of an array is
+/// refused before either.
+#[test]
+fn a_csv_refused_over_part_of_an_array_changes_nothing() {
+    #[derive(Default)]
+    struct Told(std::sync::atomic::AtomicUsize);
+    impl grind_sheet::Observer for Told {
+        fn changed(&self) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    let app = opened();
+    let told = std::sync::Arc::new(Told::default());
+    app.set_observer(told.clone());
+    let before = app.save_bytes(Form::Flat).unwrap();
+    let csv = "2026-12-24\n2026-12-25\n";
+    let options = grind_sheet::csv::Import::sniffed(csv);
+    assert!(options.dates);
+    let refused = app.import_csv(0, p("C1"), csv, &options, grind_sheet::RecalcMode::Document);
+    assert!(refused.unwrap_err().to_string().contains("array formula"));
+    assert!(app.save_bytes(Form::Flat).unwrap() == before);
+    assert!(!app.can_undo());
+    assert_eq!(told.0.load(std::sync::atomic::Ordering::Relaxed), 0);
+}

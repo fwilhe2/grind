@@ -4,6 +4,7 @@
 //! What a sheet has besides its cells' values: an autofilter, merges, checkboxes, comments,
 //! conditional formats, and tables.
 
+use crate::a1;
 use crate::validation::{self, Accepts, Validation};
 use crate::{
     Action, App, CellValue, Checkbox, Comment, Error, Filter, Hyperlink, MAX_COLS, MAX_ROWS, Pos,
@@ -89,7 +90,8 @@ impl App {
     /// Merge the rectangle `start..=end` into one cell drawn with the top-left cell's value and
     /// look (rng:16102). Merges it overlaps are taken away in the same undo step. The other cells
     /// keep what they hold, out of sight, as LibreOffice keeps it, and unmerging shows it again.
-    /// Returns whether anything changed; one cell is refused.
+    /// Returns whether anything changed. One cell is refused, and so is covering the first cell of an
+    /// array formula, which a file can only say on a cell that shows (rng:16102).
     pub fn merge(&self, sheet: usize, start: Pos, end: Pos) -> Result<bool> {
         let (anchor, span) = model::Span::between(start, end);
         if span.is_single() {
@@ -106,6 +108,16 @@ impl App {
             let replaced = s.merges_within(anchor, last);
             if replaced == [(anchor, span)] {
                 return Ok(false);
+            }
+            let arrays = s.matrices_within(anchor, last);
+            if let Some((first, array)) = (arrays.iter()).find(|(first, _)| {
+                *first != anchor && first.row >= anchor.row && first.col >= anchor.col
+            }) {
+                return Err(Error::BadSheet(format!(
+                    "the array formula in {}:{} would be covered; clear it to merge these cells",
+                    a1::format(None, *first),
+                    a1::format(None, array.end(*first)),
+                )));
             }
             let mut actions: Vec<Action> = replaced
                 .iter()

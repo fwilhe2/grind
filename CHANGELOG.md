@@ -60,6 +60,10 @@ lands, and the release workflow publishes the section as it stands.
 - A document whose XML has spaces or line breaks around the `=` of its attributes, as a hand-written one
   may, can be edited like any other. Some edits, such as making a cell bold, were refused as writing a
   broken document.
+- A CSV pasted or imported over part of an array formula is refused without changing anything. Its
+  dates had already formatted the cells, and undo did not take that back.
+- Merging cells over the start of an array formula is refused, and says so. It was accepted, and the
+  saved file no longer had the array.
 
 ## 0.10.0 — 2026-12-25
 

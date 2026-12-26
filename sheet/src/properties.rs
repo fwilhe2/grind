@@ -10,6 +10,8 @@
 //! shrunk to a short one, which becomes a test of its own beside the code it found wrong.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use proptest::prelude::*;
 
@@ -17,7 +19,7 @@ use crate::chart::{self, ChartKind};
 use crate::filter::{self, Filter};
 use crate::formula::parse::Expr;
 use crate::locale::Locale;
-use crate::model::{Checkbox, Comment, Document, Link, Pos, Provenance, Sheet};
+use crate::model::{Checkbox, Comment, Document, Link, Pos, Provenance, Sheet, Span};
 use crate::sort::{SortKey, SortOrder};
 use crate::style::CellStyle;
 use crate::validation::{self, Accepts, Validation};
@@ -29,6 +31,7 @@ type Area = (Pos, Pos);
 #[derive(Clone, Debug)]
 enum Step {
     Enter(Pos, &'static str),
+    Import(Pos, &'static str),
     Clear(Area),
     Fill(Pos, Area),
     Style(Area, Option<Box<CellStyle>>),
@@ -87,6 +90,9 @@ const CONDITIONS: &[&str] = &[
     "cell-content-is-whole-number() and cell-content-is-between(1,[.B2])",
     "is-true-formula([.A1]<>\"apple\")",
 ];
+
+/// Dates and a duration, which format their cells before anything is written.
+const CSVS: &[&str] = &["2026-01-02,1\n2026-01-03,\n", "a;1:30\n;b\n"];
 
 const INPUTS: &[&str] = &[
     "",
@@ -157,6 +163,7 @@ fn step() -> impl Strategy<Value = Step> {
     let line = || (any::<bool>(), 0u32..8, 1u32..4);
     prop_oneof![
         8 => (pos(), prop::sample::select(INPUTS)).prop_map(|(at, text)| Step::Enter(at, text)),
+        1 => (pos(), prop::sample::select(CSVS)).prop_map(|(at, text)| Step::Import(at, text)),
         1 => area().prop_map(Step::Clear),
         1 => (pos(), area()).prop_map(|(from, to)| Step::Fill(from, to)),
         2 => (area(), style()).prop_map(|(at, style)| Step::Style(at, style.map(Box::new))),
@@ -209,6 +216,10 @@ fn take(app: &App, sheet: usize, step: &Step) -> bool {
     let recalc = RecalcMode::Document;
     match step.clone() {
         Step::Enter(at, text) => app.enter(sheet, at, text, recalc).is_ok(),
+        Step::Import(at, text) => {
+            let options = crate::csv::Import::sniffed(text);
+            app.import_csv(sheet, at, text, &options, recalc).is_ok()
+        }
         Step::Clear((start, end)) => app.clear_range(sheet, start, end).is_ok(),
         Step::Fill(from, (start, end)) => app.fill(sheet, from, start, end, recalc).is_ok(),
         Step::Style((start, end), style) => {
@@ -479,6 +490,11 @@ fn workbook() -> App {
         app.enter(sheet, Pos::new(row, col), text, RecalcMode::Document)
             .unwrap();
     }
+    // C5:C6 is one array formula, which refuses an edit of either cell alone.
+    let mut doc = app.state.read().unwrap().doc.clone();
+    doc.sheets[0].set_matrix(Pos::new(4, 2), Some(Span { rows: 2, cols: 1 }));
+    app.open_document(doc).unwrap();
+    app.recalc().unwrap();
     let doc = app.state.read().unwrap().doc.clone();
     app.open_document(doc).unwrap();
     app
@@ -522,6 +538,32 @@ proptest! {
         for state in &states[1..] {
             prop_assert!(app.redo());
             same(&now(&app), state, "redone")?;
+        }
+    }
+
+    /// The saved bytes too, which show what a state compared by value does not, and nobody told.
+    #[test]
+    fn a_refused_edit_changes_nothing(steps in steps()) {
+        #[derive(Default)]
+        struct Told(AtomicUsize);
+        impl crate::Observer for Told {
+            fn changed(&self) {
+                self.0.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        let app = workbook();
+        let told = Arc::new(Told::default());
+        app.set_observer(told.clone());
+        let all = |app: &App| {
+            let bytes = app.save_bytes(Form::Flat).unwrap();
+            (bytes, entries(app), told.0.load(Ordering::Relaxed))
+        };
+        let mut before = all(&app);
+        for (sheet, step) in &steps {
+            let done = take(&app, *sheet, step);
+            let after = all(&app);
+            prop_assert!(done || after == before, "{:?} was refused and changed something", step);
+            before = after;
         }
     }
 
