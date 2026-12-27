@@ -85,6 +85,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- In a filtered table, copying, cutting, deleting, filling and formatting a selection affect only the rows
+  that show. Copy brought the hidden rows along, and Cut and Delete emptied them without a word. The sum,
+  count and average of a selection leave them out as well, and the total they insert is a `SUBTOTAL`.
+  Rows you hid by hand are still part of a selection.
 - Saving a text document whose file ended in the middle writes a sound file. It was still broken.
 - Importing a damaged Excel or Word file says that part of it is damaged. A sheet that could not be
   read came in empty, without a word, and `--strict` let it pass. What can be read is still kept.

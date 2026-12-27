@@ -746,6 +746,26 @@ menu, since a filter is about a selection — to put a filter over the selection
 is never stored (`sheet/src/filter.rs`), so the grid asks `App::hidden_rows` per paint and
 draws those rows at zero height.
 
+**A selection in a filtered table** is the rows that show. Copy, Cut, Delete, the fills, the fill
+handle, every format and Formula to Value leave out what the filter hides, in every window and the
+terminal: `sheet/src/app/shown.rs`, one `…_shown` beside each edit that names its cells. The command
+line names them, and gets all of them. The status bar adds up the same rows, and its menu writes a
+`SUBTOTAL` where rows are hidden. `MEASURED` (2026-12-27, LibreOffice 26.8.4.1, a list of five rows
+under a heading, the middle two hidden, all but the last selected):
+
+| Action | Rows a filter hides | Rows hidden by hand |
+|---|---|---|
+| copy, paste elsewhere | left out | copied |
+| cut | the source is not emptied at all | copied and emptied |
+| delete contents, bold | left as they are | done to them as well |
+| fill down, drag the fill handle | passed over; a series counts what shows | passed over |
+| paste one cell over the selection | passed over | overwritten |
+| paste several rows over it | refused, nothing changes | overwritten |
+
+Two answers differ here. Cut empties the rows it copied, since a cut that empties nothing is a copy;
+and a row hidden by hand is filled like any other, so that there is one rule and not two. Pasting
+over a filtered table is not decided (`issues/paste-into-a-filtered-table.md`).
+
 **The document's own locale is a setting of the document, not of a cell** (`doc/ods-format.md`
 §5.2). *Document Settings…* — the primary menu's document section, or the palette — is an
 `adw::PreferencesDialog` with one searchable row, the locale, whose subtitle is what that locale

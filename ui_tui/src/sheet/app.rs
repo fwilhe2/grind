@@ -1221,7 +1221,9 @@ impl App {
             CoreApp::input_text,
             "\n",
         );
-        let cells = (end.row - start.row + 1) as usize * (end.col - start.col + 1) as usize;
+        let rows =
+            (self.core.shown_rows(self.sheet, start.row, end.row)).map_or(0, |rows| rows.len());
+        let cells = rows * (end.col - start.col + 1) as usize;
         crate::app::copy_to_terminal(&out);
         self.register = out;
         self.leave_visual();
@@ -1302,7 +1304,7 @@ impl App {
     }
 
     /// `:extend` — the selection continued down as far as the filled column beside it goes, a
-    /// series where it defines one (`nav::fill_down_to`, `App::extend`): the fill handle's
+    /// series where it defines one (`nav::fill_down_to`, `App::extend_shown`): the fill handle's
     /// double-click. `:extend B20` continues it to that cell, as dragging the handle there does.
     fn cmd_extend(&mut self, to: Option<&str>) {
         let (start, end) = self.rect();
@@ -1328,7 +1330,7 @@ impl App {
         };
         match self
             .core
-            .extend(self.sheet, start, end, to, RecalcMode::Document)
+            .extend_shown(self.sheet, start, end, to, RecalcMode::Document)
         {
             Ok(outcome) => {
                 self.anchor = Some(start);
@@ -1440,7 +1442,7 @@ impl App {
 
     fn write_style(&mut self, style: Option<CellStyle>) {
         let (start, end) = self.rect();
-        match self.core.set_style(self.sheet, start, end, style) {
+        match self.core.style_shown(self.sheet, start, end, style) {
             Ok(cells) => {
                 self.leave_visual();
                 self.status = formatted(cells);
@@ -1469,7 +1471,7 @@ impl App {
 
     fn write_format(&mut self, format: Option<numfmt::Format>) {
         let (start, end) = self.rect();
-        match self.core.set_format(self.sheet, start, end, format) {
+        match self.core.format_shown(self.sheet, start, end, format) {
             Ok(cells) => {
                 self.leave_visual();
                 self.status = formatted(cells);
@@ -1482,7 +1484,7 @@ impl App {
     /// clearing *is*, over a rectangle so it lands as one undo step.
     fn clear_selection(&mut self) {
         let (start, end) = self.rect();
-        match self.core.clear_range(self.sheet, start, end) {
+        match self.core.clear_shown(self.sheet, start, end) {
             Ok(cells) => {
                 self.leave_visual();
                 self.status = match cells {
@@ -1933,7 +1935,7 @@ impl App {
             _ if let Some(rest) = cmd.strip_prefix("sheet-show ") => {
                 self.cmd_sheet_show(rest.trim());
             }
-            // A fill in the two directions anybody means one in. `App::fill` replicates *one*
+            // A fill in the two directions anybody means one in. `App::fill_shown` replicates *one*
             // cell, so a selection several lines across is one call per line.
             "down" => self.cmd_fill(true),
             "right" => self.cmd_fill(false),
@@ -2080,9 +2082,9 @@ impl App {
     }
 
     /// `:down` / `:right` — replicate the selection's leading line across the rest, relative
-    /// references shifted (`App::fill`).
+    /// references shifted (`App::fill_shown`).
     ///
-    /// ponytail: one `App::fill`, so one undo entry, per line — five undo steps for a fill down
+    /// ponytail: one `App::fill_shown`, so one undo entry, per line — five undo steps for a fill down
     /// across five columns. The upgrade is a multi-source fill in the core.
     fn cmd_fill(&mut self, down: bool) {
         let (start, end) = self.rect();
@@ -2100,7 +2102,7 @@ impl App {
         for (source, first, last) in lines {
             match self
                 .core
-                .fill(self.sheet, source, first, last, RecalcMode::Document)
+                .fill_shown(self.sheet, source, first, last, RecalcMode::Document)
             {
                 Ok(outcome) => cells += outcome.cells,
                 Err(e) => failed = Some(e.to_string()),
@@ -2115,19 +2117,20 @@ impl App {
     }
 
     /// `:across` — the active cell into the whole selection, references shifted: one
-    /// `App::fill` and so one undo step, where `:down` and `:right` are one per line.
+    /// `App::fill_shown` and so one undo step, where `:down` and `:right` are one per line.
     fn cmd_across(&mut self) {
         let (start, end) = self.rect();
         // The cell the selection grew *from*: here the active cell is the end being dragged,
         // where every other shell's is the one that stays put.
         let source = self.anchor.unwrap_or(self.active);
-        self.status = match self
-            .core
-            .fill(self.sheet, source, start, end, RecalcMode::Document)
-        {
-            Ok(outcome) => tr_n!("filled {count} cell", "filled {count} cells", outcome.cells),
-            Err(e) => e.to_string(),
-        };
+        self.status =
+            match self
+                .core
+                .fill_shown(self.sheet, source, start, end, RecalcMode::Document)
+            {
+                Ok(outcome) => tr_n!("filled {count} cell", "filled {count} cells", outcome.cells),
+                Err(e) => e.to_string(),
+            };
         self.leave_visual();
     }
 
@@ -6644,7 +6647,7 @@ mod tests {
         assert_eq!(app.active, Pos::new(0, 0));
     }
 
-    /// Fill down, with the references shifting — `App::fill`, one call per line.
+    /// Fill down, with the references shifting — `App::fill_shown`, one call per line.
     #[test]
     fn filling_down_shifts_every_relative_reference() {
         let mut app = app();
@@ -6947,6 +6950,33 @@ mod tests {
         }
         press(&mut app, KeyCode::Char('u'));
         assert_eq!(app.core.style_at(0, Pos::new(3, 1)).unwrap(), None);
+    }
+
+    /// What a filter hides is in no selection: `y` leaves it out and `x` leaves it alone.
+    #[test]
+    fn a_selection_in_a_filtered_table_is_the_rows_that_show() {
+        let mut app = app();
+        for (row, text) in ["Who", "a", "x", "b"].into_iter().enumerate() {
+            let at = Pos::new(row as u32, 0);
+            (app.core.enter(0, at, text, RecalcMode::Document)).expect("enters");
+        }
+        let mut filter = grind_sheet::Filter::new("f", Pos::new(0, 0), Pos::new(3, 0));
+        filter.keep.insert(0, ["a", "b"].map(str::to_owned).into());
+        app.core.set_filter(0, Some(filter)).unwrap();
+        let select = |app: &mut App| {
+            app.active = Pos::new(1, 0);
+            press(app, KeyCode::Char('v'));
+            press(app, KeyCode::Char('j'));
+            assert_eq!(app.active, Pos::new(3, 0), "one step over the hidden row");
+        };
+        select(&mut app);
+        press(&mut app, KeyCode::Char('y'));
+        assert_eq!(app.register, "a\nb");
+        assert!(app.status.contains("2 cells"), "{}", app.status);
+        select(&mut app);
+        press(&mut app, KeyCode::Char('x'));
+        assert_eq!(app.core.input_text(0, Pos::new(2, 0)).unwrap(), "x");
+        assert_eq!(app.core.input_text(0, Pos::new(3, 0)).unwrap(), "");
     }
 
     /// `:across` fills the whole selection from the active cell, `:value` freezes formulas into

@@ -377,6 +377,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | **Honours** frozen rows and columns | ● ᶠᶻ | ● | ● | ● | ● | ● ᶠᵐ |
 | Create or clear a filter | ● | ● | ● ᵗᵘ | ● | ● | ● |
 | **Honours** a filter | ● | ● | ● | ● | ● | ● |
+| Leaves filtered rows out of copy, cut, delete, fill and formatting | — ᶠˡ | ● | ● | ● | ● | ● |
 | Merge / unmerge cells | ● | ● ᵐᵍ | ● ᵐᵍ | ● ᵐᵍ | ● ᵐᵍ | ● ᵐᵍ |
 | **Draws** a merge as one cell | ● ᵐᵈ | ● | ● | ● | ● | ● |
 | Tick a checkbox (click, Space) | ● ᶜᵇ | ● | ● | ● | ● | ● |
@@ -424,6 +425,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 ˢᵐ The terminal has no tabs to drag: `:sheet-move 1` moves the sheet the cursor is on to that place. The Mac lists its sheets in the sidebar, and a sheet's row is dragged there (type-checked, not run).
 ᵖᵃ Palette verbs, each a `prompt()` over the core's own call — *Row height…*, *Column width…*, *Define a name for the selection…*, *Rename a name…*, *Inline a name into its uses…*, *Delete a name…*, *Evaluate a formula…*; a typed name, not a picker.
 ᵖᵇ Two more buttons on each row of the *Names…* dialog — rename (an alert with an entry) and inline — over `App::rename_name` / `inline_name`, each saying how many uses it rewrote; compile- and lint-checked only.
+ᶠˡ A command names its cells and gets all of them.
 ᵗᵘ Terminal verbs: `:filter` (no dropdowns drawn), `:rename`, `:inline`, `:value`, `:yank-values`, `:across`.
 ᵉˣ The terminal's formula line reads a formula at rest in plain words (`assist::friendly_line`, the GNOME and Windows bars' own reading; `:friendly` shows it as stored) and `:explain` unfolds it in a list pane, one call a row (`friendly::explain`). The browser reads it beside the bar — the bar is an `<input>` somebody may type in, so it keeps the stored text — with Ctrl+K ▸ *Read formulas in plain words* to turn that off, and *Explain this formula in words* unfolds it in a `<dialog>`. Both smoke- or `TestBackend`-checked.
 ʷᵈ Drag a column's or row's header boundary: the size follows the pointer, the two-headed cursor shows over the boundary, and release writes one `set_col_width`/`set_row_height`. The geometry (`GridGeom::edge_at`) is unit-tested; the mouse path is build-checked only — no Windows pointer was available to drive it.

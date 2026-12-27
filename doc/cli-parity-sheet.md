@@ -71,6 +71,12 @@ stops ratcheting.
 - `set_formula` — `grind sheet set` with a value starting `=`, through `App::enter`
 - `clear_formula` — `grind sheet clear --formula-only`
 - `clear_range` — `grind sheet clear <range>`
+- `clear_shown` — not exposed separately: a window's selection leaves out the rows a filter hides, where a command names its cells.
+  `grind sheet filter` prints which rows those are, and `clear` takes the ranges between them
+- `fill_shown` — as `clear_shown`, for `grind sheet fill`
+- `extend_shown` — as `clear_shown`, for `grind sheet extend`
+- `style_shown` — as `clear_shown`, for `grind sheet style`
+- `format_shown` — as `clear_shown`, for `grind sheet format`
 - `replace` — `grind sheet replace <needle> <replacement>`, with `find`'s three narrowing flags
   and `--recalc`. One undo step for the whole document; every changed cell is re-read by the
   typing rule, and a formula the replace would break is left alone and named on stderr
@@ -123,6 +129,7 @@ stops ratcheting.
   one cell is read off. A shell asks per cell to land the cursor on a merge's top-left cell; a
   command line has no cursor
 - `hidden_rows` — the same listing's `hides` column, in 1-based row numbers
+- `shown_rows` — the rows that column does not name
 - `format_table` — `grind sheet format-table <range> [--no-header] [--totals [FUNC]] [--name NAME]`:
   a filter, alternating row shading, an optional totals row and a named range, one composite
   batch built entirely from the constructs `set_filter`/`set_style`/`set_formula`/`set_name`

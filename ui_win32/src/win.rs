@@ -5220,7 +5220,7 @@ fn flash_tick(hwnd: HWND) {
 }
 
 /// Put the selection on the clipboard as `CF_UNICODETEXT`, tab- and CRLF-separated
-/// (`grind_sheet::clip::rect_text`), with an HTML table of it beside, and with `cut` clear it — one `App::clear_range`, one undo
+/// (`grind_sheet::clip::rect_text`), with an HTML table of it beside, and with `cut` clear it — one `App::clear_shown`, one undo
 /// step. Each cell's `App::input_text` travels, not what it displays (decision 6): pasted back it
 /// reproduces the cells, and into Calc or Excel `1234.5` is a number where `1,234.50 €` is a
 /// locale guess.
@@ -5240,7 +5240,7 @@ fn copy(hwnd: HWND, cut: bool) {
         );
         let html = clip::rect_html(&state.app, state.current, start, end);
         clipboard::set(hwnd, &text, Some(&html));
-        if cut && let Err(error) = state.app.clear_range(state.current, start, end) {
+        if cut && let Err(error) = state.app.clear_shown(state.current, start, end) {
             state.say(Some(error.to_string()));
         }
     });
@@ -5328,14 +5328,14 @@ fn paste_rows(hwnd: HWND, rows: &[Vec<String>]) {
 fn clear_cells(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
-        if let Err(error) = state.app.clear_range(state.current, start, end) {
+        if let Err(error) = state.app.clear_shown(state.current, start, end) {
             state.say(Some(error.to_string()));
         }
     });
     refresh(hwnd);
 }
 
-/// Edit ▸ Fill Down / Fill Right: one `App::fill` per column (or row), each from its own leading
+/// Edit ▸ Fill Down / Fill Right: one `App::fill_shown` per column (or row), each from its own leading
 /// cell, over the lines `grind_sheet::nav::fills` names — so a two-column fill copies column A
 /// into A and column B into B.
 fn fill(hwnd: HWND, down: bool) {
@@ -5344,7 +5344,7 @@ fn fill(hwnd: HWND, down: bool) {
         for (source, start, end) in grind_sheet::nav::fills(state.selection, down) {
             match state
                 .app
-                .fill(state.current, source, start, end, RecalcMode::Document)
+                .fill_shown(state.current, source, start, end, RecalcMode::Document)
             {
                 Ok(done) => cells += done.cells as u64,
                 Err(error) => return state.say(Some(error.to_string())),
@@ -5421,14 +5421,14 @@ fn copy_total(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// The selection continued to `to`, a series where it defines one (`App::extend`), and selected
+/// The selection continued to `to`, a series where it defines one (`App::extend_shown`), and selected
 /// with what it filled — the fill handle let go there.
 fn fill_to(hwnd: HWND, to: Pos) {
     with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
         match state
             .app
-            .extend(state.current, start, end, to, RecalcMode::Document)
+            .extend_shown(state.current, start, end, to, RecalcMode::Document)
         {
             Ok(_) => {
                 state.selection = Selection {
@@ -5733,12 +5733,12 @@ fn delete_chart(hwnd: HWND) {
 }
 
 /// Edit ▸ Fill Across — the cell the selection grew from, into the whole selection, references
-/// shifted, as one `App::fill` and so one undo step.
+/// shifted, as one `App::fill_shown` and so one undo step.
 fn fill_across(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
         state.say(Some(
-            match state.app.fill(
+            match state.app.fill_shown(
                 state.current,
                 // The cell the selection grew from, which is the one somebody means.
                 state.selection.anchor,
@@ -5759,7 +5759,7 @@ fn fill_across(hwnd: HWND) {
 fn wrap_text(hwnd: HWND) {
     format_write(hwnd, |state, start, end| {
         let style = active_style(state);
-        state.app.set_style(
+        state.app.style_shown(
             state.current,
             start,
             end,
@@ -5780,7 +5780,7 @@ fn borders(hwnd: HWND, on: bool) {
             .ok()
             .flatten()
             .unwrap_or_default();
-        if let Err(error) = state.app.set_style(
+        if let Err(error) = state.app.style_shown(
             state.current,
             start,
             end,
@@ -6928,7 +6928,7 @@ fn set_currency(hwnd: HWND, index: usize) {
         let format = currency::format_for(current.as_ref(), symbol, locale());
         if let Err(error) = state
             .app
-            .set_format(state.current, start, end, Some(format))
+            .format_shown(state.current, start, end, Some(format))
         {
             state.say(Some(error.to_string()));
         }
@@ -6948,22 +6948,22 @@ fn format_control(hwnd: HWND, control: format::Control) {
         Control::Number => format_pick_number(hwnd),
         Control::Outdent => format_write(hwnd, |state, start, end| {
             let style = grind_sheet::format::indented(&active_style(state), -1);
-            state.app.set_style(state.current, start, end, style)
+            state.app.style_shown(state.current, start, end, style)
         }),
         Control::Indent => format_write(hwnd, |state, start, end| {
             let style = grind_sheet::format::indented(&active_style(state), 1);
-            state.app.set_style(state.current, start, end, style)
+            state.app.style_shown(state.current, start, end, style)
         }),
         Control::FewerDecimals => format_step_decimals(hwnd, -1),
         Control::MoreDecimals => format_step_decimals(hwnd, 1),
         Control::Clear => format_write(hwnd, |state, start, end| {
-            state.app.set_style(state.current, start, end, None)?;
-            state.app.set_format(state.current, start, end, None)
+            state.app.style_shown(state.current, start, end, None)?;
+            state.app.format_shown(state.current, start, end, None)
         }),
         toggle => format_write(hwnd, |state, start, end| {
             let style = active_style(state);
             match format::toggled(&style, toggle) {
-                Some(written) => state.app.set_style(state.current, start, end, written),
+                Some(written) => state.app.style_shown(state.current, start, end, written),
                 None => Ok(0),
             }
         }),
@@ -7023,7 +7023,7 @@ fn format_pick_color(hwnd: HWND, background: bool) {
     let value = (choice != 0).then(|| grind_core::style::PALETTE[choice - 1].1.to_owned());
     format_write(hwnd, |state, start, end| {
         let written = format::coloured(&active_style(state), background, value);
-        state.app.set_style(state.current, start, end, written)
+        state.app.style_shown(state.current, start, end, written)
     });
 }
 
@@ -7045,7 +7045,7 @@ fn format_pick_rotation(hwnd: HWND) {
     };
     format_write(hwnd, |state, start, end| {
         let style = rotated(&active_style(state), ROTATIONS[choice].0);
-        state.app.set_style(state.current, start, end, style)
+        state.app.style_shown(state.current, start, end, style)
     });
 }
 
@@ -7080,7 +7080,7 @@ fn format_pick_number(hwnd: HWND) {
             .ok()
             .flatten();
         let written = format::format_for_kind(current.as_ref(), choice, locale());
-        state.app.set_format(state.current, start, end, written)
+        state.app.format_shown(state.current, start, end, written)
     });
 }
 
@@ -7107,7 +7107,7 @@ fn format_group_thousands(hwnd: HWND) {
         match grind_sheet::format::grouped(current.as_ref(), shown, locale()) {
             Some(written) => state
                 .app
-                .set_format(state.current, start, end, Some(written)),
+                .format_shown(state.current, start, end, Some(written)),
             None => Ok(0),
         }
     });
@@ -7133,7 +7133,7 @@ fn format_step_decimals(hwnd: HWND, step: i8) {
         match format::stepped(current.as_ref(), step, shown, locale()) {
             Some(written) => state
                 .app
-                .set_format(state.current, start, end, Some(written)),
+                .format_shown(state.current, start, end, Some(written)),
             None => Ok(0),
         }
     });

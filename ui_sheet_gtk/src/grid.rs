@@ -254,7 +254,7 @@ impl Grid {
         self.imp().paste_operation(operation);
     }
 
-    /// Clear what is selected — Delete's twin, one undo step (`App::clear_range`).
+    /// Clear what is selected — Delete's twin, one undo step (`App::clear_shown`).
     pub fn clear(&self) {
         self.imp().clear();
     }
@@ -3040,7 +3040,7 @@ mod imp {
                 &grind_sheet::clip::rect_html(&app, sheet, start, end),
             );
             if cut {
-                let _ = app.clear_range(sheet, start, end);
+                let _ = app.clear_shown(sheet, start, end);
                 self.obj().queue_draw();
             }
         }
@@ -3079,7 +3079,7 @@ mod imp {
         /// which line is the source; each column (or row) keeps its own, so a multi-column Fill
         /// Down replicates column by column.
         ///
-        /// ponytail: one `App::fill`, one undo entry, per line — five undo steps for a Fill Down
+        /// ponytail: one `App::fill_shown`, one undo entry, per line — five undo steps for a Fill Down
         /// across five columns. The upgrade is a multi-source fill in the core.
         pub fn fill(&self, dir: Dir) {
             let app = self.app.borrow().clone();
@@ -3092,7 +3092,7 @@ mod imp {
                         return;
                     };
                     for col in start.col..=end.col {
-                        let _ = app.fill(
+                        let _ = app.fill_shown(
                             sheet,
                             Pos::new(src, col),
                             Pos::new(from, col),
@@ -3106,7 +3106,7 @@ mod imp {
                         return;
                     };
                     for row in start.row..=end.row {
-                        let _ = app.fill(
+                        let _ = app.fill_shown(
                             sheet,
                             Pos::new(row, src),
                             Pos::new(row, from),
@@ -3121,7 +3121,7 @@ mod imp {
         }
 
         /// The end of a fill-handle drag: the selection extended into the cells dragged over
-        /// (`App::extend`), a series where it defines one, and grown to cover them.
+        /// (`App::extend_shown`), a series where it defines one, and grown to cover them.
         fn commit_fill(&self) {
             self.filling.set(false);
             let Some((dir, line)) = self.fill_to.take() else {
@@ -3135,7 +3135,7 @@ mod imp {
                 Dir::Down | Dir::Right => b,
                 Dir::Up | Dir::Left => a,
             };
-            let _ = app.extend(self.sheet.get(), start, end, to, RecalcMode::Document);
+            let _ = app.extend_shown(self.sheet.get(), start, end, to, RecalcMode::Document);
             self.set_selection(Selection {
                 anchor: a,
                 active: b,
@@ -3154,7 +3154,7 @@ mod imp {
             let Some(to) = nav::fill_down_to(start, end, rows, nav::occupied(&app, sheet)) else {
                 return;
             };
-            let _ = app.extend(sheet, start, end, to, RecalcMode::Document);
+            let _ = app.extend_shown(sheet, start, end, to, RecalcMode::Document);
             self.set_selection(Selection {
                 anchor: start,
                 active: Pos::new(to.row, end.col),
@@ -3261,7 +3261,7 @@ mod imp {
             let (Some(app), Some((start, end))) = (app, self.clamped_selection()) else {
                 return;
             };
-            let _ = app.clear_range(self.sheet.get(), start, end);
+            let _ = app.clear_shown(self.sheet.get(), start, end);
             self.obj().queue_draw();
         }
 

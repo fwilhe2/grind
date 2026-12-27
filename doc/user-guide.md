@@ -449,7 +449,7 @@ The last command lists every rule. A list can also come from cells, with `--from
 
 ## **3.20 Filters and tables**
 
-**Filtering rows.** Select a table, including its headings, and choose **Filter Rows** from its context menu. Each heading gets a small button; click one and choose which values to show. Rows that do not match are hidden, not deleted, and calculations still use them. Choose **Filter Rows** again to remove the filter.
+**Filtering rows.** Select a table, including its headings, and choose **Filter Rows** from its context menu. Each heading gets a small button; click one and choose which values to show. Rows that do not match are hidden, not deleted, and formulas still use them. What you do to a selection, such as copying, deleting, filling or formatting it, leaves the hidden rows out, and so does the sum in the status bar. Choose **Filter Rows** again to remove the filter.
 
 **Sorting rows.** Put the cursor in the column to sort by and choose **Sort Ascending** or **Sort Descending** from the context menu or **Find a Command** (the palette in the browser, the Data menu on Windows, the Edit menu on a Mac, `:sort` and `:sort desc` in the terminal). With one cell selected, the whole table around it is sorted; with a range selected, only that range. A first row of headings above rows of numbers stays where it is. Numbers come before text, and empty cells always come last. Text is sorted the way the document's language sorts it, so in a Swedish document *å*, *ä* and *ö* come after *z*. Each row moves as a whole, with its formatting and its formulas, and one **Ctrl+Z** puts everything back. To sort by more than one column, or with capital letters after small ones, use `grind sheet sort` (section 8).
 

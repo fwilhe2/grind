@@ -2024,14 +2024,14 @@ impl Ui {
 
     fn set_style_of_selection(&self, style: Option<CellStyle>) {
         let (start, end) = self.rect();
-        if let Err(error) = self.app.set_style(self.sheet.get(), start, end, style) {
+        if let Err(error) = self.app.style_shown(self.sheet.get(), start, end, style) {
             self.set_message(error.to_string());
         }
     }
 
     fn set_format_of_selection(&self, format: Option<numfmt::Format>) {
         let (start, end) = self.rect();
-        if let Err(error) = self.app.set_format(self.sheet.get(), start, end, format) {
+        if let Err(error) = self.app.format_shown(self.sheet.get(), start, end, format) {
             self.set_message(error.to_string());
         }
     }
@@ -2157,10 +2157,10 @@ impl Ui {
     }
 
     /// The cell the selection grew from into the whole selection, references shifted — one
-    /// `App::fill`.
+    /// `App::fill_shown`.
     fn fill_across(&self) {
         let (start, end) = self.rect();
-        match self.app.fill(
+        match self.app.fill_shown(
             self.sheet.get(),
             // The cell the selection grew from, which is the one somebody means.
             self.selection.get().anchor,
@@ -2191,12 +2191,15 @@ impl Ui {
         }
     }
 
-    /// The selection continued to `to`, a series where it defines one (`App::extend`), and
+    /// The selection continued to `to`, a series where it defines one (`App::extend_shown`), and
     /// selected with what it filled.
     fn fill_to(&self, to: Pos) {
         let sheet = self.sheet.get();
         let (start, end) = self.selection.get().rect();
-        match self.app.extend(sheet, start, end, to, RecalcMode::Document) {
+        match self
+            .app
+            .extend_shown(sheet, start, end, to, RecalcMode::Document)
+        {
             Ok(outcome) if outcome.cells > 0 => {
                 self.set_selection(Selection {
                     anchor: Pos::new(start.row.min(to.row), start.col.min(to.col)),
@@ -2466,7 +2469,7 @@ impl Ui {
     }
 
     /// Replicate each column's top cell down the selection, or each row's left cell across it —
-    /// `App::fill` over `grind_sheet::nav::fills`.
+    /// `App::fill_shown` over `grind_sheet::nav::fills`.
     fn fill(&self, down: bool) {
         let (start, end) = self.rect();
         let lines = grind_sheet::nav::fill_lines(start, end, down);
@@ -2481,7 +2484,7 @@ impl Ui {
         for (source, start, end) in lines {
             match self
                 .app
-                .fill(self.sheet.get(), source, start, end, RecalcMode::Document)
+                .fill_shown(self.sheet.get(), source, start, end, RecalcMode::Document)
             {
                 Ok(outcome) => cells += outcome.cells,
                 Err(error) => return self.set_message(error.to_string()),
@@ -3949,7 +3952,7 @@ impl Ui {
     /// so a whole rectangle goes through `clear_range` and lands as one undo step.
     fn clear(&self) {
         let (start, end) = self.selection.get().rect();
-        match self.app.clear_range(self.sheet.get(), start, end) {
+        match self.app.clear_shown(self.sheet.get(), start, end) {
             Ok(0) => self.set_message(String::new()),
             Ok(n) => self.set_message(tr_n!("Cleared {count} cell", "Cleared {count} cells", n)),
             Err(error) => self.set_message(error.to_string()),

@@ -190,7 +190,7 @@ pub fn name_target(sheet: &str, selection: Selection) -> String {
 /// ponytail: one undo step per formula; the core has no range form yet.
 pub fn formulas_to_values(app: &App, sheet: usize, start: Pos, end: Pos) -> crate::Result<usize> {
     let mut dropped = 0;
-    for row in start.row..=end.row {
+    for row in app.shown_rows(sheet, start.row, end.row)? {
         for col in start.col..=end.col {
             let pos = Pos::new(row, col);
             if app.formula(sheet, pos).is_ok_and(|f| f.is_some()) {

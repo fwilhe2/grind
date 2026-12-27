@@ -47,7 +47,7 @@ pub enum Command {
     Undo,
     Redo,
     /// Copy the selection to the clipboard as `CF_UNICODETEXT`, then clear it —
-    /// `App::clear_range` under a `crate::clipboard::set`.
+    /// `App::clear_shown` under a `crate::clipboard::set`.
     Cut,
     /// Copy the selection to the clipboard, formulas and all, as tab-separated
     /// `App::input_text` — `doc/windows-shell.md` decision 6.
@@ -55,15 +55,15 @@ pub enum Command {
     /// Fill from the clipboard at the selection's corner — `App::enter_range` under a
     /// `crate::clipboard::get_text`.
     Paste,
-    /// Empty the selected cells, keeping their formatting — `App::clear_range`.
+    /// Empty the selected cells, keeping their formatting — `App::clear_shown`.
     ClearCells,
     /// Fill Down (Ctrl+D) and Fill Right (Ctrl+R): each column's top cell, or each row's left
     /// one, copied across the rest of the selection with its relative references shifted —
-    /// `App::fill` over `grind_sheet::nav::fills`, the lines the Mac and the browser fill too.
+    /// `App::fill_shown` over `grind_sheet::nav::fills`, the lines the Mac and the browser fill too.
     FillDown,
     FillRight,
     /// The cell the selection grew from, copied across the whole selection, references shifted —
-    /// one `App::fill`.
+    /// one `App::fill_shown`.
     FillAcross,
     /// The selection into one cell, or every merge in it taken away — `App::merge` and
     /// `App::unmerge` over the selection cut to the used part (`nav::target`).

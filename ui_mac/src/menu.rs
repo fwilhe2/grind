@@ -114,7 +114,7 @@ pub enum Command {
     /// Every formula recalculated now — Excel for Mac's Calculate Now, on its key, ⌘=.
     Recalculate,
     /// Fill Down (`true`, ⌘D) or Fill Right (⌘R): the top row or the left column of the
-    /// selection copied over the rest, references shifted (`App::fill`).
+    /// selection copied over the rest, references shifted (`App::fill_shown`).
     Fill(bool),
     /// Something done to the selection's rows.
     Rows(Track),

@@ -110,12 +110,12 @@ impl Pane {
         let used = self.app.used_extent(sheet).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(self.selection.get(), used);
         let done = match write {
-            Write::Style(style) => self.app.set_style(sheet, start, end, style),
-            Write::Format(format) => self.app.set_format(sheet, start, end, format),
+            Write::Style(style) => self.app.style_shown(sheet, start, end, style),
+            Write::Format(format) => self.app.format_shown(sheet, start, end, format),
             Write::Clear => self
                 .app
-                .set_style(sheet, start, end, None)
-                .and_then(|_| self.app.set_format(sheet, start, end, None)),
+                .style_shown(sheet, start, end, None)
+                .and_then(|_| self.app.format_shown(sheet, start, end, None)),
         };
         match done {
             Ok(_) => self.say(None),

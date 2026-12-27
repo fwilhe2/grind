@@ -983,7 +983,18 @@ impl App {
         end: Pos,
         recalc: RecalcMode,
     ) -> Result<EnterOutcome> {
-        let targets: Vec<Pos> = Self::rectangle(start, end)?.collect();
+        let targets = Self::rectangle(start, end)?.collect();
+        self.fill_into(sheet, source, targets, recalc)
+    }
+
+    /// [`App::fill`] over these cells.
+    fn fill_into(
+        &self,
+        sheet: usize,
+        source: Pos,
+        targets: Vec<Pos>,
+        recalc: RecalcMode,
+    ) -> Result<EnterOutcome> {
         let (formula, value) = {
             let state = self.state.read().unwrap();
             let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
@@ -1122,7 +1133,12 @@ impl App {
     /// [`MAX_EDITED_CELLS`]; already empty cells are left out. Returns how many were not
     /// already empty.
     pub fn clear_range(&self, sheet: usize, start: Pos, end: Pos) -> Result<usize> {
-        let cells = Self::rectangle(start, end)?;
+        self.clear_but(sheet, start, end, &[])
+    }
+
+    /// [`App::clear_range`], leaving the rows of `but` as they are.
+    fn clear_but(&self, sheet: usize, start: Pos, end: Pos, but: &[u32]) -> Result<usize> {
+        let cells = Self::rectangle_but(start, end, but)?;
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
@@ -1153,6 +1169,7 @@ impl App {
                         && anchor.col >= first.col
                         && end.row <= last.row
                         && end.col <= last.col
+                        && !(anchor.row..=end.row).any(|row| but.binary_search(&row).is_ok())
                 })
                 .map(|(anchor, _)| Action::SetMatrix {
                     sheet,
@@ -1457,6 +1474,16 @@ impl App {
         at_most(rows.saturating_mul(cols), MAX_EDITED_CELLS)?;
         Ok((start.row..=end.row)
             .flat_map(move |row| (start.col..=end.col).map(move |col| Pos::new(row, col))))
+    }
+
+    /// [`Self::rectangle`] without the rows of `but`, which are in order.
+    fn rectangle_but(
+        start: Pos,
+        end: Pos,
+        but: &[u32],
+    ) -> Result<impl Iterator<Item = Pos> + use<'_>> {
+        let cells = Self::rectangle(start, end)?;
+        Ok(cells.filter(|pos| but.binary_search(&pos.row).is_err()))
     }
 
     /// Recalculate every formula in the document, storing the results as one undo step; only

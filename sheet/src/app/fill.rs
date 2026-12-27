@@ -25,6 +25,18 @@ impl App {
         to: Pos,
         recalc: RecalcMode,
     ) -> Result<EnterOutcome> {
+        self.extend_but(sheet, (start, end), to, &[], recalc)
+    }
+
+    /// [`App::extend`] as if the rows of `but` were not there: neither read, written nor counted.
+    pub(super) fn extend_but(
+        &self,
+        sheet: usize,
+        (start, end): (Pos, Pos),
+        to: Pos,
+        but: &[u32],
+        recalc: RecalcMode,
+    ) -> Result<EnterOutcome> {
         let nothing = EnterOutcome {
             kind: Entered::Cleared,
             cells: 0,
@@ -40,23 +52,45 @@ impl App {
         // The rectangle with the selection in it bounds the targets as well.
         drop(Self::rectangle(a, b)?);
         let down = matches!(dir, nav::Dir::Down | nav::Dir::Up);
-        let targets: Vec<u32> = match dir {
+        let there = |row: &u32| but.binary_search(row).is_err();
+        let mut targets: Vec<u32> = match dir {
             nav::Dir::Down => (end.row + 1..=line).collect(),
             nav::Dir::Up => (line..start.row).collect(),
             nav::Dir::Right => (end.col + 1..=line).collect(),
             nav::Dir::Left => (line..start.col).collect(),
         };
-        let lines = if down {
-            start.col..=end.col
+        let (mut seeds, mut lines): (Vec<u32>, Vec<u32>) = if down {
+            (
+                (start.row..=end.row).collect(),
+                (start.col..=end.col).collect(),
+            )
         } else {
-            start.row..=end.row
+            (
+                (start.col..=end.col).collect(),
+                (start.row..=end.row).collect(),
+            )
+        };
+        if down {
+            targets.retain(there);
+            seeds.retain(there);
+        } else {
+            lines.retain(there);
+        }
+        if seeds.is_empty() {
+            return Ok(nothing);
+        }
+        let count = |of: &[u32]| i64::try_from(of.len()).unwrap_or(i64::MAX);
+        // Where the first target is, counted from the first seed.
+        let from = match dir {
+            nav::Dir::Down | nav::Dir::Right => count(&seeds),
+            nav::Dir::Up | nav::Dir::Left => -count(&targets),
         };
         self.mutate(|state| {
             let doc = &state.doc;
             let s = doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
             let mut edits = Vec::new();
             let mut kind = None;
-            for across in lines.clone() {
+            for &across in &lines {
                 let at = |along: u32| {
                     if down {
                         Pos::new(along, across)
@@ -64,12 +98,7 @@ impl App {
                         Pos::new(across, along)
                     }
                 };
-                let (first, last) = if down {
-                    (start.row, end.row)
-                } else {
-                    (start.col, end.col)
-                };
-                let seeds: Vec<Pos> = (first..=last).map(at).collect();
+                let seeds: Vec<Pos> = seeds.iter().copied().map(at).collect();
                 let continues = series::of(
                     &seeds
                         .iter()
@@ -83,9 +112,8 @@ impl App {
                         .collect::<Vec<_>>(),
                     doc.null_date,
                 );
-                for &along in &targets {
+                for (k, &along) in (from..).zip(&targets) {
                     let pos = at(along);
-                    let k = i64::from(along) - i64::from(first);
                     let n = i64::try_from(seeds.len()).unwrap_or(i64::MAX);
                     let source = seeds[usize::try_from(k.rem_euclid(n)).unwrap_or(0)];
                     let (formula, value) = match series::at(continues, k, doc.null_date) {
@@ -118,7 +146,7 @@ impl App {
                     }
                 }
             }
-            let cells = targets.len() * lines.clone().count();
+            let cells = targets.len() * lines.len();
             let recalc = commit(state, sheet, edits, recalc)?;
             Ok(EnterOutcome {
                 kind: kind.unwrap_or(Entered::Cleared),

@@ -19,12 +19,26 @@ pub struct Summary {
     pub totals: Option<(f64, f64)>,
 }
 
-/// What the rectangle `start..=end` of `sheet` adds up to, or `None` when it holds nothing.
+/// What the rectangle `start..=end` of `sheet` adds up to, without the rows a filter hides, or
+/// `None` when it holds nothing.
 /// Clamped to the used extent first, since a header click selects a million rows.
 pub fn summarise(app: &App, sheet: usize, start: Pos, end: Pos) -> Option<Summary> {
     let (rows, cols) = app.used_extent(sheet).ok()?;
     let (start, end) = clamp(start, end, rows, cols)?;
-    let range = format!("[.{}:.{}]", a1::format(None, start), a1::format(None, end));
+    // The runs of rows that show, each a range of its own: `SUBTOTAL` would also leave out a cell
+    // that holds one.
+    let shown = app.shown_rows(sheet, start.row, end.row).ok()?;
+    let runs: Vec<String> = (shown.chunk_by(|a, b| a + 1 == *b))
+        .filter_map(|run| {
+            let top = a1::format(None, Pos::new(*run.first()?, start.col));
+            let bottom = a1::format(None, Pos::new(*run.last()?, end.col));
+            Some(format!("[.{top}:.{bottom}]"))
+        })
+        .collect();
+    if runs.is_empty() {
+        return None;
+    }
+    let range = runs.join(";");
     // Evaluated as if one past the used extent; inside the range would be a circular reference.
     let at = Pos::new(rows, 0);
     let of = |formula: String| match app.preview(sheet, at, &formula) {
@@ -100,11 +114,20 @@ impl Total {
             Self::Average => "AVERAGE",
         }
     }
+
+    /// The same total as `SUBTOTAL` numbers it.
+    fn number(self) -> u8 {
+        match self {
+            Self::Sum => 9,
+            Self::Count => 3,
+            Self::Average => 1,
+        }
+    }
 }
 
 /// Write `total` of each column of the selection into the row under it, as one undo step, and
 /// return that row's first cell. The selection is cut to the used extent first; `None` when it
-/// holds nothing.
+/// holds nothing. Over rows a filter hides it is a `SUBTOTAL`, which adds up what shows.
 pub fn insert_below(
     app: &App,
     sheet: usize,
@@ -116,11 +139,16 @@ pub fn insert_below(
     let Some((start, end)) = clamp(start, end, rows, cols) else {
         return Ok(None);
     };
+    let filtered = !app.filtered_out(sheet, start.row, end.row)?.is_empty();
     let row: Vec<String> = (start.col..=end.col)
         .map(|col| {
             let top = a1::format(None, Pos::new(start.row, col));
             let bottom = a1::format(None, Pos::new(end.row, col));
-            format!("={}([.{top}:.{bottom}])", total.function())
+            if filtered {
+                format!("=SUBTOTAL({};[.{top}:.{bottom}])", total.number())
+            } else {
+                format!("={}([.{top}:.{bottom}])", total.function())
+            }
         })
         .collect();
     let at = Pos::new(end.row + 1, start.col);

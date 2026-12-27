@@ -70,20 +70,20 @@ impl Pane {
         }
         let (sheet, selection) = (self.sheet.get(), self.selection.get());
         let done = match command {
-            // ponytail: a fill over several columns is one `App::fill` each, so as many ⌘Z as
+            // ponytail: a fill over several columns is one `App::fill_shown` each, so as many ⌘Z as
             // columns. `fill` takes one source; the trigger is a user filling a wide block.
             Command::Fill(down) => grind_sheet::nav::fills(selection, down)
                 .into_iter()
                 .try_for_each(|(source, start, end)| {
                     self.app
-                        .fill(sheet, source, start, end, RecalcMode::Document)
+                        .fill_shown(sheet, source, start, end, RecalcMode::Document)
                         .map(|_| ())
                 }),
-            // The cell the selection grew from into the whole selection — one `App::fill`, one undo step.
+            // The cell the selection grew from into the whole selection — one `App::fill_shown`, one undo step.
             Command::FillAcross => {
                 let (start, end) = selection.rect();
                 self.app
-                    .fill(sheet, selection.anchor, start, end, RecalcMode::Document)
+                    .fill_shown(sheet, selection.anchor, start, end, RecalcMode::Document)
                     .map(|_| ())
             }
             // A whole row or column is cut to the part in use first (`nav::target`).

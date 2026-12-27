@@ -396,7 +396,7 @@ impl Pane {
         *self.on_change.borrow_mut() = Some(Box::new(callback));
     }
 
-    /// The selection continued to `to`, a series where it defines one (`App::extend`), and
+    /// The selection continued to `to`, a series where it defines one (`App::extend_shown`), and
     /// selected with what it filled — the fill handle let go there.
     pub(crate) fn fill_to(&self, to: grind_sheet::Pos) {
         let (start, end) = self.selection.get().rect();
@@ -404,7 +404,7 @@ impl Pane {
             anchor: grind_sheet::Pos::new(start.row.min(to.row), start.col.min(to.col)),
             active: grind_sheet::Pos::new(end.row.max(to.row), end.col.max(to.col)),
         };
-        match self.app.extend(
+        match self.app.extend_shown(
             self.sheet.get(),
             start,
             end,

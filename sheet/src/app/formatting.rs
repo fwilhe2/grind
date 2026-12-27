@@ -96,7 +96,16 @@ impl App {
         end: Pos,
         format: Option<numfmt::Format>,
     ) -> Result<usize> {
-        let cells = Self::rectangle(start, end)?;
+        self.set_format_on(sheet, Self::rectangle(start, end)?, format)
+    }
+
+    /// [`App::set_format`] over these cells.
+    pub(super) fn set_format_on(
+        &self,
+        sheet: usize,
+        cells: impl Iterator<Item = Pos>,
+        format: Option<numfmt::Format>,
+    ) -> Result<usize> {
         let format = format.map(Arc::new);
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
@@ -128,7 +137,16 @@ impl App {
         end: Pos,
         style: Option<style::CellStyle>,
     ) -> Result<usize> {
-        let cells = Self::rectangle(start, end)?;
+        self.set_style_on(sheet, Self::rectangle(start, end)?, style)
+    }
+
+    /// [`App::set_style`] over these cells.
+    pub(super) fn set_style_on(
+        &self,
+        sheet: usize,
+        cells: impl Iterator<Item = Pos>,
+        style: Option<style::CellStyle>,
+    ) -> Result<usize> {
         // A style that sets nothing is no style, so both spellings of "plain" give the same
         // document.
         let style = style.filter(|s| !s.is_plain()).map(Arc::new);

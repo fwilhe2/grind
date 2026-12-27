@@ -233,11 +233,11 @@ pub fn strip(grid: &Grid, app: &Arc<App>) -> Rc<Strip> {
             let Some((sheet, start, end)) = grid.target() else {
                 return;
             };
-            if let Err(error) = app.set_style(sheet, start, end, None) {
+            if let Err(error) = app.style_shown(sheet, start, end, None) {
                 grid.report(Notice::Refused(error.to_string()));
                 return;
             }
-            if let Err(error) = app.set_format(sheet, start, end, None) {
+            if let Err(error) = app.format_shown(sheet, start, end, None) {
                 grid.report(Notice::Refused(error.to_string()));
             }
         }
@@ -305,7 +305,7 @@ fn restyle(grid: &Grid, app: &Arc<App>, write: &dyn Fn(&CellStyle) -> Option<Cel
         .ok()
         .flatten()
         .unwrap_or_default();
-    if let Err(error) = app.set_style(sheet, start, end, write(&style)) {
+    if let Err(error) = app.style_shown(sheet, start, end, write(&style)) {
         grid.report(Notice::Refused(error.to_string()));
     }
 }
@@ -927,7 +927,7 @@ impl Picker {
             return;
         };
         let format = self.built(app);
-        if let Err(error) = app.set_format(sheet, start, end, format) {
+        if let Err(error) = app.format_shown(sheet, start, end, format) {
             grid.report(Notice::Refused(error.to_string()));
         }
     }

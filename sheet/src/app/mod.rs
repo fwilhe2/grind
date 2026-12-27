@@ -11,6 +11,7 @@ mod formatting;
 mod names;
 mod paste;
 mod rows;
+mod shown;
 mod sort;
 
 pub use sort::Sorted;

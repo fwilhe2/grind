@@ -84,7 +84,7 @@ impl Pane {
     /// Edit ▸ Delete, and the Delete keys: the selected cells emptied, their formatting kept.
     pub fn clear(&self) {
         let (start, end) = self.selection.get().rect();
-        if let Err(error) = self.app.clear_range(self.sheet.get(), start, end) {
+        if let Err(error) = self.app.clear_shown(self.sheet.get(), start, end) {
             self.say(Some((&error.to_string(), None)));
         }
     }

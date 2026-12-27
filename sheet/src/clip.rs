@@ -11,8 +11,8 @@
 use crate::formula::display;
 use crate::{App, Pos, Result};
 
-/// Every cell in a rectangle, tab-separated, one row per line joined by `eol` (`"\r\n"` on
-/// Windows), read through `get`. For a copy `get` is [`App::input_text`] — the raw number or the
+/// Every cell in a rectangle that no filter hides ([`App::shown_rows`]), tab-separated, one row per
+/// line joined by `eol` (`"\r\n"` on Windows), read through `get`. For a copy `get` is [`App::input_text`] — the raw number or the
 /// formula in display form, which pastes back exactly — and for a copy of values
 /// [`App::value_text`]. A cell `get` cannot read is empty.
 ///
@@ -26,7 +26,8 @@ pub fn rect_text(
     get: impl Fn(&App, usize, Pos) -> Result<String>,
     eol: &str,
 ) -> String {
-    (start.row..=end.row)
+    rows(app, sheet, start, end)
+        .into_iter()
         .map(|row| {
             (start.col..=end.col)
                 .map(|col| {
@@ -62,11 +63,17 @@ pub fn parse_rows(text: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
-/// A rectangle as an HTML table of what its cells display, for the clipboard beside
+fn rows(app: &App, sheet: usize, start: Pos, end: Pos) -> Vec<u32> {
+    app.shown_rows(sheet, start.row, end.row)
+        .unwrap_or_default()
+}
+
+/// The same cells as an HTML table of what they display, for the clipboard beside
 /// [`rect_text`]: a word processor pastes it as a table.
 #[must_use]
 pub fn rect_html(app: &App, sheet: usize, start: Pos, end: Pos) -> String {
-    let rows: Vec<Vec<String>> = (start.row..=end.row)
+    let rows: Vec<Vec<String>> = rows(app, sheet, start, end)
+        .into_iter()
         .map(|row| {
             (start.col..=end.col)
                 .map(|col| {
