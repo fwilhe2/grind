@@ -794,7 +794,7 @@ Type `:` and a command, then **Enter**.
 | `:insert-rows`, `:delete-rows` | Put rows into a sheet, or a table of a document, and take them out; also `:insert-rows-below`, `:insert-cols`, `:insert-cols-right` and `:delete-cols` |
 | `:hide`, `:show` | Hide or show the selected columns; `:hide rows` and `:show rows` for rows |
 | `:rotate up` | Turn the text: `45`, `up`, `down` or `none` |
-| `:filter` | Filter buttons over the table; again to remove them. With words after it, as in :filter rewe, only the rows with those words in the cursor's column stay, and :filter > 5000 keeps the numbers above 5000 |
+| `:filter` | Filter buttons over the table; again to remove them. With words after it, as in :filter cafe, only the rows with those words in the cursor's column stay, and :filter > 5000 keeps the numbers above 5000 |
 | `:format-table --totals` | Format the table, with a totals row |
 | `:rule yellow =B3>10` | A conditional format; `:rules` lists them, `:rule!` removes them |
 | Space | Tick or untick a checkbox |

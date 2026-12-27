@@ -347,12 +347,12 @@ mod tests {
     }
 
     const SHOPS: &[&str] = &[
-        "Rewe Markt",
-        "Edeka",
-        "Müller",
+        "Cafe Markt",
+        "Bakery",
+        "Bücher",
         "",
-        "Rainer Wendel",
-        "REWE To Go",
+        "Carla Felder",
+        "CAFE To Go",
     ];
 
     #[test]
@@ -363,11 +363,11 @@ mod tests {
         assert!(list.rows().next().unwrap().empty);
         assert_eq!(kept(&list), None, "everything is no condition");
 
-        let mut list = picker(SHOPS, Some(&["Edeka", "Gone"]));
+        let mut list = picker(SHOPS, Some(&["Bakery", "Gone"]));
         assert_eq!(list.ticked(), Ticked::Some);
         assert!(!list.can_add(), "nothing is searched for");
         // A value whose last row went keeps its place in the condition.
-        assert_eq!(kept(&list).unwrap(), ["Edeka", "Gone"]);
+        assert_eq!(kept(&list).unwrap(), ["Bakery", "Gone"]);
         list.tick_all(false);
         assert_eq!(list.ticked(), Ticked::None);
         assert!(list.apply().is_none());
@@ -377,23 +377,23 @@ mod tests {
     #[test]
     fn typing_ticks_what_holds_it_and_offers_what_might() {
         let mut list = picker(SHOPS, None);
-        list.search("rewe");
+        list.search("cafe");
         assert_eq!(
             rows(&list),
             [
-                ("Rewe Markt", true),
-                ("REWE To Go", true),
-                ("Rainer Wendel", false)
+                ("Cafe Markt", true),
+                ("CAFE To Go", true),
+                ("Carla Felder", false)
             ]
         );
-        assert_eq!(kept(&list).unwrap(), ["REWE To Go", "Rewe Markt"]);
+        assert_eq!(kept(&list).unwrap(), ["CAFE To Go", "Cafe Markt"]);
         // The words in any order, and one of them not there.
-        list.search(" go  rewe");
-        assert_eq!(rows(&list), [("REWE To Go", true)]);
-        list.search("muller");
-        assert_eq!(rows(&list), [("Müller", true)]);
-        list.search("MÜLLER");
-        assert_eq!(rows(&list), [("Müller", true)]);
+        list.search(" go  cafe");
+        assert_eq!(rows(&list), [("CAFE To Go", true)]);
+        list.search("bucher");
+        assert_eq!(rows(&list), [("Bücher", true)]);
+        list.search("BÜCHER");
+        assert_eq!(rows(&list), [("Bücher", true)]);
         // Two letters are looked for as they stand.
         list.search("rw");
         assert_eq!(rows(&list), []);
@@ -406,43 +406,43 @@ mod tests {
     #[test]
     fn ticks_made_in_a_search_count_and_stay_in_it() {
         let mut list = picker(SHOPS, None);
-        list.search("rewe");
+        list.search("cafe");
         let at = |list: &Picker, label: &str| {
             let row = list.rows().find(|row| row.label == label);
             row.unwrap().at
         };
-        list.tick(at(&list, "Rainer Wendel"), true);
-        list.tick(at(&list, "Rewe Markt"), false);
+        list.tick(at(&list, "Carla Felder"), true);
+        list.tick(at(&list, "Cafe Markt"), false);
         assert_eq!(list.ticked(), Ticked::Some);
-        let two = ["REWE To Go", "Rainer Wendel"];
+        let two = ["CAFE To Go", "Carla Felder"];
         assert_eq!(kept(&list).unwrap(), two);
         list.tick_all(true);
         assert_eq!(list.ticked(), Ticked::All);
         assert_eq!(kept(&list).unwrap().len(), 3, "all that was found");
         list.search("");
-        list.tick(at(&list, "Edeka"), false);
+        list.tick(at(&list, "Bakery"), false);
         assert_eq!(kept(&list).unwrap().len(), SHOPS.len() - 1);
     }
 
     #[test]
     fn a_second_search_replaces_or_adds() {
-        let mut list = picker(SHOPS, Some(&["Edeka", "Gone"]));
-        list.search("rewe");
+        let mut list = picker(SHOPS, Some(&["Bakery", "Gone"]));
+        list.search("cafe");
         assert!(list.can_add());
-        let found = ["REWE To Go", "Rewe Markt"];
+        let found = ["CAFE To Go", "Cafe Markt"];
         assert_eq!(kept(&list).unwrap(), found);
         list.add(true);
-        let both = ["Edeka", "Gone", "REWE To Go", "Rewe Markt"];
+        let both = ["Bakery", "CAFE To Go", "Cafe Markt", "Gone"];
         assert_eq!(kept(&list).unwrap(), both);
         // Without a search there is nothing to add to.
         list.search("");
-        assert_eq!(kept(&list).unwrap(), ["Edeka", "Gone"]);
+        assert_eq!(kept(&list).unwrap(), ["Bakery", "Gone"]);
 
         let mut list = picker(SHOPS, None);
-        list.search("edeka");
+        list.search("bakery");
         assert!(!list.can_add(), "everything shows already");
         list.add(true);
-        assert_eq!(kept(&list).unwrap(), ["Edeka"]);
+        assert_eq!(kept(&list).unwrap(), ["Bakery"]);
     }
 
     /// A value the list has no room for keeps its state: unticking one of 600 hides one.

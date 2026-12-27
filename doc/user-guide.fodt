@@ -1704,7 +1704,7 @@
        <text:p><text:span text:style-name="T2">:filter</text:span></text:p>
       </table:table-cell>
       <table:table-cell>
-       <text:p>Filter buttons over the table; again to remove them. With words after it, as in :filter rewe, only the rows with those words in the cursor&apos;s column stay, and :filter &gt; 5000 keeps the numbers above 5000</text:p>
+       <text:p>Filter buttons over the table; again to remove them. With words after it, as in :filter cafe, only the rows with those words in the cursor&apos;s column stay, and :filter &gt; 5000 keeps the numbers above 5000</text:p>
       </table:table-cell>
      </table:table-row>
      <table:table-row>

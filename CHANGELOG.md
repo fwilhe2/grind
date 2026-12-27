@@ -44,9 +44,9 @@ lands, and the release workflow publishes the section as it stands.
   system's language, or the browser's. **Preferences**, or `grind settings set language de` or `en`,
   chooses one. The names and descriptions of functions are still in English.
 - Filters are quicker to set, in every window and in the terminal:
-  - Type in a filter's list to find a value: `rewe` lists every value with it, ticked, and Enter shows
+  - Type in a filter's list to find a value: `cafe` lists every value with it, ticked, and Enter shows
     those rows. Capitals and accents make no difference, and values that only come close follow unticked.
-    *Add to what is shown* keeps the values you picked before. In the terminal it is `:filter rewe`, for the
+    *Add to what is shown* keeps the values you picked before. In the terminal it is `:filter cafe`, for the
     cursor's column.
   - Numbers, amounts and dates take a condition: `> 5000`, `> 1000 < 5000` for what lies between, or
     `> 2026-01-01`. A new row that fits shows by itself. In the terminal it is `:filter > 5000`, and on the

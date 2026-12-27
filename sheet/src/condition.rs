@@ -141,7 +141,7 @@ mod tests {
         assert_eq!(tests("= 2026-01-01"), [(Op::Eq, 46023.0)]);
         assert_eq!(tests("> 1000 < 5000"), [(Op::Gt, 1000.0), (Op::Lt, 5000.0)]);
         assert_eq!(tests("≥1≤2"), [(Op::Ge, 1.0), (Op::Le, 2.0)]);
-        for not in ["", "5000", "rewe", ">", "> 1000 <", "> rewe", "> 5 rewe"] {
+        for not in ["", "5000", "cafe", ">", "> 1000 <", "> cafe", "> 5 cafe"] {
             assert_eq!(read(not), None, "{not}");
         }
         let german = Locale::parse("de-DE");
