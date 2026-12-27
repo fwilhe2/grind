@@ -43,6 +43,7 @@ mod commandbar;
 mod details;
 mod modal;
 mod notice;
+mod opening;
 mod problems;
 mod sheet;
 // The format strip both panes draw — its layout portable, its painting `cfg(windows)`.

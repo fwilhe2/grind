@@ -721,6 +721,7 @@ ui_win32/
     modal.rs          *   W14: ContentDialog's anatomy, and `place`, which fits a modal to the
                           work area of the monitor its owner is on
     notice.rs         *   every sentence the notice bar says, as a pure function
+    opening.rs        *   a file read on a worker thread; `dialog::wait_for` waits for it
     dialog.rs        [W]* every modal: the file dialogs, and one drawn modal (W14) for the
                           questions, messages, prompt, lists, filter and the two previews —
                           its buttons, rows and fields owner-drawn, the owner dimmed

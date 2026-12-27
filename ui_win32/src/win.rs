@@ -104,6 +104,7 @@ use crate::image;
 use crate::menu::{self, Command, Item};
 use crate::menubar;
 use crate::notice;
+use crate::opening;
 use crate::problems;
 use crate::sheet::assist;
 use crate::sheet::bar;
@@ -1434,17 +1435,35 @@ impl grind_core::Observer for Changed {
 /// caller decides the pane**, from `grind_core::kind` reading the bytes. `None` is the welcome
 /// screen.
 fn opened(kind: Option<DocumentKind>, path: Option<PathBuf>, theme: Theme) -> Result<Pane, String> {
-    let Some(kind) = kind else {
-        return Ok(Pane::Welcome(Box::new(opened_welcome(theme))));
-    };
-    match kind {
-        DocumentKind::Spreadsheet => Ok(Pane::Sheet(Box::new(opened_sheet(path, theme)?))),
-        DocumentKind::Text => Ok(Pane::Text(Box::new(opened_text(path, theme)?))),
-        // Recognised and refused, which is what `DocumentKind::Presentation` is *for*: this
-        // suite has no presentation application, and saying so is better than parsing one as an
-        // empty document of some other kind.
-        DocumentKind::Presentation => {
-            Err(tr!("This is a presentation, and the suite has no application for one.").to_owned())
+    match (kind, path) {
+        (None, _) => Ok(Pane::Welcome(Box::new(opened_welcome(theme)))),
+        (Some(kind), Some(path)) => {
+            let read = opening::read(&path, kind)
+                .map_err(|error| format!("{}: {error}", path.display()))?;
+            Ok(shown(read, path, theme))
+        }
+        (Some(DocumentKind::Spreadsheet), None) => Ok(Pane::Sheet(Box::new(new_sheet(theme)?))),
+        (Some(DocumentKind::Text), None) => {
+            let mut text = text_pane(grind_text::App::new(), None, theme);
+            text.say(opening_notice(None));
+            Ok(Pane::Text(Box::new(text)))
+        }
+        (Some(DocumentKind::Presentation), None) => Err(opening::presentation()),
+    }
+}
+
+/// The pane over what was read from `path`.
+fn shown(read: opening::Read, path: PathBuf, theme: Theme) -> Pane {
+    // An import is unsaved, with no path for Save to write over.
+    let saves_to = read.imported.is_none().then_some(path);
+    match read.document {
+        opening::Document::Sheet(app) => {
+            Pane::Sheet(Box::new(shown_sheet(*app, saves_to, read.imported, theme)))
+        }
+        opening::Document::Text(app, pages) => {
+            let text = shown_text(*app, saves_to, read.imported, theme);
+            text.session.adopt(*pages);
+            Pane::Text(Box::new(text))
         }
     }
 }
@@ -1463,23 +1482,6 @@ fn opened_welcome(theme: Theme) -> Welcome {
     }
 }
 
-/// Read the file at `path` with `open`: imported to flat ODF under its ODF name, or as it is.
-/// Returns the import, which leaves the document unsaved with no path for Save to write over.
-fn read<E: std::fmt::Display>(
-    path: &Path,
-    open: impl FnOnce(&str, &[u8]) -> Result<(), E>,
-) -> Result<Option<grind_open::Imported>, String> {
-    let fail = |error: &dyn std::fmt::Display| format!("{}: {error}", path.display());
-    let bytes = std::fs::read(path).map_err(|error| fail(&error))?;
-    let imported = grind_open::import_file(path, &bytes).transpose()?;
-    match &imported {
-        Some(imported) => open(&imported.name, &imported.odf),
-        None => open(&path.display().to_string(), &bytes),
-    }
-    .map_err(|error| fail(&error))?;
-    Ok(imported)
-}
-
 /// What the notice bar says over the document at `path` when its file ended in the middle.
 fn cut_short(cut: bool, path: Option<&Path>) -> Option<String> {
     let path = path.filter(|_| cut)?;
@@ -1494,17 +1496,13 @@ fn opening_notice(import: Option<String>) -> Option<String> {
     (!said.is_empty()).then(|| said.join(" "))
 }
 
-/// The word processor's pane, on a document or on nothing.
-fn opened_text(path: Option<PathBuf>, theme: Theme) -> Result<Text, String> {
-    let app = grind_text::App::new();
-    let imported = match &path {
-        // A Markdown file opens as itself, its pictures found beside it.
-        Some(path) => read(path, |name, bytes| {
-            app.open_markdown(name, bytes, &grind_open::beside(path))
-        })?,
-        None => None,
-    };
-    let path = path.filter(|_| imported.is_none());
+/// The word processor's pane over a document read from a file.
+fn shown_text(
+    app: grind_text::App,
+    path: Option<PathBuf>,
+    imported: Option<grind_open::Imported>,
+    theme: Theme,
+) -> Text {
     let mut lost = cut_short(app.is_cut_short(), path.as_deref());
     let mut text = text_pane(app, path, theme);
     // A loss on the notice bar, where a state the document is in belongs; a clean import says
@@ -1516,7 +1514,7 @@ fn opened_text(path: Option<PathBuf>, theme: Theme) -> Result<Text, String> {
         text.import_report = Some(imported.report);
     }
     text.say(opening_notice(lost));
-    Ok(text)
+    text
 }
 
 /// The user guide's pane: named after it, and saying on the notice bar that it is read-only.
@@ -1590,34 +1588,39 @@ fn locale() -> Option<grind_sheet::locale::Locale> {
     })
 }
 
-fn opened_sheet(path: Option<PathBuf>, theme: Theme) -> Result<Sheet, String> {
+/// A new, empty spreadsheet.
+fn new_sheet(theme: Theme) -> Result<Sheet, String> {
     let app = grind_sheet::App::new();
-    let imported = if let Some(path) = &path {
-        read(path, |name, bytes| app.open_bytes(name, bytes))?
-    } else {
-        let doc = grind_sheet::Document {
-            locale: locale(),
-            ..Default::default()
-        };
-        app.open_document(doc).map_err(|e| e.to_string())?;
-        None
-    };
+    app.open_document(grind_sheet::Document {
+        locale: locale(),
+        ..Default::default()
+    })
+    .map_err(|error| error.to_string())?;
+    Ok(shown_sheet(app, None, None, theme))
+}
+
+/// The grid's pane over a document read from a file, or a new one.
+fn shown_sheet(
+    app: grind_sheet::App,
+    path: Option<PathBuf>,
+    imported: Option<grind_open::Imported>,
+    theme: Theme,
+) -> Sheet {
     let mut lost = cut_short(app.is_cut_short(), path.as_deref());
     let mut sheet = opened_sheet_on(app, path, theme);
     if grind_sheet::fit::on_open() {
         sheet.show_fit();
     }
-    // An imported workbook: no path for Save to write over, unsaved, and a loss on the notice
-    // bar, where a state the document is in belongs; a clean import says nothing.
+    // A loss on the notice bar, where a state the document is in belongs; a clean import says
+    // nothing.
     if let Some(imported) = imported {
-        sheet.path = None;
         sheet.imported = Some(PathBuf::from(imported.name));
         sheet.dirty = true;
         lost = imported.warning.map(|w| notice::import_warning(&w));
         sheet.import_report = Some(imported.report);
     }
     sheet.say(opening_notice(lost));
-    Ok(sheet)
+    sheet
 }
 
 fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -> Sheet {
@@ -9053,10 +9056,23 @@ fn open_at(hwnd: HWND, path: PathBuf) {
     };
     let theme = with_pane(hwnd, |pane| pane.theme()).unwrap_or_else(theme::current);
     // Read into a *new* pane rather than over the live one, so that a file that turns out to be
-    // unreadable leaves the window showing what it was showing.
-    match opened(Some(kind), Some(path.clone()), theme) {
-        Ok(pane) => {
-            adopt(hwnd, pane);
+    // unreadable, or is given up, leaves the window showing what it was showing.
+    let opening = opening::Opening::start(path.clone(), kind);
+    let Some(read) = (opening.within(opening::SOON)).or_else(|| {
+        dialog::wait_for(
+            hwnd,
+            &tr!(
+                "Opening {name}…",
+                name = path.file_name().unwrap_or_default().to_string_lossy()
+            ),
+            move || opening.now(),
+        )
+    }) else {
+        return;
+    };
+    match read {
+        Ok(read) => {
+            adopt(hwnd, shown(read, path.clone(), theme));
             add_recent(&path);
         }
         Err(error) => dialog::error(

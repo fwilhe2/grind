@@ -22,6 +22,7 @@
 use grind_core::{said, tr};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{
@@ -409,14 +410,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     LB_GETSEL, LB_ITEMFROMPOINT, LB_SETCURSEL, LB_SETSEL, LBN_DBLCLK, LBS_HASSTRINGS,
     LBS_MULTIPLESEL, LBS_NOINTEGRALHEIGHT, LBS_NOTIFY, LBS_OWNERDRAWFIXED, LWA_ALPHA, LoadCursorW,
     MSG, PostQuitMessage, RegisterClassW, RemovePropW, SM_CXVSCROLL, SW_SHOW, SW_SHOWNOACTIVATE,
-    SendMessageW, SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW, SetWindowTextW,
-    ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND,
-    WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DRAWITEM, WM_ERASEBKGND,
+    SendMessageW, SetLayeredWindowAttributes, SetPropW, SetTimer, SetWindowLongPtrW,
+    SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE,
+    WM_COMMAND, WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DRAWITEM, WM_ERASEBKGND,
     WM_GETDLGCODE, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MEASUREITEM, WM_MOUSEMOVE, WM_NCACTIVATE,
     WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NCHITTEST, WM_NOTIFY, WM_PAINT, WM_SETFONT,
-    WM_USER, WNDCLASSW, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN, WS_DISABLED, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP, WS_TABSTOP, WS_THICKFRAME, WS_VISIBLE,
-    WS_VSCROLL,
+    WM_TIMER, WM_USER, WNDCLASSW, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN, WS_DISABLED,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP, WS_TABSTOP, WS_THICKFRAME,
+    WS_VISIBLE, WS_VSCROLL,
 };
 
 mod notebook;
@@ -507,6 +508,12 @@ pub type Rendered = (u32, u32, Vec<u8>);
 enum Body {
     /// A sentence or two.
     Message(String),
+    /// Something under way, and whether it is over — asked every [`ASK_AGAIN`], which ends the
+    /// modal.
+    Waiting {
+        text: String,
+        over: Box<dyn FnMut() -> bool>,
+    },
     /// A label and one line of text to type.
     Field { label: String, initial: String },
     /// A label and a long text to read, which scrolls — the licences.
@@ -627,6 +634,9 @@ struct Spec<'a> {
     /// Id, label, role — in the order they read, leading ones first.
     buttons: Vec<(i32, &'a str, Role)>,
 }
+
+/// How often a modal that waits asks whether it is over, in milliseconds.
+const ASK_AGAIN: u32 = 50;
 
 const MODAL_CLASS: &str = "GrindModalClass";
 const SMOKE_CLASS: &str = "GrindSmokeClass";
@@ -829,7 +839,7 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
         let s = |v: f64| scale(v, dpi);
         let label_line = s(20.0) + s(modal::size::LABEL_GAP);
         match &spec.body {
-            Body::Message(text) => {
+            Body::Message(text) | Body::Waiting { text, .. } => {
                 let widest = text
                     .lines()
                     .map(|line| f64::from(measure.width(line)))
@@ -978,6 +988,13 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
     };
     chrome(popup, theme);
     create_children(popup, &natural, titled);
+
+    if with_modal(popup, |modal| matches!(modal.body, Body::Waiting { .. })) == Some(true) {
+        // SAFETY: a timer of the popup's own, which goes with it.
+        unsafe {
+            SetTimer(Some(popup), 1, ASK_AGAIN, None);
+        }
+    }
 
     // SAFETY: the modal loop — see the function's comment for the ordering it keeps.
     unsafe {
@@ -1543,6 +1560,14 @@ extern "system" fn modal_proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: 
             );
             LRESULT(0)
         }
+        WM_TIMER => {
+            with_modal(hwnd, |modal| {
+                if let Body::Waiting { over, .. } = &mut modal.body {
+                    modal.finished |= over();
+                }
+            });
+            LRESULT(0)
+        }
         WM_CLOSE => {
             command(hwnd, IDCANCEL.0, 0);
             LRESULT(0)
@@ -1800,7 +1825,7 @@ fn paint_body(modal: &mut Modal, out: HDC, body: Rect) {
         );
     };
     match &mut modal.body {
-        Body::Message(text) => {
+        Body::Message(text) | Body::Waiting { text, .. } => {
             let text = text.clone();
             let _font = Selected::font(out, &modal.body_font);
             gdi::paragraph(out, &text, rect_of(body), theme.text, false);
@@ -2409,6 +2434,32 @@ fn tell(owner: HWND, title: &str, text: &str) {
         },
         |_| (),
     );
+}
+
+/// Say what is being waited for until `answer` has one; `None` when the person gave it up.
+pub fn wait_for<T: 'static>(
+    owner: HWND,
+    text: &str,
+    answer: impl Fn() -> Option<T> + 'static,
+) -> Option<T> {
+    let kept = Rc::new(RefCell::new(None));
+    let keeps = kept.clone();
+    run(
+        Spec {
+            owner,
+            title: "",
+            body: Body::Waiting {
+                text: text.to_owned(),
+                over: Box::new(move || {
+                    *keeps.borrow_mut() = answer();
+                    keeps.borrow().is_some()
+                }),
+            },
+            buttons: vec![(IDCANCEL.0, tr!("Cancel"), Role::Default)],
+        },
+        |_| (),
+    );
+    kept.take()
 }
 
 pub fn error(owner: HWND, text: &str) {

@@ -9,12 +9,13 @@ SPDX-License-Identifier: CC-BY-4.0
 ## Problem
 
 Opening a large workbook takes time: one of 1.6 million styled cells takes about a minute
-(`doc/feature-matrix.md`, gap 2). Only the two GNOME windows and the terminal do that work off their
-UI thread. The GNOME spreadsheet reads on a worker (`Ui::load_then`), shows a toast, defers
+(`doc/feature-matrix.md`, gap 2). Only the two GNOME windows, the terminal and, for opening, Windows do that
+work off their UI thread. The GNOME spreadsheet reads on a worker (`Ui::load_then`), shows a toast, defers
 recalculation (`App::defer_recalc`) and pays it on a worker under a read lock, with its actions off.
 
-Windows, the Mac and the browser read, import and recalculate on their UI thread. While one works, it does not redraw, does not answer, and on Windows and
-the Mac is marked as not responding. A large `.docx` import has the same problem in the text
+The Mac and the browser read, import and recalculate on their UI thread, and Windows recalculates on
+it. While one works, it does not redraw, does not answer, and on Windows and the Mac is marked as not
+responding. A large `.docx` import has the same problem in the text
 windows. The shared half is `grind_open::open` (`open/src/lib.rs`).
 
 ## Proposal
@@ -28,7 +29,7 @@ Decisions:
   `App::open_document`), as `Ui::load_then` does. A shell only starts the worker, shows that it is
   opening, and refuses a second open meanwhile.
 - **What the window shows while it waits** is each platform's own (`doc/native-chrome.md` §1): a
-  toast on GNOME, the status bar and a busy cursor on Windows, the document window's progress on
+  toast on GNOME, a dialog with Cancel on Windows, the document window's progress on
   the Mac, the status line in the terminal, a banner in the browser.
 - **The browser needs a Worker.** wasm on the page's thread cannot be moved; the core runs in a
   Web Worker with the bytes passed in and the document passed back. That is the largest part, and
@@ -48,7 +49,9 @@ Decisions:
       (`App::take_over`, `Session::adopt`).
 - [x] GNOME text window (`Ui::load`), a file handed to a running window included. At start-up the
       file is read and its pages set before there is a window, so none stands there frozen.
-- [ ] Windows: a worker thread, a message back to the window, the status bar.
+- [x] Windows (`ui_win32/src/opening.rs`): a worker thread, and after a moment a dialog over the window whose
+      Cancel gives the open up. Checked for Windows and the worker tested; nobody has seen the dialog there yet.
+      A file named on the command line is still read before there is a window.
 - [ ] Mac: off the main thread, back on it with the document.
 - [x] Terminal (`ui_tui/src/opening.rs`): a worker, the status line, keys refused meanwhile except
       Esc and Ctrl+C, which go back to the document that was open.
