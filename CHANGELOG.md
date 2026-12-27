@@ -18,149 +18,137 @@ lands, and the release workflow publishes the section as it stands.
   in every window, in the terminal and for `grind sheet set`, so a script that types such a value now
   fails: paste it with `grind sheet paste`, or take the rule away with `grind sheet validate book.ods
   B2:B9 --clear`. What cells already hold stays, and a cell can always be emptied.
+- On a system set to German, the command line answers in German: its help, and messages such as the one
+  about a file it cannot read. A script that reads those sentences sets `GRIND_LANGUAGE=en`. What
+  `--format json` prints, exit statuses, commands and options are the same in every language.
+- Importing a damaged Excel or Word file says that part of it is damaged, and with `--strict` it fails. A
+  sheet that could not be read came in empty, without a word. Without `--strict`, what can be read is
+  still kept.
+- Changing a filter is refused when it also hides rows by something grind does not read, such as a colour
+  or part of a text; grind names the column. That condition was dropped from the file without a word. Clear
+  that column's filter first, or the whole filter with `grind sheet filter book.ods --clear A1`.
+  `grind lint` lists such filters.
+- Merging cells over the start of an array formula is refused. It was accepted, and the saved file no
+  longer had the array. Take the array away first, or merge beside it.
 - In a plain-text `.grind` spreadsheet, a `style` or `format` line covers at most 65,536 cells, and
   every address has to be on the sheet. Such a file is refused, naming the line; it could use up the
   computer's memory, also while you typed a range in an editor. Split a line that covers more into
   several. Files that grind writes keep to this by themselves.
-- On a system set to German, the command line answers in German: its help, and messages such as the one
-  about a file it cannot read. A script that reads those sentences sets `GRIND_LANGUAGE=en`. What
-  `--format json` prints, exit statuses, commands and options are the same in every language.
+- A Markdown document is shown in one continuous column, as wide as the window up to a comfortable line
+  length. It was laid out on A4 pages. Page setup and print preview are gone from its windows; printing it
+  and exporting it as a PDF still make pages.
 
 ### Changes
 
-- Type in a filter's list to find a value: `rewe` lists every value with it, ticked, and Enter shows those
-  rows. Capitals and accents make no difference, and values that only come close follow unticked. *Add to
-  what is shown* keeps the values you picked before. In the terminal, `:filter rewe` does the same for the
-  cursor's column. On a Mac the list stays open while you tick, until you choose Apply.
-- A filter takes a condition on numbers, amounts and dates: type `> 5000` in a filter's list, `> 1000 < 5000`
-  for what lies between, or `> 2026-01-01` in a column of dates. A new row that fits shows by itself.
-  In the terminal it is `:filter > 5000`, and on the command line `grind sheet filter book.ods A1:F90 'C>5000'`.
-  Such conditions in OpenDocument files and Excel workbooks are read, where they were ignored or dropped.
-- On Windows, the button of a filtered column is drawn in the accent colour.
-- A filter condition that grind does not read, such as a colour or part of a text, is no longer dropped from
-  the file when you change the filter in another column. The change is refused and names the column;
-  clear that column's filter to go on. `grind lint` lists such conditions.
-- The command palette ignores accents: `loschen` finds *Löschen*.
-- Comments on spreadsheet cells are shown, written and changed. A cell with one has a small purple
-  triangle in its top right corner, and selecting it shows the comment. **Comment on This Cell…** in
-  the windows and `:comment` in the terminal put one there, change it or take it away. On the command
-  line, `grind sheet comment` does the same, lists them, and adds an author and a date if you give them.
-- Importing an Excel workbook keeps the comments on its cells. It dropped them. Of a thread, the first
-  comment is kept and the replies are counted as lost.
-- Links on spreadsheet cells are shown, followed and changed. A cell with one is drawn as a link, and
-  selecting it shows the address. Ctrl+click (⌘+click on the Mac) or **Open Link** goes to a cell of
-  the spreadsheet or opens a web or mail address in your browser; other addresses are not opened.
-  **Link This Cell…** puts one there. In the terminal it is `:link` and `:follow`, and on the command
-  line `grind sheet link`.
-- Importing an Excel workbook keeps the links on cells that hold text. It dropped them. A link on a
-  number or a formula is still counted as lost, since a spreadsheet in OpenDocument can link only text.
-- `grind sheet validate` says what may be typed into cells: an entry from a list, a number, a date, a
-  time or a length of text within bounds, or anything a formula is true for, with your own messages.
-  It lists the rules of a spreadsheet and takes them away. Rules follow their cells when rows and
-  columns are inserted, deleted or moved.
-- A cell that accepts only the entries of a list offers them: with the button beside the selected cell,
-  with Alt+↓ (Option+↓ on a Mac), or with `:choose` in the terminal. **Accepted Entries…** in the
-  windows and `:accept` in the terminal set such a rule, change it or take it away. Selecting a cell
-  shows the rule's help text, and an entry that is refused stays open to be corrected.
-- Importing an Excel workbook keeps its data validation. It dropped the rules.
-- An Excel workbook is exported in one command, `grind sheet export-csv` or `export-pdf`, and a Word
-  document with `grind text export-pdf` or `export-md`. It had to be imported into a file first. What
-  did not come across is said as a warning, or with `--strict` fails the command.
-- Samples to copy convert all your documents to PDF and CSV: a script for a folder, with or without
-  Docker, a GitHub workflow and a GitLab job.
-- On Linux and in the terminal, a crash or a power cut no longer takes your unsaved work with it. The
-  next start offers it, and you go on with it or discard it. It is kept readable by you alone, apart
-  from the document, which is still written only when you save.
-- In the Linux window, an imported Word document goes by its own name until you save it, and Save
-  offers that name. It was called Untitled.
-- `grind-wasi`, which runs grind in a sandbox, can stop a run that takes too long or too much memory:
-  `--timeout` in seconds and `--memory` in megabytes. Samples to copy use it for documents from
-  strangers: a folder of them, uploads to a small service, and pull requests on GitHub.
-- One edit can cover a whole column, 1,048,576 cells. Sorting, pasting, clearing, formatting and
-  importing or opening a CSV file stopped at 65,536.
+- grind speaks German: every window, the browser, the terminal and the command line. They follow the
+  system's language, or the browser's. **Preferences**, or `grind settings set language de` or `en`,
+  chooses one. The names and descriptions of functions are still in English.
+- Filters are quicker to set, in every window and in the terminal:
+  - Type in a filter's list to find a value: `rewe` lists every value with it, ticked, and Enter shows
+    those rows. Capitals and accents make no difference, and values that only come close follow unticked.
+    *Add to what is shown* keeps the values you picked before. In the terminal it is `:filter rewe`, for the
+    cursor's column.
+  - Numbers, amounts and dates take a condition: `> 5000`, `> 1000 < 5000` for what lies between, or
+    `> 2026-01-01`. A new row that fits shows by itself. In the terminal it is `:filter > 5000`, and on the
+    command line `grind sheet filter book.ods A1:F90 'C>5000'`. Such conditions in OpenDocument files and
+    Excel workbooks are read, where they were ignored or dropped.
+  - On a Mac the list stays open while you tick, until you choose Apply. On Windows, the button of a filtered
+    column is drawn in the accent colour.
+- Spreadsheet cells can have comments, links and rules for what they accept, in every window, in the
+  terminal and on the command line. Importing an Excel workbook keeps all three, where it dropped them.
+  - **Comments**: a cell with one has a small purple triangle in its top right corner, and selecting it
+    shows the comment. **Comment on This Cell…**, `:comment` in the terminal or `grind sheet comment` adds,
+    changes or removes it. Of a comment thread in Excel, the first comment is kept and the replies are
+    counted as lost.
+  - **Links**: Ctrl+click (⌘+click on the Mac) or **Open Link** goes to a cell of the spreadsheet, or opens a
+    web or mail address. Other addresses are not opened. **Link This Cell…**, `:link` or `grind sheet link`
+    puts one there. The terminal's `:follow` goes to a cell and prints any other address. Only text can carry
+    a link, so a link on a number or a formula in Excel is counted as lost.
+  - **Accepted entries**: an entry from a list, a number, a date, a time or a length of text within bounds,
+    set with **Accepted Entries…**, `:accept` or `grind sheet validate`, which also takes a formula and
+    messages of your own. A cell with a list offers it: with the button beside it, with Alt+↓ (Option+↓ on a
+    Mac), or with `:choose`. An entry that is refused stays open to be corrected.
+- In the Linux windows and the terminal, a crash or a power cut no longer takes your unsaved work with it.
+  The next start offers it, and you go on with it or discard it. It is kept apart from the document,
+  readable by you alone; the document is still written only when you save. The Windows window does not do
+  this yet.
+- Running grind unattended is easier:
+  - One command exports an Excel workbook, `grind sheet export-csv` or `export-pdf`, or a Word document,
+    `grind text export-pdf` or `export-md`. It had to be imported into a file first. What did not come
+    across is said as a warning, or with `--strict` fails the command.
+  - `grind-wasi`, which runs grind in a sandbox, can stop a run that takes too long or too much memory:
+    `--timeout` in seconds and `--memory` in megabytes.
+  - The sandboxed command is also published as `ghcr.io/fwilhe2/grind-wasi`, for tools that fetch
+    WebAssembly components from a registry.
+  - Samples to copy convert a folder of documents to PDF and CSV, on your computer, on GitHub or on GitLab.
+    Others handle documents from strangers in the sandbox: a folder of them, uploads to a small service, and
+    pull requests on GitHub.
 - A document whose file ends in the middle, as after a broken download or on a full disk, opens with
   its beginning and says so, in every window and on the command line. It opened without a word, or
-  not at all, depending on where it was cut.
+  not at all, and a text document saved from it was still broken.
+- One edit can cover a whole column, 1,048,576 cells. Sorting, pasting, clearing, formatting and
+  importing or opening a CSV file stopped at 65,536. Edits of tens of thousands of cells take less time or
+  memory.
 - Every window offers 39 currencies by name, the euro, dollar and pound first, and the terminal's
   `:format currency` takes any currency code, such as `chf`. A currency brings its own decimals: an
   amount in yen has none.
-- A Markdown document is shown in one continuous column, as wide as the window up to a comfortable
-  line length. It was laid out on A4 pages. Page setup and print preview are gone from it; exporting
-  it as a PDF and printing it still make pages.
-- grind speaks German: every window, the browser, the terminal and the command line. They
-  follow the system's language, or the browser's; **Interface Language…** in the GNOME windows' menu,
-  Preferences in every window, or `grind settings set language de` or `en`, chooses one. The names
-  and descriptions of functions are still in English.
-- The sandboxed command is also published to ghcr.io, as `ghcr.io/fwilhe2/grind-wasi`, for tools that
-  fetch WebAssembly components from a registry.
 - The spelling language on the status bar says that it is that, as in `Spelling: DE`. It was a flag,
   or `DE` alone, which looked like the language of the window.
+- The command palette ignores accents: `loschen` finds *Löschen*.
+- In the Linux window, an imported Word document goes by its own name until you save it, and Save
+  offers that name. It was called Untitled.
 
 ### Fixes
 
+- In a filtered table, only the rows that show are changed or counted:
+  - Copying, cutting, deleting, filling and formatting a selection leave the hidden rows alone. Copy brought
+    them along, and Cut and Delete emptied them without a word. Rows you hid by hand are still part of a
+    selection.
+  - Pasting fills the rows that show, one after the other, as do Paste Special and pasted formatting. It
+    wrote over rows nobody saw. `grind sheet paste` still fills exactly the cells it is given.
+  - The sum, count and average of a selection leave the hidden rows out, and the total they insert is a
+    `SUBTOTAL`.
 - Unticking one value in a filter's list hid other rows too when the column held more than 500 different
   values: every value there was no room for went with it. The list now says how many more there are.
 - On Windows a filter's list is in the order a sort puts it, so 20 comes before 1,000.
-- In a filtered table, copying, cutting, deleting, filling and formatting a selection affect only the rows
-  that show. Copy brought the hidden rows along, and Cut and Delete emptied them without a word. The sum,
-  count and average of a selection leave them out as well, and the total they insert is a `SUBTOTAL`.
-  Rows you hid by hand are still part of a selection.
-- Pasting into a filtered table fills the rows that show, one after the other, and leaves the hidden ones as
-  they are. It wrote over rows nobody saw. Paste Special and pasted formatting do the same.
-  `grind sheet paste` still fills exactly the cells it is given.
-- Saving a text document whose file ended in the middle writes a sound file. It was still broken.
-- Importing a damaged Excel or Word file says that part of it is damaged. A sheet that could not be
-  read came in empty, without a word, and `--strict` let it pass. What can be read is still kept.
-- Clearing, pasting over or importing into tens of thousands of cells takes less time, and
-  formatting them takes less memory.
 - Typing an address such as `C4` into the name box goes there on every sheet. On any sheet but the
   first it did nothing, or went to the first sheet in the browser and with `:C4` in the terminal.
 - In the Linux window, the cells a formula reads are outlined on every sheet while you edit it, and a
   number can be extracted into a cell on every sheet. Both worked on the first sheet only.
 - Sorting a list keeps the links in its cells. Every cell that moved lost its link.
-- The terminal stays responsive while it opens a large document, and says that it is opening it. It
-  froze until the document was there. Esc stops and goes back to the document that was open.
-- The Windows window stays responsive while it opens a large document, and shows a dialog whose
-  Cancel goes back to the document that was open. It froze until the document was there.
-- The terminal stays responsive while it recalculates a large spreadsheet, and says how far it has got.
-  It froze after every edit. What you type meanwhile is done afterwards.
+- The terminal and the Windows window stay responsive while they open a large document, and you can cancel
+  it and go back to the document that was open. They froze until the document was there. The terminal also
+  stays responsive while it recalculates a large spreadsheet, and does afterwards what you type meanwhile.
 - In the terminal, `:open` on a damaged file says what is wrong and keeps the document that was open.
   It ended the program, and with `:open!` any unsaved changes were lost.
-- A text document or Markdown file with one very long paragraph of many small pieces, as a log or a
-  generated file can have, opens at once. A 48 kB paragraph took seven seconds.
-- A document whose XML has spaces or line breaks around the `=` of its attributes, as a hand-written one
-  may, can be edited like any other. Some edits, such as making a cell bold or freezing a row, were
-  refused.
-- A CSV pasted or imported over part of an array formula is refused without changing anything. Its
-  dates had already formatted the cells, and undo did not take that back.
-- Merging cells over the start of an array formula is refused, and says so. It was accepted, and the
-  saved file no longer had the array.
-- A spreadsheet with an array formula over a whole sheet, or over millions of cells, opens and is
-  calculated. It used up the computer's memory. Past two million cells, only the first cell of such a
-  formula is calculated, and the others keep what the file says.
-- With `grind serve`, nobody waits while somebody else's save is put into the history. A slow git hook,
-  or one that never ended, stopped the page for everybody. A git that takes longer than 30 seconds is
-  stopped: the document is saved, the page says that the history is behind, and the next save catches up.
-- `grind serve` keeps answering when more than 128 uploads hang unfinished, over a bad connection for
-  example. It fell silent for everybody until one of them ended.
+- Files that froze grind, or used up the computer's memory, open:
+  - A text document or Markdown file with one very long paragraph of many small pieces, as a log or a
+    generated file can have. A 48 kB paragraph took seven seconds.
+  - A damaged WMF or EMF picture, or one with a part drawn very far outside it. Such a picture is a grey box.
+  - A spreadsheet with an array formula over a whole sheet, or over millions of cells. Past two million
+    cells, only the first cell of such a formula is calculated, and the others keep what the file says.
 - A formula with an absurdly large number in it, such as `=FACT(2147483648)`, answers at once. Some
   counted for minutes, and `=BASE(2;2;1E18)` ended the program. Dates far outside the calendar are
   `#NUM!` in `WORKDAY`, `NETWORKDAYS`, `DAYS360`, `DATEDIF` and `YEARFRAC`.
-- A damaged picture in a document no longer freezes or ends the program: a WMF or EMF whose records make
-  no sense, or a picture with a part drawn very far outside it. Such a picture is a grey box.
+- A CSV pasted or imported over part of an array formula is refused without changing anything. Its
+  dates had already formatted the cells, and undo did not take that back.
+- Documents written by hand or by a script can be edited like any other:
+  - With spaces or line breaks around the `=` of an attribute. Some edits, such as making a cell bold or
+    freezing a row, were refused.
+  - With namespaces for formatting that are missing or go by other names. Formatting a cell or hiding a sheet
+    lost what else its style says, such as cell protection.
 - A text document with a table column narrower than a hundredth of a percent of the table can be written
   as a plain-text `.grind` file that opens again.
-- The list of a large library on `grind serve` appears faster: documents that have not changed are not
-  read again.
 - `grind diff` says when rows or columns were frozen, a sheet was hidden or shown, or what a sheet prints
   was changed. It said that nothing had changed.
-- Formatting a cell a second time in a spreadsheet that declares no namespace for formatting, as a small one
-  made by grind may, keeps what else its style says, such as cell protection, and writes a style other
-  programs understand.
 - `grind merge` brings over the print ranges, the repeated rows and columns and the page breaks that one
   version changed. It asked which version to keep.
-- Formatting a cell, or hiding a sheet, in a spreadsheet whose file calls the standard namespaces something else
-  keeps what else the style says, such as cell protection. No office suite writes such files; a script may.
+- `grind serve` keeps answering everybody:
+  - Nobody waits while somebody else's save is put into the history. A slow git hook, or one that never
+    ended, stopped the page for all. A git that takes longer than 30 seconds is stopped: the document is
+    saved, the page says that the history is behind, and the next save catches up.
+  - More than 128 uploads that hang unfinished, over a bad connection for example, no longer silence it.
+  - The list of a large library appears faster: documents that have not changed are not read again.
 
 ## 0.10.0 — 2026-12-25
 
