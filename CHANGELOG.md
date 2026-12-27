@@ -87,6 +87,8 @@ lands, and the release workflow publishes the section as it stands.
 - Sorting a list keeps the links in its cells. Every cell that moved lost its link.
 - The terminal stays responsive while it opens a large document, and says that it is opening it. It
   froze until the document was there. Esc stops and goes back to the document that was open.
+- The terminal stays responsive while it recalculates a large spreadsheet, and says how far it has got.
+  It froze after every edit. What you type meanwhile is done afterwards.
 - In the terminal, `:open` on a damaged file says what is wrong and keeps the document that was open.
   It ended the program, and with `:open!` any unsaved changes were lost.
 - A text document or Markdown file with one very long paragraph of many small pieces, as a log or a

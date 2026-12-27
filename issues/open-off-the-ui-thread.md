@@ -13,8 +13,7 @@ Opening a large workbook takes time: one of 1.6 million styled cells takes about
 UI thread. The GNOME spreadsheet reads on a worker (`Ui::load_then`), shows a toast, defers
 recalculation (`App::defer_recalc`) and pays it on a worker under a read lock, with its actions off.
 
-Windows, the Mac and the browser read, import and recalculate on their UI thread, and the terminal
-still recalculates there. While one works, it does not redraw, does not answer, and on Windows and
+Windows, the Mac and the browser read, import and recalculate on their UI thread. While one works, it does not redraw, does not answer, and on Windows and
 the Mac is marked as not responding. A large `.docx` import has the same problem in the text
 windows. The shared half is `grind_open::open` (`open/src/lib.rs`).
 
@@ -55,7 +54,8 @@ Decisions:
       Esc and Ctrl+C, which go back to the document that was open.
 - [ ] Browser: a Web Worker for open and import; `ui_web/smoke.sh` opens a large file and the page
       answers while it does.
-- [ ] Recalculation after an edit that takes long: the same treatment, where a client has it.
+- [x] Terminal: recalculation on a worker (`ui_tui/src/recalculating.rs`), keys kept until it is done.
+- [ ] Windows, Mac, browser: recalculation after an edit that takes long, the same way.
 - [ ] `doc/feature-matrix.md` gap 2 closed; `CHANGELOG.md`.
 
 ## Caveats

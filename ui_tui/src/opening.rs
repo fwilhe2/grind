@@ -17,8 +17,6 @@ use grind_open::{Document, Imported, Left, Opened, Unopened};
 use grind_print::session::Prepared;
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use ratatui::layout::Rect;
-use ratatui::widgets::{Clear, Paragraph};
 
 use crate::app::RedrawFlag;
 use crate::recovery::Recovered;
@@ -33,7 +31,7 @@ pub const WORKER: &str = "opening";
 
 /// The main thread's stack on Linux and macOS, and what the Windows build links with: the
 /// readers recurse into nested elements, and a thread has 2 MiB unless told otherwise.
-const STACK: usize = 8 << 20;
+pub const STACK: usize = 8 << 20;
 
 /// A file being opened.
 pub struct Opening {
@@ -143,15 +141,8 @@ impl Opening {
 
     /// Say what is being waited for, on the row where every pane has its status.
     pub fn draw(&self, frame: &mut Frame<'_>) {
-        let area = frame.area();
-        let row = Rect {
-            y: area.bottom().saturating_sub(1),
-            height: area.height.min(1),
-            ..area
-        };
         let said = tr!(" Opening {name} — Esc stops", name = self.name());
-        frame.render_widget(Clear, row);
-        frame.render_widget(Paragraph::new(said).style(chrome::status_style()), row);
+        chrome::waiting(frame, said);
     }
 }
 
@@ -222,13 +213,13 @@ fn ready(path: &Path, asked: Option<DocumentKind>) -> Result<Ready, Unopened> {
     })
 }
 
-/// The path `:w` writes to: none for an import, which must be told where the ODF document goes
-/// and cannot write over the file it came from.
 /// What the status bar says over a document whose file ended in the middle.
 fn cut_short(path: &Path) -> String {
     grind_open::cut_short(&path.display().to_string())
 }
 
+/// The path `:w` writes to: none for an import, which must be told where the ODF document goes
+/// and cannot write over the file it came from.
 fn saves_to(path: &Path, imported: Option<&Imported>) -> Option<PathBuf> {
     imported.is_none().then(|| path.to_owned())
 }
@@ -274,6 +265,7 @@ mod tests {
     use super::*;
     use ratatui::Terminal;
     use ratatui::backend::TestBackend;
+    use ratatui::widgets::Paragraph;
 
     const LONG: Duration = Duration::from_mins(1);
 

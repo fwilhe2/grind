@@ -21,6 +21,7 @@ mod opening;
 mod paper;
 mod pick;
 mod problems;
+mod recalculating;
 mod recent;
 mod recovery;
 mod sheet;
@@ -28,6 +29,7 @@ mod tape;
 mod text;
 mod welcome;
 
+use std::collections::VecDeque;
 use std::io::{self, Stdout};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -47,6 +49,7 @@ use app::RedrawFlag;
 use grind_core::{DocumentKind, said, tr};
 use grind_open::RECOVERY_WORKER;
 use opening::Opening;
+use recalculating::{Recalculated, Recalculating};
 
 type Tui = Terminal<CrosstermBackend<Stdout>>;
 
@@ -334,6 +337,7 @@ fn sheet_pane(
         .spelling()
         .recalling()
         .fitted()
+        .deferring()
         .warned()
 }
 
@@ -387,6 +391,8 @@ shell!(tape::TapePane);
 
 fn event_loop(terminal: &mut Tui, pane: &mut Pane) -> io::Result<Option<app::Switch>> {
     let redraw = pane.shell().redraw();
+    // Pressed while a recalculation ran, and still to be done.
+    let mut waiting = VecDeque::new();
     // The terminal is shared by successive panes, and the last one's picture is still on it.
     terminal.clear()?;
     while !pane.shell().should_quit() {
@@ -396,17 +402,53 @@ fn event_loop(terminal: &mut Tui, pane: &mut Pane) -> io::Result<Option<app::Swi
             terminal.draw(|frame| shell.draw(frame))?;
         }
         // Block until something happens; a TUI has no reason to spin.
-        match event::read()? {
+        let event = match waiting.pop_front() {
+            Some(event) => event,
+            None => event::read()?,
+        };
+        match event {
             Event::Key(key) => shell.on_key(key),
             Event::Paste(text) => shell.on_paste(&text),
             Event::Resize(_, _) => redraw.raise(),
             _ => {}
         }
-        if let Some(switch) = shell.take_switch() {
+        if let Pane::Sheet(sheet) = pane {
+            while let Some(work) = sheet.take_recalculation() {
+                let done = recalculate(terminal, sheet, &work, &mut waiting)?;
+                sheet.recalculated(done);
+            }
+        }
+        if let Some(switch) = pane.shell().take_switch() {
             return Ok(Some(switch));
         }
     }
     Ok(None)
+}
+
+/// Wait for `work` over the spreadsheet it is for, which is drawn with how far it has got once it
+/// takes a while. What is typed meanwhile goes on `waiting`.
+fn recalculate(
+    terminal: &mut Tui,
+    sheet: &mut sheet::app::App,
+    work: &Recalculating,
+    waiting: &mut VecDeque<Event>,
+) -> io::Result<Recalculated> {
+    const TICK: Duration = Duration::from_millis(100);
+    if let Some(done) = work.wait(opening::SOON) {
+        return Ok(done);
+    }
+    loop {
+        terminal.draw(|frame| {
+            sheet.draw(frame);
+            chrome::waiting(frame, format!(" {}", work.progress()));
+        })?;
+        if let Some(done) = work.wait(TICK) {
+            return Ok(done);
+        }
+        while event::poll(Duration::ZERO)? {
+            waiting.push_back(event::read()?);
+        }
+    }
 }
 
 fn setup_terminal() -> io::Result<Tui> {
@@ -427,7 +469,10 @@ fn setup_terminal() -> io::Result<Tui> {
     let previous_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let here = std::thread::current();
-        if !matches!(here.name(), Some(opening::WORKER | RECOVERY_WORKER)) {
+        if !matches!(
+            here.name(),
+            Some(opening::WORKER | recalculating::WORKER | RECOVERY_WORKER)
+        ) {
             restore_terminal();
             previous_hook(info);
         }

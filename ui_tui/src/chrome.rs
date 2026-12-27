@@ -14,8 +14,11 @@
 //! **Two rows** is what the chrome costs, paid for by what nothing else carries: the sheet strip
 //! (`:sheet` needs a name to go to) and the heading path (where in a long document the caret is).
 
+use ratatui::Frame;
+use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
+use ratatui::widgets::{Clear, Paragraph};
 use unicode_width::UnicodeWidthStr;
 
 /// Which of vi's modes a shell is in. Not either half's own `Mode`, which carries the mode's state
@@ -93,6 +96,18 @@ pub fn title_style() -> Style {
 /// message stays the most legible thing on screen.
 pub fn status_style() -> Style {
     Style::default().bg(Color::Gray).fg(Color::Black)
+}
+
+/// Say what is being waited for, on the row where every pane has its status.
+pub fn waiting(frame: &mut Frame<'_>, said: String) {
+    let area = frame.area();
+    let row = Rect {
+        y: area.bottom().saturating_sub(1),
+        height: area.height.min(1),
+        ..area
+    };
+    frame.render_widget(Clear, row);
+    frame.render_widget(Paragraph::new(said).style(status_style()), row);
 }
 
 /// Quieter text on the status bar — a hint, a position, a count. Grey rather than

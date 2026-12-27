@@ -34,7 +34,9 @@ use grind_sheet::graph::{Listed, Mark, Section};
 use grind_sheet::nav;
 use grind_sheet::numfmt::{self, Kind};
 use grind_sheet::style::CellStyle;
-use grind_sheet::{App as CoreApp, CellValue, Pos, RecalcMode};
+use grind_sheet::{App as CoreApp, CellValue, Pos, Recalc, RecalcMode};
+
+use crate::recalculating::{Recalculated, Recalculating};
 
 use crate::app::RedrawFlag;
 use crate::chrome;
@@ -208,6 +210,10 @@ pub struct App {
     quit: bool,
     /// Set by `:new` and `:open`; the event loop takes it and swaps the pane.
     switch: Option<crate::app::Switch>,
+    /// Whether the event loop recalculates ([`App::take_recalculation`]) rather than each edit.
+    deferring: bool,
+    /// `:recalc` was typed, and the loop has not got to it.
+    recalc_asked: bool,
     /// Spelling: what `:spell` last said (remembered for every spreadsheet,
     /// `grind_spell::preference`), what that came to here, and the dictionary `:spell ignore` adds
     /// to. `None` checks nothing until [`App::spelling`] attaches one, so a test's frame does not
@@ -281,6 +287,8 @@ impl App {
             imported: None,
             quit: false,
             switch: None,
+            deferring: false,
+            recalc_asked: false,
             spelling: grind_spell::Setting::Automatic,
             checked: None,
             speller: None,
@@ -296,6 +304,33 @@ impl App {
             self.status = wrong;
         }
         self
+    }
+
+    /// Leave recalculating to whoever takes [`App::take_recalculation`], who can go on drawing.
+    pub fn deferring(mut self) -> Self {
+        self.core.defer_recalc(true);
+        self.deferring = true;
+        self
+    }
+
+    /// The recalculation the last key asked for or owes, started; [`App::recalculated`] is told
+    /// what it came to.
+    pub fn take_recalculation(&mut self) -> Option<Recalculating> {
+        let asked = std::mem::take(&mut self.recalc_asked);
+        let owed = self.core.take_recalc_owed();
+        (asked || owed).then(|| Recalculating::start(self.core.clone(), asked))
+    }
+
+    /// Say what a recalculation came to, where that is not what the edit was for.
+    pub fn recalculated(&mut self, done: Recalculated) {
+        self.redraw.raise();
+        match done.result {
+            Ok(Some(r)) if done.asked => self.say_recalculated(&r),
+            Ok(Some(r)) if r.spoiled > 0 => self.status = not_recalculated(&r),
+            Ok(Some(_)) => {}
+            Ok(None) => self.recalc_asked = true,
+            Err(why) => self.status = why,
+        }
     }
 
     /// Recall the `:` commands the last session ran, and remember these for the next.
@@ -1738,13 +1773,7 @@ impl App {
             {
                 Ok(outcome) => {
                     self.status = match outcome.recalc.filter(|r| r.spoiled > 0) {
-                        Some(r) => {
-                            tr_n!(
-                                "{count} cell not recalculated — run :recalc",
-                                "{count} cells not recalculated — run :recalc",
-                                r.spoiled
-                            )
-                        }
+                        Some(r) => not_recalculated(&r),
                         // `1.5` in a German document was read as one and a half: say so, `u`
                         // takes it back and `'1.5` keeps it text.
                         None => outcome
@@ -3654,17 +3683,30 @@ impl App {
     }
 
     fn cmd_recalc(&mut self) {
+        if self.deferring {
+            self.recalc_asked = true;
+            return;
+        }
         match self.core.recalc() {
-            Ok(r) if r.spoiled > 0 => {
-                self.status = tr_n!(
-                    "recalculated — {count} cell this program cannot compute",
-                    "recalculated — {count} cells this program cannot compute",
-                    r.spoiled
-                );
-            }
-            Ok(r) => self.status = format!("recalculated {} cell(s)", r.changed),
+            Ok(r) => self.say_recalculated(&r),
             Err(e) => self.status = e.to_string(),
         }
+    }
+
+    fn say_recalculated(&mut self, r: &Recalc) {
+        self.status = if r.spoiled > 0 {
+            tr_n!(
+                "recalculated — {count} cell this program cannot compute",
+                "recalculated — {count} cells this program cannot compute",
+                r.spoiled
+            )
+        } else {
+            tr_n!(
+                "{count} cell recalculated",
+                "{count} cells recalculated",
+                r.changed
+            )
+        };
     }
 
     /// The alignments a cell has, in ODF's own words — `start`/`end` rather than left/right.
@@ -4955,6 +4997,15 @@ fn cell_lines(
     ))
 }
 
+/// What the status line says of an edit whose recalculation would have broken saved values.
+fn not_recalculated(r: &Recalc) -> String {
+    tr_n!(
+        "{count} cell not recalculated — run :recalc",
+        "{count} cells not recalculated — run :recalc",
+        r.spoiled
+    )
+}
+
 /// The rows from the top whose lines fit in `room` lines, each with its count of lines — its own
 /// height's or its tallest wrapped cell's; the last may be cut by the window, and there is always
 /// the first.
@@ -5039,6 +5090,44 @@ mod tests {
             Arc::new(RedrawFlag::default()),
             None,
         )
+    }
+
+    /// An edit in a session leaves what it changes to the loop, and both are one undo step.
+    #[test]
+    fn an_edit_is_recalculated_by_the_loop_and_undone_with_it() {
+        let mut app = app().deferring();
+        let value = |app: &App, row| {
+            let shown = app.core.get_viewport(0, row..row + 1, 0..1).unwrap();
+            shown.text(row, 0).unwrap().to_owned()
+        };
+        let enter = |app: &mut App, at, text: &str| {
+            app.active = Pos::new(at, 0);
+            app.anchor = None;
+            press(app, KeyCode::Char('c'));
+            type_str(app, text);
+            press(app, KeyCode::Enter);
+        };
+        let settle = |app: &mut App| {
+            let work = app.take_recalculation().expect("one is owed or asked for");
+            let done = work.wait(std::time::Duration::from_mins(1)).expect("done");
+            app.recalculated(done);
+            assert!(app.take_recalculation().is_none(), "paid");
+        };
+        for (at, text) in [(0, "2"), (1, "=A1*3")] {
+            enter(&mut app, at, text);
+            settle(&mut app);
+        }
+        enter(&mut app, 0, "5");
+        assert_eq!(value(&app, 1), "6", "the edit itself waits for nothing");
+        settle(&mut app);
+        assert_eq!(value(&app, 1), "15");
+        press(&mut app, KeyCode::Char('u'));
+        assert_eq!([value(&app, 0), value(&app, 1)], ["2", "6"]);
+
+        type_str(&mut app, ":recalc");
+        press(&mut app, KeyCode::Enter);
+        settle(&mut app);
+        assert_eq!(app.status, "0 cells recalculated");
     }
 
     /// No role is drawn in a colour one of the two grounds erases. `ComputedLocal` was white, and
