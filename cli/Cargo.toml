@@ -85,4 +85,4 @@ assets = [
 
 # musl's own allocator made the static Linux build 1.6–1.8x slower at import and recalc.
 [target.'cfg(target_env = "musl")'.dependencies]
-mimalloc = { version = "0.1.52", default-features = false }
+mimalloc = { version = "3.7.3", default-features = false }
