@@ -795,6 +795,19 @@ impl App {
         );
         // For the size check only; the cells themselves come from `rows`.
         let _bounded = Self::rectangle(anchor, last)?;
+        let lines: Vec<u32> = (anchor.row..=last.row).collect();
+        self.enter_on(sheet, &lines, anchor.col, rows, recalc)
+    }
+
+    /// [`App::enter_range`], each of `rows` on its own of `lines`.
+    fn enter_on(
+        &self,
+        sheet: usize,
+        lines: &[u32],
+        first_col: u32,
+        rows: &[Vec<String>],
+        recalc: RecalcMode,
+    ) -> Result<EnterOutcome> {
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
@@ -802,9 +815,9 @@ impl App {
             let mut kind = Entered::Cleared;
             let mut edits = Vec::new();
             let (mut reading, mut readings) = (None, 0);
-            for (r, row) in rows.iter().enumerate() {
+            for (r, (row, line)) in rows.iter().zip(lines).enumerate() {
                 for (c, input) in row.iter().enumerate() {
-                    let pos = Pos::new(anchor.row + r as u32, anchor.col + c as u32);
+                    let pos = Pos::new(*line, first_col + c as u32);
                     check_formula(&state.doc, input)
                         .map_err(|e| Error::Formula(format!("{}: {e}", a1::format(None, pos))))?;
                     let (this, edit, read) = typed_edits(&state.doc, sheet, pos, input);

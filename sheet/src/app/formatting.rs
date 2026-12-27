@@ -6,11 +6,12 @@
 
 use grind_core::tr;
 use grind_core::tr_n;
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use crate::{
-    Action, App, CellValue, Error, MAX_TRACK_RUN, Pos, Range, RecalcMode, Result, State,
-    apply_batch, at_most, commit, fit, locale, locale_fix, numfmt, style,
+    Action, App, CellValue, Error, MAX_EDITED_CELLS, MAX_TRACK_RUN, Pos, Range, RecalcMode, Result,
+    State, apply_batch, at_most, commit, fit, locale, locale_fix, numfmt, style,
 };
 
 impl App {
@@ -188,17 +189,39 @@ impl App {
         } else {
             end
         };
-        let cells = Self::rectangle(start, end)?;
+        // For the size check, before a row is listed.
+        let _bounded = Self::rectangle(start, end)?;
+        let lines: Vec<u32> = (start.row..=end.row).collect();
+        self.clone_on(
+            (
+                from,
+                &|nth| source_start.row + nth % height,
+                source_start.col,
+                width,
+            ),
+            (to, &lines, start.col..=end.col),
+        )
+    }
+
+    /// [`App::clone_formatting`] onto the columns `cols` of the rows `lines`. The source is its
+    /// sheet, which row the nth line takes, its first column and its width.
+    pub(super) fn clone_on(
+        &self,
+        (from, row_for, first_col, width): (usize, &dyn Fn(u32) -> u32, u32, u32),
+        (to, lines, cols): (usize, &[u32], RangeInclusive<u32>),
+    ) -> Result<usize> {
+        let count = u64::from(cols.end().saturating_sub(*cols.start())) + 1;
+        at_most(count * lines.len() as u64, MAX_EDITED_CELLS)?;
+        let cells = (0u32..)
+            .zip(lines)
+            .flat_map(|(nth, line)| cols.clone().map(move |col| (nth, Pos::new(*line, col))));
         self.mutate(|state| {
             let source = state.doc.sheet(from).ok_or(Error::NoSuchSheet(from))?;
             let target = state.doc.sheet(to).ok_or(Error::NoSuchSheet(to))?;
             let mut updates = Vec::new();
             let mut changed = 0;
-            for pos in cells {
-                let at = Pos::new(
-                    source_start.row + (pos.row - start.row) % height,
-                    source_start.col + (pos.col - start.col) % width,
-                );
+            for (nth, pos) in cells {
+                let at = Pos::new(row_for(nth), first_col + (pos.col - cols.start()) % width);
                 let (style, format) = (source.style(at), source.format(at));
                 let before = updates.len();
                 if target.style(pos) != style {

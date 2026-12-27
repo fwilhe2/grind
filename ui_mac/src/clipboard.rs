@@ -109,10 +109,14 @@ impl Pane {
         let sheet = self.sheet.get();
         let used = self.app.used_extent(sheet).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(self.selection.get(), used);
-        match self
-            .app
-            .paste_operation(sheet, start, end, &rows, operation, RecalcMode::Document)
-        {
+        match self.app.paste_operation_shown(
+            sheet,
+            start,
+            end,
+            &rows,
+            operation,
+            RecalcMode::Document,
+        ) {
             Ok(_) => self.say(None),
             Err(error) => self.say(Some((&error.to_string(), None))),
         }
@@ -125,9 +129,9 @@ impl Pane {
         let active = self.selection.get().active;
         match self
             .app
-            .enter_range(self.sheet.get(), active, rows, RecalcMode::Document)
+            .paste_shown(self.sheet.get(), active, rows, RecalcMode::Document)
         {
-            Ok(outcome) => match outcome.recalc.filter(|recalc| recalc.spoiled > 0) {
+            Ok((outcome, _)) => match outcome.recalc.filter(|recalc| recalc.spoiled > 0) {
                 Some(recalc) => self.say(Some((
                     &notice::recalc_skipped(recalc.spoiled),
                     Some(Action::RecalculateAnyway),

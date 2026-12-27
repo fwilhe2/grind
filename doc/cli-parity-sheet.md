@@ -77,6 +77,9 @@ stops ratcheting.
 - `extend_shown` — as `clear_shown`, for `grind sheet extend`
 - `style_shown` — as `clear_shown`, for `grind sheet style`
 - `format_shown` — as `clear_shown`, for `grind sheet format`
+- `paste_shown` — as `clear_shown`, for `grind sheet paste`
+- `paste_operation_shown` — as `clear_shown`, for `grind sheet paste --op`
+- `clone_formatting_shown` — as `clear_shown`, for `grind sheet clone-format`
 - `replace` — `grind sheet replace <needle> <replacement>`, with `find`'s three narrowing flags
   and `--recalc`. One undo step for the whole document; every changed cell is re-read by the
   typing rule, and a formula the replace would break is left alone and named on stderr

@@ -12135,6 +12135,9 @@ msgstr "Ein Skript schreiben:\n  Ein Skript ist Rhai, und sein letzter Ausdruck 
 msgid "Search"
 msgstr "Suchen"
 
+msgid "the paste does not fit above the end of the sheet"
+msgstr "das Eingefügte passt nicht mehr auf das Blatt"
+
 msgid "Search, or {example}"
 msgstr "Suchen oder {example}"
 

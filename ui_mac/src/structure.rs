@@ -532,7 +532,7 @@ impl Pane {
                 let used = self.app.used_extent(sheet).unwrap_or((0, 0));
                 let (start, end) = grind_sheet::nav::target(selection, used);
                 self.app
-                    .clone_formatting(source, (sheet, start, end))
+                    .clone_formatting_shown(source, (sheet, start, end))
                     .map(|_| ())
             }
             Command::FormulaToValue => {

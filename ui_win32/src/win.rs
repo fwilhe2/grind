@@ -5247,7 +5247,7 @@ fn copy(hwnd: HWND, cut: bool) {
     refresh(hwnd);
 }
 
-/// Read the clipboard and fill from the selection's top-left — `App::enter_range` under
+/// Read the clipboard and fill from the selection's top-left — `App::paste_shown` under
 /// `grind_sheet::clip::pasted`, one undo step. No text or table on the clipboard (an image, a
 /// file list) does nothing.
 fn paste(hwnd: HWND) {
@@ -5275,7 +5275,7 @@ fn paste_special(hwnd: HWND, operation: Option<clip::Operation>) {
     with_sheet(hwnd, |state| {
         let used = state.app.used_extent(state.current).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
-        let done = state.app.paste_operation(
+        let done = state.app.paste_operation_shown(
             state.current,
             start,
             end,
@@ -5293,24 +5293,14 @@ fn paste_rows(hwnd: HWND, rows: &[Vec<String>]) {
         let (start, _) = state.selection.rect();
         match state
             .app
-            .enter_range(state.current, start, rows, RecalcMode::Document)
+            .paste_shown(state.current, start, rows, RecalcMode::Document)
         {
-            Ok(outcome) => {
+            Ok((outcome, last)) => {
                 if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
                     state.say(Some(notice::recalc_skipped(recalc.spoiled)));
                 } else if let Some(note) = outcome.note(state.app.locale().as_ref()) {
                     state.say(Some(note));
                 }
-                let last = Pos::new(
-                    start.row + rows.len().saturating_sub(1) as u32,
-                    start.col
-                        + rows
-                            .iter()
-                            .map(Vec::len)
-                            .max()
-                            .unwrap_or(1)
-                            .saturating_sub(1) as u32,
-                );
                 state.selection = Selection {
                     anchor: start,
                     active: last,
@@ -5832,7 +5822,7 @@ fn paste_formatting(hwnd: HWND) {
         let (start, end) = grind_sheet::nav::target(state.selection, used);
         if let Err(error) = state
             .app
-            .clone_formatting(source, (state.current, start, end))
+            .clone_formatting_shown(source, (state.current, start, end))
         {
             state.say(Some(error.to_string()));
         }

@@ -2239,7 +2239,7 @@ impl Ui {
     }
 
     /// Paste Special: `text` transposed at the active cell, or its numbers combined with the
-    /// cells under the selection (`App::paste_operation`), a whole row or column cut to the part
+    /// cells under the selection (`App::paste_operation_shown`), a whole row or column cut to the part
     /// in use. One undo step either way.
     pub fn paste_special(&self, text: &str, how: Special) {
         let rows = grind_sheet::clip::parse_rows(text);
@@ -2254,8 +2254,14 @@ impl Ui {
             Special::Combined(operation) => {
                 let used = self.app.used_extent(sheet).unwrap_or((0, 0));
                 let (start, end) = grind_sheet::nav::target(self.selection.get(), used);
-                self.app
-                    .paste_operation(sheet, start, end, &rows, operation, RecalcMode::Document)
+                self.app.paste_operation_shown(
+                    sheet,
+                    start,
+                    end,
+                    &rows,
+                    operation,
+                    RecalcMode::Document,
+                )
             }
         };
         self.set_message(match done {
@@ -2269,7 +2275,7 @@ impl Ui {
     }
 
     /// Tab-separated text, entered as a rectangle from the active cell — one undo step,
-    /// because `App::enter_range` is one action.
+    /// because `App::paste_shown` is one action.
     /// The clipboard's text, or its HTML table, as `grind_sheet::clip::pasted` chooses — display
     /// syntax back to ODF's, without which a formula copied here pasted back as `#NAME?`.
     pub fn paste_text(&self, text: &str, html: Option<&str>) {
@@ -2283,19 +2289,9 @@ impl Ui {
         let anchor = self.selection.get().active;
         match self
             .app
-            .enter_range(self.sheet.get(), anchor, rows, RecalcMode::Document)
+            .paste_shown(self.sheet.get(), anchor, rows, RecalcMode::Document)
         {
-            Ok(outcome) => {
-                let last = Pos::new(
-                    anchor.row + rows.len().saturating_sub(1) as u32,
-                    anchor.col
-                        + rows
-                            .iter()
-                            .map(Vec::len)
-                            .max()
-                            .unwrap_or(1)
-                            .saturating_sub(1) as u32,
-                );
+            Ok((outcome, last)) => {
                 // The pasted rectangle is selected, with the *active* cell back where the
                 // paste started: what was just pasted is highlighted, and the next thing
                 // typed replaces its first cell rather than its last.
@@ -3246,7 +3242,7 @@ impl Ui {
         let (start, end) = self.rect();
         if let Err(error) = self
             .app
-            .clone_formatting(source, (self.sheet.get(), start, end))
+            .clone_formatting_shown(source, (self.sheet.get(), start, end))
         {
             self.set_message(error.to_string());
         }

@@ -132,7 +132,7 @@ pub enum Command {
     /// (`App::value_text`), for pasting into something that is not a spreadsheet.
     CopyValue,
     /// Remember the selection, whose cell styles and number formats Paste Formatting repeats
-    /// (`App::clone_formatting`).
+    /// (`App::clone_formatting_shown`).
     CopyFormatting,
     PasteFormatting,
     /// Replace every formula in the selection with the value it last computed

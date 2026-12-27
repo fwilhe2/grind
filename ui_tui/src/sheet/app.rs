@@ -1282,16 +1282,16 @@ impl App {
     }
 
     /// Tab-separated rows as a rectangle from the active cell — one undo step, because
-    /// `App::enter_range` is one action.
+    /// `App::paste_shown` is one action.
     fn put_text(&mut self, text: &str) {
         // Display syntax back to ODF's (`grind_sheet::clip`) — without it a formula yanked here
         // was put back as `#NAME?`.
         let rows = grind_sheet::clip::parse_rows(text);
         match self
             .core
-            .enter_range(self.sheet, self.active, &rows, RecalcMode::Document)
+            .paste_shown(self.sheet, self.active, &rows, RecalcMode::Document)
         {
-            Ok(outcome) => {
+            Ok((outcome, _)) => {
                 self.leave_visual();
                 self.status = if let Some(note) = outcome.note(self.core.locale().as_ref()) {
                     note
@@ -1348,7 +1348,7 @@ impl App {
 
     /// `:put-transposed` — the register with its rows as columns, at the active cell; `:put-add`
     /// and its three siblings — its numbers combined with the cells under the selection
-    /// (`App::paste_operation`), a whole row or column cut to the part in use.
+    /// (`App::paste_operation_shown`), a whole row or column cut to the part in use.
     fn cmd_put_special(&mut self, operation: Option<grind_sheet::clip::Operation>) {
         if self.register.is_empty() {
             tr!("nothing yanked").clone_into(&mut self.status);
@@ -1356,12 +1356,14 @@ impl App {
         }
         let rows = grind_sheet::clip::parse_rows(&self.register);
         let done = match operation {
-            None => self.core.enter_range(
-                self.sheet,
-                self.active,
-                &grind_sheet::clip::transpose(&rows),
-                RecalcMode::Document,
-            ),
+            None => (self.core)
+                .paste_shown(
+                    self.sheet,
+                    self.active,
+                    &grind_sheet::clip::transpose(&rows),
+                    RecalcMode::Document,
+                )
+                .map(|(outcome, _)| outcome),
             Some(operation) => {
                 let used = self.core.used_extent(self.sheet).unwrap_or((0, 0));
                 let selection = grind_sheet::nav::Selection {
@@ -1369,7 +1371,7 @@ impl App {
                     active: self.active,
                 };
                 let (start, end) = grind_sheet::nav::target(selection, used);
-                self.core.paste_operation(
+                self.core.paste_operation_shown(
                     self.sheet,
                     start,
                     end,
@@ -2892,7 +2894,10 @@ impl App {
             return;
         };
         let (start, end) = self.rect();
-        self.status = match self.core.clone_formatting(source, (self.sheet, start, end)) {
+        self.status = match self
+            .core
+            .clone_formatting_shown(source, (self.sheet, start, end))
+        {
             Ok(0) => tr!("already looks like that").to_owned(),
             Ok(n) => tr_n!(
                 "{count} cell restyled — u takes it back",

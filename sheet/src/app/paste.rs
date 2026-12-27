@@ -6,8 +6,8 @@
 
 use crate::clip::{Operation, literal};
 use crate::{
-    Action, App, CellValue, EnterOutcome, Entered, Error, Pos, RecalcMode, Result, commit, formula,
-    typed,
+    Action, App, CellValue, EnterOutcome, Entered, Error, MAX_EDITED_CELLS, Pos, RecalcMode,
+    Result, at_most, commit, formula, typed,
 };
 
 impl App {
@@ -25,9 +25,30 @@ impl App {
         operation: Operation,
         recalc: RecalcMode,
     ) -> Result<EnterOutcome> {
-        let height = u32::try_from(rows.len()).unwrap_or(u32::MAX);
+        let last = if start == end {
+            let height = u32::try_from(rows.len()).unwrap_or(u32::MAX).max(1);
+            start.row.saturating_add(height - 1)
+        } else {
+            end.row
+        };
+        // For the size check, before a row is listed.
+        let _bounded = Self::rectangle(start, Pos::new(last, end.col))?;
+        let lines: Vec<u32> = (start.row..=last).collect();
+        self.combine_on(sheet, &lines, (start, end), rows, operation, recalc)
+    }
+
+    /// [`App::paste_operation`] on `lines`, the rows of `rows` repeated over them in turn.
+    pub(super) fn combine_on(
+        &self,
+        sheet: usize,
+        lines: &[u32],
+        (start, end): (Pos, Pos),
+        rows: &[Vec<String>],
+        operation: Operation,
+        recalc: RecalcMode,
+    ) -> Result<EnterOutcome> {
         let width = u32::try_from(rows.iter().map(Vec::len).max().unwrap_or(0)).unwrap_or(u32::MAX);
-        if height == 0 || width == 0 {
+        if width == 0 {
             return Ok(EnterOutcome {
                 kind: Entered::Cleared,
                 cells: 0,
@@ -37,22 +58,23 @@ impl App {
                 objection: None,
             });
         }
-        let end = if start == end {
-            Pos::new(start.row + height - 1, start.col + width - 1)
+        let last_col = if start == end {
+            start.col.saturating_add(width - 1)
         } else {
-            end
+            end.col
         };
-        let targets: Vec<Pos> = Self::rectangle(start, end)?.collect();
+        let cols = u64::from(last_col.saturating_sub(start.col)) + 1;
+        at_most(cols * lines.len() as u64, MAX_EDITED_CELLS)?;
+        let cells = lines.iter().zip(rows.iter().cycle());
+        let targets = cells.flat_map(|(line, row)| {
+            (start.col..=last_col).map(move |col| (Pos::new(*line, col), row))
+        });
         self.mutate(|state| {
             let doc = &state.doc;
             let s = doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
             let mut edits = Vec::new();
-            for pos in targets {
-                let (r, c) = (
-                    (pos.row - start.row) % height,
-                    (pos.col - start.col) % width,
-                );
-                let Some(input) = rows[r as usize].get(c as usize) else {
+            for (pos, row) in targets {
+                let Some(input) = row.get(((pos.col - start.col) % width) as usize) else {
                     continue;
                 };
                 let (_, typed, _) = typed(doc, sheet, pos, input);

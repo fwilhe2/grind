@@ -3182,8 +3182,14 @@ mod imp {
                 let sheet = imp.sheet.get();
                 let used = app.used_extent(sheet).unwrap_or((0, 0));
                 let (start, end) = nav::target(imp.selection.get(), used);
-                match app.paste_operation(sheet, start, end, &rows, operation, RecalcMode::Document)
-                {
+                match app.paste_operation_shown(
+                    sheet,
+                    start,
+                    end,
+                    &rows,
+                    operation,
+                    RecalcMode::Document,
+                ) {
                     Ok(outcome) => {
                         if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
                             imp.notice(Notice::RecalcSkipped(recalc.spoiled));
@@ -3210,8 +3216,8 @@ mod imp {
                 let imp = grid.imp();
                 let app = imp.app.borrow().clone();
                 let Some(app) = app else { return };
-                match app.enter_range(imp.sheet.get(), start, &rows, RecalcMode::Document) {
-                    Ok(outcome) => {
+                match app.paste_shown(imp.sheet.get(), start, &rows, RecalcMode::Document) {
+                    Ok((outcome, last)) => {
                         if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
                             imp.notice(Notice::RecalcSkipped(recalc.spoiled));
                         }
@@ -3220,16 +3226,6 @@ mod imp {
                         }
                         // Select what landed, which is what makes a paste visible
                         // and a second paste elsewhere obvious.
-                        let last = Pos::new(
-                            start.row + rows.len().saturating_sub(1) as u32,
-                            start.col
-                                + rows
-                                    .iter()
-                                    .map(Vec::len)
-                                    .max()
-                                    .unwrap_or(1)
-                                    .saturating_sub(1) as u32,
-                        );
                         imp.set_selection(Selection {
                             anchor: start,
                             active: last,

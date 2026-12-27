@@ -551,7 +551,7 @@ impl Ui {
     }
 
     /// *Paste Formatting*: the remembered cells' style and number format onto the selection,
-    /// repeated across it (`App::clone_formatting`).
+    /// repeated across it (`App::clone_formatting_shown`).
     fn paste_formatting(self: &Rc<Self>) {
         let (Some(source), Some(target)) = (self.format_source.get(), self.grid.target()) else {
             self.toast(tr!(
@@ -559,7 +559,7 @@ impl Ui {
             ));
             return;
         };
-        if let Err(error) = self.app.clone_formatting(source, target) {
+        if let Err(error) = self.app.clone_formatting_shown(source, target) {
             self.toast(&error.to_string());
         }
     }

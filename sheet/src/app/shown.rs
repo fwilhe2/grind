@@ -6,7 +6,12 @@
 //! nobody chose the others (`doc/sheet-shell.md`, "A selection in a filtered table"). A row
 //! hidden by hand is in a selection like any other.
 
-use crate::{App, EnterOutcome, Error, Pos, RecalcMode, Result, numfmt, style::CellStyle};
+use crate::clip::Operation;
+use crate::{
+    App, EnterOutcome, Error, MAX_EDITED_CELLS, MAX_ROWS, Pos, RecalcMode, Result, at_most, numfmt,
+    style::CellStyle,
+};
+use grind_core::tr;
 
 impl App {
     /// The rows of `first..=last` that the sheet's filter does not hide, in order.
@@ -61,6 +66,89 @@ impl App {
     ) -> Result<EnterOutcome> {
         let hidden = self.filtered_out(sheet, start.row.min(to.row), end.row.max(to.row))?;
         self.extend_but(sheet, (start, end), to, &hidden, recalc)
+    }
+
+    /// The first `count` rows from `first` on that the sheet's filter does not hide: where a paste
+    /// goes. Past the table's end they are the rows below it.
+    fn landing(&self, sheet: usize, first: u32, count: usize) -> Result<Vec<u32>> {
+        let state = self.state.read().unwrap();
+        let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+        let (null_date, locale) = (state.doc.null_date, state.doc.locale.as_ref());
+        let hidden =
+            |row: &u32| (s.filter()).is_some_and(|filter| filter.hides(s, *row, null_date, locale));
+        let lines: Vec<u32> = (first..MAX_ROWS)
+            .filter(|row| !hidden(row))
+            .take(count)
+            .collect();
+        if lines.len() < count {
+            return Err(Error::BadSheet(
+                tr!("the paste does not fit above the end of the sheet").to_owned(),
+            ));
+        }
+        Ok(lines)
+    }
+
+    /// [`App::enter_range`] on the rows that show, one after the other: what a filter hides is
+    /// stepped over and stays as it is. Also the last cell of the rectangle it covers.
+    pub fn paste_shown(
+        &self,
+        sheet: usize,
+        anchor: Pos,
+        rows: &[Vec<String>],
+        recalc: RecalcMode,
+    ) -> Result<(EnterOutcome, Pos)> {
+        let width = rows.iter().map(Vec::len).max().unwrap_or(0).max(1);
+        at_most(width as u64 * rows.len() as u64, MAX_EDITED_CELLS)?;
+        let lines = self.landing(sheet, anchor.row, rows.len())?;
+        let outcome = self.enter_on(sheet, &lines, anchor.col, rows, recalc)?;
+        let row = lines.last().copied().unwrap_or(anchor.row);
+        Ok((outcome, Pos::new(row, anchor.col + width as u32 - 1)))
+    }
+
+    /// [`App::paste_operation`] on the rows that show.
+    pub fn paste_operation_shown(
+        &self,
+        sheet: usize,
+        start: Pos,
+        end: Pos,
+        rows: &[Vec<String>],
+        operation: Operation,
+        recalc: RecalcMode,
+    ) -> Result<EnterOutcome> {
+        let lines = if start == end {
+            self.landing(sheet, start.row, rows.len())?
+        } else {
+            self.shown_rows(sheet, start.row, end.row)?
+        };
+        self.combine_on(sheet, &lines, (start, end), rows, operation, recalc)
+    }
+
+    /// [`App::clone_formatting`] from the rows that show to the rows that show.
+    pub fn clone_formatting_shown(
+        &self,
+        (from, source_start, source_end): (usize, Pos, Pos),
+        (to, start, end): (usize, Pos, Pos),
+    ) -> Result<usize> {
+        let source = self.shown_rows(from, source_start.row, source_end.row)?;
+        if source.is_empty() {
+            return Ok(0);
+        }
+        let width = source_end.col.saturating_sub(source_start.col) + 1;
+        let (lines, last_col) = if start == end {
+            let lines = self.landing(to, start.row, source.len())?;
+            (lines, start.col.saturating_add(width - 1))
+        } else {
+            (self.shown_rows(to, start.row, end.row)?, end.col)
+        };
+        self.clone_on(
+            (
+                from,
+                &|nth| source[nth as usize % source.len()],
+                source_start.col,
+                width,
+            ),
+            (to, &lines, start.col..=last_col),
+        )
     }
 
     /// [`App::set_format`] on the rows that show.
@@ -236,6 +324,117 @@ mod tests {
             column(&app, 2),
             ["c0", "=B2*10", "c2", "c3", "=B5*10", "=B6*10"]
         );
+    }
+
+    #[test]
+    fn a_paste_steps_over_what_the_filter_hides() {
+        let app = statements();
+        let recalc = RecalcMode::Document;
+        app.enter(0, Pos::new(4, 1), "=[.B2]*8", recalc).unwrap();
+        let before: Vec<_> = (0..3).map(|col| column(&app, col)).collect();
+        let now = |app: &App| (0..3).map(|col| column(app, col)).collect::<Vec<_>>();
+        let copied = clip::parse_rows(&clip::rect_text(
+            &app,
+            0,
+            TOP,
+            BOTTOM,
+            App::input_text,
+            "\n",
+        ));
+        // Back over itself it changes nothing, and what it covers is the selection it came from.
+        let (outcome, last) = app.paste_shown(0, TOP, &copied, recalc).unwrap();
+        assert_eq!((outcome.cells, last), (6, BOTTOM));
+        assert_eq!(now(&app), before);
+        app.undo();
+
+        let rows = clip::parse_rows("1\n2\n3\n4\n5\t6");
+        let (outcome, last) = app.paste_shown(0, Pos::new(1, 1), &rows, recalc).unwrap();
+        assert_eq!((outcome.cells, last), (6, Pos::new(7, 2)));
+        assert_eq!(column(&app, 1), ["Amount", "1", "2", "4", "2", "3"]);
+        assert_eq!(app.input_text(0, Pos::new(6, 1)).unwrap(), "4");
+        assert_eq!(app.input_text(0, Pos::new(7, 2)).unwrap(), "6");
+        assert!(app.undo(), "one step");
+        assert_eq!(now(&app), before);
+
+        // A pasted value the filter does not keep hides its row, and the next goes where it would.
+        let (_, last) = app
+            .paste_shown(0, TOP, &clip::parse_rows("x\nc"), recalc)
+            .unwrap();
+        assert_eq!(last, Pos::new(4, 0));
+        assert_eq!(column(&app, 0), ["Who", "x", "x", "x", "c", "c"]);
+        app.undo();
+
+        let end = Pos::new(MAX_ROWS - 1, 0);
+        assert!(
+            app.paste_shown(0, end, &clip::parse_rows("1\n2"), recalc)
+                .is_err()
+        );
+        assert!(
+            app.paste_shown(0, end, &clip::parse_rows("1"), recalc)
+                .is_ok()
+        );
+        let nothing = app.paste_shown(0, TOP, &[], recalc).unwrap();
+        assert_eq!((nothing.0.cells, nothing.1), (0, TOP));
+    }
+
+    #[test]
+    fn a_pasted_operation_steps_over_what_the_filter_hides() {
+        let app = statements();
+        let recalc = RecalcMode::Document;
+        let at = |row| Pos::new(row, 1);
+        let paste = |start, end, text: &str| {
+            let rows = clip::parse_rows(text);
+            let done = app.paste_operation_shown(0, start, end, &rows, Operation::Add, recalc);
+            let (cells, amounts) = (done.unwrap().cells, column(&app, 1));
+            app.undo();
+            (cells, amounts)
+        };
+        let all = |amounts: [&str; 6]| amounts.map(str::to_owned).to_vec();
+        // Repeated over a selection, counting the rows that show.
+        assert_eq!(
+            paste(at(1), at(5), "10\n20"),
+            (3, all(["Amount", "11", "2", "4", "28", "26"]))
+        );
+        assert_eq!(
+            paste(at(1), at(1), "10\n20"),
+            (2, all(["Amount", "11", "2", "4", "28", "16"]))
+        );
+        // Named outright, every row is meant.
+        let rows = clip::parse_rows("10");
+        app.paste_operation(0, at(1), at(3), &rows, Operation::Add, recalc)
+            .unwrap();
+        assert_eq!(column(&app, 1)[..4], ["Amount", "11", "12", "14"]);
+    }
+
+    #[test]
+    fn a_cloned_look_is_of_and_for_the_rows_that_show() {
+        let app = statements();
+        let format = |n| numfmt::preset(numfmt::Kind::Number, n, false, "");
+        for row in 1..6 {
+            let at = Pos::new(row, 1);
+            app.set_format(0, at, at, Some(format(row as u8))).unwrap();
+        }
+        let of = |col| -> Vec<_> {
+            (1..8)
+                .map(|row| {
+                    let format = app.format_at(0, Pos::new(row, col)).unwrap();
+                    format.map(|format| format.preset_params().1)
+                })
+                .collect()
+        };
+        let source = (0, Pos::new(1, 1), Pos::new(5, 1));
+        // From one cell, a row for each that shows; over a selection, repeated.
+        let one = (0, Pos::new(1, 2), Pos::new(1, 2));
+        assert_eq!(app.clone_formatting_shown(source, one).unwrap(), 3);
+        let spread = [Some(1), None, None, Some(4), Some(5), None, None];
+        assert_eq!(of(2), spread);
+        app.undo();
+        let wide = (0, Pos::new(1, 2), Pos::new(7, 2));
+        assert_eq!(app.clone_formatting_shown(source, wide).unwrap(), 5);
+        let spread = [Some(1), None, None, Some(4), Some(5), Some(1), Some(4)];
+        assert_eq!(of(2), spread);
+        let hidden = (0, Pos::new(2, 1), Pos::new(3, 1));
+        assert_eq!(app.clone_formatting_shown(hidden, one).unwrap(), 0);
     }
 
     #[test]

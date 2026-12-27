@@ -105,6 +105,9 @@ lands, and the release workflow publishes the section as it stands.
   that show. Copy brought the hidden rows along, and Cut and Delete emptied them without a word. The sum,
   count and average of a selection leave them out as well, and the total they insert is a `SUBTOTAL`.
   Rows you hid by hand are still part of a selection.
+- Pasting into a filtered table fills the rows that show, one after the other, and leaves the hidden ones as
+  they are. It wrote over rows nobody saw. Paste Special and pasted formatting do the same.
+  `grind sheet paste` still fills exactly the cells it is given.
 - Saving a text document whose file ended in the middle writes a sound file. It was still broken.
 - Importing a damaged Excel or Word file says that part of it is damaged. A sheet that could not be
   read came in empty, without a word, and `--strict` let it pass. What can be read is still kept.

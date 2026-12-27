@@ -770,8 +770,10 @@ under a heading, the middle two hidden, all but the last selected):
 | paste several rows over it | refused, nothing changes | overwritten |
 
 Two answers differ here. Cut empties the rows it copied, since a cut that empties nothing is a copy;
-and a row hidden by hand is filled like any other, so that there is one rule and not two. Pasting
-over a filtered table is not decided (`issues/paste-into-a-filtered-table.md`).
+and a row hidden by hand is filled like any other, so that there is one rule and not two. Several rows
+pasted go one after the other into the rows that show, and past the table's end into the rows below it, so
+that a copy pasted back over itself changes nothing; Paste Special and pasted formatting do the same.
+Refusing, as LibreOffice does, would leave no way to do that.
 
 **The document's own locale is a setting of the document, not of a cell** (`doc/ods-format.md`
 §5.2). *Document Settings…* — the primary menu's document section, or the palette — is an
