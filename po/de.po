@@ -3085,8 +3085,68 @@ msgstr "{kind} öffnet grind nicht"
 msgid "not an OpenDocument file"
 msgstr "keine OpenDocument-Datei"
 
-msgid "not saved: saving over this file would drop what grind cannot carry ({what}) — undo the edit that changed it"
-msgstr "nicht gespeichert: beim Speichern ginge verloren, was grind nicht übernehmen kann ({what}) – machen Sie die Änderung daran rückgängig"
+msgid "not saved: grind cannot keep everything in this file, and saving it would lose {what} — undo the edit that changed it"
+msgstr "nicht gespeichert: grind kann nicht alles aus dieser Datei übernehmen; beim Speichern ginge verloren: {what} – machen Sie die Änderung daran rückgängig"
+
+msgid "what the file calls {names}"
+msgstr "was in der Datei {names} heißt"
+
+msgid "formulas set as pictures"
+msgstr "als Bild gesetzte Formeln"
+
+msgid "text boxes"
+msgstr "Textfelder"
+
+msgid "drawn shapes"
+msgstr "gezeichnete Formen"
+
+msgid "buttons and form fields"
+msgstr "Schaltflächen und Formularfelder"
+
+msgid "embedded objects"
+msgstr "eingebettete Objekte"
+
+msgid "links on pictures"
+msgstr "Links auf Bildern"
+
+msgid "descriptions of pictures"
+msgstr "Bildbeschreibungen"
+
+msgid "macros"
+msgstr "Makros"
+
+msgid "form fields"
+msgstr "Formularfelder"
+
+msgid "the place, size or name of a frame"
+msgstr "Lage, Größe oder Name eines Rahmens"
+
+msgid "the style or name of a link"
+msgstr "Vorlage oder Name eines Links"
+
+msgid "links"
+msgstr "Links"
+
+msgid "bookmarks"
+msgstr "Textmarken"
+
+msgid "places that cross-references point to"
+msgstr "Ziele von Querverweisen"
+
+msgid "text hidden by a condition"
+msgstr "durch eine Bedingung verborgener Text"
+
+msgid "groups of rows or columns"
+msgstr "Gruppierungen von Zeilen oder Spalten"
+
+msgid "tables"
+msgstr "Tabellen"
+
+msgid "sections"
+msgstr "Bereiche"
+
+msgid "index entries"
+msgstr "Verzeichniseinträge"
 
 msgid "this document is read-only"
 msgstr "dieses Dokument ist schreibgeschützt"

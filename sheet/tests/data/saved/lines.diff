@@ -374,5 +374,5 @@
 - ⏎    </table:table-row>
 - ⏎    <table:table-row>
 == a width beside a group of columns
-! not saved: saving over this file would drop what grind cannot carry (table:table-column-group) — undo the edit that changed it
+! not saved: grind cannot keep everything in this file, and saving it would lose groups of rows or columns — undo the edit that changed it
 == undone

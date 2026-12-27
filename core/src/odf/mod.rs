@@ -10,12 +10,14 @@
 pub mod context;
 pub mod envelope;
 pub mod forms;
+mod lost;
 mod meta;
 pub mod names;
 pub mod package;
 mod unread;
 pub mod xml;
 
+pub use lost::losses_in_words;
 pub use meta::{Meta, MetaChanges, scrub};
 pub use unread::{Read, Spelling, Unread, Vocabulary};
 

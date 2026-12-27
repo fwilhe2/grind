@@ -94,6 +94,8 @@ lands, and the release workflow publishes the section as it stands.
   amount in yen has none.
 - The spelling language on the status bar says that it is that, as in `Spelling: DE`. It was a flag,
   or `DE` alone, which looked like the language of the window.
+- When a document cannot be saved because an edit would lose something in it, the message says what in plain
+  words, such as text boxes, bookmarks or form fields. It listed names out of the file's XML.
 - The command palette ignores accents: `loschen` finds *Löschen*.
 - In the Linux window, an imported Word document goes by its own name until you save it, and Save
   offers that name. It was called Untitled.

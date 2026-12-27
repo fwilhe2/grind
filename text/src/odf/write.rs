@@ -20,6 +20,7 @@ use grind_core::odf::envelope;
 use grind_core::odf::names::{DRAW, FO, OFFICE, STYLE, SVG, TABLE, TEXT, XLINK};
 use grind_core::odf::package::{VERSION, write_package};
 use grind_core::odf::xml::{self, esc};
+use grind_core::tr;
 
 use crate::model::{Block, BlockKind, Document, Run};
 use crate::numbering;
@@ -122,6 +123,7 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
         let (before, after) = (cells_alike(&source.bytes), cells_alike(&content));
         let lost = envelope::losses_allowing(&before, &after, &owned, &gone).unwrap_or_default();
         if !lost.is_empty() {
+            let lost = grind_core::odf::losses_in_words(&lost, &lost_thing);
             return Err(grind_core::Error::WouldLose(lost));
         }
     }
@@ -157,6 +159,35 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
         verify(doc, &bytes)?;
     }
     Ok(bytes)
+}
+
+/// What a save would lose of a text document, for a person. An attribute alone is the look or place
+/// of something that stays.
+fn lost_thing(element: &str, attribute: Option<&str>) -> Option<&'static str> {
+    if element.starts_with("field:") {
+        return Some(tr!("form fields"));
+    }
+    if element.starts_with("table:") || element.starts_with("loext:table") {
+        return Some(tr!("tables"));
+    }
+    Some(match (element, attribute) {
+        ("draw:frame" | "draw:image", Some(_)) => tr!("the place, size or name of a frame"),
+        ("text:a", Some(_)) => tr!("the style or name of a link"),
+        ("text:a", None) => tr!("links"),
+        ("text:bookmark" | "text:bookmark-start" | "text:bookmark-end", _) => tr!("bookmarks"),
+        ("text:reference-mark" | "text:reference-mark-start" | "text:reference-mark-end", _) => {
+            tr!("places that cross-references point to")
+        }
+        ("text:hidden-paragraph" | "text:hidden-text" | "text:conditional-text", _) => {
+            tr!("text hidden by a condition")
+        }
+        ("text:section", _) => tr!("sections"),
+        ("text:drop-down" | "text:text-input", _) => tr!("form fields"),
+        (mark, _) if mark.contains("-index-mark") || mark.starts_with("text:toc-mark") => {
+            tr!("index entries")
+        }
+        _ => return None,
+    })
 }
 
 /// `xml` with covered cells named as the others are, every byte where it was: merging and
@@ -2660,6 +2691,38 @@ fn characters(out: &mut String, text: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_a_save_would_lose_is_said_in_words() {
+        let words = |losses: &[&str]| {
+            let losses: Vec<String> = losses.iter().map(|&loss| loss.to_owned()).collect();
+            grind_core::odf::losses_in_words(&losses, &lost_thing).join(", ")
+        };
+        let moved = "draw:frame@svg:x";
+        for (losses, said) in [
+            (&["draw:text-box", moved][..], "text boxes"),
+            (&[moved], "the place, size or name of a frame"),
+            (&["text:a@text:style-name"], "the style or name of a link"),
+            (&["2 × text:a", "text:a@xlink:href"], "links"),
+            (
+                &["text:bookmark-start", "text:bookmark-end@text:name"],
+                "bookmarks",
+            ),
+            (&["field:fieldmark", "text:drop-down"], "form fields"),
+            (
+                &["text:reference-mark"],
+                "places that cross-references point to",
+            ),
+            (&["text:hidden-paragraph"], "text hidden by a condition"),
+            (&["text:section"], "sections"),
+            (&["text:alphabetical-index-mark-end"], "index entries"),
+            (&["text:toc-mark"], "index entries"),
+            (&["draw:text-box", "table:table"], "text boxes, tables"),
+            (&["text:meta"], "what the file calls text:meta"),
+        ] {
+            assert_eq!(words(losses), said, "{losses:?}");
+        }
+    }
 
     #[test]
     fn a_file_that_reads_back_as_another_document_is_refused() {

@@ -136,6 +136,7 @@ pub(crate) fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
         let lost = envelope::losses_allowing(&source.bytes, &content, &owned, &allowed)
             .unwrap_or_default();
         if !lost.is_empty() {
+            let lost = grind_core::odf::losses_in_words(&lost, &lost_thing);
             return Err(grind_core::Error::WouldLose(lost).into());
         }
     }
@@ -215,6 +216,15 @@ pub(crate) fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
         (_, _, Some(_)) => frozen_into(content, doc),
         _ => Ok(content),
     }
+}
+
+/// What a save would lose of a spreadsheet, for a person.
+fn lost_thing(element: &str, _: Option<&str>) -> Option<&'static str> {
+    matches!(
+        element,
+        "table:table-row-group" | "table:table-column-group"
+    )
+    .then(|| tr!("groups of rows or columns"))
 }
 
 /// What a freeze that changed cannot be written into.

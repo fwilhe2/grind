@@ -76,7 +76,7 @@ pub enum Error {
     /// at all — carrying what `kind` made of it, since the two want different words for a user.
     UnsupportedKind(Option<DocumentKind>),
     /// A save that would make the file worse, refused: the document on disk is left as it was.
-    /// Carries what would have gone, spelled for a person (`2 × text:note`).
+    /// Carries what would have gone, in a person's words.
     WouldLose(Vec<String>),
     /// An edit refused with nothing changed, saying why in a person's words: a place not in the
     /// document, a range that runs backwards, a save that would not read back.
@@ -105,7 +105,7 @@ impl fmt::Display for Error {
                 None => f.write_str(&crate::tr!("{kind}s are not something grind opens", kind = said(kind.label()))),
             },
             Error::UnsupportedKind(None) => f.write_str(crate::tr!("not an OpenDocument file")),
-            Error::WouldLose(what) => f.write_str(&crate::tr!("not saved: saving over this file would drop what grind cannot carry ({what}) — undo the edit that changed it", what = what.join(", "))),
+            Error::WouldLose(what) => f.write_str(&crate::tr!("not saved: grind cannot keep everything in this file, and saving it would lose {what} — undo the edit that changed it", what = what.join(", "))),
             Error::Refused(why) => f.write_str(why),
             Error::ReadOnly => f.write_str(crate::tr!("this document is read-only")),
             Error::Unsayable { format, what } => f.write_str(&crate::tr!("{format} has no way to say {what}: save a copy as OpenDocument to use it", format = format, what = what)),
