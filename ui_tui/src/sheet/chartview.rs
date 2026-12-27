@@ -15,7 +15,7 @@ const STEPS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'
 fn name(data: &ChartData, i: usize) -> String {
     match data.series.get(i) {
         Some((label, _)) if !label.is_empty() => label.clone(),
-        _ => format!("Series {}", i + 1),
+        _ => grind_core::tr!("Series {number}", number = i + 1),
     }
 }
 

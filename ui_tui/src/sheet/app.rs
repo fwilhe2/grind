@@ -13,6 +13,7 @@
 //! Six bands, top to bottom: the title bar (`crate::chrome`), the column headers, the grid, the
 //! formula line, the completion band (`super::assist`, only while it is up) and the status bar.
 
+use grind_core::{tr, tr_n};
 use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -472,7 +473,7 @@ impl App {
                 crate::pick::Nav::Chose(address) => {
                     self.cmd_jump(&address);
                     if self.status.is_empty() {
-                        "< reads  > read by \u{2014} :dependencies! stops marking them"
+                        tr!("< reads  > read by — :dependencies! stops marking them")
                             .clone_into(&mut self.status);
                     }
                 }
@@ -528,7 +529,7 @@ impl App {
         {
             self.status = match self.core.toggle_checkbox(self.sheet, self.active) {
                 Ok(true) => "ticked".to_owned(),
-                Ok(false) => "not ticked".to_owned(),
+                Ok(false) => tr!("not ticked").to_owned(),
                 Err(e) => e.to_string(),
             };
             return;
@@ -566,7 +567,7 @@ impl App {
             Action::Underline => self.flip(Toggle::Underline),
             Action::Strike => self.flip(Toggle::Strike),
             Action::Indent(step) => self.indent(step),
-            Action::Plain => self.write_style(None, "plain"),
+            Action::Plain => self.write_style(None),
             Action::Next(forward) => self.step_match(forward),
             Action::Misspelt(forward) => self.step_misspelt(forward),
             Action::InsertLines(side) => self.cmd_insert(nav_dir(side)),
@@ -601,7 +602,7 @@ impl App {
             Err(why) => {
                 self.checked = None;
                 self.speller = None;
-                self.status = format!("spelling is not checked: {why}");
+                self.status = tr!("spelling is not checked: {why}", why = why);
             }
         }
     }
@@ -643,12 +644,13 @@ impl App {
                 self.status = match self.checked {
                     Some(choice) => {
                         let wrong = self.core.misspellings(None, None).unwrap_or_default().len();
-                        format!(
-                            "spelling in {} \u{2014} {wrong} misspelt, ] goes to the next",
-                            choice.describe()
+                        tr!(
+                            "spelling in {language} — {count} misspelt, ] goes to the next",
+                            language = choice.describe(),
+                            count = wrong
                         )
                     }
-                    None => "spelling is off \u{2014} :spell auto turns it on".to_owned(),
+                    None => tr!("spelling is off — :spell auto turns it on").to_owned(),
                 }
             }
             "ignore" | "add" => self.accept_misspelt(arg == "add"),
@@ -672,9 +674,10 @@ impl App {
                         .iter()
                         .map(|l| l.tag().split('-').next().unwrap_or(""))
                         .collect();
-                    self.status = format!(
-                        "no dictionary for {arg} \u{2014} :spell auto|{}|off",
-                        have.join("|")
+                    self.status = tr!(
+                        "no dictionary for {language} — :spell auto|{known}|off",
+                        language = arg,
+                        known = have.join("|")
                     );
                 }
             }
@@ -699,12 +702,12 @@ impl App {
     /// every sheet and wrapping as `n` does, and what it might have been on the status line.
     fn step_misspelt(&mut self, forward: bool) {
         if self.checked.is_none() {
-            "spelling is off \u{2014} :spell auto turns it on".clone_into(&mut self.status);
+            tr!("spelling is off — :spell auto turns it on").clone_into(&mut self.status);
             return;
         }
         let all = self.core.misspellings(None, None).unwrap_or_default();
         if all.is_empty() {
-            "no misspelt words".clone_into(&mut self.status);
+            tr!("no misspelt words").clone_into(&mut self.status);
             return;
         }
         let key = |m: &grind_sheet::Misspelling| (m.sheet, m.pos.row, m.pos.col, m.offset);
@@ -740,13 +743,13 @@ impl App {
             .enumerate()
             .map(|(i, word)| format!("{} {word}", i + 1))
             .collect();
-        self.status = format!(
-            "{} of {}: \u{201c}{}\u{201d} \u{2014} {}  (:fix N, :spell ignore, :spell add)",
-            at + 1,
-            all.len(),
-            wrong.word,
-            if offers.is_empty() {
-                "no suggestions".to_owned()
+        self.status = tr!(
+            "{number} of {count}: “{word}” — {offers}  (:fix N, :spell ignore, :spell add)",
+            number = at + 1,
+            count = all.len(),
+            word = wrong.word,
+            offers = if offers.is_empty() {
+                tr!("no suggestions").to_owned()
             } else {
                 offers.join("  ")
             }
@@ -758,7 +761,7 @@ impl App {
     /// offered, or by the word given, one undo step (`App::correct`); the cell stays text.
     fn cmd_fix(&mut self, with: &str) {
         let Some(wrong) = self.misspelt_here() else {
-            "no misspelt word here \u{2014} ] goes to the next".clone_into(&mut self.status);
+            tr!("no misspelt word here — ] goes to the next").clone_into(&mut self.status);
             return;
         };
         let with = match with.parse::<usize>() {
@@ -766,7 +769,11 @@ impl App {
                 if let Some(word) = self.core.suggest(&wrong.word).get(n.wrapping_sub(1)) {
                     word.clone()
                 } else {
-                    self.status = format!("no suggestion {n} for {}", wrong.word);
+                    self.status = tr!(
+                        "no suggestion {number} for {word}",
+                        number = n,
+                        word = wrong.word
+                    );
                     return;
                 }
             }
@@ -788,18 +795,22 @@ impl App {
     /// word list too (`grind_spell::personal`), which no document carries.
     fn accept_misspelt(&mut self, forever: bool) {
         let (Some(wrong), Some(speller)) = (self.misspelt_here(), self.speller.clone()) else {
-            "no misspelt word here \u{2014} ] goes to the next".clone_into(&mut self.status);
+            tr!("no misspelt word here — ] goes to the next").clone_into(&mut self.status);
             return;
         };
         speller.accept(&wrong.word);
         self.misspelt_at = None;
         self.status = if forever {
             match grind_spell::personal::add(&wrong.word) {
-                Ok(path) => format!("\u{201c}{}\u{201d} added to {}", wrong.word, path.display()),
-                Err(e) => format!("could not add {}: {e}", wrong.word),
+                Ok(path) => tr!(
+                    "“{word}” added to {path}",
+                    word = wrong.word,
+                    path = path.display()
+                ),
+                Err(e) => tr!("could not add {word}: {why}", word = wrong.word, why = e),
             }
         } else {
-            format!("\u{201c}{}\u{201d} ignored for this session", wrong.word)
+            tr!("“{word}” ignored for this session", word = wrong.word)
         };
     }
 
@@ -811,7 +822,7 @@ impl App {
     fn cmd_find(&mut self, needle: &str) {
         if needle.is_empty() {
             self.find = Find::default();
-            "find cleared".clone_into(&mut self.status);
+            tr!("find cleared").clone_into(&mut self.status);
             return;
         }
         let hits: Vec<(usize, Pos)> = match self.core.find(&Search::new(needle)) {
@@ -830,7 +841,7 @@ impl App {
             .unwrap_or(0);
         self.find = Find::new(needle, hits, at);
         if self.find.hits.is_empty() {
-            self.status = format!("no cell holds {needle}");
+            self.status = tr!("no cell holds {text}", text = needle);
         } else {
             self.go_to_match();
             self.status = format!(
@@ -847,12 +858,12 @@ impl App {
     fn cmd_substitute(&mut self, rest: &str) {
         let mut parts = rest.splitn(2, '/');
         let (Some(needle), Some(with)) = (parts.next(), parts.next()) else {
-            "usage: :s/old/new/".clone_into(&mut self.status);
+            tr!("usage: :s/old/new/").clone_into(&mut self.status);
             return;
         };
         let with = with.trim_suffix('/');
         if needle.is_empty() {
-            "usage: :s/old/new/".clone_into(&mut self.status);
+            tr!("usage: :s/old/new/").clone_into(&mut self.status);
             return;
         }
         // The last `:find`'s marks would be lying about a grid the replace just rewrote.
@@ -862,13 +873,17 @@ impl App {
             .replace(&Search::new(needle), with, RecalcMode::Document)
         {
             Ok(done) => match done.refused.first() {
-                None if done.cells == 0 => format!("no cell holds {needle}"),
-                None => format!("replaced in {} cell(s)", done.cells),
-                Some((hit, _)) => format!(
-                    "replaced in {} cell(s); {} formula(s) would not parse and were left alone \u{2014} first {}",
-                    done.cells,
-                    done.refused.len(),
-                    hit.address()
+                None if done.cells == 0 => tr!("no cell holds {text}", text = needle),
+                None => tr_n!(
+                    "replaced in {count} cell",
+                    "replaced in {count} cells",
+                    done.cells
+                ),
+                Some((hit, _)) => tr!(
+                    "replaced in {count} cell(s); {refused} formula(s) would not parse and were left alone — first {cell}",
+                    count = done.cells,
+                    refused = done.refused.len(),
+                    cell = hit.address()
                 ),
             },
             Err(e) => e.to_string(),
@@ -879,9 +894,9 @@ impl App {
     fn step_match(&mut self, forward: bool) {
         if !self.find.is_on() {
             self.status = if self.find.needle.is_empty() {
-                "nothing to step \u{2014} :find <text> first".to_owned()
+                tr!("nothing to step — :find <text> first").to_owned()
             } else {
-                format!("no cell holds {}", self.find.needle)
+                tr!("no cell holds {text}", text = self.find.needle)
             };
             return;
         }
@@ -892,7 +907,11 @@ impl App {
             (self.find.at + count - 1) % count
         };
         self.go_to_match();
-        self.status = format!("{} of {count}", self.find.at + 1);
+        self.status = tr!(
+            "{number} of {count}",
+            number = self.find.at + 1,
+            count = count
+        );
     }
 
     /// What made the error under a lone cursor, and where that is (`verbs::error_status`).
@@ -910,7 +929,7 @@ impl App {
                 self.sheet = sheet;
                 self.active = pos;
             }
-            None => "no traced cause for this cell".clone_into(&mut self.status),
+            None => tr!("no traced cause for this cell").clone_into(&mut self.status),
         }
     }
 
@@ -1046,9 +1065,13 @@ impl App {
             off: Vec::new(),
         });
         self.status = if report.is_empty() {
-            "no problems found".to_owned()
+            tr!("no problems found").to_owned()
         } else {
-            format!("{} finding(s) — Enter goes to one", report.len())
+            tr_n!(
+                "{count} finding — Enter goes to it",
+                "{count} findings — Enter goes to one",
+                report.len()
+            )
         };
         self.problems.open(report);
     }
@@ -1064,7 +1087,9 @@ impl App {
                     self.active = pos;
                     self.status = address;
                 }
-                None => self.status = format!("{address}: nothing here can show that"),
+                None => {
+                    self.status = tr!("{address}: nothing here can show that", address = address);
+                }
             }
         }
     }
@@ -1165,17 +1190,17 @@ impl App {
             CoreApp::input_text,
             "\n",
         );
-        let cells = (end.row - start.row + 1) * (end.col - start.col + 1);
+        let cells = (end.row - start.row + 1) as usize * (end.col - start.col + 1) as usize;
         crate::app::copy_to_terminal(&out);
         self.register = out;
         self.leave_visual();
-        self.status = format!("yanked {cells} cell(s)");
+        self.status = tr_n!("yanked {count} cell", "yanked {count} cells", cells);
     }
 
     /// The register back, as a rectangle from the active cell.
     fn put(&mut self) {
         if self.register.is_empty() {
-            "nothing yanked".clone_into(&mut self.status);
+            tr!("nothing yanked").clone_into(&mut self.status);
             return;
         }
         self.put_text(&self.register.clone());
@@ -1235,9 +1260,10 @@ impl App {
         {
             Ok(outcome) => {
                 self.leave_visual();
-                self.status = match outcome.note(self.core.locale().as_ref()) {
-                    Some(note) => note,
-                    None => format!("put {} cell(s)", outcome.cells),
+                self.status = if let Some(note) = outcome.note(self.core.locale().as_ref()) {
+                    note
+                } else {
+                    tr_n!("put {count} cell", "put {count} cells", outcome.cells)
                 };
             }
             Err(e) => self.status = e.to_string(),
@@ -1265,7 +1291,7 @@ impl App {
                 .map(|(_, at, _)| at),
         };
         let Some(to) = to else {
-            "nothing beside the selection to fill along; :extend B20 names where"
+            tr!("nothing beside the selection to fill along; :extend B20 names where")
                 .clone_into(&mut self.status);
             return;
         };
@@ -1277,7 +1303,11 @@ impl App {
                 self.anchor = Some(start);
                 self.active = Pos::new(to.row.max(end.row), to.col.max(end.col));
                 self.mode = Mode::Visual;
-                self.status = format!("filled {} cell(s) \u{2014} u takes it back", outcome.cells);
+                self.status = tr_n!(
+                    "filled {count} cell — u takes it back",
+                    "filled {count} cells — u takes it back",
+                    outcome.cells
+                );
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -1288,7 +1318,7 @@ impl App {
     /// (`App::paste_operation`), a whole row or column cut to the part in use.
     fn cmd_put_special(&mut self, operation: Option<grind_sheet::clip::Operation>) {
         if self.register.is_empty() {
-            "nothing yanked".clone_into(&mut self.status);
+            tr!("nothing yanked").clone_into(&mut self.status);
             return;
         }
         let rows = grind_sheet::clip::parse_rows(&self.register);
@@ -1319,7 +1349,11 @@ impl App {
         match done {
             Ok(outcome) => {
                 self.leave_visual();
-                self.status = format!("put {} cell(s) \u{2014} u takes it back", outcome.cells);
+                self.status = tr_n!(
+                    "put {count} cell — u takes it back",
+                    "put {count} cells — u takes it back",
+                    outcome.cells
+                );
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -1338,7 +1372,7 @@ impl App {
             .flatten()
             .unwrap_or_default();
         change(&mut style);
-        self.write_style(Some(style), "styled");
+        self.write_style(Some(style));
     }
 
     /// One of `grind_sheet::format`'s toggles pressed over the selection, read off the active cell
@@ -1358,7 +1392,10 @@ impl App {
     /// `:rotate 45|up|down|none` — kept and saved; the terminal draws the text level.
     fn cmd_rotate(&mut self, words: &str) {
         let Some(degrees) = grind_sheet::format::rotation_from_words(words) else {
-            self.status = format!("{} is not an angle — :rotate 45|up|down|none", words.trim());
+            self.status = tr!(
+                "{word} is not an angle — :rotate 45|up|down|none",
+                word = words.trim()
+            );
             return;
         };
         let style = self
@@ -1367,15 +1404,15 @@ impl App {
             .ok()
             .flatten()
             .unwrap_or_default();
-        self.write_style(grind_sheet::format::rotated(&style, degrees), "rotated");
+        self.write_style(grind_sheet::format::rotated(&style, degrees));
     }
 
-    fn write_style(&mut self, style: Option<CellStyle>, what: &str) {
+    fn write_style(&mut self, style: Option<CellStyle>) {
         let (start, end) = self.rect();
         match self.core.set_style(self.sheet, start, end, style) {
             Ok(cells) => {
                 self.leave_visual();
-                self.status = format!("{what} {cells} cell(s)");
+                self.status = formatted(cells);
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -1391,20 +1428,20 @@ impl App {
             .unwrap_or_default();
         let shown = grind_sheet::format::decimals_shown(&shown, self.core.locale().as_ref());
         match grind_sheet::format::grouped(current.as_ref(), shown, None) {
-            Some(format) => self.write_format(Some(format), "thousands grouping"),
+            Some(format) => self.write_format(Some(format)),
             None => {
-                "only a number, a percentage or a currency has thousands to group"
+                tr!("only a number, a percentage or a currency has thousands to group")
                     .clone_into(&mut self.status);
             }
         }
     }
 
-    fn write_format(&mut self, format: Option<numfmt::Format>, what: &str) {
+    fn write_format(&mut self, format: Option<numfmt::Format>) {
         let (start, end) = self.rect();
         match self.core.set_format(self.sheet, start, end, format) {
             Ok(cells) => {
                 self.leave_visual();
-                self.status = format!("{what} over {cells} cell(s)");
+                self.status = formatted(cells);
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -1419,7 +1456,7 @@ impl App {
                 self.leave_visual();
                 self.status = match cells {
                     0 => String::new(),
-                    n => format!("cleared {n} cell(s)"),
+                    n => tr_n!("cleared {count} cell", "cleared {count} cells", n),
                 };
             }
             Err(e) => self.status = e.to_string(),
@@ -1455,14 +1492,17 @@ impl App {
         };
         self.touched = self.core.touched().filter(|_| changed);
         let nothing = if back {
-            "nothing to undo"
+            tr!("nothing to undo")
         } else {
-            "nothing to redo"
+            tr!("nothing to redo")
         };
         self.report(nothing, changed);
         if let Some(name) = name.filter(|_| changed) {
-            let verb = if back { "undid" } else { "redid" };
-            self.status = format!("{verb} {name}");
+            self.status = if back {
+                tr!("undid {step}", step = name)
+            } else {
+                tr!("redid {step}", step = name)
+            };
         }
     }
 
@@ -1688,7 +1728,7 @@ impl App {
             let input = match display::to_input(&text) {
                 Ok(input) => input,
                 Err(e) => {
-                    self.status = format!("{} (at {})", e.message, e.at);
+                    self.status = tr!("{what} (at character {at})", what = e.message, at = e.at);
                     return;
                 }
             };
@@ -1699,7 +1739,11 @@ impl App {
                 Ok(outcome) => {
                     self.status = match outcome.recalc.filter(|r| r.spoiled > 0) {
                         Some(r) => {
-                            format!("{} cell(s) skipped recalculating — run :recalc", r.spoiled)
+                            tr_n!(
+                                "{count} cell not recalculated — run :recalc",
+                                "{count} cells not recalculated — run :recalc",
+                                r.spoiled
+                            )
                         }
                         // `1.5` in a German document was read as one and a half: say so, `u`
                         // takes it back and `'1.5` keeps it text.
@@ -1769,7 +1813,7 @@ impl App {
     fn run_command(&mut self, cmd: &str) {
         self.command(cmd);
         if let Some(offer) = self.core.undo_offer() {
-            self.status = format!("{} \u{2014} u takes it back", offer.said);
+            self.status = tr!("{said} — u takes it back", said = offer.said);
         }
     }
 
@@ -1789,13 +1833,13 @@ impl App {
                 let set = crate::help::meta_command(&self.core.meta(), rest.trim())
                     .and_then(|changes| self.core.set_meta(&changes).map_err(|e| e.to_string()));
                 self.status = match set {
-                    Ok(()) => "properties set — :properties shows them".to_owned(),
+                    Ok(()) => tr!("properties set — :properties shows them").to_owned(),
                     Err(why) => why,
                 };
             }
             "report" => match self.import_report {
                 Some(_) => self.report.open(),
-                None => crate::help::NOT_IMPORTED.clone_into(&mut self.status),
+                None => grind_core::said(crate::help::NOT_IMPORTED).clone_into(&mut self.status),
             },
             "set" => self.status = crate::help::set_command(""),
             _ if let Some(rest) = cmd.strip_prefix("set ") => {
@@ -1837,9 +1881,10 @@ impl App {
             "formulas" => {
                 self.formulas = !self.formulas;
                 self.status = if self.formulas {
-                    "formulas shown instead of their results \u{2014} :formulas again puts them back".to_owned()
+                    tr!("formulas shown instead of their results — :formulas again puts them back")
+                        .to_owned()
                 } else {
-                    "results shown again".to_owned()
+                    tr!("results shown again").to_owned()
                 };
             }
             "bold" => self.toggle_style(|style| toggle(&mut style.font_weight, "bold")),
@@ -1852,8 +1897,8 @@ impl App {
             "border" => self.toggle_style(|style| {
                 style.set_border(Some(grind_sheet::format::BORDER.to_owned()));
             }),
-            "plain" => self.write_style(None, "plain"),
-            "general" => self.write_format(None, "general"),
+            "plain" => self.write_style(None),
+            "general" => self.write_format(None),
             "group" => self.cmd_group(),
             "sheet-new" | "sheet-add" => self.cmd_sheet_add(),
             "sheet-delete" => self.cmd_sheet_delete(),
@@ -1979,7 +2024,7 @@ impl App {
             _ if let Some(rest) = cmd.strip_prefix("format-table ") => self.cmd_table(rest.trim()),
             _ if let Some(rest) = cmd.strip_prefix("csv-in ") => self.cmd_csv_in(rest.trim()),
             _ if let Some(rest) = cmd.strip_prefix("csv-out ") => self.cmd_csv_out(rest.trim()),
-            "pdf" => "usage: :pdf [--anonymous | --without-properties] <file>"
+            "pdf" => tr!("usage: :pdf [--anonymous | --without-properties] <file>")
                 .clone_into(&mut self.status),
             _ if let Some(rest) = cmd.strip_prefix("pdf ") => {
                 self.status = crate::paper::export(rest.trim(), |options| self.pdf(options));
@@ -2019,9 +2064,9 @@ impl App {
         let lines = grind_sheet::nav::fill_lines(start, end, down);
         if lines.is_empty() {
             self.status = if down {
-                "select more than one row first".to_owned()
+                tr!("select more than one row first").to_owned()
             } else {
-                "select more than one column first".to_owned()
+                tr!("select more than one column first").to_owned()
             };
             return;
         }
@@ -2037,9 +2082,10 @@ impl App {
             }
         }
         self.leave_visual();
-        self.status = match failed {
-            Some(e) => e,
-            None => format!("filled {cells} cell(s)"),
+        self.status = if let Some(e) = failed {
+            e
+        } else {
+            tr_n!("filled {count} cell", "filled {count} cells", cells)
         };
     }
 
@@ -2054,7 +2100,7 @@ impl App {
             .core
             .fill(self.sheet, source, start, end, RecalcMode::Document)
         {
-            Ok(outcome) => format!("filled {} cell(s)", outcome.cells),
+            Ok(outcome) => tr_n!("filled {count} cell", "filled {count} cells", outcome.cells),
             Err(e) => e.to_string(),
         };
         self.leave_visual();
@@ -2066,8 +2112,12 @@ impl App {
         let (start, end) = self.rect();
         self.status =
             match grind_sheet::verbs::formulas_to_values(&self.core, self.sheet, start, end) {
-                Ok(0) => "no formula in the selection".to_owned(),
-                Ok(n) => format!("{n} formula(s) are plain values now \u{2014} u takes each back"),
+                Ok(0) => tr!("no formula in the selection").to_owned(),
+                Ok(n) => tr_n!(
+                    "{count} formula is a plain value now — u takes it back",
+                    "{count} formulas are plain values now — u takes each back",
+                    n
+                ),
                 Err(e) => e.to_string(),
             };
         self.leave_visual();
@@ -2091,10 +2141,8 @@ impl App {
             kind,
             |col, row| (f64::from(col) * col_mm, f64::from(row) * row_mm),
         ) {
-            Ok(_) => {
-                "a chart beside the table, drawn by the other windows \u{2014} u takes it back"
-                    .to_owned()
-            }
+            Ok(_) => tr!("a chart beside the table, drawn by the other windows — u takes it back")
+                .to_owned(),
             Err(e) => e.to_string(),
         };
         self.leave_visual();
@@ -2115,9 +2163,9 @@ impl App {
                     Some(kind) => format!(":chart new {}", kind.name().to_lowercase()),
                     None => ":chart".to_owned(),
                 };
-                let mut text = format!(
-                    "Preview — not inserted yet; {insert} inserts it, \
-                     :chart preview bar|line|pie|area draws another kind\n\n"
+                let mut text = tr!(
+                    "Preview — not inserted yet; {command} inserts it, :chart preview bar|line|pie|area draws another kind\n\n",
+                    command = insert
                 );
                 for line in super::chartview::lines(&chart, &data, 72) {
                     text.push_str(&line);
@@ -2159,7 +2207,7 @@ impl App {
     /// (`chartpane.rs`). Reads and shows until a key asks for a change.
     fn cmd_charts(&mut self) {
         match self.chart_target() {
-            None => "no chart on this sheet \u{2014} :chart makes one".clone_into(&mut self.status),
+            None => tr!("no chart on this sheet — :chart makes one").clone_into(&mut self.status),
             Some(index) => {
                 self.chart_selected = Some((self.sheet, index));
                 self.chart_pane.open(index);
@@ -2186,9 +2234,9 @@ impl App {
                     .filter(|title| !title.is_empty())
                     .map_or_default(|title| format!(" \u{201c}{title}\u{201d}"));
                 format!(
-                    " {}  {:?}{title} \u{b7} {:.1} \u{d7} {:.1} cm at {}",
+                    " {}  {}{title} \u{b7} {:.1} \u{d7} {:.1} cm \u{b7} {}",
                     index + 1,
-                    chart.kind,
+                    grind_core::said(chart.kind.name()),
                     mm(&chart.width) / 10.0,
                     mm(&chart.height) / 10.0,
                     grind_sheet::a1::format(None, at),
@@ -2247,13 +2295,16 @@ impl App {
                 self.chart_selected = Some((self.sheet, index));
                 self.status =
                     match grind_sheet::verbs::set_chart_kind(&self.core, self.sheet, index, kind) {
-                        Ok(said) => format!("{said} u takes it back"),
+                        Ok(said) => tr!("{said} u takes it back", said = said),
                         Err(why) => why,
                     };
             }
             Reply::Change(index) => {
                 self.chart_selected = Some((self.sheet, index));
-                self.status = format!("change it \u{2014} {}", grind_sheet::verbs::CHART_HINT);
+                self.status = tr!(
+                    "change it — {hint}",
+                    hint = grind_core::said(grind_sheet::verbs::CHART_HINT)
+                );
                 self.mode = Mode::Command {
                     buf: "chart ".to_owned(),
                 };
@@ -2266,22 +2317,33 @@ impl App {
                     grind_sheet::style::mm_length(x),
                     grind_sheet::style::mm_length(y),
                 );
-                self.reshape(index, &x, &y, &chart.width, &chart.height, "moved");
+                self.reshape(
+                    index,
+                    &x,
+                    &y,
+                    &chart.width,
+                    &chart.height,
+                    tr!("chart moved — u takes it back"),
+                );
             }
             Reply::Scale(index, factor) => {
                 let Some(chart) = chart(index) else { return };
                 let side =
                     |length: &str| grind_sheet::style::mm_length((mm(length) * factor).max(10.0));
                 let (w, h) = (side(&chart.width), side(&chart.height));
-                let word = if factor > 1.0 { "bigger" } else { "smaller" };
+                let word = if factor > 1.0 {
+                    tr!("chart bigger — u takes it back")
+                } else {
+                    tr!("chart smaller — u takes it back")
+                };
                 self.reshape(index, &chart.x, &chart.y, &w, &h, word);
             }
         }
     }
 
-    fn reshape(&mut self, index: usize, x: &str, y: &str, w: &str, h: &str, what: &str) {
+    fn reshape(&mut self, index: usize, x: &str, y: &str, w: &str, h: &str, said: &str) {
         self.status = match self.core.reshape_chart(self.sheet, index, x, y, w, h) {
-            Ok(()) => format!("chart {what} \u{2014} u takes it back"),
+            Ok(()) => said.to_owned(),
             Err(error) => error.to_string(),
         };
     }
@@ -2290,10 +2352,10 @@ impl App {
     /// (`grind_sheet::verbs::restyle_chart`).
     fn cmd_restyle_chart(&mut self, words: &str) {
         self.status = match self.chart_target() {
-            None => "no chart on this sheet \u{2014} :chart makes one".to_owned(),
+            None => tr!("no chart on this sheet — :chart makes one").to_owned(),
             Some(index) => {
                 match grind_sheet::verbs::restyle_chart(&self.core, self.sheet, index, words) {
-                    Ok(said) => format!("{said} u takes it back"),
+                    Ok(said) => tr!("{said} u takes it back", said = said),
                     Err(why) => why,
                 }
             }
@@ -2305,7 +2367,7 @@ impl App {
     /// `:chart` places one with.
     fn cmd_move_chart(&mut self) {
         self.status = match self.chart_target() {
-            None => "no chart on this sheet \u{2014} :chart makes one".to_owned(),
+            None => tr!("no chart on this sheet — :chart makes one").to_owned(),
             Some(index) => match grind_sheet::verbs::move_chart(
                 &self.core,
                 self.sheet,
@@ -2313,7 +2375,7 @@ impl App {
                 self.active,
                 |col, row| (f64::from(col) * Self::COL_MM, f64::from(row) * Self::ROW_MM),
             ) {
-                Ok(said) => format!("{said} u takes it back"),
+                Ok(said) => tr!("{said} u takes it back", said = said),
                 Err(why) => why,
             },
         };
@@ -2323,7 +2385,7 @@ impl App {
     /// SVG or PNG by the path's ending (`grind_print::export_chart`).
     fn cmd_export_chart(&mut self, path: &str) {
         self.status = match self.chart_target() {
-            None => "no chart on this sheet \u{2014} :chart makes one".to_owned(),
+            None => tr!("no chart on this sheet — :chart makes one").to_owned(),
             Some(index) => {
                 let fonts = grind_print::Fonts::bundled();
                 let written = grind_print::export_chart(&self.core, self.sheet, index, path, fonts)
@@ -2331,7 +2393,7 @@ impl App {
                         grind_core::atomic::write(path, bytes).map_err(|e| format!("{path}: {e}"))
                     });
                 match written {
-                    Ok(()) => format!("wrote {path}"),
+                    Ok(()) => tr!("wrote {path}", path = path),
                     Err(why) => why,
                 }
             }
@@ -2341,7 +2403,7 @@ impl App {
     /// `:chart!` — the chart (the selected one, else the sheet's last) removed.
     fn cmd_unchart(&mut self) {
         self.status = match self.chart_target() {
-            None => "no chart on this sheet".to_owned(),
+            None => tr!("no chart on this sheet").to_owned(),
             Some(index) => {
                 self.chart_selected = None;
                 match self.core.remove_chart(self.sheet, index) {
@@ -2367,7 +2429,7 @@ impl App {
                 depth: 0,
             })
             .collect();
-        self.calculations.open("Calculations", rows, None);
+        self.calculations.open(tr!("Calculations"), rows, None);
     }
 
     /// `:rule <look> <condition>` — a conditional-format rule over the selection, written from
@@ -2377,7 +2439,10 @@ impl App {
         let (word, condition) = args.split_once(char::is_whitespace).unwrap_or((args, ""));
         let Some(look) = Look::from_word(word) else {
             let words: Vec<&str> = Look::ALL.iter().map(|look| look.word()).collect();
-            self.status = format!("usage: :rule <{}> <condition>", words.join("|"));
+            self.status = tr!(
+                "usage: :rule <{looks}> <condition>",
+                looks = words.join("|")
+            );
             return;
         };
         let (start, end) = self.rect();
@@ -2390,9 +2455,9 @@ impl App {
         ) {
             Ok((_, index)) => {
                 self.leave_visual();
-                format!(
-                    "rule {} added \u{2014} :rules lists them, u takes it back",
-                    index + 1
+                tr!(
+                    "rule {number} added — :rules lists them, u takes it back",
+                    number = index + 1
                 )
             }
             Err(e) => e,
@@ -2412,9 +2477,13 @@ impl App {
                 .collect();
             let dropped = rules.len() - kept.len();
             self.status = match dropped {
-                0 => "no rule touches the selection".to_owned(),
+                0 => tr!("no rule touches the selection").to_owned(),
                 n => match self.core.set_rules(self.sheet, kept) {
-                    Ok(()) => format!("dropped {n} rule(s) \u{2014} u brings them back"),
+                    Ok(()) => tr_n!(
+                        "dropped {count} rule — u brings it back",
+                        "dropped {count} rules — u brings them back",
+                        n
+                    ),
                     Err(e) => e.to_string(),
                 },
             };
@@ -2424,11 +2493,11 @@ impl App {
         self.status = match number.parse::<usize>() {
             Ok(n) if (1..=rules.len()).contains(&n) => {
                 match self.core.remove_rule(self.sheet, n - 1) {
-                    Ok(_) => format!("dropped rule {n} \u{2014} u brings it back"),
+                    Ok(_) => tr!("dropped rule {number} — u brings it back", number = n),
                     Err(e) => e.to_string(),
                 }
             }
-            _ => format!("no rule {number} \u{2014} :rules lists them"),
+            _ => tr!("no rule {number} — :rules lists them", number = number),
         };
     }
 
@@ -2438,8 +2507,7 @@ impl App {
         use grind_sheet::rule;
         let rules = self.core.rules(self.sheet).unwrap_or_default();
         if rules.is_empty() {
-            "no rule on this sheet \u{2014} :rule red =B2>100 makes one"
-                .clone_into(&mut self.status);
+            tr!("no rule on this sheet — :rule red =B2>100 makes one").clone_into(&mut self.status);
             return;
         }
         let rows = rules
@@ -2460,7 +2528,7 @@ impl App {
                 depth: 0,
             })
             .collect();
-        self.rules.open("Rules", rows, None);
+        self.rules.open(tr!("Rules"), rows, None);
     }
 
     /// `:functions [text]` — every function grind implements, with its plain-English name and
@@ -2487,7 +2555,7 @@ impl App {
             })
             .collect();
         rows.sort_by(|a, b| a.address.cmp(&b.address));
-        self.functions.open("Functions", rows, None);
+        self.functions.open(tr!("Functions"), rows, None);
     }
 
     /// `:locale [tag]` — the document's own locale (`de-DE`, `fr`): how it spells its numbers and
@@ -2496,8 +2564,8 @@ impl App {
     fn cmd_locale(&mut self, tag: Option<&str>) {
         let Some(tag) = tag else {
             self.status = match self.core.locale() {
-                Some(locale) => format!("locale {}", locale.tag()),
-                None => "no locale of its own \u{2014} :locale <tag> sets one".to_owned(),
+                Some(locale) => tr!("locale {tag}", tag = locale.tag()),
+                None => tr!("no locale of its own — :locale <tag> sets one").to_owned(),
             };
             return;
         };
@@ -2505,11 +2573,11 @@ impl App {
         match grind_sheet::verbs::locale(typed) {
             Ok(locale) => {
                 self.status = match self.core.set_locale(locale) {
-                    Ok(()) => format!("locale {tag} \u{2014} u takes it back"),
+                    Ok(()) => tr!("locale {tag} — u takes it back", tag = tag),
                     Err(e) => e.to_string(),
                 }
             }
-            Err(_) => self.status = format!("not a locale: {tag} (a tag such as de-DE)"),
+            Err(_) => self.status = tr!("not a locale: {tag} (a tag such as de-DE)", tag = tag),
         }
     }
 
@@ -2545,9 +2613,9 @@ impl App {
                     })
                     .collect();
                 self.explained
-                    .open(&format!("{address} explained"), rows, None);
+                    .open(&tr!("{address} explained", address = address), rows, None);
             }
-            _ => self.status = format!("{address} holds no formula to explain"),
+            _ => self.status = tr!("{address} holds no formula to explain", address = address),
         }
     }
 
@@ -2560,7 +2628,7 @@ impl App {
             _ => match levels.parse::<usize>() {
                 Ok(depth) if depth > 0 => depth,
                 _ => {
-                    self.status = format!("{levels}: how many levels, as a number");
+                    self.status = tr!("{levels}: how many levels, as a number", levels = levels);
                     return;
                 }
             },
@@ -2594,28 +2662,40 @@ impl App {
                 .filter(|line| line.section == section)
                 .peekable();
             match section {
-                Section::Reads => rows.push(row("Reads".to_owned(), 0)),
-                Section::ReadBy => rows.push(row("Read by".to_owned(), 0)),
+                Section::Reads => rows.push(row(tr!("Reads").to_owned(), 0)),
+                Section::ReadBy => rows.push(row(tr!("Read by").to_owned(), 0)),
                 Section::Incomplete => {}
             }
             if listed.peek().is_none() && section != Section::Incomplete {
-                rows.push(row("nothing".to_owned(), 1));
+                rows.push(row(tr!("nothing").to_owned(), 1));
             }
             for line in listed {
                 let place = &line.place;
                 let label = match &line.listed {
                     Listed::Cell(shown) => format!("{place}  {shown}"),
                     Listed::Range => place.clone(),
-                    Listed::Cycle => format!("{place}  (cycle)"),
-                    Listed::Broken => format!("{place}  refers to nothing"),
+                    Listed::Cycle => tr!("{place}  (cycle)", place = place),
+                    Listed::Broken => tr!("{place}  refers to nothing", place = place),
                     Listed::Rule(rule) => {
-                        format!("conditional format {} on {place}", rule.number + 1)
+                        tr!(
+                            "conditional format {number} on {place}",
+                            number = rule.number + 1,
+                            place = place
+                        )
                     }
                     Listed::Validation(rule) => {
-                        format!("validation {} on {place}", rule.number + 1)
+                        tr!(
+                            "validation {number} on {place}",
+                            number = rule.number + 1,
+                            place = place
+                        )
                     }
-                    Listed::Chart(chart) => format!("chart {} on {place}", chart.number + 1),
-                    Listed::Reason => format!("incomplete: {place}"),
+                    Listed::Chart(chart) => tr!(
+                        "chart {number} on {place}",
+                        number = chart.number + 1,
+                        place = place
+                    ),
+                    Listed::Reason => tr!("incomplete: {place}", place = place),
                 };
                 let address = match (&line.listed, line.go) {
                     (Listed::Cell(_) | Listed::Range | Listed::Cycle, Some(_)) => place.clone(),
@@ -2651,9 +2731,9 @@ impl App {
     fn cmd_friendly(&mut self) {
         self.friendly = !self.friendly;
         if self.friendly {
-            "formulas read in plain words at rest — :friendly again shows them as stored"
+            tr!("formulas read in plain words at rest — :friendly again shows them as stored")
         } else {
-            "formulas shown as stored — :friendly again reads them in plain words"
+            tr!("formulas shown as stored — :friendly again reads them in plain words")
         }
         .clone_into(&mut self.status);
     }
@@ -2664,7 +2744,7 @@ impl App {
     fn cmd_filter(&mut self) {
         if self.core.filter(self.sheet).ok().flatten().is_some() {
             self.status = match self.core.set_filter(self.sheet, None) {
-                Ok(()) => "filter off".to_owned(),
+                Ok(()) => tr!("filter off").to_owned(),
                 Err(e) => e.to_string(),
             };
             return;
@@ -2673,7 +2753,7 @@ impl App {
         let used = self.core.used_extent(self.sheet).unwrap_or((0, 0));
         self.status = match grind_sheet::Filter::over_selection(start, end, used) {
             Ok(filter) => match self.core.set_filter(self.sheet, Some(filter)) {
-                Ok(()) => "filter on".to_owned(),
+                Ok(()) => tr!("filter on").to_owned(),
                 Err(e) => e.to_string(),
             },
             Err(why) => why.to_owned(),
@@ -2686,11 +2766,17 @@ impl App {
     fn cmd_rename_name(&mut self, args: &str) {
         let mut words = args.split_whitespace();
         let (Some(from), Some(to), None) = (words.next(), words.next(), words.next()) else {
-            "usage: :rename <old> <new>".clone_into(&mut self.status);
+            tr!("usage: :rename <old> <new>").clone_into(&mut self.status);
             return;
         };
         self.status = match self.core.rename_name(from, to) {
-            Ok(n) => format!("{from} is {to} now \u{2014} {n} use(s) rewritten"),
+            Ok(n) => tr_n!(
+                "{from} is {to} now — {count} use rewritten",
+                "{from} is {to} now — {count} uses rewritten",
+                n,
+                from = from,
+                to = to
+            ),
             Err(e) => e.to_string(),
         };
     }
@@ -2699,7 +2785,12 @@ impl App {
     /// (`App::inline_name`, one undo step).
     fn cmd_inline_name(&mut self, name: &str) {
         self.status = match self.core.inline_name(name) {
-            Ok(n) => format!("{name} inlined \u{2014} {n} use(s) rewritten"),
+            Ok(n) => tr_n!(
+                "{name} inlined — {count} use rewritten",
+                "{name} inlined — {count} uses rewritten",
+                n,
+                name = name
+            ),
             Err(e) => e.to_string(),
         };
     }
@@ -2718,7 +2809,7 @@ impl App {
         );
         crate::app::copy_to_terminal(&self.register);
         self.leave_visual();
-        "yanked the values as shown".clone_into(&mut self.status);
+        tr!("yanked the values as shown").clone_into(&mut self.status);
     }
 
     /// `:yank-format` — remember the selection, whose cell styles and number formats
@@ -2727,19 +2818,24 @@ impl App {
         let (start, end) = self.rect();
         self.format_source = Some((self.sheet, start, end));
         self.leave_visual();
-        "yanked the look \u{2014} :put-format lays it on a selection".clone_into(&mut self.status);
+        tr!("yanked the look — :put-format lays it on a selection").clone_into(&mut self.status);
     }
 
     /// `:put-format` — the yanked look over the selection, repeated to fill it; one undo step.
     fn cmd_put_format(&mut self) {
         let Some(source) = self.format_source else {
-            ":yank-format first, on the cells whose look you want".clone_into(&mut self.status);
+            tr!(":yank-format first, on the cells whose look you want")
+                .clone_into(&mut self.status);
             return;
         };
         let (start, end) = self.rect();
         self.status = match self.core.clone_formatting(source, (self.sheet, start, end)) {
-            Ok(0) => "already looks like that".to_owned(),
-            Ok(n) => format!("{n} cells restyled \u{2014} u takes it back"),
+            Ok(0) => tr!("already looks like that").to_owned(),
+            Ok(n) => tr_n!(
+                "{count} cell restyled — u takes it back",
+                "{count} cells restyled — u takes it back",
+                n
+            ),
             Err(e) => e.to_string(),
         };
         self.leave_visual();
@@ -2752,7 +2848,7 @@ impl App {
             match display::from_display(formula) {
                 Ok(canonical) => canonical,
                 Err(e) => {
-                    self.status = format!("{} (at {})", e.message, e.at);
+                    self.status = tr!("{what} (at character {at})", what = e.message, at = e.at);
                     return;
                 }
             }
@@ -2774,7 +2870,7 @@ impl App {
             Some(n) => match n.parse::<u16>() {
                 Ok(n) if n > 0 => Some(geom::length(n)),
                 _ => {
-                    self.status = format!("not a width in cells: {n}");
+                    self.status = tr!("not a width in cells: {typed}", typed = n);
                     return;
                 }
             },
@@ -2786,9 +2882,19 @@ impl App {
         {
             Ok(changed) => {
                 self.leave_visual();
-                self.status = match width {
-                    Some(length) => format!("{changed} column(s) at {length}"),
-                    None => format!("{changed} column(s) back to the default width"),
+                self.status = if let Some(length) = width {
+                    tr_n!(
+                        "{count} column at {length}",
+                        "{count} columns at {length}",
+                        changed,
+                        length = length
+                    )
+                } else {
+                    tr_n!(
+                        "{count} column back to the default width",
+                        "{count} columns back to the default width",
+                        changed
+                    )
                 };
             }
             Err(e) => self.status = e.to_string(),
@@ -2819,14 +2925,21 @@ impl App {
             "open" => return self.toggle_fit_on_open(),
             "keep" => return self.keep_fit(),
             _ => {
-                self.status = format!(":fit takes rows, all, open or keep, not “{what}”");
+                self.status = tr!(
+                    ":fit takes rows, all, open or keep, not “{what}”",
+                    what = what
+                );
                 return;
             }
         };
         match self.core.fit(self.sheet, plan) {
             Ok(n) => {
                 self.leave_visual();
-                self.status = format!("{n} track(s) fitted to their content");
+                self.status = tr_n!(
+                    "{count} row or column fitted to its content",
+                    "{count} rows and columns fitted to their content",
+                    n
+                );
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -2842,12 +2955,12 @@ impl App {
         }
         if on {
             self.show_fit();
-            "fit on open: on — :fit keep writes these sizes".clone_into(&mut self.status);
+            tr!("fit on open: on — :fit keep writes these sizes").clone_into(&mut self.status);
         } else {
             for sheet in 0..self.core.sheet_count() {
                 self.core.hide_fit(sheet);
             }
-            "fit on open: off — the document's own sizes".clone_into(&mut self.status);
+            tr!("fit on open: off — the document's own sizes").clone_into(&mut self.status);
         }
     }
 
@@ -2855,7 +2968,7 @@ impl App {
     fn keep_fit(&mut self) {
         let sheets = 0..self.core.sheet_count();
         if !sheets.clone().any(|sheet| self.core.shows_fit(sheet)) {
-            "no fitted sizes to keep: :fit open shows them".clone_into(&mut self.status);
+            tr!("no fitted sizes to keep: :fit open shows them").clone_into(&mut self.status);
             return;
         }
         for sheet in sheets {
@@ -2864,7 +2977,7 @@ impl App {
                 return;
             }
         }
-        "kept the fitted sizes".clone_into(&mut self.status);
+        tr!("kept the fitted sizes").clone_into(&mut self.status);
     }
 
     /// `:height [n]` — the row twin of [`App::cmd_width`], in terminal lines of a default row's
@@ -2875,7 +2988,7 @@ impl App {
             Some(n) => match n.parse::<u16>() {
                 Ok(n) if n > 0 => Some(geom::row_length(n)),
                 _ => {
-                    self.status = format!("not a height in cells: {n}");
+                    self.status = tr!("not a height in cells: {typed}", typed = n);
                     return;
                 }
             },
@@ -2887,9 +3000,19 @@ impl App {
         {
             Ok(changed) => {
                 self.leave_visual();
-                self.status = match height {
-                    Some(length) => format!("{changed} row(s) at {length}"),
-                    None => format!("{changed} row(s) back to the default height"),
+                self.status = if let Some(length) = height {
+                    tr_n!(
+                        "{count} row at {length}",
+                        "{count} rows at {length}",
+                        changed,
+                        length = length
+                    )
+                } else {
+                    tr_n!(
+                        "{count} row back to the default height",
+                        "{count} rows back to the default height",
+                        changed
+                    )
                 };
             }
             Err(e) => self.status = e.to_string(),
@@ -2902,12 +3025,12 @@ impl App {
     fn cmd_copy_total(&mut self) {
         let (start, end) = self.rect();
         let Some(number) = grind_sheet::inspect::copied(&self.core, self.sheet, start, end) else {
-            "nothing in the selection to add up".clone_into(&mut self.status);
+            tr!("nothing in the selection to add up").clone_into(&mut self.status);
             return;
         };
         crate::app::copy_to_terminal(&number);
         self.leave_visual();
-        self.status = format!("yanked {number}");
+        self.status = tr!("yanked {number}", number = number);
         self.register = number;
     }
 
@@ -2919,9 +3042,9 @@ impl App {
             Ok(Some(at)) => {
                 self.leave_visual();
                 self.active = at;
-                self.status = format!("{} \u{2014} u takes it back", total.label());
+                self.status = tr!("{said} — u takes it back", said = total.label());
             }
-            Ok(None) => "nothing in the selection to add up".clone_into(&mut self.status),
+            Ok(None) => tr!("nothing in the selection to add up").clone_into(&mut self.status),
             Err(e) => self.status = e.to_string(),
         }
     }
@@ -2936,7 +3059,7 @@ impl App {
                 self.anchor = Some(sorted.anchor);
                 self.active = sorted.active;
                 self.mode = Mode::Visual;
-                "sorted \u{2014} u takes it back".clone_into(&mut self.status);
+                tr!("sorted — u takes it back").clone_into(&mut self.status);
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -2958,7 +3081,7 @@ impl App {
                 } else {
                     end.row - start.row + 1
                 };
-                self.lines_changed("inserted", cols, count, start);
+                self.lines_changed(true, cols, count, start);
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -2975,23 +3098,44 @@ impl App {
             (count, self.core.delete_rows(self.sheet, start.row, count))
         };
         match done {
-            Ok(()) => self.lines_changed("deleted", cols, count, start),
+            Ok(()) => self.lines_changed(false, cols, count, start),
             Err(e) => self.status = e.to_string(),
         }
     }
 
-    fn lines_changed(&mut self, verb: &str, cols: bool, count: u32, at: Pos) {
+    fn lines_changed(&mut self, inserted: bool, cols: bool, count: u32, at: Pos) {
         self.leave_visual();
         self.active = at;
-        let what = if cols { "column" } else { "row" };
-        self.status = format!("{verb} {count} {what}(s) \u{2014} u takes it back");
+        let count = count as usize;
+        self.status = match (inserted, cols) {
+            (true, false) => tr_n!(
+                "inserted {count} row — u takes it back",
+                "inserted {count} rows — u takes it back",
+                count
+            ),
+            (true, true) => tr_n!(
+                "inserted {count} column — u takes it back",
+                "inserted {count} columns — u takes it back",
+                count
+            ),
+            (false, false) => tr_n!(
+                "deleted {count} row — u takes it back",
+                "deleted {count} rows — u takes it back",
+                count
+            ),
+            (false, true) => tr_n!(
+                "deleted {count} column — u takes it back",
+                "deleted {count} columns — u takes it back",
+                count
+            ),
+        };
     }
 
     /// `:comment` — the comment on the active cell, whole.
     fn cmd_comment(&mut self) {
         self.status = match grind_sheet::verbs::comment_at(&self.core, self.sheet, self.active) {
             Some(comment) => comment.said().replace('\n', " \u{b7} "),
-            None => "No comment here \u{2014} :comment <text> puts one".to_owned(),
+            None => tr!("No comment here — :comment <text> puts one").to_owned(),
         };
     }
 
@@ -3006,7 +3150,7 @@ impl App {
     fn cmd_choose(&mut self) {
         let here = nav::Selection::at(self.active);
         let Some(at) = grind_sheet::validation::offered_at(&self.core, self.sheet, here) else {
-            "No list for this cell \u{2014} :accept red, green gives it one"
+            tr!("No list for this cell — :accept red, green gives it one")
                 .clone_into(&mut self.status);
             return;
         };
@@ -3021,10 +3165,15 @@ impl App {
                 depth: 0,
             })
             .collect();
-        let title = format!("Entries for {}", grind_sheet::a1::format(None, at));
+        let title = tr!(
+            "Entries for {cell}",
+            cell = grind_sheet::a1::format(None, at)
+        );
         self.offered.open(&title, rows, current.as_deref());
-        self.offered
-            .says("The cells of this list are empty.", "Enter types it");
+        self.offered.says(
+            tr!("The cells of this list are empty."),
+            tr!("Enter types it"),
+        );
     }
 
     /// The entry of that number typed into the active cell.
@@ -3052,7 +3201,7 @@ impl App {
         let line =
             grind_sheet::validation::accepted_line(&self.core, self.sheet, self.rule_cells());
         self.status = if line.is_empty() {
-            "No rule here \u{2014} :accept red, green or :accept 1..5 sets one".to_owned()
+            tr!("No rule here — :accept red, green or :accept 1..5 sets one").to_owned()
         } else {
             format!(":accept {line}")
         };
@@ -3070,7 +3219,7 @@ impl App {
     /// `:link` — where the active cell's text links to, whole.
     fn cmd_link(&mut self) {
         self.status = grind_sheet::verbs::link_at(&self.core, self.sheet, self.active)
-            .unwrap_or_else(|| "No link here \u{2014} :link <address> puts one".to_owned());
+            .unwrap_or_else(|| tr!("No link here — :link <address> puts one").to_owned());
     }
 
     /// `:link <address>` / `:link!` — make the active cell's text a link, or plain text again.
@@ -3084,7 +3233,7 @@ impl App {
     fn cmd_follow(&mut self) {
         use grind_sheet::place::Goes;
         match grind_sheet::place::follow(&self.core, self.sheet, self.active) {
-            None => "No link here".clone_into(&mut self.status),
+            None => tr!("No link here").clone_into(&mut self.status),
             Some(Err(why)) => self.status = why,
             Some(Ok(Goes::Out(address))) => self.status = address,
             Some(Ok(Goes::Here(sheet, selection))) => {
@@ -3102,11 +3251,11 @@ impl App {
         let done = if merge {
             self.core
                 .merge(self.sheet, start, end)
-                .map(|_| "merged \u{2014} u takes it back".to_owned())
+                .map(|_| tr!("merged — u takes it back").to_owned())
         } else {
             self.core
                 .unmerge(self.sheet, start, end)
-                .map(|n| format!("unmerged {n} range(s)"))
+                .map(|n| tr_n!("unmerged {count} range", "unmerged {count} ranges", n))
         };
         match done {
             Ok(said) => {
@@ -3129,8 +3278,6 @@ impl App {
             self.core
                 .set_col_hidden(self.sheet, start.col..end.col + 1, hidden)
         };
-        let what = if rows { "row" } else { "column" };
-        let how = if hidden { "hid" } else { "showed" };
         match done {
             Ok(changed) => {
                 self.leave_visual();
@@ -3146,7 +3293,28 @@ impl App {
                     let past = self.active.row.max(end.row + 1).min(super::MAX_ROWS - 1);
                     self.active.row = keymap::shown(past, &folded, super::MAX_ROWS - 1);
                 }
-                self.status = format!("{how} {changed} {what}(s) \u{2014} u brings them back");
+                self.status = match (hidden, rows) {
+                    (true, true) => tr_n!(
+                        "hid {count} row — u brings it back",
+                        "hid {count} rows — u brings them back",
+                        changed
+                    ),
+                    (true, false) => tr_n!(
+                        "hid {count} column — u brings it back",
+                        "hid {count} columns — u brings them back",
+                        changed
+                    ),
+                    (false, true) => tr_n!(
+                        "showed {count} row — u takes it back",
+                        "showed {count} rows — u takes it back",
+                        changed
+                    ),
+                    (false, false) => tr_n!(
+                        "showed {count} column — u takes it back",
+                        "showed {count} columns — u takes it back",
+                        changed
+                    ),
+                };
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -3156,7 +3324,7 @@ impl App {
     /// absolute, sheet-qualified form.
     fn cmd_name(&mut self, name: &str) {
         if name.is_empty() {
-            "usage: :name <name>".clone_into(&mut self.status);
+            tr!("usage: :name <name>").clone_into(&mut self.status);
             return;
         }
         let (start, end) = self.rect();
@@ -3179,7 +3347,7 @@ impl App {
         let sheet = self.core.sheet_name(self.sheet).unwrap_or_default();
         let reference = grind_sheet::a1::reference(Some(&sheet), start, end);
         let Ok(wanted) = grind_sheet::a1::as_definition(&self.core, &reference) else {
-            "no name here".clone_into(&mut self.status);
+            tr!("no name here").clone_into(&mut self.status);
             return;
         };
         // Exactly, not overlapping: a name is a handle on one range, and dropping one because the
@@ -3192,9 +3360,9 @@ impl App {
         match found {
             Some((name, _)) => {
                 self.core.clear_name(&name);
-                self.status = format!("dropped {name} \u{2014} u brings it back");
+                self.status = tr!("dropped {name} — u brings it back", name = name);
             }
-            None => "no name covers exactly this".clone_into(&mut self.status),
+            None => tr!("no name covers exactly this").clone_into(&mut self.status),
         }
     }
 
@@ -3205,7 +3373,9 @@ impl App {
     /// ODF keeps no table object — so undoing it later means `:name!` and restyling, as after
     /// LibreOffice's AutoFormat.
     fn cmd_table(&mut self, what: &str) {
-        const USAGE: &str = "usage: :format-table [--no-header] [--totals [FUNC]] [--name NAME]";
+        const USAGE: &str = grind_core::tr_later!(
+            "usage: :format-table [--no-header] [--totals [FUNC]] [--name NAME]"
+        );
         let mut header = true;
         let mut totals = None;
         let mut name = None;
@@ -3233,12 +3403,16 @@ impl App {
                     if let Some(n) = words.next() {
                         name = Some(n.to_owned());
                     } else {
-                        USAGE.clone_into(&mut self.status);
+                        grind_core::said(USAGE).clone_into(&mut self.status);
                         return;
                     }
                 }
                 _ => {
-                    self.status = format!("{word}: unknown option \u{2014} {USAGE}");
+                    self.status = tr!(
+                        "{word}: unknown option — {usage}",
+                        word = word,
+                        usage = grind_core::said(USAGE)
+                    );
                     return;
                 }
             }
@@ -3250,7 +3424,7 @@ impl App {
             end = Pos::new(rows.saturating_sub(1), cols.saturating_sub(1));
         }
         if end.row <= start.row {
-            "select the rows to format, including their headings".clone_into(&mut self.status);
+            tr!("select the rows to format, including their headings").clone_into(&mut self.status);
             return;
         }
         let options = grind_sheet::TableOptions {
@@ -3261,7 +3435,7 @@ impl App {
         match self.core.format_table(self.sheet, start, end, options) {
             Ok(settled) => {
                 self.leave_visual();
-                self.status = format!("formatted as table {settled:?}");
+                self.status = tr!("formatted as table \"{name}\"", name = settled);
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -3298,7 +3472,14 @@ impl App {
             &options,
             RecalcMode::Document,
         ) {
-            Ok(outcome) => self.status = format!("read {} cell(s) from {path}", outcome.cells),
+            Ok(outcome) => {
+                self.status = tr_n!(
+                    "read {count} cell from {path}",
+                    "read {count} cells from {path}",
+                    outcome.cells,
+                    path = path
+                );
+            }
             Err(e) => self.status = e.to_string(),
         }
     }
@@ -3350,7 +3531,7 @@ impl App {
         {
             Ok(()) => {
                 self.leave_visual();
-                self.status = format!("wrote {path}");
+                self.status = tr!("wrote {path}", path = path);
             }
             Err(e) => self.status = e,
         }
@@ -3364,9 +3545,9 @@ impl App {
         *on = !*on;
         let on = *on;
         self.status = if on {
-            format!("{what} on — :{what} to turn it off")
+            tr!("{what} on — :{what} to turn it off", what = what)
         } else {
-            format!("{what} off")
+            tr!("{what} off", what = what)
         };
     }
 
@@ -3375,8 +3556,8 @@ impl App {
         let Some(target) = path.map(PathBuf::from).or_else(|| self.path.clone()) else {
             self.status = match &self.imported {
                 // An imported workbook has no path on purpose; name the one it would take.
-                Some(name) => format!("no file name — :w {name}"),
-                None => "no file name".to_owned(),
+                Some(name) => tr!("no file name — :w {name}", name = name),
+                None => tr!("no file name").to_owned(),
             };
             return false;
         };
@@ -3388,7 +3569,7 @@ impl App {
         {
             Ok(()) => {
                 crate::recent::note(&target);
-                self.status = format!("wrote {}", target.display());
+                self.status = tr!("wrote {path}", path = target.display());
                 self.path = Some(target);
                 self.imported = None;
                 self.saved_at = self.redraw.edits();
@@ -3408,12 +3589,12 @@ impl App {
             "" | "sheet" => grind_core::DocumentKind::Spreadsheet,
             "text" => grind_core::DocumentKind::Text,
             other => {
-                self.status = format!("not a document kind: {other} (sheet or text)");
+                self.status = tr!("not a document kind: {word} (sheet or text)", word = other);
                 return;
             }
         };
         if !force && self.unsaved() {
-            "unsaved changes — :new! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :new! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         self.switch = Some(crate::app::Switch::New(kind));
@@ -3423,7 +3604,7 @@ impl App {
     /// the verb is `:tape!`.
     fn cmd_tape(&mut self, force: bool) {
         if !force && self.unsaved() {
-            "unsaved changes — :tape! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :tape! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         self.switch = Some(crate::app::Switch::Tape);
@@ -3433,7 +3614,7 @@ impl App {
     /// unless the verb is `:guide!`.
     fn cmd_guide(&mut self, force: bool) {
         if !force && self.unsaved() {
-            "unsaved changes — :guide! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :guide! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         self.switch = Some(crate::app::Switch::Guide);
@@ -3443,7 +3624,7 @@ impl App {
     /// this pane, so unsaved work is refused unless the verb is `:welcome!`.
     fn cmd_welcome(&mut self, force: bool) {
         if !force && self.unsaved() {
-            "unsaved changes — :welcome! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :welcome! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         self.switch = Some(crate::app::Switch::Welcome);
@@ -3453,11 +3634,11 @@ impl App {
     /// this pane, so unsaved work is refused unless the verb is `:open!`.
     fn cmd_open(&mut self, path: &str, force: bool) {
         if path.is_empty() {
-            "usage: :open <path>".clone_into(&mut self.status);
+            tr!("usage: :open <path>").clone_into(&mut self.status);
             return;
         }
         if !force && self.unsaved() {
-            "unsaved changes — :open! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :open! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         let path = std::path::PathBuf::from(path);
@@ -3466,7 +3647,7 @@ impl App {
 
     fn cmd_quit(&mut self, force: bool) {
         if !force && self.unsaved() {
-            "unsaved changes — :q! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :q! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         self.quit = true;
@@ -3475,7 +3656,11 @@ impl App {
     fn cmd_recalc(&mut self) {
         match self.core.recalc() {
             Ok(r) if r.spoiled > 0 => {
-                self.status = format!("recalculated — {} cell(s) spoiled", r.spoiled);
+                self.status = tr_n!(
+                    "recalculated — {count} cell this program cannot compute",
+                    "recalculated — {count} cells this program cannot compute",
+                    r.spoiled
+                );
             }
             Ok(r) => self.status = format!("recalculated {} cell(s)", r.changed),
             Err(e) => self.status = e.to_string(),
@@ -3490,7 +3675,7 @@ impl App {
             "r" | "right" | "end" => Some("end"),
             "" | "auto" | "default" => None,
             _ => {
-                self.status = format!("not an alignment: {how}");
+                self.status = tr!("not an alignment: {how}", how = how);
                 return;
             }
         };
@@ -3506,7 +3691,7 @@ impl App {
                 Some(hex) => Some(hex.to_owned()),
                 None if name.starts_with('#') => Some(name.to_owned()),
                 None => {
-                    self.status = format!("not a colour: {name}");
+                    self.status = tr!("not a colour: {name}", name = name);
                     return;
                 }
             },
@@ -3524,10 +3709,7 @@ impl App {
     /// there are no format-code strings.
     fn cmd_format(&mut self, what: &str) {
         match parse_format(what) {
-            Ok(format) => {
-                let kind = what.split_whitespace().next().unwrap_or_default();
-                self.write_format(format, kind);
-            }
+            Ok(format) => self.write_format(format),
             Err(message) => self.status = message,
         }
     }
@@ -3550,7 +3732,7 @@ impl App {
                 self.sheet = index;
                 self.active = Pos::new(0, 0);
                 self.top = Pos::new(0, 0);
-                self.status = format!("added {name}");
+                self.status = tr!("added {name}", name = name);
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -3560,10 +3742,14 @@ impl App {
         // A rename carries every formula, named expression and chart range that named the old
         // sheet, in one undo step; saying how many tells the user `u` undoes all of it.
         match self.core.rename_sheet(self.sheet, name) {
-            Ok(0) => self.status = format!("renamed to {name}"),
+            Ok(0) => self.status = tr!("renamed to {name}", name = name),
             Ok(rewritten) => {
-                self.status =
-                    format!("renamed to {name} — {rewritten} reference(s) rewritten, u undoes all");
+                self.status = tr_n!(
+                    "renamed to {name} — {count} reference rewritten, u undoes all",
+                    "renamed to {name} — {count} references rewritten, u undoes all",
+                    rewritten,
+                    name = name
+                );
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -3573,15 +3759,15 @@ impl App {
     fn cmd_sheet_move(&mut self, place: &str) {
         let count = self.core.sheet_count();
         let Some(to) = place.parse::<usize>().ok().and_then(|n| n.checked_sub(1)) else {
-            self.status = format!("a place among the {count} sheets, from 1");
+            self.status = tr!("a place among the {count} sheets, from 1", count = count);
             return;
         };
         match self.core.move_sheet(self.sheet, to) {
             Ok(()) => {
                 self.sheet = to;
-                self.status = format!("moved to place {place} — u moves it back");
+                self.status = tr!("moved to place {place} — u moves it back", place = place);
             }
-            Err(_) => self.status = format!("there are {count} sheets"),
+            Err(_) => self.status = tr!("there are {count} sheets", count = count),
         }
     }
 
@@ -3592,7 +3778,7 @@ impl App {
                 self.sheet = self.sheet.saturating_sub(1);
                 self.active = Pos::new(0, 0);
                 self.top = Pos::new(0, 0);
-                self.status = format!("deleted {name} — u brings it back");
+                self.status = tr!("deleted {name} — u brings it back", name = name);
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -3610,7 +3796,10 @@ impl App {
                     .unwrap_or(0);
                 self.active = Pos::new(0, 0);
                 self.top = Pos::new(0, 0);
-                self.status = format!("hid {name} — :sheet-show {name} brings it back");
+                self.status = tr!(
+                    "hid {name} — :sheet-show {name} brings it back",
+                    name = name
+                );
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -3637,15 +3826,19 @@ impl App {
         let (rows, cols) = match (arg, self.core.frozen(self.sheet)) {
             (Some(arg), Ok((_, cols))) => match arg.parse::<u32>() {
                 Ok(rows) => (rows, cols),
-                Err(_) => return "usage: :freeze [rows]".clone_into(&mut self.status),
+                Err(_) => return tr!("usage: :freeze [rows]").clone_into(&mut self.status),
             },
             (None, Ok((0, 0))) => (self.active.row, self.active.col),
             (None, Ok(_)) => (0, 0),
             (_, Err(e)) => return self.status = e.to_string(),
         };
         self.status = match self.core.set_frozen(self.sheet, rows, cols) {
-            Ok(()) if (rows, cols) == (0, 0) => "unfrozen".to_owned(),
-            Ok(()) => format!("froze {rows} row(s) and {cols} column(s)"),
+            Ok(()) if (rows, cols) == (0, 0) => tr!("unfrozen").to_owned(),
+            Ok(()) => tr!(
+                "frozen: rows {rows}, columns {columns}",
+                rows = rows,
+                columns = cols
+            ),
             Err(e) => e.to_string(),
         };
     }
@@ -3663,7 +3856,7 @@ impl App {
                 self.top = Pos::new(0, 0);
                 self.status.clear();
             }
-            None => self.status = format!("no such sheet: {target}"),
+            None => self.status = tr!("no such sheet: {name}", name = target),
         }
     }
 
@@ -3693,7 +3886,7 @@ impl App {
                 self.active = start;
                 self.status.clear();
             }
-            Err(e) => self.status = format!("not a command or address: {e}"),
+            Err(e) => self.status = tr!("not a command or address: {why}", why = e),
         }
     }
 
@@ -3753,11 +3946,14 @@ impl App {
         };
         let mut parts = vec![address];
         if let Some((sum, _)) = summary.totals {
-            parts.push(format!("Sum {}", show(&self.core, sum)));
+            parts.push(tr!("Sum {number}", number = show(&self.core, sum)));
         }
-        parts.push(format!("Count {}", show(&self.core, summary.count)));
+        parts.push(tr!(
+            "Count {number}",
+            number = show(&self.core, summary.count)
+        ));
         if let Some((_, average)) = summary.totals {
-            parts.push(format!("Avg {}", show(&self.core, average)));
+            parts.push(tr!("Avg {number}", number = show(&self.core, average)));
         }
         parts.join("  \u{00b7}  ")
     }
@@ -3781,7 +3977,7 @@ impl App {
                 frame,
                 area,
                 crate::help::licences(),
-                crate::help::LICENCES_TITLE,
+                grind_core::said(crate::help::LICENCES_TITLE),
             );
             return;
         }
@@ -3790,7 +3986,7 @@ impl App {
                 frame,
                 area,
                 self.import_report.as_deref().unwrap_or_default(),
-                crate::help::REPORT_TITLE,
+                grind_core::said(crate::help::REPORT_TITLE),
             );
             return;
         }
@@ -3799,7 +3995,7 @@ impl App {
                 frame,
                 area,
                 &self.properties_text,
-                crate::help::PROPERTIES_TITLE,
+                grind_core::said(crate::help::PROPERTIES_TITLE),
             );
             return;
         }
@@ -3821,7 +4017,7 @@ impl App {
                 frame,
                 area,
                 &self.charts_text,
-                " chart preview — j/k scroll ",
+                tr!(" chart preview — j/k scroll "),
             );
             return;
         }
@@ -3831,31 +4027,38 @@ impl App {
             return;
         }
         if self.offered.is_open() {
-            self.offered.draw(frame, area, "list");
+            self.offered
+                .draw(frame, area, tr!("This cell has no list."));
             return;
         }
         if self.functions.is_open() {
-            self.functions.draw(frame, area, "functions");
+            self.functions
+                .draw(frame, area, tr!("No function is called that."));
             return;
         }
         if self.calculations.is_open() {
-            self.calculations.draw(frame, area, "calculations");
+            self.calculations
+                .draw(frame, area, tr!("This document has no calculations."));
             return;
         }
         if self.dict.is_open() {
-            self.dict.draw(frame, area, "words");
+            self.dict
+                .draw(frame, area, tr!("This document has no words."));
             return;
         }
         if self.rules.is_open() {
-            self.rules.draw(frame, area, "rules");
+            self.rules
+                .draw(frame, area, tr!("This document has no rules."));
             return;
         }
         if self.traced.is_open() {
-            self.traced.draw(frame, area, "dependencies");
+            self.traced
+                .draw(frame, area, tr!("Nothing depends on this cell."));
             return;
         }
         if self.explained.is_open() {
-            self.explained.draw(frame, area, "explained");
+            self.explained
+                .draw(frame, area, tr!("There is no formula to explain."));
             return;
         }
         if let Some(projection) = self.source.take() {
@@ -3987,7 +4190,7 @@ impl App {
             && let Ok(name) = self.core.sheet_name(self.sheet)
             && self.freeze_offered.insert(name)
         {
-            grind_sheet::verbs::FREEZE_HEADER_TUI.clone_into(&mut self.status);
+            grind_core::said(grind_sheet::verbs::FREEZE_HEADER_TUI).clone_into(&mut self.status);
         }
 
         // --- the title bar: which document, and which of its sheets ---
@@ -4436,7 +4639,7 @@ impl App {
                     Span::styled(" ▸ ", Style::default().add_modifier(Modifier::DIM)),
                     Span::styled(completion.clone(), Style::default().fg(Color::Cyan)),
                     Span::styled(
-                        "   Tab accepts",
+                        tr!("   Tab accepts"),
                         Style::default().add_modifier(Modifier::DIM),
                     ),
                 ]
@@ -4458,7 +4661,7 @@ impl App {
                 Some(shown) => format!(":{buf}   → {shown}"),
                 None => format!(":{buf}"),
             },
-            Mode::Insert { .. } => "Enter commits, Esc cancels".to_owned(),
+            Mode::Insert { .. } => tr!("Enter commits, Esc cancels").to_owned(),
             // Short on purpose: the right-hand end of this bar is carrying the arithmetic, which
             // is what a reader with a range selected is actually looking at. The rest of the
             // Visual-mode keys are in `:help` and in `--help`, written once (`crate::help`).
@@ -4472,10 +4675,10 @@ impl App {
             }
             _ if !self.status.is_empty() => self.status.clone(),
             Mode::Normal if let Some((why, ..)) = self.error_cause() => {
-                format!("{why} \u{2014} :cause goes there")
+                tr!("{why} — :cause goes there", why = why)
             }
             Mode::Normal => {
-                "hjkl move  i edit  v select  x clear  y/p yank put  u undo  :help".to_owned()
+                tr!("hjkl move  i edit  v select  x clear  y/p yank put  u undo  :help").to_owned()
             }
         };
         frame.render_widget(
@@ -4511,6 +4714,10 @@ impl App {
     }
 }
 
+fn formatted(cells: usize) -> String {
+    tr_n!("formatted {count} cell", "formatted {count} cells", cells)
+}
+
 /// `:format`'s words as a number format — the core's own vocabulary
 /// (`grind_sheet::numfmt::preset`), or the sentence that says what was not understood.
 fn parse_format(what: &str) -> Result<Option<numfmt::Format>, String> {
@@ -4529,7 +4736,10 @@ fn parse_format(what: &str) -> Result<Option<numfmt::Format>, String> {
             let symbol = match what.split_whitespace().nth(1) {
                 None => CURRENCY,
                 Some(word) => numfmt::currency_named(word).ok_or_else(|| {
-                    format!("not a currency: {word} — a code such as eur, usd, gbp or chf")
+                    tr!(
+                        "not a currency: {word} — a code such as eur, usd, gbp or chf",
+                        word = word
+                    )
                 })?,
             };
             Some(grind_sheet::format::currency(None, symbol, None))
@@ -4540,9 +4750,9 @@ fn parse_format(what: &str) -> Result<Option<numfmt::Format>, String> {
         "duration" => Some(numfmt::duration_preset()),
         "fraction" => Some(numfmt::fraction_preset()),
         other => {
-            return Err(format!(
-                "not a format: {other} — general int number percent currency [code] \
-                 date time datetime duration fraction"
+            return Err(tr!(
+                "not a format: {word} — general int number percent currency [code] date time datetime duration fraction",
+                word = other
             ));
         }
     })
@@ -4796,7 +5006,10 @@ fn chart_kind(word: &str) -> Option<Option<grind_sheet::ChartKind>> {
 }
 
 fn not_a_kind(word: &str) -> String {
-    format!("\u{201c}{word}\u{201d} is not a kind of chart \u{2014} bar, line, pie or area")
+    tr!(
+        "“{word}” is not a kind of chart — bar, line, pie or area",
+        word = word
+    )
 }
 
 #[cfg(test)]
@@ -6262,7 +6475,7 @@ mod tests {
             .enter(0, Pos::new(2, 1), "=[.B2]*2", RecalcMode::No)
             .expect("a formula");
         app.run_command("s/1200/1300/");
-        assert_eq!(app.status, "replaced in 1 cell(s)");
+        assert_eq!(app.status, "replaced in 1 cell");
         // A number stays a number, and the formula reading it was recalculated in the same step.
         assert_eq!(
             value_at(&app.core, 0, Pos::new(1, 1)).unwrap(),

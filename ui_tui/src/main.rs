@@ -44,7 +44,7 @@ use ratatui::crossterm::terminal::{
 };
 
 use app::RedrawFlag;
-use grind_core::DocumentKind;
+use grind_core::{DocumentKind, said, tr};
 use grind_open::RECOVERY_WORKER;
 use opening::Opening;
 
@@ -52,17 +52,17 @@ type Tui = Terminal<CrosstermBackend<Stdout>>;
 
 /// What `--help` prints: the invocation, then the same two help texts `:help` shows.
 fn usage() -> String {
-    format!(
-        "usage: grind-tui [--sheet|--text|--tape] [file]\n\n\
-         The document type is read out of the file, not guessed from its name. With no file,\n\
-         the welcome screen offers the choice; --sheet or --text skips it and starts that kind empty,\n\
-         and --tape starts the scratch calculator.\n\
-         \n{}\n{}\n{}\n{}",
-        crate::help::COMMON,
-        crate::sheet::HELP,
-        crate::text::HELP,
-        crate::tape::HELP,
-    )
+    [
+        "usage: grind-tui [--sheet|--text|--tape] [file]\n",
+        tr!(
+            "The document type is read out of the file, not guessed from its name. With no file,\nthe welcome screen offers the choice; --sheet or --text skips it and starts that kind empty,\nand --tape starts the scratch calculator.\n"
+        ),
+        said(crate::help::COMMON),
+        said(crate::sheet::HELP),
+        said(crate::text::HELP),
+        said(crate::tape::HELP),
+    ]
+    .join("\n")
 }
 
 /// musl's own allocator made the static Linux build 1.6–1.8x slower at import and recalc.
@@ -71,6 +71,7 @@ fn usage() -> String {
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> ExitCode {
+    grind_open::speak(grind_core::Settings::here().value("language"));
     let mut kind: Option<DocumentKind> = None;
     let mut path: Option<PathBuf> = None;
     let mut tape = false;
@@ -95,7 +96,10 @@ fn main() -> ExitCode {
                 kind = Some(DocumentKind::Text);
             }
             other if other.starts_with('-') => {
-                eprintln!("grind-tui: unknown option {other}");
+                eprintln!(
+                    "{}",
+                    tr!("grind-tui: unknown option {option}", option = other)
+                );
                 return ExitCode::FAILURE;
             }
             other => path = Some(PathBuf::from(other)),

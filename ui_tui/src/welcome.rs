@@ -9,6 +9,7 @@
 //! text it takes. It owns no document, so it hands back an
 //! [`crate::app::Switch`].
 
+use grind_core::tr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -39,27 +40,27 @@ fn cards() -> Vec<(Card, &'static str, char, &'static str)> {
     let mut cards = vec![
         (
             Card::New(DocumentKind::Spreadsheet),
-            "New Spreadsheet",
+            tr!("New Spreadsheet"),
             's',
-            "an empty workbook",
+            tr!("an empty workbook"),
         ),
         (
             Card::New(DocumentKind::Text),
-            "New Text Document",
+            tr!("New Text Document"),
             't',
-            "an empty page",
+            tr!("an empty page"),
         ),
         (
             Card::Open,
-            "Open a Document…",
+            tr!("Open a Document…"),
             'o',
-            "a path: .ods .fods .odt .fodt .grind .xlsx .csv .md",
+            tr!("a path: .ods .fods .odt .fodt .grind .xlsx .csv .md"),
         ),
         (
             Card::Tape,
-            "Scratch Calculator",
+            tr!("Scratch Calculator"),
             'c',
-            "lines that become a spreadsheet",
+            tr!("lines that become a spreadsheet"),
         ),
     ];
     for (at, starter) in grind_open::STARTERS.iter().enumerate() {
@@ -180,7 +181,10 @@ impl Welcome {
             KeyCode::Char('x') | KeyCode::Delete => {
                 if let Some(left) = self.left_at(self.selected) {
                     let name = left.name();
-                    self.message = format!("Discard {name}? It is kept nowhere else. y discards");
+                    self.message = tr!(
+                        "Discard {name}? It is kept nowhere else. y discards",
+                        name = name
+                    );
                     self.discarding = true;
                 }
             }
@@ -275,7 +279,7 @@ impl Welcome {
 
         let mut lines = vec![
             Line::styled(
-                "What would you like to do?",
+                tr!("What would you like to do?"),
                 Style::default().add_modifier(Modifier::BOLD),
             ),
             Line::raw(""),
@@ -284,23 +288,27 @@ impl Welcome {
             if *card == Card::Starter(0) {
                 lines.push(Line::raw(""));
                 lines.push(Line::styled(
-                    "Start from",
+                    tr!("Start from"),
                     Style::default().add_modifier(Modifier::BOLD),
                 ));
             }
-            let name = format!("[{key}] {name} ");
-            lines.push(entry(i == self.selected, &name, (*hint).to_owned()));
+            let name = format!("[{key}] {} ", grind_core::said(name));
+            lines.push(entry(
+                i == self.selected,
+                &name,
+                grind_core::said(hint).to_owned(),
+            ));
         }
         if !self.left.is_empty() {
             let now = std::time::SystemTime::now();
             let mut work = vec![Line::styled(
-                "Unsaved work, from a session that ended without saving it",
+                tr!("Unsaved work, from a session that ended without saving it"),
                 Style::default().add_modifier(Modifier::BOLD),
             )];
             for (i, left) in self.left.iter().enumerate() {
                 let name = format!("[{}] {} ", i + 1, left.name());
                 let on = self.cards.len() + i == self.selected;
-                let kind = left.kind.label();
+                let kind = grind_core::said(left.kind.label());
                 work.push(entry(on, &name, format!("{kind}, {}", left.ago(now))));
             }
             work.push(Line::raw(""));
@@ -310,7 +318,7 @@ impl Welcome {
         if !self.recent.is_empty() {
             lines.push(Line::raw(""));
             lines.push(Line::styled(
-                "Recent",
+                tr!("Recent"),
                 Style::default().add_modifier(Modifier::BOLD),
             ));
         }
@@ -324,7 +332,7 @@ impl Welcome {
         }
         lines.push(Line::raw(""));
         match &self.typing {
-            Some(typed) => lines.push(Line::raw(format!("Open: {typed}▏"))),
+            Some(typed) => lines.push(Line::raw(tr!("Open: {typed}▏", typed = typed))),
             None => lines.push(Line::raw(self.message.clone())),
         }
         let height = u16::try_from(lines.len()).unwrap_or(u16::MAX);
@@ -332,14 +340,14 @@ impl Welcome {
         frame.render_widget(Paragraph::new(lines), body);
 
         let hint = match self.typing {
-            Some(_) => " Enter opens · Esc goes back",
+            Some(_) => tr!(" Enter opens · Esc goes back"),
             None if self.left_at(self.selected).is_some() => {
-                " Enter recovers it · x discards it · ↑ ↓ choose something else · q quits"
+                tr!(" Enter recovers it · x discards it · ↑ ↓ choose something else · q quits")
             }
             None if !self.recent.is_empty() => {
-                " s sheet · t text · o open · 1–9 recent · Enter chooses · q quits"
+                tr!(" s sheet · t text · o open · 1–9 recent · Enter chooses · q quits")
             }
-            None => " s sheet · t text · o open · Enter chooses · q quits",
+            None => tr!(" s sheet · t text · o open · Enter chooses · q quits"),
         };
         frame.render_widget(
             Paragraph::new(Span::styled(hint, chrome::status_style()))

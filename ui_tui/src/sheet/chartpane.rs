@@ -51,7 +51,9 @@ pub enum Reply {
 /// How much `+` and `-` change a chart's size.
 pub const STEP: f64 = 1.2;
 
-pub const KEYS: &str = " j/k choose · b/l/p/a kind · Enter change · m move here · HJKL nudge · +/- size · d delete · Esc let go ";
+pub const KEYS: &str = grind_core::tr_later!(
+    " j/k choose · b/l/p/a kind · Enter change · m move here · HJKL nudge · +/- size · d delete · Esc let go "
+);
 
 impl Charts {
     pub fn is_open(self) -> bool {
@@ -140,8 +142,8 @@ impl Charts {
             Paragraph::new(lines).block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .title(" charts ")
-                    .title_bottom(KEYS)
+                    .title(grind_core::tr!(" charts "))
+                    .title_bottom(grind_core::said(KEYS))
                     .style(Style::default().bg(Color::Reset)),
             ),
             area,

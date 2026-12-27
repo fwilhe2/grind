@@ -6,6 +6,7 @@
 //! read. The document already open stays until the new one is there, and is what an open that
 //! fails or is given up goes back to.
 
+use grind_core::tr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
@@ -97,7 +98,7 @@ impl Opening {
             Ok(answer) => answer,
             Err(RecvTimeoutError::Timeout) => return None,
             Err(RecvTimeoutError::Disconnected) => Err(Unopened::Failed(
-                "the file was too much for the reader".to_owned(),
+                tr!("the file was too much for the reader").to_owned(),
             )),
         };
         Some(match answer {
@@ -130,7 +131,7 @@ impl Opening {
 
     /// What the document gone back to says once the open was given up.
     pub fn given_up(&self) -> String {
-        format!("stopped opening {}", self.name())
+        tr!("stopped opening {name}", name = self.name())
     }
 
     /// Whether `key` gives the open up. Every other key is refused meanwhile.
@@ -148,7 +149,7 @@ impl Opening {
             height: area.height.min(1),
             ..area
         };
-        let said = format!(" Opening {} \u{2014} Esc stops", self.name());
+        let said = tr!(" Opening {name} — Esc stops", name = self.name());
         frame.render_widget(Clear, row);
         frame.render_widget(Paragraph::new(said).style(chrome::status_style()), row);
     }
@@ -165,9 +166,9 @@ fn recovered(left: &Left) -> Result<Ready, Unopened> {
     let (document, taken) = left.open()?;
     let path = left.saves_to().map(Path::to_owned);
     let said = if left.is_overtaken() {
-        "recovered \u{2014} its file was changed since: :w a new name to save it"
+        tr!("recovered — its file was changed since: :w a new name to save it")
     } else {
-        "recovered \u{2014} :w to save it"
+        tr!("recovered — :w to save it")
     };
     let recovered = Recovered {
         name: left.title(),

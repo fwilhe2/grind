@@ -366,26 +366,26 @@ pub fn ranges_text(rule: &Rule) -> String {
 #[must_use]
 pub fn look_text(style: &CellStyle) -> String {
     if let Some(look) = Look::of(style) {
-        return look.label().to_owned();
+        return grind_core::said(look.label()).to_owned();
     }
     let mut out = Vec::new();
     if style.font_weight.as_deref() == Some("bold") {
-        out.push("bold".to_owned());
+        out.push(tr!("bold").to_owned());
     }
     if style.font_style.as_deref() == Some("italic") {
-        out.push("italic".to_owned());
+        out.push(tr!("italic").to_owned());
     }
     if style.is_underlined() {
-        out.push("underline".to_owned());
+        out.push(tr!("underlined").to_owned());
     }
     if style.is_struck() {
-        out.push("strikethrough".to_owned());
+        out.push(tr!("strikethrough").to_owned());
     }
     if let Some(color) = &style.color {
-        out.push(format!("text {color}"));
+        out.push(tr!("text {color}", color = color));
     }
     if let Some(background) = &style.background {
-        out.push(format!("fill {background}"));
+        out.push(tr!("fill {color}", color = background));
     }
     if let Some(size) = &style.font_size {
         out.push(size.clone());

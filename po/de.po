@@ -2359,8 +2359,8 @@ msgstr "Die erste Zeile benennt die Spalten"
 msgid "The first rule that holds at a cell is the one drawn."
 msgstr "Je Zelle gilt die erste Regel, die zutrifft."
 
-msgid "The language of the command line and the GNOME windows, from their next start"
-msgstr "Die Sprache der Befehlszeile und der GNOME-Fenster, ab dem nächsten Start"
+msgid "The language of the command line, the terminal and the GNOME windows, from their next start"
+msgstr "Die Sprache der Befehlszeile, des Terminals und der GNOME-Fenster, ab dem nächsten Start"
 
 msgid "The language spreadsheets are spell-checked in"
 msgstr "Die Sprache der Rechtschreibprüfung in Tabellendokumenten"
@@ -4501,6 +4501,1481 @@ msgstr "Ein Satz beginnt groß"
 
 msgid "“{mark}” is not paired"
 msgstr "zu „{mark}“ fehlt das Gegenstück"
+
+msgid "personal dictionary"
+msgstr "eigenes Wörterbuch"
+
+msgid "No words yet — :dict add WORD adds one, :spell add the misspelt one at the cursor."
+msgstr "Noch keine Wörter – :dict add WORT nimmt eins auf, :spell add das falsch geschriebene an der Schreibmarke."
+
+msgid "Enter removes it"
+msgstr "Enter entfernt es"
+
+msgid "usage: :dict, :dict add WORD, :dict rm WORD"
+msgstr "Aufruf: :dict, :dict add WORT, :dict rm WORT"
+
+msgid "{word} added to your dictionary"
+msgstr "{word} in Ihr Wörterbuch aufgenommen"
+
+msgid "{word} was not added: {why}"
+msgstr "{word} wurde nicht aufgenommen: {why}"
+
+msgid "{word} removed — :dict add {word} puts it back"
+msgstr "{word} entfernt – :dict add {word} nimmt es wieder auf"
+
+msgid "{word} was not removed: {why}"
+msgstr "{word} wurde nicht entfernt: {why}"
+
+msgid "{field}: not a property; title, subject, description, keywords or author"
+msgstr "{field}: keine Eigenschaft; title, subject, description, keywords oder author"
+
+msgid "{key} written, but {name} is set and decides"
+msgstr "{key} geschrieben, aber {name} ist gesetzt und entscheidet"
+
+msgid "{warning} :report lists it all"
+msgstr "{warning} :report führt alles auf"
+
+msgid "  j/k scroll  "
+msgstr "  j/k blättert  "
+
+msgid "  any key closes  "
+msgstr "  jede Taste schließt  "
+
+msgid "grind-tui: unknown option {option}"
+msgstr "grind-tui: unbekannte Option {option}"
+
+msgid "sent to the printer"
+msgstr "an den Drucker geschickt"
+
+msgid "{summary} — wrote {path}"
+msgstr "{summary} – {path} geschrieben"
+
+msgid "lp: {why} — :pdf <file> writes one to print"
+msgstr "lp: {why} – :pdf <Datei> schreibt eines zum Drucken"
+
+msgid "Enter goes there"
+msgstr "Enter springt dorthin"
+
+msgid " Nothing to report — the document does not contradict itself."
+msgstr " Nichts zu melden – das Dokument widerspricht sich nicht."
+
+msgid "the tape is not saved: :promote <file>, or :{verb}! to leave it"
+msgstr "das Band ist nicht gespeichert: :promote <Datei>, oder :{verb}!, um es zu verlassen"
+
+msgid ":{verb} <file>"
+msgstr ":{verb} <Datei>"
+
+msgid "{file} exists; :{verb}! {file} overwrites it"
+msgstr "{file} gibt es schon; :{verb}! {file} überschreibt es"
+
+msgid "written {file}"
+msgstr "{file} geschrieben"
+
+msgid "opened {file}; u brings the tape before it back"
+msgstr "{file} geöffnet; u bringt das Band davor zurück"
+
+msgid ":extract <number> <name> [n]"
+msgstr ":extract <Zahl> <Name> [n]"
+
+msgid " tape — any key "
+msgstr " Band – jede Taste "
+
+msgid "-- INSERT --  Enter commits, Tab completes, Esc stops"
+msgstr "-- EINGABE --  Enter übernimmt, Tab ergänzt, Esc beendet"
+
+msgid "an empty workbook"
+msgstr "eine leere Tabelle"
+
+msgid "an empty page"
+msgstr "eine leere Seite"
+
+msgid "a path: .ods .fods .odt .fodt .grind .xlsx .csv .md"
+msgstr "ein Pfad: .ods .fods .odt .fodt .grind .xlsx .csv .md"
+
+msgid "lines that become a spreadsheet"
+msgstr "Zeilen, aus denen eine Tabelle wird"
+
+msgid "Discard {name}? It is kept nowhere else. y discards"
+msgstr "{name} verwerfen? Es ist sonst nirgends aufgehoben. y verwirft"
+
+msgid "Unsaved work, from a session that ended without saving it"
+msgstr "Nicht gespeicherte Arbeit aus einer Sitzung, die ohne Speichern endete"
+
+msgid "Open: {typed}▏"
+msgstr "Öffnen: {typed}▏"
+
+msgid " Enter opens · Esc goes back"
+msgstr " Enter öffnet · Esc geht zurück"
+
+msgid " Enter recovers it · x discards it · ↑ ↓ choose something else · q quits"
+msgstr " Enter stellt es wieder her · x verwirft es · ↑ ↓ wählt anderes · q beendet"
+
+msgid " s sheet · t text · o open · 1–9 recent · Enter chooses · q quits"
+msgstr " s Tabelle · t Text · o Öffnen · 1–9 zuletzt benutzt · Enter wählt · q beendet"
+
+msgid " s sheet · t text · o open · Enter chooses · q quits"
+msgstr " s Tabelle · t Text · o Öffnen · Enter wählt · q beendet"
+
+msgid "stopped opening {name}"
+msgstr "Öffnen von {name} abgebrochen"
+
+msgid " Opening {name} — Esc stops"
+msgstr " {name} wird geöffnet – Esc bricht ab"
+
+msgid "recovered — its file was changed since: :w a new name to save it"
+msgstr "wiederhergestellt – die Datei wurde seither geändert: :w mit neuem Namen speichert"
+
+msgid "recovered — :w to save it"
+msgstr "wiederhergestellt – :w speichert"
+
+msgid "unsaved work on this file was kept {ago} — :welcome offers it"
+msgstr "an dieser Datei wurde {ago} Arbeit aufgehoben, die nicht gespeichert ist – :welcome bietet sie an"
+
+msgid "< reads  > read by — :dependencies! stops marking them"
+msgstr "< gelesen  > liest sie – :dependencies! nimmt die Markierung weg"
+
+msgid "not ticked"
+msgstr "nicht angehakt"
+
+msgid "spelling is not checked: {why}"
+msgstr "Rechtschreibung wird nicht geprüft: {why}"
+
+msgid "spelling in {language} — {count} misspelt, ] goes to the next"
+msgstr "Rechtschreibung: {language} – {count} falsch, ] springt zum nächsten"
+
+msgid "spelling is off — :spell auto turns it on"
+msgstr "Rechtschreibprüfung ist aus – :spell auto schaltet sie ein"
+
+msgid "no dictionary for {language} — :spell auto|{known}|off"
+msgstr "kein Wörterbuch für {language} – :spell auto|{known}|off"
+
+msgid "no misspelt words"
+msgstr "keine falsch geschriebenen Wörter"
+
+msgid "no suggestions"
+msgstr "keine Vorschläge"
+
+msgid "no misspelt word here — ] goes to the next"
+msgstr "hier ist kein falsch geschriebenes Wort – ] springt zum nächsten"
+
+msgid "no suggestion {number} for {word}"
+msgstr "kein Vorschlag {number} für {word}"
+
+msgid "“{word}” added to {path}"
+msgstr "„{word}“ in {path} aufgenommen"
+
+msgid "could not add {word}: {why}"
+msgstr "{word} konnte nicht aufgenommen werden: {why}"
+
+msgid "“{word}” ignored for this session"
+msgstr "„{word}“ wird in dieser Sitzung ignoriert"
+
+msgid "find cleared"
+msgstr "Suche beendet"
+
+msgid "no cell holds {text}"
+msgstr "keine Zelle enthält {text}"
+
+msgid "usage: :s/old/new/"
+msgstr "Aufruf: :s/alt/neu/"
+
+msgid "nothing to step — :find <text> first"
+msgstr "nichts zum Weiterspringen – erst :find <Text>"
+
+msgid "no traced cause for this cell"
+msgstr "für diese Zelle ist keine Ursache verfolgt"
+
+msgid "{address}: nothing here can show that"
+msgstr "{address}: hier lässt sich das nicht zeigen"
+
+msgid "nothing yanked"
+msgstr "nichts kopiert"
+
+msgid "nothing beside the selection to fill along; :extend B20 names where"
+msgstr "neben der Auswahl steht nichts, an dem entlang ausgefüllt werden kann; :extend B20 nennt das Ziel"
+
+msgid "{word} is not an angle — :rotate 45|up|down|none"
+msgstr "{word} ist kein Winkel – :rotate 45|up|down|none"
+
+msgid "only a number, a percentage or a currency has thousands to group"
+msgstr "nur eine Zahl, ein Prozentwert oder eine Währung hat Tausender zum Gruppieren"
+
+msgid "properties set — :properties shows them"
+msgstr "Eigenschaften gesetzt – :properties zeigt sie"
+
+msgid "formulas shown instead of their results — :formulas again puts them back"
+msgstr "Formeln statt Ergebnisse – :formulas noch einmal zeigt wieder die Ergebnisse"
+
+msgid "results shown again"
+msgstr "wieder die Ergebnisse"
+
+msgid "usage: :pdf [--anonymous | --without-properties] <file>"
+msgstr "Aufruf: :pdf [--anonymous | --without-properties] <Datei>"
+
+msgid "select more than one row first"
+msgstr "wählen Sie erst mehr als eine Zeile aus"
+
+msgid "select more than one column first"
+msgstr "wählen Sie erst mehr als eine Spalte aus"
+
+msgid "no formula in the selection"
+msgstr "keine Formel in der Auswahl"
+
+msgid "a chart beside the table, drawn by the other windows — u takes it back"
+msgstr "ein Diagramm neben der Tabelle, gezeichnet von den anderen Fenstern – u nimmt es zurück"
+
+msgid "Preview — not inserted yet; {command} inserts it, :chart preview bar|line|pie|area draws another kind\n\n"
+msgstr "Vorschau – noch nicht eingefügt; {command} fügt es ein, :chart preview bar|line|pie|area zeichnet eine andere Art\n\n"
+
+msgid "no chart on this sheet — :chart makes one"
+msgstr "kein Diagramm auf diesem Blatt – :chart erstellt eines"
+
+msgid "{said} u takes it back"
+msgstr "{said} u nimmt es zurück"
+
+msgid "{said} — u takes it back"
+msgstr "{said} – u nimmt es zurück"
+
+msgid "wrote {path}"
+msgstr "{path} geschrieben"
+
+msgid "no chart on this sheet"
+msgstr "kein Diagramm auf diesem Blatt"
+
+msgid "usage: :rule <{looks}> <condition>"
+msgstr "Aufruf: :rule <{looks}> <Bedingung>"
+
+msgid "rule {number} added — :rules lists them, u takes it back"
+msgstr "Regel {number} hinzugefügt – :rules führt sie auf, u nimmt es zurück"
+
+msgid "no rule touches the selection"
+msgstr "keine Regel berührt die Auswahl"
+
+msgid "dropped rule {number} — u brings it back"
+msgstr "Regel {number} entfernt – u bringt sie zurück"
+
+msgid "no rule {number} — :rules lists them"
+msgstr "keine Regel {number} – :rules führt sie auf"
+
+msgid "no rule on this sheet — :rule red =B2>100 makes one"
+msgstr "keine Regel auf diesem Blatt – :rule red =B2>100 erstellt eine"
+
+msgid "no locale of its own — :locale <tag> sets one"
+msgstr "kein eigenes Gebietsschema – :locale <Kürzel> setzt eines"
+
+msgid "locale {tag} — u takes it back"
+msgstr "Gebietsschema {tag} – u nimmt es zurück"
+
+msgid "not a locale: {tag} (a tag such as de-DE)"
+msgstr "kein Gebietsschema: {tag} (ein Kürzel wie de-DE)"
+
+msgid "{address} explained"
+msgstr "{address} erklärt"
+
+msgid "{address} holds no formula to explain"
+msgstr "{address} enthält keine Formel zum Erklären"
+
+msgid "{levels}: how many levels, as a number"
+msgstr "{levels}: wie viele Ebenen, als Zahl"
+
+msgid "{place}  refers to nothing"
+msgstr "{place}  verweist auf nichts"
+
+msgid "conditional format {number} on {place}"
+msgstr "bedingte Formatierung {number} auf {place}"
+
+msgid "validation {number} on {place}"
+msgstr "Gültigkeitsregel {number} auf {place}"
+
+msgid "chart {number} on {place}"
+msgstr "Diagramm {number} auf {place}"
+
+msgid "incomplete: {place}"
+msgstr "unvollständig: {place}"
+
+msgid "formulas read in plain words at rest — :friendly again shows them as stored"
+msgstr "Formeln in einfachen Worten – :friendly noch einmal zeigt sie wie gespeichert"
+
+msgid "formulas shown as stored — :friendly again reads them in plain words"
+msgstr "Formeln wie gespeichert – :friendly noch einmal zeigt sie in einfachen Worten"
+
+msgid "filter off"
+msgstr "Filter aus"
+
+msgid "filter on"
+msgstr "Filter an"
+
+msgid "usage: :rename <old> <new>"
+msgstr "Aufruf: :rename <alt> <neu>"
+
+msgid "yanked the values as shown"
+msgstr "die angezeigten Werte kopiert"
+
+msgid "yanked the look — :put-format lays it on a selection"
+msgstr "Aussehen kopiert – :put-format überträgt es auf eine Auswahl"
+
+msgid ":yank-format first, on the cells whose look you want"
+msgstr "erst :yank-format, auf den Zellen mit dem gewünschten Aussehen"
+
+msgid "already looks like that"
+msgstr "sieht schon so aus"
+
+msgid "not a width in cells: {typed}"
+msgstr "keine Breite in Zeichen: {typed}"
+
+msgid ":fit takes rows, all, open or keep, not “{what}”"
+msgstr ":fit nimmt rows, all, open oder keep, nicht „{what}“"
+
+msgid "fit on open: on — :fit keep writes these sizes"
+msgstr "beim Öffnen anpassen: an – :fit keep schreibt diese Größen"
+
+msgid "fit on open: off — the document's own sizes"
+msgstr "beim Öffnen anpassen: aus – die Größen des Dokuments"
+
+msgid "no fitted sizes to keep: :fit open shows them"
+msgstr "keine angepassten Größen zu übernehmen: :fit open zeigt sie"
+
+msgid "kept the fitted sizes"
+msgstr "angepasste Größen übernommen"
+
+msgid "not a height in cells: {typed}"
+msgstr "keine Höhe in Zeilen: {typed}"
+
+msgid "nothing in the selection to add up"
+msgstr "in der Auswahl ist nichts zusammenzuzählen"
+
+msgid "yanked {number}"
+msgstr "{number} kopiert"
+
+msgid "sorted — u takes it back"
+msgstr "sortiert – u nimmt es zurück"
+
+msgid "No comment here — :comment <text> puts one"
+msgstr "Kein Kommentar hier – :comment <Text> setzt einen"
+
+msgid "No list for this cell — :accept red, green gives it one"
+msgstr "Keine Liste für diese Zelle – :accept rot, grün gibt ihr eine"
+
+msgid "Entries for {cell}"
+msgstr "Einträge für {cell}"
+
+msgid "The cells of this list are empty."
+msgstr "Die Zellen dieser Liste sind leer."
+
+msgid "Enter types it"
+msgstr "Enter trägt es ein"
+
+msgid "No rule here — :accept red, green or :accept 1..5 sets one"
+msgstr "Keine Regel hier – :accept rot, grün oder :accept 1..5 setzt eine"
+
+msgid "No link here — :link <address> puts one"
+msgstr "Kein Link hier – :link <Adresse> setzt einen"
+
+msgid "merged — u takes it back"
+msgstr "verbunden – u nimmt es zurück"
+
+msgid "usage: :name <name>"
+msgstr "Aufruf: :name <Name>"
+
+msgid "no name here"
+msgstr "kein Name hier"
+
+msgid "dropped {name} — u brings it back"
+msgstr "{name} entfernt – u bringt es zurück"
+
+msgid "no name covers exactly this"
+msgstr "kein Name umfasst genau das"
+
+msgid "{word}: unknown option — {usage}"
+msgstr "{word}: unbekannte Option – {usage}"
+
+msgid "select the rows to format, including their headings"
+msgstr "wählen Sie die Zeilen samt Überschriften aus"
+
+msgid "formatted as table \"{name}\""
+msgstr "als Tabelle „{name}“ formatiert"
+
+msgid "{what} on — :{what} to turn it off"
+msgstr "{what} an – :{what} schaltet es aus"
+
+msgid "{what} off"
+msgstr "{what} aus"
+
+msgid "no file name — :w {name}"
+msgstr "kein Dateiname – :w {name}"
+
+msgid "no file name"
+msgstr "kein Dateiname"
+
+msgid "not a document kind: {word} (sheet or text)"
+msgstr "keine Art von Dokument: {word} (sheet oder text)"
+
+msgid "unsaved changes — :new! to discard, :w to save"
+msgstr "nicht gespeicherte Änderungen – :new! verwirft, :w speichert"
+
+msgid "unsaved changes — :tape! to discard, :w to save"
+msgstr "nicht gespeicherte Änderungen – :tape! verwirft, :w speichert"
+
+msgid "unsaved changes — :guide! to discard, :w to save"
+msgstr "nicht gespeicherte Änderungen – :guide! verwirft, :w speichert"
+
+msgid "unsaved changes — :welcome! to discard, :w to save"
+msgstr "nicht gespeicherte Änderungen – :welcome! verwirft, :w speichert"
+
+msgid "unsaved changes — :open! to discard, :w to save"
+msgstr "nicht gespeicherte Änderungen – :open! verwirft, :w speichert"
+
+msgid "unsaved changes — :q! to discard, :w to save"
+msgstr "nicht gespeicherte Änderungen – :q! verwirft, :w speichert"
+
+msgid "usage: :open <path>"
+msgstr "Aufruf: :open <Pfad>"
+
+msgid "not an alignment: {how}"
+msgstr "keine Ausrichtung: {how}"
+
+msgid "not a colour: {name}"
+msgstr "keine Farbe: {name}"
+
+msgid "added {name}"
+msgstr "{name} hinzugefügt"
+
+msgid "renamed to {name}"
+msgstr "in {name} umbenannt"
+
+msgid "a place among the {count} sheets, from 1"
+msgstr "ein Platz unter den {count} Blättern, ab 1"
+
+msgid "moved to place {place} — u moves it back"
+msgstr "auf Platz {place} verschoben – u schiebt es zurück"
+
+msgid "there are {count} sheets"
+msgstr "es gibt {count} Blätter"
+
+msgid "deleted {name} — u brings it back"
+msgstr "{name} gelöscht – u bringt es zurück"
+
+msgid "hid {name} — :sheet-show {name} brings it back"
+msgstr "{name} ausgeblendet – :sheet-show {name} bringt es zurück"
+
+msgid "usage: :freeze [rows]"
+msgstr "Aufruf: :freeze [Zeilen]"
+
+msgid "not a command or address: {why}"
+msgstr "weder Befehl noch Adresse: {why}"
+
+msgid " chart preview — j/k scroll "
+msgstr " Diagrammvorschau – j/k blättert "
+
+msgid "   Tab accepts"
+msgstr "   Tab übernimmt"
+
+msgid "Enter commits, Esc cancels"
+msgstr "Enter übernimmt, Esc bricht ab"
+
+msgid "{why} — :cause goes there"
+msgstr "{why} – :cause springt dorthin"
+
+msgid "hjkl move  i edit  v select  x clear  y/p yank put  u undo  :help"
+msgstr "hjkl bewegen  i ändern  v auswählen  x leeren  y/p kopieren einfügen  u zurück  :help"
+
+msgid "not a currency: {word} — a code such as eur, usd, gbp or chf"
+msgstr "keine Währung: {word} – ein Kürzel wie eur, usd, gbp oder chf"
+
+msgid "not a format: {word} — general int number percent currency [code] date time datetime duration fraction"
+msgstr "kein Format: {word} – general int number percent currency [Kürzel] date time datetime duration fraction"
+
+msgid "“{word}” is not a kind of chart — bar, line, pie or area"
+msgstr "„{word}“ ist keine Diagrammart – bar, line, pie oder area"
+
+msgid " j/k choose · b/l/p/a kind · Enter change · m move here · HJKL nudge · +/- size · d delete · Esc let go "
+msgstr " j/k wählen · b/l/p/a Art · Enter ändern · m hierher · HJKL schieben · +/- Größe · d löschen · Esc loslassen "
+
+msgid "undid {step}"
+msgstr "rückgängig gemacht: {step}"
+
+msgid "redid {step}"
+msgstr "wiederholt: {step}"
+
+msgid "nothing selected — v starts a selection"
+msgstr "nichts ausgewählt – v beginnt eine Auswahl"
+
+msgid "names on — :names to turn it off"
+msgstr "Namen an – :names schaltet sie aus"
+
+msgid "names off"
+msgstr "Namen aus"
+
+msgid "Pages ({count})"
+msgstr "Seiten ({count})"
+
+msgid "usage: :page <n>"
+msgstr "Aufruf: :page <n>"
+
+msgid "no page {number}: {count} pages"
+msgstr "keine Seite {number}: {count} Seiten"
+
+msgid "usage: :md-out <file>"
+msgstr "Aufruf: :md-out <Datei>"
+
+msgid "{path} is not a picture (PNG, JPEG, GIF, WebP, BMP or SVG)"
+msgstr "{path} ist kein Bild (PNG, JPEG, GIF, WebP, BMP oder SVG)"
+
+msgid "a picture — :alt says what it shows to someone who cannot see it; u takes it back"
+msgstr "ein Bild – :alt sagt jemandem, der es nicht sieht, was es zeigt; u nimmt es zurück"
+
+msgid "no picture beside the caret"
+msgstr "neben der Schreibmarke ist kein Bild"
+
+msgid "picture replaced, its alt text kept — :alt to change it; u takes it back"
+msgstr "Bild ersetzt, der Alternativtext bleibt – :alt ändert ihn; u nimmt es zurück"
+
+msgid "picture replaced — u takes it back"
+msgstr "Bild ersetzt – u nimmt es zurück"
+
+msgid "note inserted — :note beside its number changes it"
+msgstr "Anmerkung eingefügt – :note neben der Nummer ändert sie"
+
+msgid "no footnote or endnote is cited at the caret"
+msgstr "an der Schreibmarke steht kein Verweis auf eine Fuß- oder Endnote"
+
+msgid "this note has several paragraphs — grind text set changes them"
+msgstr "diese Anmerkung hat mehrere Absätze – grind text set ändert sie"
+
+msgid "note changed — u takes it back"
+msgstr "Anmerkung geändert – u nimmt es zurück"
+
+msgid "the picture has no alt text — :alt <text> gives it some"
+msgstr "das Bild hat keinen Alternativtext – :alt <Text> gibt ihm einen"
+
+msgid "alt text set — {advice}"
+msgstr "Alternativtext gesetzt – {advice}"
+
+msgid "alt text set — u takes it back"
+msgstr "Alternativtext gesetzt – u nimmt es zurück"
+
+msgid "moved — u takes it back"
+msgstr "verschoben – u nimmt es zurück"
+
+msgid "usage: :mark <name>"
+msgstr "Aufruf: :mark <Name>"
+
+msgid "#{name} moved here — :names shows where"
+msgstr "#{name} hierher verschoben – :names zeigt, wohin"
+
+msgid "#{name} anchored here — :names shows where"
+msgstr "#{name} hier verankert – :names zeigt, wo"
+
+msgid "no link here — :link <address> makes one"
+msgstr "kein Link hier – :link <Adresse> erstellt einen"
+
+msgid "links to {href} — :link! takes it away"
+msgstr "führt zu {href} – :link! nimmt den Link weg"
+
+msgid "linked to {href} — u takes it back"
+msgstr "mit {href} verknüpft – u nimmt es zurück"
+
+msgid "unlinked — u brings it back"
+msgstr "Link entfernt – u bringt ihn zurück"
+
+msgid "no link here"
+msgstr "kein Link hier"
+
+msgid "dropped #{name} — u brings it back"
+msgstr "#{name} entfernt – u bringt sie zurück"
+
+msgid "no bookmark anchors here"
+msgstr "hier ist keine Textmarke verankert"
+
+msgid "unmerged — u brings it back"
+msgstr "Verbindung aufgehoben – u bringt sie zurück"
+
+msgid "inserted — u takes it back"
+msgstr "eingefügt – u nimmt es zurück"
+
+msgid "deleted — u brings it back"
+msgstr "gelöscht – u bringt es zurück"
+
+msgid "the caret is not in a table"
+msgstr "die Schreibmarke steht in keiner Tabelle"
+
+msgid "usage: :column-width <column> <width>, as in 1 3cm"
+msgstr "Aufruf: :column-width <Spalte> <Breite>, wie in 1 3cm"
+
+msgid "usage: :table <rows> <columns>"
+msgstr "Aufruf: :table <Zeilen> <Spalten>"
+
+msgid "a {rows}×{columns} table — u takes it back"
+msgstr "eine Tabelle mit {rows}×{columns} – u nimmt es zurück"
+
+msgid "not an address: {why}"
+msgstr "keine Adresse: {why}"
+
+msgid "moved to {address}"
+msgstr "nach {address} verschoben"
+
+msgid "{blocks} blocks  {headings} headings  {words} words  {characters} characters  {minutes} min read"
+msgstr "{blocks} Blöcke  {headings} Überschriften  {words} Wörter  {characters} Zeichen  {minutes} Min. Lesezeit"
+
+msgid "not an outline level: {level}"
+msgstr "keine Gliederungsebene: {level}"
+
+msgid "no match for {text}"
+msgstr "kein Treffer für {text}"
+
+msgid "nothing to fix here — ] or } goes to the next"
+msgstr "hier ist nichts zu verbessern – ] oder } springt zum nächsten"
+
+msgid "“{word}” is ignored, but not saved: {why}"
+msgstr "„{word}“ wird ignoriert, aber nicht gespeichert: {why}"
+
+msgid "grammar is off — :grammar on turns it on"
+msgstr "Grammatikprüfung ist aus – :grammar on schaltet sie ein"
+
+msgid "no grammar findings"
+msgstr "keine Grammatikfunde"
+
+msgid "no replacement"
+msgstr "kein Ersatz"
+
+msgid "no replacement {number} here"
+msgstr "hier gibt es keinen Ersatz {number}"
+
+msgid "grammar by the built-in checker"
+msgstr "Grammatik durch die eingebaute Prüfung"
+
+msgid "{rule} is ignored"
+msgstr "{rule} wird ignoriert"
+
+msgid "{word}? — :grammar on|off|style on|off|ignore"
+msgstr "{word}? – :grammar on|off|style on|off|ignore"
+
+msgid "not a list depth: {depth}"
+msgstr "keine Listentiefe: {depth}"
+
+msgid "── page {number} "
+msgstr "── Seite {number} "
+
+msgid "**bold** *italic* __under__ ~~struck~~  `code`  # heading  - list"
+msgstr "**fett** *kursiv* __unterstrichen__ ~~durchgestrichen~~  `Code`  # Überschrift  - Liste"
+
+msgid "hjkl move  i/a/o insert  v select  x erase  X delete  J join  u undo  :help"
+msgstr "hjkl bewegen  i/a/o schreiben  v auswählen  x/X löschen  J verbinden  u zurück  :help"
+
+msgid "page {page} of {count} · {rest}"
+msgstr "Seite {page} von {count} · {rest}"
+
+msgid "User Guide (read-only)"
+msgstr "Benutzerhandbuch (schreibgeschützt)"
+
+msgid "replaced in {count} cell"
+msgid_plural "replaced in {count} cells"
+msgstr[0] "in {count} Zelle ersetzt"
+msgstr[1] "in {count} Zellen ersetzt"
+
+msgid "replaced in {count} cell(s); {refused} formula(s) would not parse and were left alone — first {cell}"
+msgstr "ersetzt in Zellen: {count}; Formeln, die dabei ungültig würden und blieben: {refused}, zuerst {cell}"
+
+msgid "{count} finding — Enter goes to it"
+msgid_plural "{count} findings — Enter goes to one"
+msgstr[0] "{count} Fund – Enter springt dorthin"
+msgstr[1] "{count} Funde – Enter springt zu einem"
+
+msgid "yanked {count} cell"
+msgid_plural "yanked {count} cells"
+msgstr[0] "{count} Zelle kopiert"
+msgstr[1] "{count} Zellen kopiert"
+
+msgid "filled {count} cell — u takes it back"
+msgid_plural "filled {count} cells — u takes it back"
+msgstr[0] "{count} Zelle ausgefüllt – u nimmt es zurück"
+msgstr[1] "{count} Zellen ausgefüllt – u nimmt es zurück"
+
+msgid "put {count} cell — u takes it back"
+msgid_plural "put {count} cells — u takes it back"
+msgstr[0] "{count} Zelle eingefügt – u nimmt es zurück"
+msgstr[1] "{count} Zellen eingefügt – u nimmt es zurück"
+
+msgid "{count} cell not recalculated — run :recalc"
+msgid_plural "{count} cells not recalculated — run :recalc"
+msgstr[0] "{count} Zelle nicht neu berechnet – :recalc rechnet"
+msgstr[1] "{count} Zellen nicht neu berechnet – :recalc rechnet"
+
+msgid "filled {count} cell"
+msgid_plural "filled {count} cells"
+msgstr[0] "{count} Zelle ausgefüllt"
+msgstr[1] "{count} Zellen ausgefüllt"
+
+msgid "{count} formula is a plain value now — u takes it back"
+msgid_plural "{count} formulas are plain values now — u takes each back"
+msgstr[0] "{count} Formel ist jetzt ein Wert – u nimmt es zurück"
+msgstr[1] "{count} Formeln sind jetzt Werte – u nimmt jede zurück"
+
+msgid "dropped {count} rule — u brings it back"
+msgid_plural "dropped {count} rules — u brings them back"
+msgstr[0] "{count} Regel entfernt – u bringt sie zurück"
+msgstr[1] "{count} Regeln entfernt – u bringt sie zurück"
+
+msgid "{from} is {to} now — {count} use rewritten"
+msgid_plural "{from} is {to} now — {count} uses rewritten"
+msgstr[0] "{from} heißt jetzt {to} – {count} Stelle umgeschrieben"
+msgstr[1] "{from} heißt jetzt {to} – {count} Stellen umgeschrieben"
+
+msgid "{name} inlined — {count} use rewritten"
+msgid_plural "{name} inlined — {count} uses rewritten"
+msgstr[0] "{name} eingesetzt – {count} Stelle umgeschrieben"
+msgstr[1] "{name} eingesetzt – {count} Stellen umgeschrieben"
+
+msgid "{count} cell restyled — u takes it back"
+msgid_plural "{count} cells restyled — u takes it back"
+msgstr[0] "{count} Zelle umformatiert – u nimmt es zurück"
+msgstr[1] "{count} Zellen umformatiert – u nimmt es zurück"
+
+msgid "{count} column at {length}"
+msgid_plural "{count} columns at {length}"
+msgstr[0] "{count} Spalte auf {length}"
+msgstr[1] "{count} Spalten auf {length}"
+
+msgid "{count} column back to the default width"
+msgid_plural "{count} columns back to the default width"
+msgstr[0] "{count} Spalte wieder in Standardbreite"
+msgstr[1] "{count} Spalten wieder in Standardbreite"
+
+msgid "{count} row at {length}"
+msgid_plural "{count} rows at {length}"
+msgstr[0] "{count} Zeile auf {length}"
+msgstr[1] "{count} Zeilen auf {length}"
+
+msgid "{count} row back to the default height"
+msgid_plural "{count} rows back to the default height"
+msgstr[0] "{count} Zeile wieder in Standardhöhe"
+msgstr[1] "{count} Zeilen wieder in Standardhöhe"
+
+msgid "{count} row or column fitted to its content"
+msgid_plural "{count} rows and columns fitted to their content"
+msgstr[0] "{count} Zeile oder Spalte an den Inhalt angepasst"
+msgstr[1] "{count} Zeilen und Spalten an den Inhalt angepasst"
+
+msgid "read {count} cell from {path}"
+msgid_plural "read {count} cells from {path}"
+msgstr[0] "{count} Zelle aus {path} gelesen"
+msgstr[1] "{count} Zellen aus {path} gelesen"
+
+msgid "recalculated — {count} cell this program cannot compute"
+msgid_plural "recalculated — {count} cells this program cannot compute"
+msgstr[0] "neu berechnet – {count} Zelle kann dieses Programm nicht berechnen"
+msgstr[1] "neu berechnet – {count} Zellen kann dieses Programm nicht berechnen"
+
+msgid "renamed to {name} — {count} reference rewritten, u undoes all"
+msgid_plural "renamed to {name} — {count} references rewritten, u undoes all"
+msgstr[0] "in {name} umbenannt – {count} Bezug umgeschrieben, u nimmt alles zurück"
+msgstr[1] "in {name} umbenannt – {count} Bezüge umgeschrieben, u nimmt alles zurück"
+
+msgid "frozen: rows {rows}, columns {columns}"
+msgstr "fixiert: Zeilen {rows}, Spalten {columns}"
+
+msgid "unfrozen"
+msgstr "Fixierung aufgehoben"
+
+msgid "inserted {count} row — u takes it back"
+msgid_plural "inserted {count} rows — u takes it back"
+msgstr[0] "{count} Zeile eingefügt – u nimmt es zurück"
+msgstr[1] "{count} Zeilen eingefügt – u nimmt es zurück"
+
+msgid "inserted {count} column — u takes it back"
+msgid_plural "inserted {count} columns — u takes it back"
+msgstr[0] "{count} Spalte eingefügt – u nimmt es zurück"
+msgstr[1] "{count} Spalten eingefügt – u nimmt es zurück"
+
+msgid "deleted {count} row — u takes it back"
+msgid_plural "deleted {count} rows — u takes it back"
+msgstr[0] "{count} Zeile gelöscht – u nimmt es zurück"
+msgstr[1] "{count} Zeilen gelöscht – u nimmt es zurück"
+
+msgid "deleted {count} column — u takes it back"
+msgid_plural "deleted {count} columns — u takes it back"
+msgstr[0] "{count} Spalte gelöscht – u nimmt es zurück"
+msgstr[1] "{count} Spalten gelöscht – u nimmt es zurück"
+
+msgid "hid {count} row — u brings it back"
+msgid_plural "hid {count} rows — u brings them back"
+msgstr[0] "{count} Zeile ausgeblendet – u bringt sie zurück"
+msgstr[1] "{count} Zeilen ausgeblendet – u bringt sie zurück"
+
+msgid "hid {count} column — u brings it back"
+msgid_plural "hid {count} columns — u brings them back"
+msgstr[0] "{count} Spalte ausgeblendet – u bringt sie zurück"
+msgstr[1] "{count} Spalten ausgeblendet – u bringt sie zurück"
+
+msgid "showed {count} row — u takes it back"
+msgid_plural "showed {count} rows — u takes it back"
+msgstr[0] "{count} Zeile eingeblendet – u nimmt es zurück"
+msgstr[1] "{count} Zeilen eingeblendet – u nimmt es zurück"
+
+msgid "showed {count} column — u takes it back"
+msgid_plural "showed {count} columns — u takes it back"
+msgstr[0] "{count} Spalte eingeblendet – u nimmt es zurück"
+msgstr[1] "{count} Spalten eingeblendet – u nimmt es zurück"
+
+msgid "chart moved — u takes it back"
+msgstr "Diagramm verschoben – u nimmt es zurück"
+
+msgid "chart bigger — u takes it back"
+msgstr "Diagramm vergrößert – u nimmt es zurück"
+
+msgid "chart smaller — u takes it back"
+msgstr "Diagramm verkleinert – u nimmt es zurück"
+
+msgid "change it — {hint}"
+msgstr "ändern – {hint}"
+
+msgid "{number} of {count}: “{word}” — {offers}  (:fix N, :spell ignore, :spell add)"
+msgstr "{number} von {count}: „{word}“ – {offers}  (:fix N, :spell ignore, :spell add)"
+
+msgid "nothing"
+msgstr "nichts"
+
+msgid "{place}  (cycle)"
+msgstr "{place}  (Zirkel)"
+
+msgid "Rules"
+msgstr "Regeln"
+
+msgid "This cell has no list."
+msgstr "Diese Zelle hat keine Liste."
+
+msgid "No function is called that."
+msgstr "So heißt keine Funktion."
+
+msgid "This document has no calculations."
+msgstr "Dieses Dokument enthält keine Berechnungen."
+
+msgid "This document has no words."
+msgstr "Dieses Dokument enthält keine Wörter."
+
+msgid "This document has no rules."
+msgstr "Dieses Dokument enthält keine Regeln."
+
+msgid "Nothing depends on this cell."
+msgstr "Von dieser Zelle hängt nichts ab."
+
+msgid "There is no formula to explain."
+msgstr "Es gibt keine Formel zu erklären."
+
+msgid "Avg {number}"
+msgstr "Mittel {number}"
+
+msgid "formatted {count} cell"
+msgid_plural "formatted {count} cells"
+msgstr[0] "{count} Zelle formatiert"
+msgstr[1] "{count} Zellen formatiert"
+
+msgid "{number} of {count}: {finding} — {offers}  (:fix N, :grammar ignore)"
+msgstr "{number} von {count}: {finding} – {offers}  (:fix N, :grammar ignore)"
+
+msgid "{number} (remove)"
+msgstr "{number} (entfernen)"
+
+msgid "* bold  / italic  _ under  ~ struck  - plain  y yank  d delete"
+msgstr "* fett  / kursiv  _ unterstr.  ~ durchgestr.  - schlicht  y kopieren  d löschen"
+
+msgid "yanked {count} character"
+msgid_plural "yanked {count} characters"
+msgstr[0] "{count} Zeichen kopiert"
+msgstr[1] "{count} Zeichen kopiert"
+
+msgid "formatted {count} character"
+msgid_plural "formatted {count} characters"
+msgstr[0] "{count} Zeichen formatiert"
+msgstr[1] "{count} Zeichen formatiert"
+
+msgid "{count} block from {path} — u takes it back"
+msgid_plural "{count} blocks from {path} — u takes them back"
+msgstr[0] "{count} Block aus {path} – u nimmt ihn zurück"
+msgstr[1] "{count} Blöcke aus {path} – u nimmt sie zurück"
+
+msgid "{count} character selected · {address}"
+msgid_plural "{count} characters selected · {address}"
+msgstr[0] "{count} Zeichen ausgewählt · {address}"
+msgstr[1] "{count} Zeichen ausgewählt · {address}"
+
+msgid "{count} word selected · {address}"
+msgid_plural "{count} words selected · {address}"
+msgstr[0] "{count} Wort ausgewählt · {address}"
+msgstr[1] "{count} Wörter ausgewählt · {address}"
+
+msgid "{count} word · {address}"
+msgid_plural "{count} words · {address}"
+msgstr[0] "{count} Wort · {address}"
+msgstr[1] "{count} Wörter · {address}"
+
+msgid "This document has no headings."
+msgstr "Dieses Dokument enthält keine Überschriften."
+
+msgid "  {number} of {count}  ·  {enter}, j/k moves, any other key closes  "
+msgstr "  {number} von {count}  ·  {enter}, j/k bewegt, jede andere Taste schließt  "
+
+msgid ""
+"Normal mode, both document types (vi-style):\n"
+"  h j k l / arrows   move\n"
+"  Ctrl+f / Ctrl+b    page down / up\n"
+"  0 / $              start / end of the line\n"
+"  g / G              start / end of the document\n"
+"  v                  select — Visual mode, a rectangle or a run of text\n"
+"  y / p              yank the selection (to the clipboard too) / put it back\n"
+"  terminal paste     put at the cursor, or into the line being typed\n"
+"  n / N              the next / previous match of the last :find\n"
+"  u / Ctrl+r         undo / redo\n"
+"  :                  command line          :help  this page\n"
+"  ↑ / ↓ on it        the commands run lately, newest first\n"
+"\n"
+"Visual mode — one notation for emphasis, whichever document it is:\n"
+"  *  bold       /  italic       _  underline     ~  strikethrough     -  no formatting\n"
+"  >  <  one indent level in or out (a spreadsheet's cells)\n"
+"  d / x  delete or clear what is selected   Esc  stop selecting\n"
+"\n"
+"Saving and leaving, both:\n"
+"  :w [file]   :q   :q!   :wq or :x       :about  which build this is\n"
+"  :licences                              the third-party components and their licences\n"
+"  :report                                what an imported file carried, and what it did not\n"
+"  :properties                            what the document says about itself: title, author, …\n"
+"  :meta <field> [text]                   set one — title, subject, description, keywords (with\n"
+"                                         commas between) or author; no text removes it\n"
+"  :new [sheet|text]   :open <file>       another document in this terminal, of either kind\n"
+"  :welcome                               back to the pane that offers a new spreadsheet, a new\n"
+"                                         text document or a file to open\n"
+"                                         (:new! and :open! when unsaved work may go)\n"
+"  :tape                                  the scratch calculator, whose lines become a spreadsheet\n"
+"  :guide                                 the user guide, read-only\n"
+"  :set [key [value]]                     your settings for every document: all of them, one, or\n"
+"                                         one changed; Tab completes a key and its value\n"
+msgstr ""
+"Normalmodus, beide Dokumentarten (wie in vi):\n"
+"  h j k l / Pfeile   bewegen\n"
+"  Strg+f / Strg+b    Seite vor / zurück\n"
+"  0 / $              Anfang / Ende der Zeile\n"
+"  g / G              Anfang / Ende des Dokuments\n"
+"  v                  auswählen – Auswahlmodus, ein Rechteck oder ein Stück Text\n"
+"  y / p              die Auswahl kopieren (auch in die Zwischenablage) / wieder einfügen\n"
+"  Einfügen im Terminal   an der Schreibmarke oder in die Zeile, die gerade getippt wird\n"
+"  n / N              der nächste / vorige Treffer des letzten :find\n"
+"  u / Strg+r         rückgängig / wiederholen\n"
+"  :                  Befehlszeile          :help  diese Seite\n"
+"  ↑ / ↓ darin        die zuletzt benutzten Befehle, der neueste zuerst\n"
+"\n"
+"Auswahlmodus – dieselben Zeichen in beiden Dokumentarten:\n"
+"  *  fett       /  kursiv       _  unterstrichen     ~  durchgestrichen     -  ohne Format\n"
+"  >  <  eine Einzugsstufe hinein oder heraus (die Zellen einer Tabelle)\n"
+"  d / x  löschen oder leeren, was ausgewählt ist   Esc  Auswahl beenden\n"
+"\n"
+"Speichern und verlassen, beide:\n"
+"  :w [Datei]   :q   :q!   :wq oder :x    :about  welche Version das ist\n"
+"  :licences                              die Komponenten anderer und ihre Lizenzen\n"
+"  :report                                was aus einer importierten Datei kam und was nicht\n"
+"  :properties                            was das Dokument über sich sagt: Titel, Autor, …\n"
+"  :meta <Feld> [Text]                    eines setzen – title, subject, description, keywords\n"
+"                                         (durch Kommas getrennt) oder author; ohne Text leer\n"
+"  :new [sheet|text]   :open <Datei>      ein anderes Dokument in diesem Terminal, beide Arten\n"
+"  :welcome                               zurück zur Auswahl: neue Tabelle, neues Textdokument\n"
+"                                         oder eine Datei öffnen\n"
+"                                         (:new! und :open! verwerfen nicht Gespeichertes)\n"
+"  :tape                                  der Taschenrechner, dessen Zeilen eine Tabelle werden\n"
+"  :guide                                 das Benutzerhandbuch, schreibgeschützt\n"
+"  :set [Name [Wert]]                     Ihre Einstellungen für alle Dokumente: alle, eine oder\n"
+"                                         eine geändert; Tab ergänzt Namen und Wert\n"
+
+msgid ""
+"Spreadsheet:\n"
+"  i, a  edit the cell     c  edit from empty\n"
+"  x, d  clear the cell, or everything selected\n"
+"  o, O  a new row below / above; Alt+Shift+arrow new rows or columns on that side\n"
+"  n, N  the next / previous match of the last :find\n"
+"  ]  [  the next / previous misspelt word, underlined in red, with suggestions\n"
+"  w b } {  jump to the next edge of the data (Ctrl+arrows too)\n"
+"  V  select the row   Ctrl+V  the column   Ctrl+A  everything the sheet uses\n"
+"  While typing a formula: Tab accepts a completion, Up/Down pick one, Esc dismisses\n"
+"  After `=`, an operator or `(` the arrows point at a cell and write its address (point mode);\n"
+"  they keep moving it until you type something else; F4 cycles its $ markers\n"
+"  :bold  :italic  :underline  :strike  :wrap  :border  :plain\n"
+"  :indent  :outdent       — one indent level in or out (> and < in Visual mode)\n"
+"  :rotate 45|up|down|none — text turned anticlockwise; saved, drawn level here\n"
+"  :align l|c|r            :color <name|#rrggbb>   :fill <name|#rrggbb>\n"
+"  :format general|int|number [n]|percent|currency|date|time|datetime|duration|fraction\n"
+"  :general                :recalc\n"
+"  :group                  — thousands grouped, or not, over the selection\n"
+"  :find <text>            — every cell whose text or formula holds it; n / N step\n"
+"  :fix N  :fix <word>     — the misspelt word ] stopped on, replaced by suggestion N or that\n"
+"  :spell [auto|<lang>|off] — check text cells in en de fr es it pt pl, or not; remembered for\n"
+"                            every spreadsheet. :spell ignore and :spell add accept a word\n"
+"  :dict  :dict add|rm WORD — your own dictionary: Enter on a word removes it\n"
+"  :s/old/new/             — replace it in every cell, one undo step\n"
+"  :down  :right           — fill the selection from its first cell (references shift)\n"
+"  :across                 — the cell the selection grew from, into all of it; one undo step\n"
+"  :value                  — formulas in the selection become the values they show\n"
+"  :yank-values            — the selection as shown (results, not formulas) into the register\n"
+"  :yank-format            — remember the selection's look (cell style and number format)\n"
+"  :put-format             — that look over the selection, repeated to fill it\n"
+"  :extend  :extend B20    — continue the selection, a series where it is one, as far as the\n"
+"                            column beside it goes, or to that cell\n"
+"  :put-transposed         — what y yanked, its rows as columns\n"
+"  :put-add  :put-subtract  :put-multiply  :put-divide\n"
+"                          — its numbers combined with the cells under the selection\n"
+"  :chart  :chart!         — a chart of the table here (drawn by the other windows); drop the chart\n"
+"  :chart <words>          — change the chart: line|bar|pie  title=…|no-title  legend=top|…|none\n"
+"                            width=12cm  height=8cm  range=A1:C9\n"
+"  :chart here             — move the chart so it starts at the cursor's cell\n"
+"  :chart export <path>    — save the chart as a picture, .svg or .png\n"
+"                            (the chart: the one :charts selected, else the sheet's last)\n"
+"  :calc [text]            — every formula in the document, searchable; Enter jumps to its cell\n"
+"  :functions [text]       — the functions, with plain names; Enter starts a formula with one\n"
+"  :locale [tag|none]      — the document's own locale (de-DE): how it spells numbers\n"
+"  :normalize-locale       — every number spelled that way, text that is a number made one\n"
+"  :explain                — the active cell's formula unfolded in plain words, in a pane\n"
+"  :dependencies [n]       — what the cell reads and what reads it, n levels (3); Enter jumps,\n"
+"                            and the grid marks them, < reads and > read by, until :dependencies!\n"
+"  :friendly               — the formula line in plain words at rest, or as stored\n"
+"  :filter                 — an autofilter over the selection (or the table around one cell); again to drop\n"
+"  :eval <formula>         — what it would come to, storing nothing\n"
+"  :charts   — the sheet's charts: j/k choose one, drawn in characters below the list;\n"
+"              d delete · m move here · HJKL nudge · +/- size · Enter change · Esc let go\n"
+"  :rule <look> <condition> — draw the selection differently while a formula is true:\n"
+"                            :rule red =B2>100; looks are red, yellow, green, blue,\n"
+"                            red-text, green-text, bold and strike\n"
+"  :rules  :rule! [n]      — the sheet's rules (Enter jumps), or drop rule n / every\n"
+"                            rule touching the selection\n"
+"  :width [n|auto]  :fit  :height [n]   :hide  :show   — the columns the selection covers\n"
+"  :fit rows  :fit all     — the selected rows back to their content, or every column and row\n"
+"  :fit open  :fit keep    — open every document fitted, on screen only (again: stop), or\n"
+"                            write the fitted sizes\n"
+"  :merge  :unmerge        — the selection into one cell, or every merge in it undone\n"
+"  :comment [text]         — the comment on this cell, or put one there; :comment! removes it\n"
+"  :accept [entries]       — what may be typed here: red, green or 1..5; :accept! anything\n"
+"  :choose                 — pick from this cell's list\n"
+"  :link [address]         — where this cell links to, or link it; :link! removes it, :follow goes\n"
+"  :total                  — yank the selection's sum (or its count)\n"
+"  :cause                  — to the cell that made the error under the cursor\n"
+"  :sum-below  :count-below  :average-below\n"
+"                          — each selected column's total in the row under it\n"
+"  :sort  :sort desc       — the selection, or the table around the cursor, by the\n"
+"                            cursor's column; a heading row stays put\n"
+"  :insert-rows  :insert-rows-below  :delete-rows\n"
+"                          — as many rows as selected, above it, below it or taken away\n"
+"  :insert-cols  :insert-cols-right  :delete-cols\n"
+"                          — the same for columns, left of it, right of it or taken away\n"
+"  :name <name>  :name!    — define a name over the selection, or drop the one on it\n"
+"  :rename <old> <new>     — rename a name, every formula that uses it following\n"
+"  :inline <name>          — write a name's definition into every use and drop it\n"
+"  :format-table [--no-header] [--totals [FUNC]] [--name NAME]\n"
+"                           — autofilter, banding, an optional totals row and a name;\n"
+"                             FUNC is sum (the default), average, count, count-numbers,\n"
+"                             min, max, stdev or var\n"
+"  :csv-in <file> [with delimiter=semicolon locale=de-DE text formulas trim no-dates]\n"
+"  :csv-out <file>\n"
+"  :pdf <file>             — every sheet as a PDF, ready to print, on the pages the file asks\n"
+"                            for; --anonymous before the name leaves out the author, and\n"
+"                            --without-properties everything the document says about itself\n"
+"  :print                  — that PDF, sent to the printer through lp\n"
+"  :print-range            — print only the selection; again, the whole sheet\n"
+"  :print-repeat           — the selection's rows, or whole columns, on every printed page;\n"
+"                            again, none\n"
+"  :formulas               — show each formula instead of its result (a reading; the same word undoes it)\n"
+"  :roles  :names          — what each cell is, and what it is called (a reading;\n"
+"                            nothing is written, and the same word turns it off)\n"
+"  :source                 — the document as its projection, read-only; j/k moves and\n"
+"                            selects the cell that line is\n"
+"  :lint  :lint hints      — what the document says about itself; Enter goes to a finding\n"
+"  :findings               — mark each cell :lint finds something wrong with; the cursor's\n"
+"                            finding is on the formula line (the same word turns it off)\n"
+"  :sheet <name>  :sheet-new  :sheet-rename <name>  :sheet-delete\n"
+"  :sheet-move <place>  :sheet-hide  :sheet-show <name>\n"
+"  :freeze [rows] (at the cursor or this many rows; again to unfreeze)\n"
+"  :<address>              — a cell, a range or a defined name, e.g. B12, Data.A1, tax_rate\n"
+msgstr ""
+"Tabelle:\n"
+"  i, a  die Zelle ändern     c  neu von leer an\n"
+"  x, d  die Zelle leeren oder alles Ausgewählte\n"
+"  o, O  neue Zeile darunter / darüber; Alt+Umschalt+Pfeil neue Zeilen oder Spalten auf der Seite\n"
+"  n, N  der nächste / vorige Treffer des letzten :find\n"
+"  ]  [  das nächste / vorige falsch geschriebene Wort, rot unterstrichen, mit Vorschlägen\n"
+"  w b } {  zum nächsten Rand der Daten springen (auch Strg+Pfeile)\n"
+"  V  die Zeile auswählen   Strg+V  die Spalte   Strg+A  alles, was das Blatt benutzt\n"
+"  Beim Tippen einer Formel: Tab übernimmt eine Ergänzung, Hoch/Runter wählen, Esc verwirft\n"
+"  Nach `=`, einem Operator oder `(` zeigen die Pfeile auf eine Zelle und schreiben ihre Adresse;\n"
+"  sie bewegen sie weiter, bis Sie etwas anderes tippen; F4 wechselt die $-Zeichen\n"
+"  :bold  :italic  :underline  :strike  :wrap  :border  :plain\n"
+"  :indent  :outdent       – eine Einzugsstufe hinein oder heraus (> und < im Auswahlmodus)\n"
+"  :rotate 45|up|down|none – Text gegen den Uhrzeigersinn gedreht; gespeichert, hier waagerecht\n"
+"  :align l|c|r            :color <Name|#rrggbb>   :fill <Name|#rrggbb>\n"
+"  :format general|int|number [n]|percent|currency|date|time|datetime|duration|fraction\n"
+"  :general                :recalc\n"
+"  :group                  – Tausender in der Auswahl gruppiert oder nicht\n"
+"  :find <Text>            – jede Zelle, deren Text oder Formel ihn enthält; n / N springen\n"
+"  :fix N  :fix <Wort>     – das Wort, auf dem ] hielt, durch Vorschlag N oder dieses ersetzt\n"
+"  :spell [auto|<Sprache>|off] – Textzellen prüfen in en de fr es it pt pl, oder nicht; gilt für\n"
+"                            jede Tabelle. :spell ignore und :spell add nehmen ein Wort an\n"
+"  :dict  :dict add|rm WORT – Ihr eigenes Wörterbuch: Enter auf einem Wort entfernt es\n"
+"  :s/alt/neu/             – in jeder Zelle ersetzen, ein Schritt zum Rückgängigmachen\n"
+"  :down  :right           – die Auswahl aus ihrer ersten Zelle ausfüllen (Bezüge wandern mit)\n"
+"  :across                 – die Zelle, von der die Auswahl ausging, in alle; ein Schritt\n"
+"  :value                  – Formeln in der Auswahl werden zu den Werten, die sie zeigen\n"
+"  :yank-values            – die Auswahl wie angezeigt (Ergebnisse, nicht Formeln) kopieren\n"
+"  :yank-format            – das Aussehen der Auswahl merken (Format der Zelle und der Zahl)\n"
+"  :put-format             – dieses Aussehen auf die Auswahl, wiederholt, bis sie voll ist\n"
+"  :extend  :extend B20    – die Auswahl fortsetzen, als Reihe, wo sie eine ist, so weit wie die\n"
+"                            Spalte daneben reicht oder bis zu dieser Zelle\n"
+"  :put-transposed         – was y kopierte, Zeilen als Spalten\n"
+"  :put-add  :put-subtract  :put-multiply  :put-divide\n"
+"                          – seine Zahlen mit den Zellen unter der Auswahl verrechnet\n"
+"  :chart  :chart!         – ein Diagramm der Tabelle hier (die anderen Fenster zeichnen es); es\n"
+"                            entfernen\n"
+"  :chart <Wörter>         – das Diagramm ändern: line|bar|pie  title=…|no-title\n"
+"                            legend=top|…|none  width=12cm  height=8cm  range=A1:C9\n"
+"  :chart here             – das Diagramm verschieben, sodass es an dieser Zelle beginnt\n"
+"  :chart export <Pfad>    – das Diagramm als Bild speichern, .svg oder .png\n"
+"                            (gemeint ist das in :charts gewählte, sonst das letzte des Blatts)\n"
+"  :calc [Text]            – jede Formel des Dokuments, durchsuchbar; Enter springt zur Zelle\n"
+"  :functions [Text]       – die Funktionen mit einfachen Namen; Enter beginnt eine Formel damit\n"
+"  :locale [Kürzel|none]   – das Gebietsschema des Dokuments (de-DE): wie es Zahlen schreibt\n"
+"  :normalize-locale       – jede Zahl so geschrieben, Text, der eine Zahl ist, wird eine\n"
+"  :explain                – die Formel der Zelle in einfachen Worten ausgebreitet\n"
+"  :dependencies [n]       – was die Zelle liest und was sie liest, n Ebenen (3); Enter springt,\n"
+"                            das Raster markiert < gelesen und > liest sie, bis :dependencies!\n"
+"  :friendly               – die Formelzeile in einfachen Worten oder wie gespeichert\n"
+"  :filter                 – ein Filter über die Auswahl (oder die Tabelle um eine Zelle);\n"
+"                            noch einmal entfernt ihn\n"
+"  :eval <Formel>          – was herauskäme, ohne etwas zu speichern\n"
+"  :charts   – die Diagramme des Blatts: j/k wählt eines, in Zeichen unter der Liste gezeichnet;\n"
+"              d löschen · m hierher · HJKL schieben · +/- Größe · Enter ändern · Esc loslassen\n"
+"  :rule <Aussehen> <Bedingung> – die Auswahl anders zeichnen, solange eine Formel wahr ist:\n"
+"                            :rule red =B2>100; möglich sind red, yellow, green, blue,\n"
+"                            red-text, green-text, bold und strike\n"
+"  :rules  :rule! [n]      – die Regeln des Blatts (Enter springt), oder Regel n / jede Regel\n"
+"                            entfernen, die die Auswahl berührt\n"
+"  :width [n|auto]  :fit  :height [n]   :hide  :show   – die Spalten, die die Auswahl umfasst\n"
+"  :fit rows  :fit all     – die ausgewählten Zeilen an ihren Inhalt, oder alle Spalten und Zeilen\n"
+"  :fit open  :fit keep    – jedes Dokument angepasst öffnen, nur am Bildschirm (noch einmal:\n"
+"                            nicht mehr), oder die angepassten Größen schreiben\n"
+"  :merge  :unmerge        – die Auswahl zu einer Zelle, oder jede Verbindung darin aufheben\n"
+"  :comment [Text]         – der Kommentar dieser Zelle, oder einen setzen; :comment! entfernt ihn\n"
+"  :accept [Einträge]      – was hier eingegeben werden darf: rot, grün oder 1..5; :accept! alles\n"
+"  :choose                 – aus der Liste dieser Zelle wählen\n"
+"  :link [Adresse]         – wohin diese Zelle führt, oder sie verknüpfen; :link! entfernt den\n"
+"                            Link, :follow folgt ihm\n"
+"  :total                  – die Summe (oder Anzahl) der Auswahl kopieren\n"
+"  :cause                  – zur Zelle, von der der Fehler hier kommt\n"
+"  :sum-below  :count-below  :average-below\n"
+"                          – das Ergebnis jeder ausgewählten Spalte in die Zeile darunter\n"
+"  :sort  :sort desc       – die Auswahl oder die Tabelle hier, nach der Spalte der\n"
+"                            Schreibmarke; eine Überschriftenzeile bleibt stehen\n"
+"  :insert-rows  :insert-rows-below  :delete-rows\n"
+"                          – so viele Zeilen wie ausgewählt, darüber, darunter oder entfernt\n"
+"  :insert-cols  :insert-cols-right  :delete-cols\n"
+"                          – dasselbe für Spalten, links davon, rechts davon oder entfernt\n"
+"  :name <Name>  :name!    – der Auswahl einen Namen geben, oder ihren entfernen\n"
+"  :rename <alt> <neu>     – einen Namen ändern, jede Formel damit folgt\n"
+"  :inline <Name>          – die Definition eines Namens überall einsetzen und ihn entfernen\n"
+"  :format-table [--no-header] [--totals [FUNK]] [--name NAME]\n"
+"                           – Filter, Streifen, auf Wunsch eine Ergebniszeile und ein Name;\n"
+"                             FUNK ist sum (Vorgabe), average, count, count-numbers,\n"
+"                             min, max, stdev oder var\n"
+"  :csv-in <Datei> [with delimiter=semicolon locale=de-DE text formulas trim no-dates]\n"
+"  :csv-out <Datei>\n"
+"  :pdf <Datei>            – alle Blätter als PDF, druckfertig, auf den Seiten, die die Datei\n"
+"                            verlangt; --anonymous vor dem Namen lässt den Autor weg,\n"
+"                            --without-properties alles, was das Dokument über sich sagt\n"
+"  :print                  – dieses PDF, über lp an den Drucker\n"
+"  :print-range            – nur die Auswahl drucken; noch einmal, das ganze Blatt\n"
+"  :print-repeat           – die Zeilen der Auswahl oder ganze Spalten auf jeder gedruckten\n"
+"                            Seite; noch einmal, keine\n"
+"  :formulas               – jede Formel statt ihres Ergebnisses zeigen (nur Ansicht; dasselbe\n"
+"                            Wort schaltet zurück)\n"
+"  :roles  :names          – was jede Zelle ist und wie sie heißt (nur Ansicht; es wird nichts\n"
+"                            geschrieben, dasselbe Wort schaltet zurück)\n"
+"  :source                 – das Dokument als Projektion, schreibgeschützt; j/k bewegt und\n"
+"                            wählt die Zelle dieser Zeile\n"
+"  :lint  :lint hints      – was am Dokument auffällt; Enter springt zu einem Fund\n"
+"  :findings               – jede Zelle markieren, in der :lint etwas findet; der Fund hier\n"
+"                            steht in der Formelzeile (dasselbe Wort schaltet zurück)\n"
+"  :sheet <Name>  :sheet-new  :sheet-rename <Name>  :sheet-delete\n"
+"  :sheet-move <Platz>  :sheet-hide  :sheet-show <Name>\n"
+"  :freeze [Zeilen] (hier oder so viele Zeilen; noch einmal hebt es auf)\n"
+"  :<Adresse>              – eine Zelle, ein Bereich oder ein Name, z. B. B12, Data.A1, tax_rate\n"
+
+msgid ""
+"Word processor:\n"
+"  i  type here    a  type after    o  new paragraph below\n"
+"  x  erase a character    X  delete the block    J  join with the next\n"
+"  Visual mode also: _  underline    ~  strikethrough    `  monospace\n"
+"\n"
+"  Markdown as you type:\n"
+"    **bold**   *italic*   __underline__   ~~struck~~   `code`\n"
+"    \"# \" a heading (to \"###### \")     \"- \" or \"1. \" a list item\n"
+"    ``` on its own — a code block; ``` again ends it\n"
+"\n"
+"  :color <name>  :highlight <name>  :plain\n"
+"  :font <family>  :size <length>    over the selection (14pt); none to put the document's own back\n"
+"  :h <level>     :li [depth]        :ol [depth]       :style [name]\n"
+"                                   — :li bullets, :ol numbers; with no depth, the whole list\n"
+"                                      the caret is in switches\n"
+"  :find <text>   :s/old/new/        :words\n"
+"  :focus         — the title bar and the addresses go, and the line being typed stays at the\n"
+"                   middle; :focus again brings them back\n"
+"  ]  [           — the next or previous misspelt word, underlined in red, with suggestions\n"
+"  :fix N         :fix <word>       — replace the misspelt word here with suggestion N, or that\n"
+"  :spell [auto|<lang>|off]         — which language: en de fr es it pt pl; :spell ignore and\n"
+"                                      :spell add accept a word\n"
+"  }  {                             — the next or previous grammar finding; :fix N takes its\n"
+"                                      Nth replacement\n"
+"  :grammar [on|off|style on|off|ignore]\n"
+"                                   — the grammar checker, on or off; ignore stops drawing the\n"
+"                                      rule here\n"
+"  :dict          :dict add|rm WORD — your own dictionary: Enter on a word removes it\n"
+"  :outline       — every heading, indented; Enter goes to one, J and K move its section\n"
+"  :table [rows cols]                — a table before this block, drawn as a grid\n"
+"  :header-row    — this table's first row repeats on every page it prints over, or no longer\n"
+"  :column-width [column width]      — how wide this table's column is, as in 1 3cm, which the\n"
+"                                      next column gives or takes; alone, every column's width\n"
+"  :equal-columns — this table's columns equally wide\n"
+"  :insert-rows  :insert-rows-below  :delete-rows\n"
+"  :insert-cols  :insert-cols-right  :delete-cols\n"
+"                                    — this table's rows and columns, as many as are selected\n"
+"  :merge  :unmerge — the selected cells of a table made one, and the one here made several again\n"
+"  :md-in <file>  :md-out <file>     — markdown read in before this block, or the selection\n"
+"                                      (else the whole document) written out as CommonMark\n"
+"  :image <file>                     — a picture below this block (drawn by the other windows)\n"
+"  :image! <file>                    — the picture here replaced, its width and alt text kept\n"
+"  :alt [text]    :desc [text]       — the picture here: what a screen reader says, and its long\n"
+"                                      description; bare, edit what it says now; :alt! removes both\n"
+"  :footnote <text>  :endnote <text> — a note cited here, numbered with the others\n"
+"  :note [text]                      — the note numbered here: bare, edit what it says now\n"
+"  :pdf <file>    :pages             — the document as a PDF, ready to print; where each of its\n"
+"                                      pages begins, Enter goes to one\n"
+"  :pdf --anonymous <file>           — no author and a fixed date in it; --without-properties,\n"
+"                                      nothing the document says about itself\n"
+"  :page <n>                         — the top of printed page n; each page's start is ruled in\n"
+"  :break                            — split here and start a page with the rest (Ctrl+Enter)\n"
+"  :page-setup [a5] [landscape] [2cm] — the paper, how it lies, the margins; bare, says them\n"
+"  :print                            — that PDF, sent to the printer through lp\n"
+"  :move <address>                   — this block, put before that one\n"
+"  :mark <name>   :mark!             — anchor a bookmark here, or drop the one that is\n"
+"  :link <address> :link!            — link the selection or the link here to a URL or #name,\n"
+"                                      or unlink it; bare, says where it goes\n"
+"  :names         — show where each bookmark anchors, which is otherwise invisible\n"
+"  :source        — the document as its projection, read-only; j/k moves and puts the\n"
+"                   caret in the block that line is\n"
+"  :lint  :lint hints\n"
+"                 — what the document says about itself; Enter goes to a finding\n"
+"  :<address>     — p12, p12+40, #bookmark or §2.1.3\n"
+msgstr ""
+"Textverarbeitung:\n"
+"  i  hier schreiben    a  dahinter schreiben    o  neuer Absatz darunter\n"
+"  x  ein Zeichen löschen    X  den Block löschen    J  mit dem nächsten verbinden\n"
+"  Im Auswahlmodus auch: _  unterstrichen    ~  durchgestrichen    `  dicktengleich\n"
+"\n"
+"  Markdown beim Tippen:\n"
+"    **fett**   *kursiv*   __unterstrichen__   ~~durchgestrichen~~   `Code`\n"
+"    \"# \" eine Überschrift (bis \"###### \")     \"- \" oder \"1. \" ein Listenpunkt\n"
+"    ``` allein – ein Codeblock; ``` noch einmal beendet ihn\n"
+"\n"
+"  :color <Name>  :highlight <Name>  :plain\n"
+"  :font <Schrift>  :size <Länge>    für die Auswahl (14pt); none nimmt wieder die des Dokuments\n"
+"  :h <Ebene>     :li [Tiefe]        :ol [Tiefe]       :style [Name]\n"
+"                                   – :li Punkte, :ol Nummern; ohne Tiefe wechselt die ganze\n"
+"                                      Liste, in der die Schreibmarke steht\n"
+"  :find <Text>   :s/alt/neu/        :words\n"
+"  :focus         – Titelleiste und Adressen verschwinden, und die getippte Zeile bleibt in der\n"
+"                   Mitte; :focus noch einmal holt sie zurück\n"
+"  ]  [           – das nächste oder vorige falsch geschriebene Wort, rot unterstrichen, mit\n"
+"                   Vorschlägen\n"
+"  :fix N         :fix <Wort>       – das Wort hier durch Vorschlag N oder dieses ersetzen\n"
+"  :spell [auto|<Sprache>|off]      – welche Sprache: en de fr es it pt pl; :spell ignore und\n"
+"                                      :spell add nehmen ein Wort an\n"
+"  }  {                             – der nächste oder vorige Grammatikfund; :fix N nimmt den\n"
+"                                      N-ten Ersatz\n"
+"  :grammar [on|off|style on|off|ignore]\n"
+"                                   – die Grammatikprüfung an oder aus; ignore zeigt die Regel\n"
+"                                      von hier nicht mehr an\n"
+"  :dict          :dict add|rm WORT – Ihr eigenes Wörterbuch: Enter auf einem Wort entfernt es\n"
+"  :outline       – alle Überschriften, eingerückt; Enter springt, J und K verschieben den Abschnitt\n"
+"  :table [Zeilen Spalten]           – eine Tabelle vor diesem Block, als Raster gezeichnet\n"
+"  :header-row    – die erste Zeile dieser Tabelle auf jeder gedruckten Seite wiederholt, oder nicht\n"
+"  :column-width [Spalte Breite]     – wie breit die Spalte dieser Tabelle ist, wie in 1 3cm, was\n"
+"                                      die nächste gibt oder nimmt; allein, alle Breiten\n"
+"  :equal-columns – die Spalten dieser Tabelle gleich breit\n"
+"  :insert-rows  :insert-rows-below  :delete-rows\n"
+"  :insert-cols  :insert-cols-right  :delete-cols\n"
+"                                    – Zeilen und Spalten dieser Tabelle, so viele wie ausgewählt\n"
+"  :merge  :unmerge – die ausgewählten Zellen einer Tabelle zu einer, und die hier wieder geteilt\n"
+"  :md-in <Datei>  :md-out <Datei>   – Markdown vor diesem Block einlesen, oder die Auswahl\n"
+"                                      (sonst das ganze Dokument) als CommonMark schreiben\n"
+"  :image <Datei>                    – ein Bild unter diesem Block (die anderen Fenster zeichnen es)\n"
+"  :image! <Datei>                   – das Bild hier ersetzt, Breite und Alternativtext bleiben\n"
+"  :alt [Text]    :desc [Text]       – das Bild hier: was ein Screenreader sagt, und die lange\n"
+"                                      Beschreibung; allein ändern Sie den Text; :alt! entfernt beide\n"
+"  :footnote <Text>  :endnote <Text> – eine Anmerkung hier, mit den anderen nummeriert\n"
+"  :note [Text]                      – die Anmerkung mit der Nummer hier: allein, sie ändern\n"
+"  :pdf <Datei>   :pages             – das Dokument als PDF, druckfertig; wo jede Seite beginnt,\n"
+"                                      Enter springt zu einer\n"
+"  :pdf --anonymous <Datei>          – ohne Autor und mit festem Datum; --without-properties,\n"
+"                                      nichts, was das Dokument über sich sagt\n"
+"  :page <n>                         – der Anfang der gedruckten Seite n; jeder ist eingezeichnet\n"
+"  :break                            – hier teilen und mit dem Rest eine Seite beginnen (Strg+Enter)\n"
+"  :page-setup [a5] [landscape] [2cm] – Papier, Ausrichtung, Ränder; allein nennt es sie\n"
+"  :print                            – dieses PDF, über lp an den Drucker\n"
+"  :move <Adresse>                   – dieser Block vor jenen\n"
+"  :mark <Name>   :mark!             – hier eine Textmarke setzen, oder die hier entfernen\n"
+"  :link <Adresse> :link!            – die Auswahl oder den Link hier mit einer URL oder #name\n"
+"                                      verknüpfen, oder nicht mehr; allein sagt es, wohin er führt\n"
+"  :names         – zeigen, wo die Textmarken sitzen, was sonst unsichtbar ist\n"
+"  :source        – das Dokument als Projektion, schreibgeschützt; j/k bewegt und setzt die\n"
+"                   Schreibmarke in den Block dieser Zeile\n"
+"  :lint  :lint hints\n"
+"                 – was am Dokument auffällt; Enter springt zu einem Fund\n"
+"  :<Adresse>     – p12, p12+40, #textmarke oder §2.1.3\n"
+
+msgid ""
+"The tape — a scratch calculator:\n"
+"  a line is a formula without its =      #3 reads line 3      vat = 0.19 names a line\n"
+"  j k / arrows  move     g G  first / last     i Enter  edit the line     o O  new line below / above\n"
+"  Tab  complete a name or a function while typing (the line under the tape shows what is offered)\n"
+"  dd  delete the line    u / Ctrl+r  undo / redo    Esc  stop typing (a new line goes on to the next)\n"
+"  :extract <number> <name> [n]   move a number in this line into a named line before it\n"
+"  :promote <file>   :promote! <file>   write the tape as a spreadsheet (:w is the same)\n"
+"  :open <file>   read a tape written so back, over this one (u brings this one back)\n"
+"  :q  :q!   :new [sheet|text]   :welcome\n"
+msgstr ""
+"Das Band – ein Taschenrechner:\n"
+"  eine Zeile ist eine Formel ohne ihr =      #3 liest Zeile 3      mwst = 0.19 benennt eine Zeile\n"
+"  j k / Pfeile  bewegen     g G  erste / letzte     i Enter  die Zeile ändern     o O  neue Zeile darunter / darüber\n"
+"  Tab  einen Namen oder eine Funktion beim Tippen ergänzen (die Zeile unter dem Band zeigt, was möglich ist)\n"
+"  dd  die Zeile löschen    u / Strg+r  rückgängig / wiederholen    Esc  Tippen beenden (eine neue Zeile geht sonst zur nächsten)\n"
+"  :extract <Zahl> <Name> [n]   eine Zahl dieser Zeile in eine benannte Zeile davor holen\n"
+"  :promote <Datei>   :promote! <Datei>   das Band als Tabelle schreiben (:w tut dasselbe)\n"
+"  :open <Datei>   ein so geschriebenes Band wieder einlesen, anstelle von diesem (u bringt es zurück)\n"
+"  :q  :q!   :new [sheet|text]   :welcome\n"
+
+msgid " third-party licences — j/k scroll "
+msgstr " Lizenzen anderer Komponenten – j/k blättert "
+
+msgid " import report — j/k scroll "
+msgstr " Importbericht – j/k blättert "
+
+msgid " document properties — any key closes "
+msgstr " Dokumenteigenschaften – jede Taste schließt "
+
+msgid "this document was not imported"
+msgstr "dieses Dokument wurde nicht importiert"
+
+msgid " grind-tui — keys and commands "
+msgstr " grind-tui – Tasten und Befehle "
+
+msgid ":meta <field> [text] sets title, subject, description, keywords or author."
+msgstr ":meta <Feld> [Text] setzt title, subject, description, keywords oder author."
+
+msgid "{key} {value} — from {source}"
+msgstr "{key} {value} – aus {source}"
+
+msgid "{key} {value} — for every document"
+msgstr "{key} {value} – für jedes Dokument"
+
+msgid "The document type is read out of the file, not guessed from its name. With no file,\nthe welcome screen offers the choice; --sheet or --text skips it and starts that kind empty,\nand --tape starts the scratch calculator.\n"
+msgstr "Die Art des Dokuments steht in der Datei und wird nicht aus dem Namen geraten. Ohne Datei\nfragt der Startbildschirm; --sheet oder --text überspringt ihn und beginnt eine leere,\nund --tape beginnt den Taschenrechner.\n"
+
+msgid "Read by"
+msgstr "Wird gelesen von"
+
+msgid "put {count} cell"
+msgid_plural "put {count} cells"
+msgstr[0] "{count} Zelle eingefügt"
+msgstr[1] "{count} Zellen eingefügt"
+
+msgid "cleared {count} cell"
+msgid_plural "cleared {count} cells"
+msgstr[0] "{count} Zelle geleert"
+msgstr[1] "{count} Zellen geleert"
+
+msgid "locale {tag}"
+msgstr "Gebietsschema {tag}"
+
+msgid "unmerged {count} range"
+msgid_plural "unmerged {count} ranges"
+msgstr[0] "{count} Verbindung aufgehoben"
+msgstr[1] "{count} Verbindungen aufgehoben"
+
+msgid "replaced {count}"
+msgstr "{count} ersetzt"
+
+msgid " {title} — source "
+msgstr " {title} – Quelltext "
+
+msgid "  j/k moves, any other key closes  "
+msgstr "  j/k bewegt, jede andere Taste schließt  "
+
+msgid " {title} — problems "
+msgstr " {title} – Probleme "
+
+msgid " tape — :help "
+msgstr " Band – :help "
+
+msgid "untitled"
+msgstr "unbenannt"
+
+msgid "NORMAL"
+msgstr "NORMAL"
+
+msgid "INSERT"
+msgstr "EINGABE"
+
+msgid "VISUAL"
+msgstr "AUSWAHL"
+
+msgid "COMMAND"
+msgstr "BEFEHL"
+
+msgid " charts "
+msgstr " Diagramme "
+
+msgid "New Spreadsheet"
+msgstr "Neue Tabelle"
+
+msgid "New Text Document"
+msgstr "Neues Textdokument"
+
+msgid "Open a Document…"
+msgstr "Dokument öffnen …"
+
+msgid "Page {number}"
+msgstr "Seite {number}"
+
+msgid "Recent"
+msgstr "Zuletzt benutzt"
+
+msgid "Start from"
+msgstr "Vorlagen"
+
+msgid "What would you like to do?"
+msgstr "Was möchten Sie tun?"
+
+msgid "{number} of {count}"
+msgstr "{number} von {count}"
+
+msgid "no grammar finding here — } goes to the next"
+msgstr "hier ist kein Grammatikfund – } springt zum nächsten"
+
+msgid "usage: :format-table [--no-header] [--totals [FUNC]] [--name NAME]"
+msgstr "Aufruf: :format-table [--no-header] [--totals [FUNK]] [--name NAME]"
+
+msgid "This document states no title, author or other properties."
+msgstr "Dieses Dokument nennt weder Titel noch Autor noch andere Eigenschaften."
+
+msgid "strikethrough"
+msgstr "durchgestrichen"
+
+msgid "text {color}"
+msgstr "Text {color}"
+
+msgid "fill {color}"
+msgstr "Füllung {color}"
 
 # The help of the command line.
 

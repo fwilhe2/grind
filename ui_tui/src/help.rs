@@ -6,6 +6,7 @@
 //! prints it before the terminal is taken over, and `:help` shows it inside. Each half owns its
 //! section (`sheet::HELP`, `text::HELP`), this file what they share.
 
+use grind_core::{tr, tr_later};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
@@ -13,7 +14,8 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
 /// Everything that means the same thing in both shells.
-pub const COMMON: &str = "\
+pub const COMMON: &str = tr_later!(
+    "\
 Normal mode, both document types (vi-style):
   h j k l / arrows   move
   Ctrl+f / Ctrl+b    page down / up
@@ -47,7 +49,8 @@ Saving and leaving, both:
   :guide                                 the user guide, read-only
   :set [key [value]]                     your settings for every document: all of them, one, or
                                          one changed; Tab completes a key and its value
-";
+"
+);
 
 /// Which build this is, for `:about` — the same stamp `--version` prints and every other shell
 /// in the suite shows in its About box, from `grind_core::build_info` rather than from a string
@@ -66,16 +69,14 @@ pub fn licences() -> &'static str {
     TEXT.get_or_init(grind_core::third_party::notices)
 }
 
-pub const LICENCES_TITLE: &str = " third-party licences — j/k scroll ";
+pub const LICENCES_TITLE: &str = tr_later!(" third-party licences — j/k scroll ");
 
-pub const REPORT_TITLE: &str = " import report — j/k scroll ";
+pub const REPORT_TITLE: &str = tr_later!(" import report — j/k scroll ");
 
 /// The properties pane's text: what the document says, and how to change it.
 pub fn properties_text(meta: &grind_core::odf::Meta) -> String {
-    format!(
-        "{}\n:meta <field> [text] sets title, subject, description, keywords or author.",
-        meta.text().trim_end()
-    )
+    let how = tr!(":meta <field> [text] sets title, subject, description, keywords or author.");
+    format!("{}\n{how}", meta.text().trim_end())
 }
 
 /// `:meta <field> [text]` read against `meta`: the change, or what to say instead.
@@ -85,7 +86,10 @@ pub fn meta_command(
 ) -> Result<grind_core::odf::MetaChanges, String> {
     let (field, value) = rest.split_once(' ').unwrap_or((rest, ""));
     grind_core::odf::MetaChanges::one(meta, field, value.trim()).ok_or_else(|| {
-        format!("{field}: not a property; title, subject, description, keywords or author")
+        tr!(
+            "{field}: not a property; title, subject, description, keywords or author",
+            field = field
+        )
     })
 }
 
@@ -112,21 +116,30 @@ pub fn set_command(rest: &str) -> String {
         }
         let all = settings();
         let answer = all.answer(key);
-        return format!(
-            "{key} {} \u{2014} from {}",
-            answer.values.join(" "),
-            answer.source
+        return tr!(
+            "{key} {value} — from {source}",
+            key = key,
+            value = answer.values.join(" "),
+            source = answer.source
         );
     }
     match Settings::change(var, &[(key, Some(values))], has_dictionary, false) {
         Err(why) => why,
-        Ok(_) => match Settings::outranked(var, key) {
-            Some(name) => format!("{key} written, but {name} is set and decides"),
-            None => format!(
-                "{key} {} \u{2014} for every document",
-                settings().answer(key).values.join(" ")
-            ),
-        },
+        Ok(_) => {
+            if let Some(name) = Settings::outranked(var, key) {
+                tr!(
+                    "{key} written, but {name} is set and decides",
+                    key = key,
+                    name = name
+                )
+            } else {
+                tr!(
+                    "{key} {value} — for every document",
+                    key = key,
+                    value = settings().answer(key).values.join(" ")
+                )
+            }
+        }
     }
 }
 
@@ -169,16 +182,16 @@ pub fn complete(line: &str) -> Option<String> {
     Some(format!("{done}{common}{space}"))
 }
 
-pub const PROPERTIES_TITLE: &str = " document properties — any key closes ";
+pub const PROPERTIES_TITLE: &str = tr_later!(" document properties — any key closes ");
 
 /// The status line after an import that lost something: the filter's sentence, and where the
 /// whole report is.
 pub fn import_warning(warning: &str) -> String {
-    format!("{warning} :report lists it all")
+    tr!("{warning} :report lists it all", warning = warning)
 }
 
 /// `:report` with nothing imported.
-pub const NOT_IMPORTED: &str = "this document was not imported";
+pub const NOT_IMPORTED: &str = tr_later!("this document was not imported");
 
 /// A help pane's scroll position, and whether it is showing — presentation state, held by each
 /// half so it can be tested twice in one process.
@@ -228,7 +241,7 @@ impl Help {
     /// Draw it over `area`, from `text` — the whole area, because a key list is what the
     /// reader asked to look at and half of one is worse than none.
     pub fn draw(self, frame: &mut Frame, area: Rect, text: &str) {
-        self.draw_titled(frame, area, text, " grind-tui — keys and commands ");
+        self.draw_titled(frame, area, text, tr!(" grind-tui — keys and commands "));
     }
 
     /// [`Help::draw`] under a title of the caller's — the pane is a scrolling read-only text, and
@@ -251,9 +264,9 @@ impl Help {
             })
             .collect();
         let more = if self.scroll + height.saturating_sub(2) < text.lines().count() {
-            "  j/k scroll  "
+            tr!("  j/k scroll  ")
         } else {
-            "  any key closes  "
+            tr!("  any key closes  ")
         };
         frame.render_widget(
             Paragraph::new(lines).block(

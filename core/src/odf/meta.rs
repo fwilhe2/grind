@@ -7,7 +7,7 @@
 //! setting the file carries (`doc/metadata.md`). Everything else stays the file's own bytes.
 //! **\[GENERIC\]**
 
-use crate::tr_later;
+use crate::{said, tr_later};
 use std::fmt::Write as _;
 use std::io::{Cursor, Write as _};
 use std::ops::Range;
@@ -80,17 +80,18 @@ impl Meta {
     pub fn text(&self) -> String {
         let rows = self.rows();
         if rows.is_empty() {
-            return Self::NONE.to_owned();
+            return said(Self::NONE).to_owned();
         }
         let mut text = String::new();
         for (label, value) in rows {
-            let _ = writeln!(text, "{label}: {value}");
+            let _ = writeln!(text, "{}: {value}", said(label));
         }
         text
     }
 
     /// What a window says for a document that states no metadata.
-    pub const NONE: &'static str = "This document states no title, author or other properties.";
+    pub const NONE: &'static str =
+        tr_later!("This document states no title, author or other properties.");
 
     /// [`Meta::rows`] but the [`Meta::editable`] ones: what a window shows and does not edit.
     #[must_use]

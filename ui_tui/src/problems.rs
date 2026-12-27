@@ -7,6 +7,7 @@
 //! resolves it like any other. `j`/`k` move, `Enter` goes to the finding, any other key closes.
 
 use grind_core::lint::{Diagnostic, Report, Severity};
+use grind_core::tr;
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
@@ -100,7 +101,7 @@ impl Problems {
         let mut lines: Vec<Line> = Vec::with_capacity(height);
         if self.report.is_empty() {
             lines.push(Line::from(Span::styled(
-                " Nothing to report — the document does not contradict itself.",
+                tr!(" Nothing to report — the document does not contradict itself."),
                 Style::default().add_modifier(Modifier::DIM),
             )));
         }
@@ -137,19 +138,20 @@ impl Problems {
         }
 
         let footer = if self.report.is_empty() {
-            "  any key closes  ".to_owned()
+            tr!("  any key closes  ").to_owned()
         } else {
-            format!(
-                "  {} of {}  ·  Enter goes there, j/k moves, any other key closes  ",
-                self.selected + 1,
-                self.report.len()
+            tr!(
+                "  {number} of {count}  ·  {enter}, j/k moves, any other key closes  ",
+                number = self.selected + 1,
+                count = self.report.len(),
+                enter = tr!("Enter goes there")
             )
         };
         frame.render_widget(
             Paragraph::new(lines).block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .title(format!(" {title} — problems "))
+                    .title(tr!(" {title} — problems ", title = title))
                     .title_bottom(footer)
                     .style(Style::default().bg(Color::Reset)),
             ),

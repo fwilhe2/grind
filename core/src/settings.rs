@@ -155,7 +155,7 @@ pub static LIST: [Setting; 11] = [
         takes: Takes::Language,
         default: "en",
         about: tr_later!(
-            "The language of the command line and the GNOME windows, from their next start"
+            "The language of the command line, the terminal and the GNOME windows, from their next start"
         ),
     },
     Setting {

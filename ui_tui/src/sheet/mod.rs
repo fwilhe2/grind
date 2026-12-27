@@ -5,6 +5,8 @@
 //! The spreadsheet half of the terminal shell. Its sibling is [`crate::text`]; `main.rs` picks
 //! between them by asking `grind_core::kind` what the file is.
 
+use grind_core::{said, tr_later};
+
 pub mod app;
 pub mod assist;
 pub mod chartpane;
@@ -13,7 +15,8 @@ pub mod geom;
 pub mod keymap;
 
 /// The spreadsheet's own keys and commands — `--help` prints it, `:help` shows it.
-pub const HELP: &str = "\
+pub const HELP: &str = tr_later!(
+    "\
 Spreadsheet:
   i, a  edit the cell     c  edit from empty
   x, d  clear the cell, or everything selected
@@ -119,11 +122,12 @@ Spreadsheet:
   :sheet-move <place>  :sheet-hide  :sheet-show <name>
   :freeze [rows] (at the cursor or this many rows; again to unfreeze)
   :<address>              — a cell, a range or a defined name, e.g. B12, Data.A1, tax_rate
-";
+"
+);
 
 /// What `:help` shows: what this shell shares with the other, then its own.
 pub fn help() -> String {
-    format!("{}\n{HELP}", crate::help::COMMON)
+    format!("{}\n{}", said(crate::help::COMMON), said(HELP))
 }
 
 /// The ODF sheet limits, and the only bound [`keymap::moved`] clamps a plain move to.

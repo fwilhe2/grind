@@ -46,7 +46,7 @@ a `.po` file, the core looks it up, and one client after another is moved over.
 - [ ] Windows.
 - [ ] Mac.
 - [ ] Browser.
-- [ ] Terminal.
+- [x] Terminal.
 - [ ] `doc/not-doing.md`, the feature matrix, the user guide and `CHANGELOG.md`, as each client lands.
 
 ## Caveats

@@ -6,11 +6,14 @@
 //! wide text is, in terminal columns; line breaking and every line-based caret motion come from
 //! `grind_core::layout` through `grind_text::App`.
 
+use grind_core::{said, tr_later};
+
 pub mod app;
 pub mod keymap;
 
 /// The word processor's own keys and commands — `--help` prints it, `:help` shows it.
-pub const HELP: &str = "\
+pub const HELP: &str = tr_later!(
+    "\
 Word processor:
   i  type here    a  type after    o  new paragraph below
   x  erase a character    X  delete the block    J  join with the next
@@ -74,12 +77,13 @@ Word processor:
                    caret in the block that line is
   :lint  :lint hints
                  — what the document says about itself; Enter goes to a finding
-  :<address>     — p12, p12+40, #bookmark or \u{a7}2.1.3
-";
+  :<address>     — p12, p12+40, #bookmark or §2.1.3
+"
+);
 
 /// What `:help` shows: what this shell shares with the other, then its own.
 pub fn help() -> String {
-    format!("{}\n{HELP}", crate::help::COMMON)
+    format!("{}\n{}", said(crate::help::COMMON), said(HELP))
 }
 
 use grind_core::style::TextStyle;

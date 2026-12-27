@@ -66,7 +66,7 @@ lands, and the release workflow publishes the section as it stands.
 - Every window offers 39 currencies by name, the euro, dollar and pound first, and the terminal's
   `:format currency` takes any currency code, such as `chf`. A currency brings its own decimals: an
   amount in yen has none.
-- The command line and the GNOME windows speak German. They follow the system's language; Preferences, or
+- The command line, the terminal and the GNOME windows speak German. They follow the system's language; Preferences, or
   `grind settings set language de` or `en`, chooses one. The
   names and descriptions of functions are still in English.
 

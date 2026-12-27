@@ -6,8 +6,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # An interface in more than one language
 
-**Status:** the mechanism, the command line with its help, what the core crates say, and both GNOME windows
-are built, with German.
+**Status:** the mechanism, the command line with its help, what the core crates say, the terminal and both
+GNOME windows are built, with German.
 What is left is `issues/interface-language.md`.
 
 By 1.0 the interface can be translated, and German is the first translation. This is about what
@@ -61,6 +61,8 @@ the English.
   the interface's.
 - **A window looks labels up itself** (`grind_core::said`) where a crate's list is also what a file or a
   command spells, as a chart's kinds and the fields of a document's properties are.
+- **The terminal's help pages** are one text each, since their columns are set by hand: a changed line is
+  changed in `po/de.po` too, in both languages. The words of a command stay English.
 - **GTK's own words**, Ctrl and Shift in a menu and the buttons of a file dialog, are translated by GTK, in
   the system's language whatever `language` says.
 - **The CLI's help** is translated as the command tree is built, by looking up each text clap was

@@ -16,6 +16,7 @@
 //! sentence back, as in vi: a half-typed formula is not a value, a half-typed sentence is a
 //! sentence.
 
+use grind_core::{tr, tr_n};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -654,17 +655,17 @@ impl App {
             Action::Undo => {
                 let name = self.core.undo_name();
                 let changed = self.core.undo();
-                self.history(changed, "nothing to undo");
+                self.history(changed, tr!("nothing to undo"));
                 if let Some(name) = name.filter(|_| changed) {
-                    self.status = format!("undid {name}");
+                    self.status = tr!("undid {step}", step = name);
                 }
             }
             Action::Redo => {
                 let name = self.core.redo_name();
                 let changed = self.core.redo();
-                self.history(changed, "nothing to redo");
+                self.history(changed, tr!("nothing to redo"));
                 if let Some(name) = name.filter(|_| changed) {
-                    self.status = format!("redid {name}");
+                    self.status = tr!("redid {step}", step = name);
                 }
             }
             Action::Command => self.mode = Mode::Command { buf: String::new() },
@@ -672,7 +673,7 @@ impl App {
             Action::Yank => self.yank(),
             Action::Put => self.put(),
             Action::Emphasise(emphasis) => self.emphasise_selection(emphasis),
-            Action::Plain => self.set_selection_style(&CharStyle::default(), "plain"),
+            Action::Plain => self.set_selection_style(&CharStyle::default()),
             Action::Next(forward) => self.step_match(forward),
             Action::Misspelt(forward) => self.step_misspelt(forward),
             Action::Grammar(forward) => self.step_grammar(forward),
@@ -752,7 +753,7 @@ impl App {
 
     fn yank(&mut self) {
         let Some((from, _)) = self.selection() else {
-            "nothing selected — v starts a selection".clone_into(&mut self.status);
+            tr!("nothing selected — v starts a selection").clone_into(&mut self.status);
             return;
         };
         match self.selected_text() {
@@ -766,9 +767,13 @@ impl App {
                 // straight afterwards would want to be.
                 self.caret = from;
                 self.goal_x = None;
-                self.status = format!("yanked {count} character(s)");
+                self.status = tr_n!(
+                    "yanked {count} character",
+                    "yanked {count} characters",
+                    count
+                );
             }
-            None => "nothing selected — v starts a selection".clone_into(&mut self.status),
+            None => tr!("nothing selected — v starts a selection").clone_into(&mut self.status),
         }
     }
 
@@ -776,7 +781,7 @@ impl App {
     /// it splits a block, since a block *is* the paragraph and there is no character for one.
     fn put(&mut self) {
         if self.register.is_empty() {
-            "nothing yanked".clone_into(&mut self.status);
+            tr!("nothing yanked").clone_into(&mut self.status);
             return;
         }
         self.put_text(&self.register.clone());
@@ -834,22 +839,26 @@ impl App {
     /// a toggle asks, and `grind_text::format::Change::toggle` is every shell's answer to it.
     fn emphasise_selection(&mut self, emphasis: Emphasis) {
         let Some((from, to)) = self.selection() else {
-            "nothing selected — v starts a selection".clone_into(&mut self.status);
+            tr!("nothing selected — v starts a selection").clone_into(&mut self.status);
             return;
         };
         let mut style = self.core.char_style(from, to).unwrap_or_default();
         grind_text::format::Change::toggle(emphasis, &style).apply(&mut style);
-        self.set_selection_style(&style, emphasis.markers());
+        self.set_selection_style(&style);
     }
 
-    fn set_selection_style(&mut self, style: &CharStyle, what: &str) {
+    fn set_selection_style(&mut self, style: &CharStyle) {
         let Some((from, to)) = self.selection() else {
-            "nothing selected — v starts a selection".clone_into(&mut self.status);
+            tr!("nothing selected — v starts a selection").clone_into(&mut self.status);
             return;
         };
         match self.core.set_char_style(from, to, style) {
             Ok(_) => {
-                self.status = format!("{what} over {} character(s)", span_len(from, to));
+                self.status = tr_n!(
+                    "formatted {count} character",
+                    "formatted {count} characters",
+                    span_len(from, to)
+                );
                 self.anchor = None;
                 self.mode = Mode::Normal;
             }
@@ -1181,13 +1190,13 @@ impl App {
                 let set = crate::help::meta_command(&self.core.meta(), rest.trim())
                     .and_then(|changes| self.core.set_meta(&changes).map_err(|e| e.to_string()));
                 self.status = match set {
-                    Ok(()) => "properties set — :properties shows them".to_owned(),
+                    Ok(()) => tr!("properties set — :properties shows them").to_owned(),
                     Err(why) => why,
                 };
             }
             "report" => match self.import_report {
                 Some(_) => self.report.open(),
-                None => crate::help::NOT_IMPORTED.clone_into(&mut self.status),
+                None => grind_core::said(crate::help::NOT_IMPORTED).clone_into(&mut self.status),
             },
             "set" => self.status = crate::help::set_command(""),
             _ if let Some(rest) = cmd.strip_prefix("set ") => {
@@ -1243,9 +1252,9 @@ impl App {
             "names" => {
                 self.names = !self.names;
                 self.status = if self.names {
-                    "names on — :names to turn it off".to_owned()
+                    tr!("names on — :names to turn it off").to_owned()
                 } else {
-                    "names off".to_owned()
+                    tr!("names off").to_owned()
                 };
             }
             "words" => self.cmd_words(),
@@ -1265,7 +1274,7 @@ impl App {
             _ if let Some(rest) = cmd.strip_prefix("fix ") => self.cmd_fix(rest.trim()),
             "grammar" => self.cmd_grammar(""),
             _ if let Some(rest) = cmd.strip_prefix("grammar ") => self.cmd_grammar(rest.trim()),
-            "plain" => self.set_selection_style(&CharStyle::default(), "plain"),
+            "plain" => self.set_selection_style(&CharStyle::default()),
             "find" => self.cmd_find(""),
             "mark!" => self.cmd_unmark(),
             "link" => self.cmd_link(""),
@@ -1293,7 +1302,7 @@ impl App {
             "delete-cols" => self.cmd_delete_lines(Axis::Columns),
             _ if let Some(rest) = cmd.strip_prefix("column-width ") => self.cmd_column_width(rest),
             "column-width" => self.cmd_column_width(""),
-            "pdf" => "usage: :pdf [--anonymous | --without-properties] <file>"
+            "pdf" => tr!("usage: :pdf [--anonymous | --without-properties] <file>")
                 .clone_into(&mut self.status),
             _ if let Some(rest) = cmd.strip_prefix("pdf ") => self.cmd_pdf(rest.trim()),
             "pages" => self.cmd_pages(),
@@ -1364,7 +1373,12 @@ impl App {
             Ok(n) => {
                 self.caret.offset = 0;
                 self.goal_x = None;
-                self.status = format!("{n} block(s) from {path} \u{2014} u takes them back");
+                self.status = tr_n!(
+                    "{count} block from {path} — u takes it back",
+                    "{count} blocks from {path} — u takes them back",
+                    n,
+                    path = path
+                );
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -1405,14 +1419,17 @@ impl App {
                 }
                 Some(crate::pick::Row {
                     address,
-                    label: format!("Page {}", number + 1),
+                    label: tr!("Page {number}", number = number + 1),
                     depth: 0,
                 })
             })
             .collect();
         let count = pages.len();
-        self.outline
-            .open(&format!("Pages ({count})"), rows, here.as_deref());
+        self.outline.open(
+            &tr!("Pages ({count})", count = count),
+            rows,
+            here.as_deref(),
+        );
         self.status.clear();
     }
 
@@ -1420,7 +1437,7 @@ impl App {
     fn cmd_page(&mut self, number: &str) {
         self.repaginate();
         let Some(number) = number.parse::<usize>().ok().filter(|&n| n > 0) else {
-            "usage: :page <n>".clone_into(&mut self.status);
+            tr!("usage: :page <n>").clone_into(&mut self.status);
             return;
         };
         let start = if number == 1 {
@@ -1447,7 +1464,11 @@ impl App {
                 self.status.clear();
             }
             _ => {
-                self.status = format!("no page {number}: {} pages", self.page_count);
+                self.status = tr!(
+                    "no page {number}: {count} pages",
+                    number = number,
+                    count = self.page_count
+                );
             }
         }
     }
@@ -1455,7 +1476,7 @@ impl App {
     /// `:md-out <file>` — the selection's blocks, or the whole document, as CommonMark.
     fn cmd_md_out(&mut self, path: &str) {
         if path.is_empty() {
-            "usage: :md-out <file>".clone_into(&mut self.status);
+            tr!("usage: :md-out <file>").clone_into(&mut self.status);
             return;
         }
         let blocks = match self.anchor {
@@ -1481,7 +1502,7 @@ impl App {
     /// Write the document; whether it was written.
     fn cmd_write(&mut self, path: Option<&str>) -> bool {
         let Some(target) = path.map(PathBuf::from).or_else(|| self.path.clone()) else {
-            "no file name".clone_into(&mut self.status);
+            tr!("no file name").clone_into(&mut self.status);
             return false;
         };
         self.core
@@ -1492,7 +1513,7 @@ impl App {
         {
             Ok(()) => {
                 crate::recent::note(&target);
-                self.status = format!("wrote {}", target.display());
+                self.status = tr!("wrote {path}", path = target.display());
                 self.path = Some(target);
                 self.saved_at = self.redraw.edits();
                 true
@@ -1545,12 +1566,12 @@ impl App {
             "sheet" => grind_core::DocumentKind::Spreadsheet,
             "" | "text" => grind_core::DocumentKind::Text,
             other => {
-                self.status = format!("not a document kind: {other} (sheet or text)");
+                self.status = tr!("not a document kind: {word} (sheet or text)", word = other);
                 return;
             }
         };
         if !force && self.unsaved() {
-            "unsaved changes — :new! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :new! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         self.switch = Some(crate::app::Switch::New(kind));
@@ -1560,7 +1581,7 @@ impl App {
     /// the verb is `:tape!`.
     fn cmd_tape(&mut self, force: bool) {
         if !force && self.unsaved() {
-            "unsaved changes — :tape! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :tape! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         self.switch = Some(crate::app::Switch::Tape);
@@ -1570,7 +1591,7 @@ impl App {
     /// unless the verb is `:guide!`.
     fn cmd_guide(&mut self, force: bool) {
         if !force && self.unsaved() {
-            "unsaved changes — :guide! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :guide! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         self.switch = Some(crate::app::Switch::Guide);
@@ -1580,7 +1601,7 @@ impl App {
     /// this pane, so unsaved work is refused unless the verb is `:welcome!`.
     fn cmd_welcome(&mut self, force: bool) {
         if !force && self.unsaved() {
-            "unsaved changes — :welcome! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :welcome! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         self.switch = Some(crate::app::Switch::Welcome);
@@ -1590,11 +1611,11 @@ impl App {
     /// this pane, so unsaved work is refused unless the verb is `:open!`.
     fn cmd_open(&mut self, path: &str, force: bool) {
         if path.is_empty() {
-            "usage: :open <path>".clone_into(&mut self.status);
+            tr!("usage: :open <path>").clone_into(&mut self.status);
             return;
         }
         if !force && self.unsaved() {
-            "unsaved changes — :open! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :open! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         let path = std::path::PathBuf::from(path);
@@ -1603,7 +1624,7 @@ impl App {
 
     fn cmd_quit(&mut self, force: bool) {
         if !force && self.unsaved() {
-            "unsaved changes — :q! to discard, :w to save".clone_into(&mut self.status);
+            tr!("unsaved changes — :q! to discard, :w to save").clone_into(&mut self.status);
             return;
         }
         self.quit = true;
@@ -1621,7 +1642,10 @@ impl App {
             }
         };
         let Some(mime) = grind_text::picture::mime(&data) else {
-            self.status = format!("{path} is not a picture (PNG, JPEG, GIF, WebP, BMP or SVG)");
+            self.status = tr!(
+                "{path} is not a picture (PNG, JPEG, GIF, WebP, BMP or SVG)",
+                path = path
+            );
             return;
         };
         match grind_text::picture::insert_below(&self.core, self.caret.block, mime, data) {
@@ -1629,8 +1653,7 @@ impl App {
                 self.caret = Caret { block, offset: 1 };
                 self.anchor = None;
                 self.goal_x = None;
-                "a picture \u{2014} :alt says what it shows to someone who cannot \
-                               see it; u takes it back"
+                tr!("a picture — :alt says what it shows to someone who cannot see it; u takes it back")
                     .clone_into(&mut self.status);
             }
             Err(error) => self.status = error.to_string(),
@@ -1641,7 +1664,7 @@ impl App {
     /// its alternative text kept (`App::replace_image`).
     fn cmd_replace_image(&mut self, path: &str) {
         let Some((at, image)) = self.picture_here() else {
-            "no picture beside the caret".clone_into(&mut self.status);
+            tr!("no picture beside the caret").clone_into(&mut self.status);
             return;
         };
         let data = match std::fs::read(path) {
@@ -1652,15 +1675,18 @@ impl App {
             }
         };
         let Some(mime) = grind_text::picture::mime(&data) else {
-            self.status = format!("{path} is not a picture (PNG, JPEG, GIF, WebP, BMP or SVG)");
+            self.status = tr!(
+                "{path} is not a picture (PNG, JPEG, GIF, WebP, BMP or SVG)",
+                path = path
+            );
             return;
         };
         self.status = match self.core.replace_image(at, mime.to_owned(), data) {
             Ok(()) if image.title.is_some() => {
-                "picture replaced, its alt text kept \u{2014} :alt to change it; u takes it back"
+                tr!("picture replaced, its alt text kept — :alt to change it; u takes it back")
                     .to_owned()
             }
-            Ok(()) => "picture replaced \u{2014} u takes it back".to_owned(),
+            Ok(()) => tr!("picture replaced — u takes it back").to_owned(),
             Err(error) => error.to_string(),
         };
     }
@@ -1678,7 +1704,7 @@ impl App {
     /// typed again from nothing.
     fn cmd_alt_edit(&mut self, long: bool) {
         let Some((_, image)) = self.picture_here() else {
-            "no picture beside the caret".clone_into(&mut self.status);
+            tr!("no picture beside the caret").clone_into(&mut self.status);
             return;
         };
         let (verb, now) = if long {
@@ -1695,7 +1721,7 @@ impl App {
     /// `:footnote <text>` and `:endnote <text>` — a new note cited at the caret.
     fn cmd_insert_note(&mut self, endnote: bool, text: &str) {
         self.status = match self.core.insert_note(self.caret, endnote, text) {
-            Ok(()) => "note inserted \u{2014} :note beside its number changes it".to_owned(),
+            Ok(()) => tr!("note inserted — :note beside its number changes it").to_owned(),
             Err(e) => e.to_string(),
         };
     }
@@ -1704,9 +1730,11 @@ impl App {
     /// or just before it. A note of several paragraphs does not fit on one line.
     fn cmd_note_edit(&mut self) {
         match self.core.note_near(self.caret) {
-            None => "no footnote or endnote is cited at the caret".clone_into(&mut self.status),
+            None => {
+                tr!("no footnote or endnote is cited at the caret").clone_into(&mut self.status);
+            }
             Some((_, text)) if text.contains('\n') => {
-                "this note has several paragraphs \u{2014} grind text set changes them"
+                tr!("this note has several paragraphs — grind text set changes them")
                     .clone_into(&mut self.status);
             }
             Some((_, text)) => {
@@ -1720,11 +1748,11 @@ impl App {
     /// `:note <text>` — the text of the note cited at the caret or just before it.
     fn cmd_note(&mut self, text: &str) {
         let Some((mark, _)) = self.core.note_near(self.caret) else {
-            "no footnote or endnote is cited at the caret".clone_into(&mut self.status);
+            tr!("no footnote or endnote is cited at the caret").clone_into(&mut self.status);
             return;
         };
         self.status = match self.core.set_note_text(mark, text) {
-            Ok(()) => "note changed \u{2014} u takes it back".to_owned(),
+            Ok(()) => tr!("note changed — u takes it back").to_owned(),
             Err(e) => e.to_string(),
         };
     }
@@ -1733,7 +1761,7 @@ impl App {
     /// short or long, each half given or kept (`grind_text::picture::set_alt`).
     fn cmd_alt(&mut self, title: Option<&str>, description: Option<&str>) {
         let Some((at, image)) = self.picture_here() else {
-            "no picture beside the caret".clone_into(&mut self.status);
+            tr!("no picture beside the caret").clone_into(&mut self.status);
             return;
         };
         let title = title.map_or_else(|| image.title.unwrap_or_default(), str::to_owned);
@@ -1741,11 +1769,11 @@ impl App {
             description.map_or_else(|| image.description.unwrap_or_default(), str::to_owned);
         self.status = match grind_text::picture::set_alt(&self.core, at, &title, &description) {
             Ok(()) if title.trim().is_empty() => {
-                "the picture has no alt text \u{2014} :alt <text> gives it some".to_owned()
+                tr!("the picture has no alt text — :alt <text> gives it some").to_owned()
             }
             Ok(()) => match grind_text::picture::advice(&title) {
-                Some(advice) => format!("alt text set \u{2014} {advice}"),
-                None => "alt text set \u{2014} u takes it back".to_owned(),
+                Some(advice) => tr!("alt text set — {advice}", advice = advice),
+                None => tr!("alt text set — u takes it back").to_owned(),
             },
             Err(e) => e.to_string(),
         };
@@ -1771,7 +1799,7 @@ impl App {
             .into_iter()
             .rfind(|heading| heading.index <= self.caret.block)
             .map(|heading| heading.address());
-        self.outline.open("Outline", rows, here.as_deref());
+        self.outline.open(tr!("Outline"), rows, here.as_deref());
         self.status.clear();
     }
 
@@ -1795,7 +1823,7 @@ impl App {
                 };
                 self.goal_x = None;
                 self.cmd_outline();
-                "moved \u{2014} u takes it back".clone_into(&mut self.status);
+                tr!("moved — u takes it back").clone_into(&mut self.status);
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -1805,16 +1833,16 @@ impl App {
     /// survives an edit above it.
     fn cmd_mark(&mut self, name: &str) {
         if name.is_empty() {
-            "usage: :mark <name>".clone_into(&mut self.status);
+            tr!("usage: :mark <name>").clone_into(&mut self.status);
             return;
         }
         match self.core.set_bookmark(name, Some(self.caret.block)) {
             Ok(moved) => {
                 self.names = true;
                 self.status = if moved {
-                    format!("#{name} moved here \u{2014} :names shows where")
+                    tr!("#{name} moved here — :names shows where", name = name)
                 } else {
-                    format!("#{name} anchored here \u{2014} :names shows where")
+                    tr!("#{name} anchored here — :names shows where", name = name)
                 };
             }
             Err(e) => self.status = e.to_string(),
@@ -1838,8 +1866,8 @@ impl App {
                 .flatten()
                 .and_then(|(from, to)| self.core.link(from, to).ok().flatten());
             self.status = here.map_or_else(
-                || "no link here \u{2014} :link <address> makes one".to_owned(),
-                |href| format!("links to {href} \u{2014} :link! takes it away"),
+                || tr!("no link here — :link <address> makes one").to_owned(),
+                |href| tr!("links to {href} — :link! takes it away", href = href),
             );
             return;
         }
@@ -1849,7 +1877,7 @@ impl App {
                 self.goal_x = None;
                 self.anchor = None;
                 self.mode = Mode::Normal;
-                self.status = format!("linked to {href} \u{2014} u takes it back");
+                self.status = tr!("linked to {href} — u takes it back", href = href);
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -1863,11 +1891,11 @@ impl App {
                 Ok(_) => {
                     self.anchor = None;
                     self.mode = Mode::Normal;
-                    "unlinked \u{2014} u brings it back".clone_into(&mut self.status);
+                    tr!("unlinked — u brings it back").clone_into(&mut self.status);
                 }
                 Err(e) => self.status = e.to_string(),
             },
-            Ok(None) => "no link here".clone_into(&mut self.status),
+            Ok(None) => tr!("no link here").clone_into(&mut self.status),
             Err(e) => self.status = e.to_string(),
         }
     }
@@ -1881,10 +1909,10 @@ impl App {
             .find(|(_, index)| *index == self.caret.block);
         match here {
             Some((name, _)) => match self.core.set_bookmark(&name, None) {
-                Ok(_) => self.status = format!("dropped #{name} \u{2014} u brings it back"),
+                Ok(_) => self.status = tr!("dropped #{name} — u brings it back", name = name),
                 Err(e) => self.status = e.to_string(),
             },
-            None => "no bookmark anchors here".clone_into(&mut self.status),
+            None => tr!("no bookmark anchors here").clone_into(&mut self.status),
         }
     }
 
@@ -1896,11 +1924,11 @@ impl App {
             let merged = self.core.merge_cells(from.block, to.block);
             merged.map(|block| {
                 self.caret = Caret { block, offset: 0 };
-                "merged \u{2014} u takes it back"
+                tr!("merged — u takes it back")
             })
         } else {
             let split = self.core.unmerge_cells(self.caret.block);
-            split.map(|()| "unmerged \u{2014} u brings it back")
+            split.map(|()| tr!("unmerged — u brings it back"))
         };
         self.reshaped(done);
     }
@@ -1912,7 +1940,7 @@ impl App {
         let done = (self.core).insert_table_lines(axis, from.block, to.block, after);
         let done = done.map(|block| {
             self.caret = Caret { block, offset: 0 };
-            "inserted \u{2014} u takes it back"
+            tr!("inserted — u takes it back")
         });
         self.reshaped(done);
     }
@@ -1926,7 +1954,7 @@ impl App {
             .delete_table_lines(axis, from.block, to.block)
             .map(|block| {
                 self.caret = Caret { block, offset: 0 };
-                "deleted \u{2014} u brings it back"
+                tr!("deleted — u brings it back")
             });
         self.reshaped(done);
     }
@@ -1956,14 +1984,14 @@ impl App {
                     let cm = widths.iter().map(|mm| format!("{:.2}cm", mm / 10.0));
                     cm.collect::<Vec<_>>().join("  ")
                 }
-                None => "the caret is not in a table".to_owned(),
+                None => tr!("the caret is not in a table").to_owned(),
             };
             return;
         }
         let column = column.and_then(|n| n.parse::<u32>().ok()?.checked_sub(1));
         let width = width.and_then(grind_core::style::length_mm);
         let (Some(column), Some(width)) = (column, width) else {
-            "usage: :column-width <column> <width>, as in 1 3cm".clone_into(&mut self.status);
+            tr!("usage: :column-width <column> <width>, as in 1 3cm").clone_into(&mut self.status);
             return;
         };
         match self.core.set_column_width(block, column, width) {
@@ -1985,7 +2013,7 @@ impl App {
             .and_then(|n| n.parse::<u32>().ok())
             .unwrap_or(2);
         if rows == 0 || columns == 0 {
-            "usage: :table <rows> <columns>".clone_into(&mut self.status);
+            tr!("usage: :table <rows> <columns>").clone_into(&mut self.status);
             return;
         }
         let at = self.caret.block;
@@ -1996,7 +2024,11 @@ impl App {
                     offset: 0,
                 };
                 self.goal_x = None;
-                self.status = format!("a {rows}\u{00d7}{columns} table \u{2014} u takes it back");
+                self.status = tr!(
+                    "a {rows}×{columns} table — u takes it back",
+                    rows = rows,
+                    columns = columns
+                );
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -2011,7 +2043,7 @@ impl App {
         {
             Ok(index) => index,
             Err(e) => {
-                self.status = format!("not an address: {e}");
+                self.status = tr!("not an address: {why}", why = e);
                 return;
             }
         };
@@ -2025,7 +2057,10 @@ impl App {
                     offset: 0,
                 };
                 self.goal_x = None;
-                self.status = format!("moved to {}", grind_text::loc::format(self.caret.block));
+                self.status = tr!(
+                    "moved to {address}",
+                    address = grind_text::loc::format(self.caret.block)
+                );
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -2033,13 +2068,13 @@ impl App {
 
     fn cmd_words(&mut self) {
         let c = self.core.counts();
-        self.status = format!(
-            "{} blocks  {} headings  {} words  {} characters  {} min read",
-            c.blocks,
-            c.headings,
-            c.words,
-            c.characters,
-            c.reading_minutes()
+        self.status = tr!(
+            "{blocks} blocks  {headings} headings  {words} words  {characters} characters  {minutes} min read",
+            blocks = c.blocks,
+            headings = c.headings,
+            words = c.words,
+            characters = c.characters,
+            minutes = c.reading_minutes()
         );
     }
 
@@ -2060,7 +2095,7 @@ impl App {
             Ok(0) => BlockKind::Paragraph,
             Ok(level) => BlockKind::Heading { level },
             Err(_) => {
-                self.status = format!("not an outline level: {level}");
+                self.status = tr!("not an outline level: {level}", level = level);
                 return;
             }
         };
@@ -2075,7 +2110,7 @@ impl App {
     fn cmd_find(&mut self, needle: &str) {
         if needle.is_empty() {
             self.find = Find::default();
-            "find cleared".clone_into(&mut self.status);
+            tr!("find cleared").clone_into(&mut self.status);
             return;
         }
         let hits: Vec<(usize, usize)> = self
@@ -2089,7 +2124,7 @@ impl App {
         let at = hits.iter().position(|hit| *hit >= here).unwrap_or(0);
         self.find = Find::new(needle, hits, at);
         if self.find.hits.is_empty() {
-            self.status = format!("no match for {needle}");
+            self.status = tr!("no match for {text}", text = needle);
         } else {
             self.go_to_match();
             self.status = format!(
@@ -2104,9 +2139,9 @@ impl App {
     fn step_match(&mut self, forward: bool) {
         if !self.find.is_on() {
             self.status = if self.find.needle.is_empty() {
-                "nothing to step \u{2014} :find <text> first".to_owned()
+                tr!("nothing to step — :find <text> first").to_owned()
             } else {
-                format!("no match for {}", self.find.needle)
+                tr!("no match for {text}", text = self.find.needle)
             };
             return;
         }
@@ -2117,7 +2152,11 @@ impl App {
             (self.find.at + count - 1) % count
         };
         self.go_to_match();
-        self.status = format!("{} of {count}", self.find.at + 1);
+        self.status = tr!(
+            "{number} of {count}",
+            number = self.find.at + 1,
+            count = count
+        );
     }
 
     fn go_to_match(&mut self) {
@@ -2146,7 +2185,7 @@ impl App {
             Err(why) => {
                 self.checked = None;
                 self.speller = None;
-                self.status = format!("spelling is not checked: {why}");
+                self.status = tr!("spelling is not checked: {why}", why = why);
             }
         }
     }
@@ -2178,12 +2217,13 @@ impl App {
                 self.status = match self.checked {
                     Some(choice) => {
                         let wrong = self.core.misspellings(0..usize::MAX).len();
-                        format!(
-                            "spelling in {} \u{2014} {wrong} misspelt, ] goes to the next",
-                            choice.describe()
+                        tr!(
+                            "spelling in {language} — {count} misspelt, ] goes to the next",
+                            language = choice.describe(),
+                            count = wrong
                         )
                     }
-                    None => "spelling is off \u{2014} :spell auto turns it on".to_owned(),
+                    None => tr!("spelling is off — :spell auto turns it on").to_owned(),
                 }
             }
             "ignore" | "add" => self.accept_misspelt(arg == "add"),
@@ -2209,9 +2249,10 @@ impl App {
                         .iter()
                         .map(|l| l.tag().split('-').next().unwrap_or(""))
                         .collect();
-                    self.status = format!(
-                        "no dictionary for {arg} \u{2014} :spell auto|{}|off",
-                        have.join("|")
+                    self.status = tr!(
+                        "no dictionary for {language} — :spell auto|{known}|off",
+                        language = arg,
+                        known = have.join("|")
                     );
                 }
             }
@@ -2231,7 +2272,7 @@ impl App {
     /// (`grind_text::find::step`), and say what it might have been.
     fn step_misspelt(&mut self, forward: bool) {
         if self.checked.is_none() {
-            "spelling is off \u{2014} :spell auto turns it on".clone_into(&mut self.status);
+            tr!("spelling is off — :spell auto turns it on").clone_into(&mut self.status);
             return;
         }
         let all = self.core.misspellings(0..usize::MAX);
@@ -2242,7 +2283,7 @@ impl App {
             grind_text::find::Towards::Previous
         };
         let Some(at) = grind_text::find::step(&carets, self.caret, towards) else {
-            "no misspelt words".clone_into(&mut self.status);
+            tr!("no misspelt words").clone_into(&mut self.status);
             return;
         };
         self.caret = carets[at];
@@ -2257,13 +2298,13 @@ impl App {
             .enumerate()
             .map(|(i, word)| format!("{} {word}", i + 1))
             .collect();
-        self.status = format!(
-            "{} of {}: \u{201c}{}\u{201d} \u{2014} {}  (:fix N, :spell ignore, :spell add)",
-            at + 1,
-            all.len(),
-            wrong.word,
-            if offers.is_empty() {
-                "no suggestions".to_owned()
+        self.status = tr!(
+            "{number} of {count}: “{word}” — {offers}  (:fix N, :spell ignore, :spell add)",
+            number = at + 1,
+            count = all.len(),
+            word = wrong.word,
+            offers = if offers.is_empty() {
+                tr!("no suggestions").to_owned()
             } else {
                 offers.join("  ")
             }
@@ -2278,7 +2319,7 @@ impl App {
                 self.fix_grammar(&flag, with);
                 return;
             }
-            "nothing to fix here \u{2014} ] or } goes to the next".clone_into(&mut self.status);
+            tr!("nothing to fix here — ] or } goes to the next").clone_into(&mut self.status);
             return;
         };
         let with = match with.parse::<usize>() {
@@ -2286,7 +2327,11 @@ impl App {
                 if let Some(word) = self.core.suggest(&wrong.word).get(n.wrapping_sub(1)) {
                     word.clone()
                 } else {
-                    self.status = format!("no suggestion {n} for {}", wrong.word);
+                    self.status = tr!(
+                        "no suggestion {number} for {word}",
+                        number = n,
+                        word = wrong.word
+                    );
                     return;
                 }
             }
@@ -2310,17 +2355,25 @@ impl App {
     /// person's own word list too (`grind_spell::personal`), which no document carries.
     fn accept_misspelt(&mut self, forever: bool) {
         let (Some(wrong), Some(speller)) = (self.misspelt_here(), self.speller.clone()) else {
-            "no misspelt word here \u{2014} ] goes to the next".clone_into(&mut self.status);
+            tr!("no misspelt word here — ] goes to the next").clone_into(&mut self.status);
             return;
         };
         speller.accept(&wrong.word);
         self.status = if forever {
             match grind_spell::personal::add(&wrong.word) {
-                Ok(path) => format!("{} added to {}", wrong.word, path.display()),
-                Err(e) => format!("{} is ignored, but not saved: {e}", wrong.word),
+                Ok(path) => tr!(
+                    "“{word}” added to {path}",
+                    word = wrong.word,
+                    path = path.display()
+                ),
+                Err(e) => tr!(
+                    "“{word}” is ignored, but not saved: {why}",
+                    word = wrong.word,
+                    why = e
+                ),
             }
         } else {
-            format!("{} is ignored for this session", wrong.word)
+            tr!("“{word}” ignored for this session", word = wrong.word)
         };
     }
 
@@ -2353,7 +2406,7 @@ impl App {
     /// is wrong and what it might be.
     fn step_grammar(&mut self, forward: bool) {
         if !self.grammar_on() {
-            "grammar is off \u{2014} :grammar on turns it on".clone_into(&mut self.status);
+            tr!("grammar is off — :grammar on turns it on").clone_into(&mut self.status);
             return;
         }
         let all = self.grammar_flags(0..usize::MAX);
@@ -2364,7 +2417,7 @@ impl App {
             grind_text::find::Towards::Previous
         };
         let Some(at) = grind_text::find::step(&carets, self.caret, towards) else {
-            "no grammar findings".clone_into(&mut self.status);
+            tr!("no grammar findings").clone_into(&mut self.status);
             return;
         };
         self.caret = carets[at];
@@ -2378,19 +2431,19 @@ impl App {
             .enumerate()
             .map(|(i, with)| {
                 if with.trim().is_empty() {
-                    format!("{} (remove)", i + 1)
+                    tr!("{number} (remove)", number = i + 1)
                 } else {
                     format!("{} {with}", i + 1)
                 }
             })
             .collect();
-        self.status = format!(
-            "{} of {}: {} \u{2014} {}  (:fix N, :grammar ignore)",
-            at + 1,
-            all.len(),
-            finding.message,
-            if offers.is_empty() {
-                "no replacement".to_owned()
+        self.status = tr!(
+            "{number} of {count}: {finding} — {offers}  (:fix N, :grammar ignore)",
+            number = at + 1,
+            count = all.len(),
+            finding = finding.message,
+            offers = if offers.is_empty() {
+                tr!("no replacement").to_owned()
             } else {
                 offers.join("  ")
             }
@@ -2404,7 +2457,7 @@ impl App {
                 if let Some(with) = flag.finding.replacements.get(n.wrapping_sub(1)) {
                     with.clone()
                 } else {
-                    self.status = format!("no replacement {n} here");
+                    self.status = tr!("no replacement {number} here", number = n);
                     return;
                 }
             }
@@ -2443,9 +2496,9 @@ impl App {
         match (words.next(), words.next()) {
             (None, _) => {
                 self.status = if self.grammar.check {
-                    "grammar by the built-in checker".to_owned()
+                    tr!("grammar by the built-in checker").to_owned()
                 } else {
-                    "grammar is off \u{2014} :grammar on turns it on".to_owned()
+                    tr!("grammar is off — :grammar on turns it on").to_owned()
                 };
                 return;
             }
@@ -2454,17 +2507,17 @@ impl App {
             (Some("style"), Some(on)) => self.change_grammar(|grammar| grammar.style = on == "on"),
             (Some("ignore"), _) => {
                 let Some(flag) = self.grammar_here() else {
-                    "no grammar finding here \u{2014} } goes to the next"
+                    tr!("no grammar finding here — } goes to the next")
                         .clone_into(&mut self.status);
                     return;
                 };
                 let rule = flag.finding.rule;
-                self.status = format!("{rule} is ignored");
+                self.status = tr!("{rule} is ignored", rule = rule);
                 self.change_grammar(|grammar| grammar.ignored.push(rule));
                 return;
             }
             (Some(word), _) => {
-                self.status = format!("{word}? \u{2014} :grammar on|off|style on|off|ignore");
+                self.status = tr!("{word}? — :grammar on|off|style on|off|ignore", word = word);
                 return;
             }
         }
@@ -2492,19 +2545,19 @@ impl App {
     fn cmd_substitute(&mut self, rest: &str) {
         let mut parts = rest.splitn(2, '/');
         let (Some(needle), Some(with)) = (parts.next(), parts.next()) else {
-            "usage: :s/old/new/".clone_into(&mut self.status);
+            tr!("usage: :s/old/new/").clone_into(&mut self.status);
             return;
         };
         let with = with.trim_suffix('/');
         if needle.is_empty() {
-            "usage: :s/old/new/".clone_into(&mut self.status);
+            tr!("usage: :s/old/new/").clone_into(&mut self.status);
             return;
         }
         match self.core.replace(needle, with) {
-            Ok(0) => self.status = format!("no match for {needle}"),
+            Ok(0) => self.status = tr!("no match for {text}", text = needle),
             Ok(n) => {
                 self.clamp_caret();
-                self.status = format!("replaced {n}");
+                self.status = tr!("replaced {count}", count = n);
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -2515,12 +2568,12 @@ impl App {
     /// screen, since a terminal has one font.
     fn cmd_char(&mut self, change: grind_text::format::Change) {
         let Some((from, to)) = self.selection() else {
-            "nothing selected — v starts a selection".clone_into(&mut self.status);
+            tr!("nothing selected — v starts a selection").clone_into(&mut self.status);
             return;
         };
         let mut style = self.core.char_style(from, to).unwrap_or_default();
         change.apply(&mut style);
-        self.set_selection_style(&style, "font");
+        self.set_selection_style(&style);
     }
 
     /// A colour over the selection, by the core's own palette name or an `#rrggbb` — the same
@@ -2528,7 +2581,7 @@ impl App {
     /// are the same attribute.
     fn cmd_color(&mut self, name: &str, background: bool) {
         let Some((from, to)) = self.selection() else {
-            "nothing selected — v starts a selection".clone_into(&mut self.status);
+            tr!("nothing selected — v starts a selection").clone_into(&mut self.status);
             return;
         };
         let value = match name {
@@ -2537,7 +2590,7 @@ impl App {
                 Some(hex) => Some(hex.to_owned()),
                 None if name.starts_with('#') => Some(name.to_owned()),
                 None => {
-                    self.status = format!("not a colour: {name}");
+                    self.status = tr!("not a colour: {name}", name = name);
                     return;
                 }
             },
@@ -2548,7 +2601,7 @@ impl App {
         } else {
             style.color = value;
         }
-        self.set_selection_style(&style, name);
+        self.set_selection_style(&style);
     }
 
     /// `:li` makes the caret's block a list item, or the numbered list it is in a bulleted one;
@@ -2561,7 +2614,7 @@ impl App {
                 .core
                 .set_kind(at, BlockKind::ListItem { depth, numbered }),
             _ => {
-                self.status = format!("not a list depth: {depth}");
+                self.status = tr!("not a list depth: {depth}", depth = depth);
                 return;
             }
         };
@@ -2625,9 +2678,13 @@ impl App {
             off: Vec::new(),
         });
         self.status = if report.is_empty() {
-            "no problems found".to_owned()
+            tr!("no problems found").to_owned()
         } else {
-            format!("{} finding(s) — Enter goes to one", report.len())
+            tr_n!(
+                "{count} finding — Enter goes to it",
+                "{count} findings — Enter goes to one",
+                report.len()
+            )
         };
         self.problems.open(report);
     }
@@ -2652,7 +2709,7 @@ impl App {
                 }
                 Err(e) => self.status = e.to_string(),
             },
-            Err(e) => self.status = format!("not a command or address: {e}"),
+            Err(e) => self.status = tr!("not a command or address: {why}", why = e),
         }
     }
 
@@ -3076,7 +3133,7 @@ impl App {
                 frame,
                 area,
                 crate::help::licences(),
-                crate::help::LICENCES_TITLE,
+                grind_core::said(crate::help::LICENCES_TITLE),
             );
             return;
         }
@@ -3085,7 +3142,7 @@ impl App {
                 frame,
                 area,
                 self.import_report.as_deref().unwrap_or_default(),
-                crate::help::REPORT_TITLE,
+                grind_core::said(crate::help::REPORT_TITLE),
             );
             return;
         }
@@ -3094,7 +3151,7 @@ impl App {
                 frame,
                 area,
                 &self.properties_text,
-                crate::help::PROPERTIES_TITLE,
+                grind_core::said(crate::help::PROPERTIES_TITLE),
             );
             return;
         }
@@ -3104,11 +3161,13 @@ impl App {
             return;
         }
         if self.outline.is_open() {
-            self.outline.draw(frame, area, "headings");
+            self.outline
+                .draw(frame, area, tr!("This document has no headings."));
             return;
         }
         if self.dict.is_open() {
-            self.dict.draw(frame, area, "words");
+            self.dict
+                .draw(frame, area, tr!("This document has no words."));
             return;
         }
         if let Some(projection) = self.source.take() {
@@ -3304,7 +3363,7 @@ impl App {
                     ])
                 }
                 Row::Page { number } => {
-                    let label = format!("\u{2500}\u{2500} page {number} ");
+                    let label = tr!("── page {number} ", number = number);
                     let rest = usize::from(body.width)
                         .saturating_sub(usize::from(GUTTER) + label.chars().count());
                     Line::from(vec![
@@ -3326,47 +3385,53 @@ impl App {
         let says = match &self.mode {
             Mode::Command { buf } => format!(":{buf}"),
             Mode::Insert => {
-                "**bold** *italic* __under__ ~~struck~~  `code`  # heading  - list".to_owned()
+                tr!("**bold** *italic* __under__ ~~struck~~  `code`  # heading  - list").to_owned()
             }
             Mode::Visual => {
-                "* bold  / italic  _ under  ~ struck  - plain  y yank  d delete".to_owned()
+                tr!("* bold  / italic  _ under  ~ struck  - plain  y yank  d delete").to_owned()
             }
             _ if !self.status.is_empty() => self.status.clone(),
             Mode::Normal => {
-                "hjkl move  i/a/o insert  v select  x erase  X delete  J join  u undo  :help"
+                tr!("hjkl move  i/a/o insert  v select  x erase  X delete  J join  u undo  :help")
                     .to_owned()
             }
         };
         // The caret's own address at the far end, and how many words the document has or the
         // selection covers — the numbers a writer glances at, in the place they stay put.
-        let at = match self.selection() {
-            Some((from, to)) => match self.core.counts_between(from, to) {
-                grind_text::Counts {
-                    words: 0,
-                    characters: 1,
-                    ..
-                } => {
-                    format!("1 character selected \u{00b7} {where_}")
-                }
+        let at = if let Some((from, to)) = self.selection() {
+            match self.core.counts_between(from, to) {
                 grind_text::Counts {
                     words: 0,
                     characters,
                     ..
-                } => {
-                    format!("{characters} characters selected \u{00b7} {where_}")
-                }
-                grind_text::Counts { words: 1, .. } => format!("1 word selected \u{00b7} {where_}"),
-                grind_text::Counts { words, .. } => {
-                    format!("{words} words selected \u{00b7} {where_}")
-                }
-            },
-            None => match self.core.counts().words {
-                1 => format!("1 word \u{00b7} {where_}"),
-                words => format!("{words} words \u{00b7} {where_}"),
-            },
+                } => tr_n!(
+                    "{count} character selected · {address}",
+                    "{count} characters selected · {address}",
+                    characters,
+                    address = where_
+                ),
+                grind_text::Counts { words, .. } => tr_n!(
+                    "{count} word selected · {address}",
+                    "{count} words selected · {address}",
+                    words,
+                    address = where_
+                ),
+            }
+        } else {
+            tr_n!(
+                "{count} word · {address}",
+                "{count} words · {address}",
+                self.core.counts().words,
+                address = where_
+            )
         };
         let at = match self.page_here() {
-            Some((page, count)) => format!("page {page} of {count} \u{00b7} {at}"),
+            Some((page, count)) => tr!(
+                "page {page} of {count} · {rest}",
+                page = page,
+                count = count,
+                rest = at
+            ),
             None => at,
         };
         // The spelling language in letters, as the spreadsheet's bar has it (`ALL`, `DE`, `Off`):
@@ -3394,7 +3459,7 @@ impl App {
     /// pane's own word off its border.
     fn document_name(&self) -> String {
         if self.core.is_read_only() {
-            return "User Guide (read-only)".to_owned();
+            return tr!("User Guide (read-only)").to_owned();
         }
         let imported = self.imported.as_deref().map(Path::new);
         chrome::file_name(self.path.as_deref().or(imported))

@@ -5,6 +5,7 @@
 //! The tape pane: `grind_sheet::Tape` (`doc/calc.md`) with vi keys. Every decision is the tape's;
 //! this holds the cursor, the line being typed and the command line.
 
+use grind_core::{said, tr, tr_later};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -21,7 +22,8 @@ use grind_sheet::{Tape, TapeInk};
 
 use crate::app::{RedrawFlag, Switch};
 
-pub const HELP: &str = "\
+pub const HELP: &str = tr_later!(
+    "\
 The tape — a scratch calculator:
   a line is a formula without its =      #3 reads line 3      vat = 0.19 names a line
   j k / arrows  move     g G  first / last     i Enter  edit the line     o O  new line below / above
@@ -31,7 +33,8 @@ The tape — a scratch calculator:
   :promote <file>   :promote! <file>   write the tape as a spreadsheet (:w is the same)
   :open <file>   read a tape written so back, over this one (u brings this one back)
   :q  :q!   :new [sheet|text]   :welcome
-";
+"
+);
 
 enum Mode {
     Normal,
@@ -197,7 +200,12 @@ impl TapePane {
             self.saved = false;
             self.cursor = self.cursor.min(self.tape.len().saturating_sub(1));
         } else {
-            self.status = format!("nothing to {}", if back { "undo" } else { "redo" });
+            let nothing = if back {
+                tr!("nothing to undo")
+            } else {
+                tr!("nothing to redo")
+            };
+            nothing.clone_into(&mut self.status);
         }
     }
 
@@ -314,8 +322,10 @@ impl TapePane {
         let args = args.trim();
         let unsaved = !self.saved && !self.tape.is_empty();
         let refuse = |this: &mut Self, verb: &str| {
-            this.status =
-                format!("the tape is not saved: :promote <file>, or :{verb}! to leave it");
+            this.status = tr!(
+                "the tape is not saved: :promote <file>, or :{verb}! to leave it",
+                verb = verb
+            );
         };
         match verb {
             "q" | "quit" if unsaved => refuse(self, "q"),
@@ -336,12 +346,16 @@ impl TapePane {
             }
             "promote" | "promote!" | "w" | "w!" => {
                 if args.is_empty() {
-                    self.status = format!(":{verb} <file>");
+                    self.status = tr!(":{verb} <file>", verb = verb);
                     return;
                 }
                 let path = PathBuf::from(args);
                 if path.exists() && !verb.ends_with('!') {
-                    self.status = format!("{args} exists; :{verb}! {args} overwrites it");
+                    self.status = tr!(
+                        "{file} exists; :{verb}! {file} overwrites it",
+                        file = args,
+                        verb = verb
+                    );
                     return;
                 }
                 match self
@@ -350,14 +364,14 @@ impl TapePane {
                 {
                     Ok(()) => {
                         self.saved = true;
-                        self.status = format!("written {args}");
+                        self.status = tr!("written {file}", file = args);
                     }
                     Err(e) => self.status = e.to_string(),
                 }
             }
             "open" | "o" => {
                 if args.is_empty() {
-                    self.status = ":open <file>".into();
+                    self.status = tr!(":open <file>").into();
                     return;
                 }
                 match Tape::open_file(&PathBuf::from(args)) {
@@ -365,7 +379,10 @@ impl TapePane {
                         self.tape.replace(opened);
                         self.cursor = self.tape.len().saturating_sub(1);
                         self.saved = true;
-                        self.status = format!("opened {args}; u brings the tape before it back");
+                        self.status = tr!(
+                            "opened {file}; u brings the tape before it back",
+                            file = args
+                        );
                     }
                     Err(e) => self.status = format!("{args}: {e}"),
                 }
@@ -376,7 +393,7 @@ impl TapePane {
                     [number, name] => (*number, *name, None),
                     [number, name, k] => (*number, *name, k.parse().ok()),
                     _ => {
-                        self.status = ":extract <number> <name> [n]".into();
+                        self.status = tr!(":extract <number> <name> [n]").into();
                         return;
                     }
                 };
@@ -389,7 +406,7 @@ impl TapePane {
                 }
             }
             "" => {}
-            _ => self.status = format!("no command :{verb}; :help lists them"),
+            _ => self.status = tr!("no command :{verb}; :help lists them", verb = verb),
         }
     }
 
@@ -398,10 +415,10 @@ impl TapePane {
             Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(frame.area());
         if let Mode::Help = self.mode {
             frame.render_widget(
-                Paragraph::new(HELP).block(
+                Paragraph::new(said(HELP)).block(
                     Block::default()
                         .borders(Borders::ALL)
-                        .title(" tape — any key "),
+                        .title(tr!(" tape — any key ")),
                 ),
                 body,
             );
@@ -480,7 +497,7 @@ impl TapePane {
             Paragraph::new(shown).scroll((scroll, 0)).block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .title(" tape — :help "),
+                    .title(tr!(" tape — :help ")),
             ),
             body,
         );
@@ -504,7 +521,7 @@ impl TapePane {
             ),
             _ if let Some(circles) = self.tape.circles() => Line::raw(circles),
             Mode::Insert { .. } => {
-                Line::raw("-- INSERT --  Enter commits, Tab completes, Esc stops")
+                Line::raw(tr!("-- INSERT --  Enter commits, Tab completes, Esc stops"))
             }
             _ => Line::default(),
         };

@@ -86,10 +86,10 @@ mod tests {
     /// windows. They only go down.
     const HELP_LEFT: usize = 1;
     const SENTENCES_LEFT: usize = 90;
-    const WINDOWS_LEFT: usize = 54;
+    const WINDOWS_LEFT: usize = 86;
 
-    /// The crates of the GNOME windows, and the ones under them that say something.
-    const WINDOWS: [&str; 2] = ["ui_sheet_gtk", "ui_text_gtk"];
+    /// The crates of the clients with a screen, and the ones under them that say something.
+    const WINDOWS: [&str; 3] = ["ui_sheet_gtk", "ui_text_gtk", "ui_tui"];
     const UNDER: [&str; 10] = [
         "core", "sheet", "text", "open", "spell", "print", "ooxml", "xlsx", "docx", "grammar",
     ];

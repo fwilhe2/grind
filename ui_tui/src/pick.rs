@@ -8,6 +8,7 @@
 //! and bookmarks are all this pane with a different `Vec`, with one answer to "which key closes
 //! this". `j`/`k` move, `Enter` goes, any other key closes.
 
+use grind_core::tr;
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
@@ -135,7 +136,7 @@ impl Pick {
 
     /// Draw it over `area` — the whole of it, like every other pane here: a list the reader asked
     /// for is what they are reading.
-    pub fn draw(&mut self, frame: &mut Frame, area: Rect, what: &str) {
+    pub fn draw(&mut self, frame: &mut Frame, area: Rect, nothing: &str) {
         let height = usize::from(area.height).saturating_sub(2).max(1);
         let inner = usize::from(area.width).saturating_sub(2);
         self.scroll = self.scroll.min(self.selected);
@@ -148,7 +149,7 @@ impl Pick {
             lines.push(Line::from(Span::styled(
                 match &self.empty {
                     Some(empty) => format!(" {empty}"),
-                    None => format!(" This document has no {what}."),
+                    None => format!(" {nothing}"),
                 },
                 Style::default().add_modifier(Modifier::DIM),
             )));
@@ -176,13 +177,13 @@ impl Pick {
         }
 
         let footer = if self.rows.is_empty() {
-            "  any key closes  ".to_owned()
+            tr!("  any key closes  ").to_owned()
         } else {
-            format!(
-                "  {} of {}  \u{00b7}  {}, j/k moves, any other key closes  ",
-                self.selected + 1,
-                self.rows.len(),
-                self.enter.as_deref().unwrap_or("Enter goes there")
+            tr!(
+                "  {number} of {count}  ·  {enter}, j/k moves, any other key closes  ",
+                number = self.selected + 1,
+                count = self.rows.len(),
+                enter = self.enter.as_deref().unwrap_or(tr!("Enter goes there"))
             )
         };
         frame.render_widget(
@@ -269,7 +270,7 @@ mod tests {
         use ratatui::backend::TestBackend;
         let mut terminal = Terminal::new(TestBackend::new(44, 6)).expect("a test terminal");
         terminal
-            .draw(|frame| pick.draw(frame, frame.area(), "headings"))
+            .draw(|frame| pick.draw(frame, frame.area(), "no headings"))
             .expect("draws");
         let shown = terminal.backend().to_string();
         assert!(shown.contains("no headings"), "{shown}");
@@ -284,7 +285,7 @@ mod tests {
         pick.open("Outline", rows(), Some("\u{a7}2"));
         let mut terminal = Terminal::new(TestBackend::new(44, 4)).expect("a test terminal");
         terminal
-            .draw(|frame| pick.draw(frame, frame.area(), "headings"))
+            .draw(|frame| pick.draw(frame, frame.area(), "no headings"))
             .expect("draws");
         let shown = terminal.backend().to_string();
         assert!(shown.contains("Outline"), "{shown}");
@@ -305,7 +306,7 @@ mod tests {
         pick.open("Outline", rows(), Some("\u{a7}1.1"));
         let mut terminal = Terminal::new(TestBackend::new(44, 6)).expect("a test terminal");
         terminal
-            .draw(|frame| pick.draw(frame, frame.area(), "headings"))
+            .draw(|frame| pick.draw(frame, frame.area(), "no headings"))
             .expect("draws");
         let buffer = terminal.backend().buffer().clone();
         let reversed = |x: u16, y: u16| {

@@ -5,6 +5,7 @@
 //! `:pdf` and `:print` (`doc/pdf-export.md`), the same words over either kind of document: each
 //! hands in what makes its PDF, and gets back what to say on the status line.
 
+use grind_core::tr;
 use grind_print::{Options, Properties, Report};
 
 type Made = Result<(Vec<u8>, Report), String>;
@@ -33,7 +34,13 @@ pub fn export(rest: &str, pdf: impl FnOnce(&Options) -> Made) -> String {
     });
     written.map_or_else(
         |e| e,
-        |report| format!("{} \u{2014} wrote {path}", report.summary()),
+        |report| {
+            tr!(
+                "{summary} — wrote {path}",
+                summary = report.summary(),
+                path = path
+            )
+        },
     )
 }
 
@@ -61,7 +68,7 @@ fn spool(pdf: &[u8], title: &str) -> Result<String, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("lp: {e} \u{2014} :pdf <file> writes one to print"))?;
+        .map_err(|e| tr!("lp: {why} — :pdf <file> writes one to print", why = e))?;
     if let Some(mut stdin) = lp.stdin.take() {
         stdin.write_all(pdf).map_err(|e| format!("lp: {e}"))?;
     }
@@ -69,7 +76,7 @@ fn spool(pdf: &[u8], title: &str) -> Result<String, String> {
     let said = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_owned();
     if out.status.success() {
         Ok(match said(&out.stdout) {
-            text if text.is_empty() => "sent to the printer".to_owned(),
+            text if text.is_empty() => tr!("sent to the printer").to_owned(),
             text => text,
         })
     } else {

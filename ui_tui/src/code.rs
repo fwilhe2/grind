@@ -14,6 +14,7 @@
 //! Three colours, from the terminal's own palette, so the pane follows the reader's theme.
 
 use grind_core::projection::{Projection, TokenKind};
+use grind_core::tr;
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
@@ -151,14 +152,14 @@ impl Code {
         // reader looking at `row North 4200` is told it is `Sales.A2`, in the spelling they would
         // type into the go-to box.
         let at = self.address(projection).map_or_else(
-            || "  j/k moves, any other key closes  ".to_owned(),
+            || tr!("  j/k moves, any other key closes  ").to_owned(),
             |address| format!("  {address}  "),
         );
         frame.render_widget(
             Paragraph::new(lines).block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .title(format!(" {title} — source "))
+                    .title(tr!(" {title} — source ", title = title))
                     .title_bottom(at)
                     .style(Style::default().bg(Color::Reset)),
             ),

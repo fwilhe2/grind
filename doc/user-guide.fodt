@@ -2256,7 +2256,7 @@
        <text:p><text:span text:style-name="T2">GRIND_LANGUAGE</text:span></text:p>
       </table:table-cell>
       <table:table-cell>
-       <text:p>The language of the command line and the GNOME windows, <text:span text:style-name="T2">en</text:span><text:s/>or <text:span text:style-name="T2">de</text:span>, from their next start; without it, the system&apos;s. The other windows are in English</text:p>
+       <text:p>The language of the command line, the terminal and the GNOME windows, <text:span text:style-name="T2">en</text:span><text:s/>or <text:span text:style-name="T2">de</text:span>, from their next start; without it, the system&apos;s. The other windows are in English</text:p>
       </table:table-cell>
      </table:table-row>
      <table:table-row>

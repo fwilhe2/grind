@@ -31,10 +31,10 @@ pub enum Mode {
 impl Mode {
     pub fn label(self) -> &'static str {
         match self {
-            Mode::Normal => "NORMAL",
-            Mode::Insert => "INSERT",
-            Mode::Visual => "VISUAL",
-            Mode::Command => "COMMAND",
+            Mode::Normal => grind_core::tr_later!("NORMAL"),
+            Mode::Insert => grind_core::tr_later!("INSERT"),
+            Mode::Visual => grind_core::tr_later!("VISUAL"),
+            Mode::Command => grind_core::tr_later!("COMMAND"),
         }
     }
 
@@ -62,7 +62,7 @@ impl Mode {
     /// The chip itself.
     pub fn chip(self) -> Span<'static> {
         Span::styled(
-            format!(" {} ", self.label()),
+            format!(" {} ", grind_core::said(self.label())),
             Style::default()
                 .fg(self.ink())
                 .bg(self.color())
@@ -122,7 +122,7 @@ pub fn file_name(path: Option<&std::path::Path>) -> String {
             || path.display().to_string(),
             |name| name.to_string_lossy().into_owned(),
         ),
-        None => "untitled".to_owned(),
+        None => grind_core::tr!("untitled").to_owned(),
     }
 }
 

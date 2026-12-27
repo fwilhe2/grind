@@ -7,6 +7,7 @@
 //! `:dict add WORD` and `:dict rm WORD` do the rest. The list itself is `grind_spell`'s; this file
 //! is the wording.
 
+use grind_core::tr;
 use grind_spell::{Speller, personal};
 
 use crate::pick::{Pick, Row};
@@ -21,10 +22,10 @@ pub fn open(pane: &mut Pick, here: Option<&str>) {
             depth: 0,
         })
         .collect();
-    pane.open("personal dictionary", rows, here);
+    pane.open(tr!("personal dictionary"), rows, here);
     pane.says(
-        "No words yet \u{2014} :dict add WORD adds one, :spell add the misspelt one at the cursor.",
-        "Enter removes it",
+        tr!("No words yet — :dict add WORD adds one, :spell add the misspelt one at the cursor."),
+        tr!("Enter removes it"),
     );
 }
 
@@ -35,7 +36,7 @@ pub fn command(rest: &str, speller: Option<&Speller>) -> String {
     match verb {
         "add" => add(word, speller),
         "rm" | "remove" => remove(word, speller),
-        _ => "usage: :dict, :dict add WORD, :dict rm WORD".to_owned(),
+        _ => tr!("usage: :dict, :dict add WORD, :dict rm WORD").to_owned(),
     }
 }
 
@@ -49,9 +50,9 @@ pub fn add(typed: &str, speller: Option<&Speller>) -> String {
             if let Some(speller) = speller {
                 speller.accept(&word);
             }
-            format!("{word} added to your dictionary")
+            tr!("{word} added to your dictionary", word = word)
         }
-        Err(e) => format!("{word} was not added: {e}"),
+        Err(e) => tr!("{word} was not added: {why}", word = word, why = e),
     }
 }
 
@@ -62,9 +63,12 @@ pub fn remove(word: &str, speller: Option<&Speller>) -> String {
             if let Some(speller) = speller {
                 speller.forget(word);
             }
-            format!("{word} removed \u{2014} :dict add {word} puts it back")
+            tr!(
+                "{word} removed — :dict add {word} puts it back",
+                word = word
+            )
         }
-        Ok(false) => format!("{word} is not in your dictionary"),
-        Err(e) => format!("{word} was not removed: {e}"),
+        Ok(false) => tr!("{word} is not in your dictionary", word = word),
+        Err(e) => tr!("{word} was not removed: {why}", word = word, why = e),
     }
 }

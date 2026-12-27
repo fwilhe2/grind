@@ -5,6 +5,7 @@
 //! A pane's recovery copy (`grind_open::Keeper`): told of edits and saves after every event,
 //! and what the terminal says of a copy left behind.
 
+use grind_core::tr;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -27,8 +28,9 @@ pub fn left_behind() -> Vec<Left> {
 pub fn notice(path: &Path) -> Option<String> {
     let left = left_behind().into_iter().find(|left| left.is_of(path))?;
     let ago = left.ago(SystemTime::now());
-    Some(format!(
-        "unsaved work on this file was kept {ago} \u{2014} :welcome offers it"
+    Some(tr!(
+        "unsaved work on this file was kept {ago} — :welcome offers it",
+        ago = ago
     ))
 }
 

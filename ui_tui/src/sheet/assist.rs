@@ -14,6 +14,7 @@
 //! where an accidental completion would store the wrong thing. Tab accepts, Up/Down step, Escape
 //! dismisses this word's list and leaves the edit open.
 
+use grind_core::tr;
 use grind_sheet::formula::assist as core_assist;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Span;
@@ -57,7 +58,7 @@ pub fn line(assist: &Assist, friendly: bool) -> Vec<Span<'static>> {
         }
         // The key first and the summary after, since the summary is what runs off a narrow
         // window. Only the chosen offer's summary is shown; the other four are names.
-        spans.push(Span::styled("   Tab accepts", muted));
+        spans.push(Span::styled(tr!("   Tab accepts"), muted));
         if let Some(offer) = assist.offers.get(assist.chosen)
             && !offer.detail.is_empty()
         {
