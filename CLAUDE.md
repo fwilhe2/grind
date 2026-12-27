@@ -206,6 +206,7 @@ oracle image pinned by digest in `ci/libreoffice-image`. Loops A and B want a Li
 | G′ | the built-in grammar checker over written slips and tempting correct sentences, with a `FLOOR` | `grammar/tests/loop_g_prime.rs`, `doc/grammar.md` §6 |
 | Fuzz | no panic on any bytes, and a formula or document reads back as written; weekly, a report (`fuzz.yml`); each finding a fixture | `fuzz/`, `{sheet,text,open}/tests/fuzz_findings.rs`, `doc/differential-fuzz.md` part II |
 | Properties | generated edits undo and redo to every state, and save and open as they were (Markdown and addresses too); weekly with 100,000 cases (`fuzz.yml`); each finding a named test | `{sheet,text}/src/properties.rs`, `{sheet,text}/tests/saved_again.rs` |
+| Proofs | Kani proves integer properties of dates, column letters and moving references for every input in their range; weekly, a report (`proofs.yml`) | `scripts/proofs.sh`, `#[cfg(kani)]` in `sheet/src/formula/`, `doc/differential-fuzz.md` part III |
 | Craft | Office files written by WordCraft and GridCraft, one per feature plus Northstar-style tiers to 200k rows and 1,600 pages: each probe held to `expected.json` both ways, import timed (`craft-corpus.yml`) | `scripts/craft-corpus/`, `doc/craft-corpus.md` |
 
 These never skip: `sheet/tests/kb.rs` (R7, plus R2/R3/R6), `text/tests/libreoffice.rs` (vendored

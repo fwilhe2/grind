@@ -279,6 +279,42 @@ pub fn now(null_date: i64) -> f64 {
     seconds / DAY - null_date as f64
 }
 
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    /// Any arguments at all: `serial` answers without overflowing.
+    #[kani::proof]
+    fn a_serial_never_overflows() {
+        let _ = serial(kani::any(), kani::any(), kani::any(), DEFAULT_NULL_DATE);
+    }
+
+    /// Every day of the years 1583 to 9999, which §7.4 "Year 1583" asks an evaluator to know.
+    #[kani::proof]
+    fn a_day_is_the_date_it_names() {
+        let day: i64 = kani::any();
+        kani::assume(day >= days_from_civil(MIN_YEAR, 1, 1));
+        kani::assume(day <= days_from_civil(9999, 12, 31));
+        let (y, m, d) = civil_from_days(day);
+        assert!((MIN_YEAR..=9999).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d));
+        assert_eq!(days_from_civil(y, m, d), day);
+    }
+
+    /// Any year typed, any `HOST-NULL-YEAR` from 0 to 9999: two digits become a year of the
+    /// hundred that begins there, ending in them, and any other year stays.
+    #[kani::proof]
+    fn a_two_digit_year_stays_in_its_century() {
+        let (y, from): (i64, i64) = (kani::any(), kani::any());
+        kani::assume((0..=9999).contains(&from));
+        let year = expand_year(y, from);
+        if (0..=99).contains(&y) {
+            assert!((from..from + 100).contains(&year) && year % 100 == y);
+        } else {
+            assert_eq!(year, y);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

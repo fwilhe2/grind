@@ -48,6 +48,8 @@ repository = "https://github.com/fwilhe2/grind"
 # Only where a platform's API demands it: a crate or function that needs `unsafe` allows this
 # with a reason, and every block, impl and fn says why it is sound.
 unsafe_code = "deny"
+# The proofs (`doc/differential-fuzz.md`), which only `cargo kani` compiles.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }

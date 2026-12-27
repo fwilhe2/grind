@@ -632,6 +632,23 @@ pub fn column_name(mut index: u32) -> String {
     String::from_utf8(out).expect("ASCII")
 }
 
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    /// Every column a sheet has.
+    #[kani::proof]
+    #[kani::unwind(5)]
+    fn a_columns_letters_name_that_column() {
+        let index: u32 = kani::any();
+        kani::assume(index < crate::MAX_COLS);
+        let name = column_name(index);
+        assert!((1..=3).contains(&name.len()));
+        let letters: Vec<char> = name.bytes().map(char::from).collect();
+        assert_eq!(column_index(&letters), Some(index));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

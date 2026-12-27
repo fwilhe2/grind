@@ -55,7 +55,7 @@ finding becomes a fixture.
 - [x] A text document written and read back is the same model; Markdown export and import of the
       generated text is stable after one round.
 - [x] `loc` positions convert there and back for every generated value in range. A1 notation is
-      `issues/formal-proofs.md`'s, proved for every input rather than sampled.
+      `doc/differential-fuzz.md` part III's, proved for every input rather than sampled.
 - [x] Each shrunk failure kept as a named test: `sheet/tests/saved_again.rs`, `sheet/tests/app.rs`
       and `text/tests/saved_again.rs`.
 - [x] A weekly run with many more cases (`fuzz.yml`'s `properties` job), reported, not gating.

@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: proofs
+
+# The properties Kani proves for every input in their range (`scripts/proofs.sh`): a table in the
+# run's summary, with a counterexample for one that no longer holds. Read beside `mutants.yml`'s
+# report, never a gate.
+
+on:
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: 0
+  KANI_VERSION: 0.69.0
+
+jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install --no-self-update
+      # Kani brings the toolchain it is built on, apart from the workspace's.
+      - run: cargo install --locked "kani-verifier@$KANI_VERSION" && cargo kani setup
+      - name: Prove them
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          scripts/proofs.sh | tee proofs.md
+      - run: cat proofs.md >>"$GITHUB_STEP_SUMMARY"

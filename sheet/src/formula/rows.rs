@@ -169,6 +169,60 @@ pub(crate) fn range(first: u32, last: u32, edit: Edit) -> Option<(u32, u32)> {
     }
 }
 
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    /// `count` lines made anywhere on a sheet, and the same lines taken away.
+    fn made_and_gone() -> (Edit, Edit) {
+        let line = if kani::any() { Line::Row } else { Line::Col };
+        let (at, count) = (kani::any(), kani::any());
+        let edit = Edit::Insert { line, at, count };
+        kani::assume(at < edit.limit() && count <= edit.limit());
+        (edit, Edit::Delete { line, at, count })
+    }
+
+    fn on_sheet(edit: Edit) -> u32 {
+        let index = kani::any();
+        kani::assume(index < edit.limit());
+        index
+    }
+
+    #[kani::proof]
+    fn a_cell_is_where_it_was_once_the_lines_made_are_gone() {
+        let (made, gone) = made_and_gone();
+        let index = on_sheet(made);
+        if let Some(moved) = single(index, made) {
+            assert!(moved < made.limit());
+            assert_eq!(single(moved, gone), Some(index));
+        }
+    }
+
+    #[kani::proof]
+    fn a_range_is_where_it_was_once_the_lines_made_are_gone() {
+        let (made, gone) = made_and_gone();
+        let (first, last) = (on_sheet(made), on_sheet(made));
+        kani::assume(first <= last);
+        // A range pushed over the sheet's end is cut off there.
+        if single(last, made).is_some() {
+            let (a, b) = range(first, last, made).expect("its end is still on the sheet");
+            assert!(a <= b);
+            assert_eq!(range(a, b, gone), Some((first, last)));
+        }
+    }
+
+    #[kani::proof]
+    fn a_range_after_an_edit_is_in_order_and_on_the_sheet() {
+        let (made, gone) = made_and_gone();
+        let edit = if kani::any() { made } else { gone };
+        let (first, last) = (on_sheet(edit), on_sheet(edit));
+        kani::assume(first <= last);
+        if let Some((a, b)) = range(first, last, edit) {
+            assert!(a <= b && b < edit.limit());
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

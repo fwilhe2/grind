@@ -360,3 +360,33 @@ cargo test -p grind-sheet -p grind-text -p grind-print --test fuzz_findings     
 `table:formula` in them, the workbooks' and Word documents' parts, its Markdown and CSV — and never
 removes a file, so a grown corpus keeps what it found. The tape's and the HTML's seeds are written
 into it, and the metafiles are those `print/tests/data/metafile/drawn.txt` describes.
+
+# Part III — proofs
+
+Tests try the inputs somebody wrote and fuzzing those a generator reaches. For the integers under
+dates, addresses and moving references a mistake is silent, a wrong date or a reference to the wrong
+cell, and a property is short enough to prove for every input:
+[Kani](https://github.com/model-checking/kani), a bounded model checker, runs ordinary Rust that
+asserts, under `#[cfg(kani)] mod proofs` in the file it proves.
+
+| Proved | For |
+|---|---|
+| A date's serial number never overflows, `None` where there is none | any year, month and day an `i64` holds |
+| A day is the date it names, there and back | every day from 1583 to 9999 (§7.4 "Year 1583") |
+| A two-digit year falls in the hundred years from `HOST-NULL-YEAR`, ending in its digits | any year, any null year from 0 to 9999 |
+| A column's letters name that column | every column |
+| A filled reference: an absolute end stays, a relative one moves by exactly the distance or is `#REF!`, and moving back undoes it | every row, every distance a sheet has |
+| Lines inserted and deleted again leave a cell and a range where they were, and a range stays in order and on the sheet | every place and count, rows and columns |
+
+```sh
+cargo install --locked kani-verifier && cargo kani setup    # once: a toolchain of its own, 460 MB in ~/.kani
+scripts/proofs.sh                                           # all of them, four minutes; or name some
+```
+
+Weekly in `proofs.yml`, a report like the mutants' and never a gate: a proof that no longer holds
+comes with the input that breaks it. Each harness names its bounds with `kani::assume`, and says
+nothing beyond them. What it cannot do in minutes is left out: strings of any length, iterators,
+division over all of `i64` (a million years of dates gave no answer), and floats, whose right
+answer is LibreOffice's rather than a specification of ours. Verus, Creusot, Prusti and Aeneas
+prove more, for specifications written into the code or in a second language; a refactor would then
+redo its proofs, which is the opposite of `doc/simplicity.md`.

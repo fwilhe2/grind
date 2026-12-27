@@ -61,6 +61,43 @@ pub fn shift(expr: &Expr, rows: i64, cols: i64) -> Expr {
     })
 }
 
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    /// A row of any sheet, moved by any distance a sheet has.
+    fn moved() -> (Axis, i64) {
+        let (index, absolute, delta) = (kani::any(), kani::any(), kani::any());
+        kani::assume(index < crate::MAX_ROWS);
+        kani::assume((-i64::from(crate::MAX_ROWS)..=i64::from(crate::MAX_ROWS)).contains(&delta));
+        (Axis { index, absolute }, delta)
+    }
+
+    #[kani::proof]
+    fn an_absolute_axis_never_moves_and_a_relative_one_stays_on_the_sheet() {
+        let (axis, delta) = moved();
+        match shift_axis(axis, delta, crate::MAX_ROWS) {
+            Some(to) if axis.absolute => assert_eq!(to, axis),
+            Some(to) => {
+                assert!(to.index < crate::MAX_ROWS && !to.absolute);
+                assert_eq!(i64::from(to.index), i64::from(axis.index) + delta);
+            }
+            None => {
+                let to = i64::from(axis.index) + delta;
+                assert!(!axis.absolute && !(0..i64::from(crate::MAX_ROWS)).contains(&to));
+            }
+        }
+    }
+
+    #[kani::proof]
+    fn moving_back_undoes_a_move() {
+        let (axis, delta) = moved();
+        if let Some(to) = shift_axis(axis, delta, crate::MAX_ROWS) {
+            assert_eq!(shift_axis(to, -delta, crate::MAX_ROWS), Some(axis));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
