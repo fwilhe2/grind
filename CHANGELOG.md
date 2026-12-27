@@ -134,6 +134,8 @@ lands, and the release workflow publishes the section as it stands.
 - Formatting a cell a second time in a spreadsheet that declares no namespace for formatting, as a small one
   made by grind may, keeps what else its style says, such as cell protection, and writes a style other
   programs understand.
+- `grind merge` brings over the print ranges, the repeated rows and columns and the page breaks that one
+  version changed. It asked which version to keep.
 
 ## 0.10.0 — 2026-12-25
 

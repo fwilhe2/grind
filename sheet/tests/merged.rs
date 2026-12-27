@@ -6,6 +6,7 @@
 //! here and over small ones: one side's change arrives, both sides' differing ones are asked
 //! about, and what a merge cannot carry is a clash rather than gone.
 
+use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use grind_sheet::model::{CellValue, Pos};
@@ -595,6 +596,42 @@ const THINGS: &[Thing] = &[
         none: |a| a.set_frozen(0, 0, 0).unwrap(),
     },
     Thing {
+        says: ("Sheet1", "print range"),
+        one: |a| {
+            a.set_print_ranges(0, vec![(at("A1"), at("B3"))]).unwrap();
+        },
+        other: |a| {
+            a.set_print_ranges(0, vec![(at("A1"), at("A4"))]).unwrap();
+        },
+        none: |a| {
+            a.set_print_ranges(0, Vec::new()).unwrap();
+        },
+    },
+    Thing {
+        says: ("Sheet1", "repeated rows"),
+        one: |a| {
+            a.set_repeated_rows(0, Some((0, 0))).unwrap();
+        },
+        other: |a| {
+            a.set_repeated_rows(0, Some((0, 1))).unwrap();
+        },
+        none: |a| {
+            a.set_repeated_rows(0, None).unwrap();
+        },
+    },
+    Thing {
+        says: ("Sheet1", "repeated columns"),
+        one: |a| {
+            a.set_repeated_cols(0, Some((0, 0))).unwrap();
+        },
+        other: |a| {
+            a.set_repeated_cols(0, Some((0, 1))).unwrap();
+        },
+        none: |a| {
+            a.set_repeated_cols(0, None).unwrap();
+        },
+    },
+    Thing {
         says: ("name total", "name"),
         one: |a| a.set_name("total", "[$Sheet1.$B$4]").unwrap(),
         other: |a| a.set_name("total", "[$Sheet1.$B$3]").unwrap(),
@@ -723,26 +760,63 @@ fn hiding_and_showing_merge() {
     }
 }
 
-/// What a sheet prints is one side's work like any other: it arrives, or it is asked about.
+/// Each side's page breaks stay, and one both took out is gone; what either set of the rest a
+/// sheet prints arrives beside the other's.
 #[test]
-fn what_a_sheet_prints_is_not_lost() {
-    let base = small();
-    let mine = edited(&base, |app| {
+fn what_both_sides_changed_of_the_printing_is_all_kept() {
+    let paged = |breaks: [&[u32]; 2]| {
+        let style = |family: &str, properties: &str, name: &str, before: &str| {
+            format!(
+                r#"<style:style style:name="{name}" style:family="{family}"><style:{properties} fo:break-before="{before}"/></style:style>"#
+            )
+        };
+        let named = |lines: &[u32], line: u32| {
+            if lines.contains(&line) {
+                "page"
+            } else {
+                "auto"
+            }
+        };
+        let (mut cols, mut rows) = (String::new(), String::new());
+        for c in 0..4 {
+            let named = named(breaks[1], c);
+            let _ = write!(
+                cols,
+                r#"<table:table-column table:style-name="c-{named}"/>"#
+            );
+        }
+        for r in 0..5 {
+            let named = named(breaks[0], r);
+            let _ = write!(
+                rows,
+                r#"<table:table-row table:style-name="r-{named}"><table:table-cell office:value-type="float" office:value="{r}"/></table:table-row>"#
+            );
+        }
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:automatic-styles>{}{}{}{}</office:automatic-styles><office:body><office:spreadsheet><table:table table:name="Sheet1">{cols}{rows}</table:table></office:spreadsheet></office:body></office:document>"#,
+            style("table-row", "table-row-properties", "r-page", "page"),
+            style("table-row", "table-row-properties", "r-auto", "auto"),
+            style("table-column", "table-column-properties", "c-page", "page"),
+            style("table-column", "table-column-properties", "c-auto", "auto"),
+        )
+        .into_bytes()
+    };
+    let base = paged([&[1, 2], &[1]]);
+    let mine = edited(&paged([&[2, 3], &[]]), |app| {
         app.set_print_ranges(0, vec![(at("A1"), at("B3"))]).unwrap();
+    });
+    let theirs = edited(&paged([&[2, 4], &[1, 2]]), |app| {
         app.set_repeated_rows(0, Some((0, 0))).unwrap();
     });
-    let theirs = edited(&base, elsewhere);
-    let printed = |bytes: &[u8]| open(bytes).printing(0).unwrap();
     for (a, b) in [(&mine, &theirs), (&theirs, &mine)] {
-        let (_, merged) = merge(&base, a, b, Some(Side::Mine));
-        assert_eq!(
-            format!("{:?}", printed(&merged)),
-            format!("{:?}", printed(&mine))
-        );
-        assert_eq!(value(&merged, 5, 0), CellValue::Text("Phone".into()));
+        let (outcome, merged) = merge(&base, a, b, None);
+        assert_eq!(outcome.clashes, []);
+        let print = open(&merged).printing(0).unwrap().print;
+        assert_eq!(Vec::from_iter(print.row_breaks), [2, 3, 4]);
+        assert_eq!(Vec::from_iter(print.col_breaks), [2]);
+        assert_eq!(print.ranges, [(at("A1"), at("B3"))]);
+        assert_eq!(print.repeat_rows, Some((0, 0)));
     }
-    let (outcome, _) = merge(&base, &mine, &theirs, None);
-    assert!(outcome.clashes.is_empty() || !outcome.settled);
 }
 
 #[test]

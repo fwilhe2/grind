@@ -92,8 +92,8 @@ What can lose data:
 - [ ] A file binding `style:` or `fo:` to another prefix loses what the model does not read of a cell's style when the
       cell is formatted (`adopt_bases` in `sheet/src/odf/write.rs`): patch with the file's own prefixes, or
       refuse with `Error::WouldLose`.
-- [ ] What a sheet prints is asked about as something a merge cannot carry, though the model reads it: carried
-      with `Action::SetPrint`, one side's print range just arrives.
+- [x] What a sheet prints was asked about as something a merge cannot carry, though the model reads it: print
+      ranges, repeated lines and page breaks arrive like any other change. A page style's name stays the file's.
 
 What comes out wrong on paper:
 

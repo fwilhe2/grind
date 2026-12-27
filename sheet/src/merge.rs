@@ -725,9 +725,68 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
             cols,
         });
     }
+    print(p, index, sheets, &name);
     let hidden = sheets.map(Sheet::hidden);
     if let Some(hidden) = p.take(&name, tr_later!("sheet"), hidden, |on| on_off(*on)) {
         p.act(Action::SetSheetHidden { index, hidden });
+    }
+}
+
+/// What a sheet prints. Its page style is a name for something in the file, which stays there.
+fn print(p: &mut Planner, index: usize, sheets: [&Sheet; 3], name: &str) {
+    let prints = sheets.map(Sheet::print);
+    let mut print = prints[2].clone();
+    let ranges = prints.map(|p| (p.ranges.clone(), p.withheld));
+    let shown = |(ranges, withheld): &(Vec<Area>, bool)| {
+        let range = |(start, end): &Area| {
+            format!("{}:{}", a1::format(None, *start), a1::format(None, *end))
+        };
+        let whole = if *withheld {
+            "nothing"
+        } else {
+            "the whole sheet"
+        };
+        match ranges.as_slice() {
+            [] => vec![whole.to_owned()],
+            ranges => ranges.iter().map(range).collect(),
+        }
+    };
+    if let Some(ranges) = p.take(name, tr_later!("print range"), ranges, shown) {
+        (print.ranges, print.withheld) = ranges;
+    }
+    let lines = |lines: &Option<(u32, u32)>, say: fn(u32) -> String| {
+        let run = lines.map(|(first, last)| format!("{}:{}", say(first), say(last)));
+        run.into_iter().collect()
+    };
+    let rows = prints.map(|p| p.repeat_rows);
+    let shown = |rows: &_| lines(rows, |row| (row + 1).to_string());
+    if let Some(rows) = p.take(name, tr_later!("repeated rows"), rows, shown) {
+        print.repeat_rows = rows;
+    }
+    let cols = prints.map(|p| p.repeat_cols);
+    let shown = |cols: &_| lines(cols, column_name);
+    if let Some(cols) = p.take(name, tr_later!("repeated columns"), cols, shown) {
+        print.repeat_cols = cols;
+    }
+    // A break is there or it is not, so what both sides changed they agree on.
+    let breaks = |[base, mine, theirs]: [&BTreeSet<u32>; 3]| -> BTreeSet<u32> {
+        let changed: BTreeSet<u32> = base ^ mine;
+        (theirs - &changed)
+            .into_iter()
+            .chain(&changed & mine)
+            .collect()
+    };
+    let rows = breaks(prints.map(|p| &p.row_breaks));
+    let cols = breaks(prints.map(|p| &p.col_breaks));
+    if (&rows, &cols) != (&print.row_breaks, &print.col_breaks) {
+        p.out.named.push(format!("{name}: page breaks"));
+        (print.row_breaks, print.col_breaks) = (rows, cols);
+    }
+    if print != *prints[2] {
+        p.act(Action::SetPrint {
+            sheet: index,
+            print: Box::new(print),
+        });
     }
 }
 
@@ -1131,7 +1190,9 @@ impl Vocabulary for Cells {
             | "table:shapes"
             | "calcext:conditional-formats"
             | "table:table-columns"
-            | "table:table-rows" => Read::Itself,
+            | "table:table-rows"
+            | "table:table-header-columns"
+            | "table:table-header-rows" => Read::Itself,
             "table:named-expressions" => Read::Whole,
             "table:table" => {
                 *self = Cells {
@@ -1141,10 +1202,7 @@ impl Vocabulary for Cells {
                 };
                 Read::Itself
             }
-            "table:table-header-columns"
-            | "table:table-header-rows"
-            | "table:table-column-group"
-            | "table:table-row-group" => Read::Inside,
+            "table:table-column-group" | "table:table-row-group" => Read::Inside,
             "table:table-column" => {
                 self.count = i64::from(repeated("table:number-columns-repeated"));
                 Read::Itself
@@ -1197,7 +1255,7 @@ impl Vocabulary for Cells {
     fn attribute(&self, element: &str, attribute: &str) -> Read {
         match (element, attribute) {
             (_, "table:style-name" | "table:default-cell-style-name") => Read::Itself,
-            ("table:table", "table:name")
+            ("table:table", "table:name" | "table:print-ranges" | "table:print")
             | ("calcext:conditional-format", "calcext:target-range-address")
             | (
                 "table:table-column" | "table:table-row",
@@ -1258,7 +1316,11 @@ impl Vocabulary for Cells {
             | "fo:border-top"
             | "fo:border-bottom" => true,
             // What LibreOffice writes beside them to say nothing, or for the other scripts.
-            "fo:break-before" | "fo:break-after" => value == "auto",
+            "fo:break-before" => {
+                let line = ["table-row-properties@", "table-column-properties@"];
+                value == "auto" || value == "page" && line.iter().any(|of| path.contains(of))
+            }
+            "fo:break-after" => value == "auto",
             "style:repeat-content" => value == "false",
             "style:diagonal-bl-tr" | "style:diagonal-tl-br" | "style:rotation-align" => {
                 value == "none"

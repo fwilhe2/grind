@@ -10016,6 +10016,15 @@ msgstr "Filter"
 msgid "frozen rows and columns"
 msgstr "fixierte Zeilen und Spalten"
 
+msgid "print range"
+msgstr "Druckbereich"
+
+msgid "repeated rows"
+msgstr "Wiederholungszeilen"
+
+msgid "repeated columns"
+msgstr "Wiederholungsspalten"
+
 msgid "cells"
 msgstr "Zellen"
 
