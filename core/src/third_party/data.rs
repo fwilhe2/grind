@@ -1231,10 +1231,10 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "libmimalloc-sys",
-        version: "0.1.49",
+        version: "3.7.3",
         licence: "MIT",
-        copyright: "Copyright 2019 Octavian Oncescu",
-        source: "https://github.com/purpleprotocol/mimalloc_rust/tree/master/libmimalloc-sys",
+        copyright: "Copyright (c) the libmimalloc-sys authors",
+        source: "https://github.com/microsoft/mimalloc",
         kind: Kind::Crate,
         notices: &[94],
     },
@@ -1357,15 +1357,6 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "mimalloc",
-        version: "0.1.52",
-        licence: "MIT",
-        copyright: "Copyright 2019 Octavian Oncescu",
-        source: "https://github.com/purpleprotocol/mimalloc_rust",
-        kind: Kind::Crate,
-        notices: &[94],
-    },
-    Component {
-        name: "mimalloc",
         version: "3.3.2",
         licence: "MIT",
         copyright: "Copyright (c) 2018-2025 Microsoft Corporation, Daan Leijen",
@@ -1374,13 +1365,22 @@ pub(super) const COMPONENTS: &[Component] = &[
         notices: &[107],
     },
     Component {
+        name: "mimalloc",
+        version: "3.7.3",
+        licence: "MIT",
+        copyright: "Copyright (c) the mimalloc authors",
+        source: "https://github.com/microsoft/mimalloc",
+        kind: Kind::Crate,
+        notices: &[108],
+    },
+    Component {
         name: "miniz_oxide",
         version: "0.8.9",
         licence: "MIT OR Zlib OR Apache-2.0",
         copyright: "Copyright 2013-2014 RAD Game Tools and Valve Software",
         source: "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
         kind: Kind::Crate,
-        notices: &[108, 52, 109, 110],
+        notices: &[109, 52, 110, 111],
     },
     Component {
         name: "miniz_oxide",
@@ -1389,7 +1389,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2013-2014 RAD Game Tools and Valve Software",
         source: "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
         kind: Kind::Crate,
-        notices: &[108, 52, 109, 110],
+        notices: &[109, 52, 110, 111],
     },
     Component {
         name: "mio",
@@ -1398,7 +1398,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2014 Carl Lerche and other MIO contributors",
         source: "https://github.com/tokio-rs/mio",
         kind: Kind::Crate,
-        notices: &[111],
+        notices: &[112],
     },
     Component {
         name: "nix",
@@ -1407,7 +1407,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2015 Carl Lerche + nix-rust Authors",
         source: "https://github.com/nix-rust/nix",
         kind: Kind::Crate,
-        notices: &[112],
+        notices: &[113],
     },
     Component {
         name: "num-conv",
@@ -1416,7 +1416,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Jacob Pratt",
         source: "https://github.com/jhpratt/num-conv",
         kind: Kind::Crate,
-        notices: &[52, 113],
+        notices: &[52, 114],
     },
     Component {
         name: "num-traits",
@@ -1434,7 +1434,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2021 Jacob Pratt",
         source: "https://github.com/jhpratt/num_threads",
         kind: Kind::Crate,
-        notices: &[114, 115],
+        notices: &[115, 116],
     },
     Component {
         name: "objc2",
@@ -1443,7 +1443,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "By Mads Marquart <mads@marquart.dk>",
         source: "https://github.com/madsmtm/objc2",
         kind: Kind::Crate,
-        notices: &[116],
+        notices: &[117],
     },
     Component {
         name: "objc2-app-kit",
@@ -1452,7 +1452,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) the objc2-app-kit authors",
         source: "https://github.com/madsmtm/objc2",
         kind: Kind::Crate,
-        notices: &[117],
+        notices: &[118],
     },
     Component {
         name: "objc2-core-foundation",
@@ -1461,7 +1461,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) the objc2-core-foundation authors",
         source: "https://github.com/madsmtm/objc2",
         kind: Kind::Crate,
-        notices: &[118],
+        notices: &[119],
     },
     Component {
         name: "objc2-core-graphics",
@@ -1470,7 +1470,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) the objc2-core-graphics authors",
         source: "https://github.com/madsmtm/objc2",
         kind: Kind::Crate,
-        notices: &[119],
+        notices: &[120],
     },
     Component {
         name: "objc2-core-text",
@@ -1479,7 +1479,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) the objc2-core-text authors",
         source: "https://github.com/madsmtm/objc2",
         kind: Kind::Crate,
-        notices: &[120],
+        notices: &[121],
     },
     Component {
         name: "objc2-encode",
@@ -1488,7 +1488,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "By Mads Marquart <mads@marquart.dk>",
         source: "https://github.com/madsmtm/objc2",
         kind: Kind::Crate,
-        notices: &[121],
+        notices: &[122],
     },
     Component {
         name: "objc2-foundation",
@@ -1497,7 +1497,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) the objc2-foundation authors",
         source: "https://github.com/madsmtm/objc2",
         kind: Kind::Crate,
-        notices: &[122],
+        notices: &[123],
     },
     Component {
         name: "objc2-pdf-kit",
@@ -1506,7 +1506,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) the objc2-pdf-kit authors",
         source: "https://github.com/madsmtm/objc2",
         kind: Kind::Crate,
-        notices: &[123],
+        notices: &[124],
     },
     Component {
         name: "once_cell",
@@ -1533,7 +1533,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright © OASIS Open 2025 .",
         source: "https://docs.oasis-open.org/office/OpenDocument/v1.4/",
         kind: Kind::Text,
-        notices: &[124],
+        notices: &[125],
     },
     Component {
         name: "pango",
@@ -1560,7 +1560,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2014-2020 The Rust Project Developers",
         source: "https://github.com/smol-rs/parking",
         kind: Kind::Crate,
-        notices: &[3, 2, 125],
+        notices: &[3, 2, 126],
     },
     Component {
         name: "parking_lot",
@@ -1596,7 +1596,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2019 Yevhenii Reizner",
         source: "https://github.com/RazrFalcon/pico-args",
         kind: Kind::Crate,
-        notices: &[126],
+        notices: &[127],
     },
     Component {
         name: "pin-project-lite",
@@ -1614,7 +1614,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2015 nwin",
         source: "https://github.com/image-rs/image-png",
         kind: Kind::Crate,
-        notices: &[3, 127],
+        notices: &[3, 128],
     },
     Component {
         name: "Polish dictionary (pl_PL)",
@@ -1623,7 +1623,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (C) 2008 Marek Futrega, Marcin Miłkowski and the Polish Native Lang Project.",
         source: "https://github.com/wooorm/dictionaries/tree/main/dictionaries/pl",
         kind: Kind::Dictionary,
-        notices: &[128],
+        notices: &[129],
     },
     Component {
         name: "polycool",
@@ -1659,7 +1659,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2023 Jacob Pratt et al.",
         source: "https://github.com/jhpratt/powerfmt",
         kind: Kind::Crate,
-        notices: &[129, 130],
+        notices: &[130, 131],
     },
     Component {
         name: "proc-macro-crate",
@@ -1686,7 +1686,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2015 Google Inc.",
         source: "https://github.com/raphlinus/pulldown-cmark",
         kind: Kind::Crate,
-        notices: &[131],
+        notices: &[132],
     },
     Component {
         name: "quick-error",
@@ -1695,7 +1695,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2015 The quick-error Developers",
         source: "http://github.com/tailhook/quick-error",
         kind: Kind::Crate,
-        notices: &[8, 132],
+        notices: &[8, 133],
     },
     Component {
         name: "quick-xml",
@@ -1704,7 +1704,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2016 Johann Tuffe",
         source: "https://github.com/tafia/quick-xml",
         kind: Kind::Crate,
-        notices: &[133],
+        notices: &[134],
     },
     Component {
         name: "quote",
@@ -1722,7 +1722,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) the r-efi authors",
         source: "https://github.com/r-efi/r-efi",
         kind: Kind::Crate,
-        notices: &[134],
+        notices: &[135],
     },
     Component {
         name: "ratatui",
@@ -1731,7 +1731,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2016-2022 Florian Dehau",
         source: "https://github.com/ratatui/ratatui",
         kind: Kind::Crate,
-        notices: &[135],
+        notices: &[136],
     },
     Component {
         name: "ratatui-core",
@@ -1740,7 +1740,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2016-2022 Florian Dehau",
         source: "https://github.com/ratatui/ratatui",
         kind: Kind::Crate,
-        notices: &[135],
+        notices: &[136],
     },
     Component {
         name: "ratatui-crossterm",
@@ -1749,7 +1749,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2016-2022 Florian Dehau",
         source: "https://github.com/ratatui/ratatui",
         kind: Kind::Crate,
-        notices: &[135],
+        notices: &[136],
     },
     Component {
         name: "ratatui-macros",
@@ -1758,7 +1758,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2024 Dheepak Krishnamurthy",
         source: "https://github.com/ratatui/ratatui",
         kind: Kind::Crate,
-        notices: &[136],
+        notices: &[137],
     },
     Component {
         name: "ratatui-widgets",
@@ -1767,7 +1767,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2016-2022 Florian Dehau",
         source: "https://github.com/ratatui/ratatui",
         kind: Kind::Crate,
-        notices: &[135],
+        notices: &[136],
     },
     Component {
         name: "read-fonts",
@@ -1794,7 +1794,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2017 Redox OS Developers",
         source: "https://gitlab.redox-os.org/redox-os/syscall",
         kind: Kind::Crate,
-        notices: &[137],
+        notices: &[138],
     },
     Component {
         name: "resvg",
@@ -1803,7 +1803,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2017 the Resvg Authors",
         source: "https://github.com/linebender/resvg",
         kind: Kind::Crate,
-        notices: &[52, 138],
+        notices: &[52, 139],
     },
     Component {
         name: "rgb",
@@ -1812,7 +1812,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2019 Kornel",
         source: "https://github.com/kornelski/rust-rgb",
         kind: Kind::Crate,
-        notices: &[139],
+        notices: &[140],
     },
     Component {
         name: "rhai",
@@ -1830,7 +1830,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) jhwgh1968, Stephen Chung",
         source: "https://github.com/rhaiscript/rhai",
         kind: Kind::Crate,
-        notices: &[140],
+        notices: &[141],
     },
     Component {
         name: "RLA-ES Spanish dictionary (es_ES)",
@@ -1839,7 +1839,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (C) Santiago Bosio and the RLA-ES contributors. https://github.com/sbosio/rla-es",
         source: "https://github.com/wooorm/dictionaries/tree/main/dictionaries/es",
         kind: Kind::Dictionary,
-        notices: &[141],
+        notices: &[142],
     },
     Component {
         name: "roxmltree",
@@ -1848,7 +1848,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2018 Yevhenii Reizner",
         source: "https://github.com/RazrFalcon/roxmltree",
         kind: Kind::Crate,
-        notices: &[3, 142],
+        notices: &[3, 143],
     },
     Component {
         name: "Rust standard library",
@@ -1857,7 +1857,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) The Rust Project contributors",
         source: "https://github.com/rust-lang/rust",
         kind: Kind::Runtime,
-        notices: &[143],
+        notices: &[144],
     },
     Component {
         name: "rustc-hash",
@@ -1875,7 +1875,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyrights in the `rustix` project are retained by their contributors.",
         source: "https://github.com/bytecodealliance/rustix",
         kind: Kind::Crate,
-        notices: &[144, 3, 98, 2],
+        notices: &[145, 3, 98, 2],
     },
     Component {
         name: "rustversion",
@@ -1902,7 +1902,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "By David Tolnay <dtolnay@gmail.com>",
         source: "https://github.com/dtolnay/ryu",
         kind: Kind::Crate,
-        notices: &[5, 145],
+        notices: &[5, 146],
     },
     Component {
         name: "scopeguard",
@@ -1911,7 +1911,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2016-2019 Ulrik Sverdrup \"bluss\" and scopeguard developers",
         source: "https://github.com/bluss/scopeguard",
         kind: Kind::Crate,
-        notices: &[3, 146],
+        notices: &[3, 147],
     },
     Component {
         name: "SCOWL English dictionary (en_US)",
@@ -1920,7 +1920,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "COPYRIGHT, SOURCES, and CREDITS:",
         source: "https://github.com/wooorm/dictionaries/tree/main/dictionaries/en",
         kind: Kind::Dictionary,
-        notices: &[147],
+        notices: &[148],
     },
     Component {
         name: "serde",
@@ -1974,7 +1974,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2017 tokio-jsonrpc developers",
         source: "https://github.com/vorner/signal-hook",
         kind: Kind::Crate,
-        notices: &[3, 148],
+        notices: &[3, 149],
     },
     Component {
         name: "signal-hook",
@@ -1983,7 +1983,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2017 tokio-jsonrpc developers",
         source: "https://github.com/vorner/signal-hook",
         kind: Kind::Crate,
-        notices: &[3, 148],
+        notices: &[3, 149],
     },
     Component {
         name: "signal-hook-mio",
@@ -1992,7 +1992,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2017 tokio-jsonrpc developers",
         source: "https://github.com/vorner/signal-hook",
         kind: Kind::Crate,
-        notices: &[3, 148],
+        notices: &[3, 149],
     },
     Component {
         name: "signal-hook-registry",
@@ -2001,7 +2001,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2017 tokio-jsonrpc developers",
         source: "https://github.com/vorner/signal-hook",
         kind: Kind::Crate,
-        notices: &[3, 148],
+        notices: &[3, 149],
     },
     Component {
         name: "simd-adler32",
@@ -2010,7 +2010,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "By Marvin Countryman <me@maar.vin>",
         source: "https://github.com/mcountryman/simd-adler32",
         kind: Kind::Crate,
-        notices: &[149],
+        notices: &[150],
     },
     Component {
         name: "simplecss",
@@ -2019,7 +2019,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2018 Reizner Evgeniy",
         source: "https://github.com/linebender/simplecss",
         kind: Kind::Crate,
-        notices: &[3, 150],
+        notices: &[3, 151],
     },
     Component {
         name: "siphasher",
@@ -2028,7 +2028,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2012-2016 The Rust Project Developers.",
         source: "https://github.com/jedisct1/rust-siphash",
         kind: Kind::Crate,
-        notices: &[151, 86, 23],
+        notices: &[152, 86, 23],
     },
     Component {
         name: "skrifa",
@@ -2055,7 +2055,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2019 Carl Lerche",
         source: "https://github.com/tokio-rs/slab",
         kind: Kind::Crate,
-        notices: &[152],
+        notices: &[153],
     },
     Component {
         name: "slotmap",
@@ -2064,7 +2064,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "By Orson Peters <orsonpeters@gmail.com>",
         source: "https://github.com/orlp/slotmap",
         kind: Kind::Crate,
-        notices: &[153],
+        notices: &[154],
     },
     Component {
         name: "smallvec",
@@ -2073,7 +2073,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2018 The Servo Project Developers",
         source: "https://github.com/smallvec/smallvec",
         kind: Kind::Crate,
-        notices: &[3, 154],
+        notices: &[3, 155],
     },
     Component {
         name: "smartstring",
@@ -2082,7 +2082,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "By Bodil Stokke <bodil@bodil.org>",
         source: "https://github.com/bodil/smartstring",
         kind: Kind::Crate,
-        notices: &[155],
+        notices: &[156],
     },
     Component {
         name: "spellbook",
@@ -2091,7 +2091,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "By Michael Davis <mcarsondavis@gmail.com>",
         source: "https://github.com/helix-editor/spellbook",
         kind: Kind::Crate,
-        notices: &[156],
+        notices: &[157],
     },
     Component {
         name: "stable_deref_trait",
@@ -2100,7 +2100,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2017 Robert Grosse",
         source: "https://github.com/storyyeller/stable_deref_trait",
         kind: Kind::Crate,
-        notices: &[3, 157],
+        notices: &[3, 158],
     },
     Component {
         name: "static_assertions",
@@ -2109,7 +2109,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2017 Nikolai Vazquez",
         source: "https://github.com/nvzqz/static-assertions-rs",
         kind: Kind::Crate,
-        notices: &[86, 158],
+        notices: &[86, 159],
     },
     Component {
         name: "strict-num",
@@ -2118,7 +2118,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2022 Yevhenii Reizner",
         source: "https://github.com/RazrFalcon/strict-num",
         kind: Kind::Crate,
-        notices: &[159],
+        notices: &[160],
     },
     Component {
         name: "strsim",
@@ -2127,7 +2127,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2015 Danny Guo",
         source: "https://github.com/rapidfuzz/strsim-rs",
         kind: Kind::Crate,
-        notices: &[160],
+        notices: &[161],
     },
     Component {
         name: "strum",
@@ -2136,7 +2136,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2019 Peter Glotfelty",
         source: "https://github.com/Peternator7/strum",
         kind: Kind::Crate,
-        notices: &[161],
+        notices: &[162],
     },
     Component {
         name: "strum_macros",
@@ -2145,7 +2145,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2019 Peter Glotfelty",
         source: "https://github.com/Peternator7/strum",
         kind: Kind::Crate,
-        notices: &[161],
+        notices: &[162],
     },
     Component {
         name: "subsetter",
@@ -2154,7 +2154,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2018 Yevhenii Reizner",
         source: "https://github.com/typst/subsetter",
         kind: Kind::Crate,
-        notices: &[5, 78, 162],
+        notices: &[5, 78, 163],
     },
     Component {
         name: "svgtypes",
@@ -2163,7 +2163,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2018 Yevhenii Reizner",
         source: "https://github.com/linebender/svgtypes",
         kind: Kind::Crate,
-        notices: &[3, 163],
+        notices: &[3, 164],
     },
     Component {
         name: "syn",
@@ -2190,7 +2190,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2016 Nika Layzell",
         source: "https://github.com/mystor/synstructure",
         kind: Kind::Crate,
-        notices: &[164],
+        notices: &[165],
     },
     Component {
         name: "thin-vec",
@@ -2226,7 +2226,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Jacob Pratt et al.",
         source: "https://github.com/time-rs/time",
         kind: Kind::Crate,
-        notices: &[52, 165],
+        notices: &[52, 166],
     },
     Component {
         name: "time-core",
@@ -2235,7 +2235,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Jacob Pratt et al.",
         source: "https://github.com/time-rs/time",
         kind: Kind::Crate,
-        notices: &[52, 165],
+        notices: &[52, 166],
     },
     Component {
         name: "tiny-keccak",
@@ -2253,7 +2253,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2011 Google Inc.",
         source: "https://github.com/linebender/tiny-skia",
         kind: Kind::Crate,
-        notices: &[166],
+        notices: &[167],
     },
     Component {
         name: "tiny-skia-path",
@@ -2262,7 +2262,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2011 Google Inc.",
         source: "https://github.com/linebender/tiny-skia/tree/master/path",
         kind: Kind::Crate,
-        notices: &[166],
+        notices: &[167],
     },
     Component {
         name: "tiny_http",
@@ -2271,7 +2271,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2014-2019 The tiny-http contributors",
         source: "https://github.com/tiny-http/tiny-http",
         kind: Kind::Crate,
-        notices: &[3, 167],
+        notices: &[3, 168],
     },
     Component {
         name: "tinystr",
@@ -2289,7 +2289,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2019 Daniel \"Lokathor\" Gee.",
         source: "https://github.com/Lokathor/tinyvec",
         kind: Kind::Crate,
-        notices: &[86, 168, 19],
+        notices: &[86, 169, 19],
     },
     Component {
         name: "tokio",
@@ -2298,7 +2298,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Tokio Contributors",
         source: "https://github.com/tokio-rs/tokio",
         kind: Kind::Crate,
-        notices: &[169],
+        notices: &[170],
     },
     Component {
         name: "toml_datetime",
@@ -2334,7 +2334,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2018 Yevhenii Reizner",
         source: "https://github.com/harfbuzz/ttf-parser",
         kind: Kind::Crate,
-        notices: &[3, 163],
+        notices: &[3, 164],
     },
     Component {
         name: "typed-path",
@@ -2352,7 +2352,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2014-2026 Sean McArthur",
         source: "https://github.com/seanmonstar/unicase",
         kind: Kind::Crate,
-        notices: &[3, 170],
+        notices: &[3, 171],
     },
     Component {
         name: "unicode-bidi",
@@ -2361,7 +2361,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2015 The Rust Project Developers",
         source: "https://github.com/servo/unicode-bidi",
         kind: Kind::Crate,
-        notices: &[171, 3, 74],
+        notices: &[172, 3, 74],
     },
     Component {
         name: "unicode-bidi-mirroring",
@@ -2388,7 +2388,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright © 1991-2023 Unicode, Inc.",
         source: "https://github.com/dtolnay/unicode-ident",
         kind: Kind::Crate,
-        notices: &[5, 2, 172],
+        notices: &[5, 2, 173],
     },
     Component {
         name: "unicode-linebreak",
@@ -2406,7 +2406,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2015 The Rust Project Developers",
         source: "https://github.com/unicode-rs/unicode-properties",
         kind: Kind::Crate,
-        notices: &[173, 3, 74, 73],
+        notices: &[174, 3, 74, 73],
     },
     Component {
         name: "unicode-script",
@@ -2415,7 +2415,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2021 The Unicode-rs Developers",
         source: "https://github.com/unicode-rs/unicode-script",
         kind: Kind::Crate,
-        notices: &[174, 175],
+        notices: &[175, 176],
     },
     Component {
         name: "unicode-segmentation",
@@ -2424,7 +2424,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2015 The Rust Project Developers",
         source: "https://github.com/unicode-rs/unicode-segmentation",
         kind: Kind::Crate,
-        notices: &[173, 3, 74],
+        notices: &[174, 3, 74],
     },
     Component {
         name: "unicode-truncate",
@@ -2433,7 +2433,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "By Aetf <aetf@unlimitedcodeworks.xyz>",
         source: "https://github.com/Aetf/unicode-truncate",
         kind: Kind::Crate,
-        notices: &[173, 3, 176],
+        notices: &[174, 3, 177],
     },
     Component {
         name: "unicode-vo",
@@ -2442,7 +2442,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2018 Reizner Evgeniy",
         source: "https://github.com/RazrFalcon/unicode-vo",
         kind: Kind::Crate,
-        notices: &[3, 150],
+        notices: &[3, 151],
     },
     Component {
         name: "unicode-width",
@@ -2451,7 +2451,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2015 The Rust Project Developers",
         source: "https://github.com/unicode-rs/unicode-width",
         kind: Kind::Crate,
-        notices: &[173, 3, 74],
+        notices: &[174, 3, 74],
     },
     Component {
         name: "unicode-width",
@@ -2460,7 +2460,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2015 The Rust Project Developers",
         source: "https://github.com/unicode-rs/unicode-width",
         kind: Kind::Crate,
-        notices: &[173, 3, 74],
+        notices: &[174, 3, 74],
     },
     Component {
         name: "usvg",
@@ -2469,7 +2469,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2017 the Resvg Authors",
         source: "https://github.com/linebender/resvg",
         kind: Kind::Crate,
-        notices: &[52, 138],
+        notices: &[52, 139],
     },
     Component {
         name: "utf16_iter",
@@ -2478,7 +2478,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright Mozilla Foundation",
         source: "https://github.com/hsivonen/utf16_iter",
         kind: Kind::Crate,
-        notices: &[177, 86, 178],
+        notices: &[178, 86, 179],
     },
     Component {
         name: "utf8_iter",
@@ -2487,7 +2487,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright Mozilla Foundation",
         source: "https://github.com/hsivonen/utf8_iter",
         kind: Kind::Crate,
-        notices: &[179, 86, 178],
+        notices: &[180, 86, 179],
     },
     Component {
         name: "utf8parse",
@@ -2496,7 +2496,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2016 Joe Wilm",
         source: "https://github.com/alacritty/vte",
         kind: Kind::Crate,
-        notices: &[5, 180],
+        notices: &[5, 181],
     },
     Component {
         name: "utf_types",
@@ -2505,7 +2505,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright Mozilla Foundation",
         source: "https://github.com/hsivonen/utf_types",
         kind: Kind::Crate,
-        notices: &[181, 86, 178],
+        notices: &[182, 86, 179],
     },
     Component {
         name: "wasi",
@@ -2577,7 +2577,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2023 dAxpeDDa",
         source: "https://github.com/daxpedda/web-time",
         kind: Kind::Crate,
-        notices: &[182, 183],
+        notices: &[183, 184],
     },
     Component {
         name: "weezl",
@@ -2586,7 +2586,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) HeroicKatora 2020",
         source: "https://github.com/image-rs/weezl",
         kind: Kind::Crate,
-        notices: &[3, 184],
+        notices: &[3, 185],
     },
     Component {
         name: "winapi",
@@ -2595,7 +2595,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2015-2018 The winapi-rs Developers",
         source: "https://github.com/retep998/winapi-rs",
         kind: Kind::Crate,
-        notices: &[8, 185],
+        notices: &[8, 186],
     },
     Component {
         name: "winapi-i686-pc-windows-gnu",
@@ -2604,7 +2604,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "By Peter Atashian <retep998@gmail.com>",
         source: "https://github.com/retep998/winapi-rs",
         kind: Kind::Crate,
-        notices: &[186],
+        notices: &[187],
     },
     Component {
         name: "winapi-x86_64-pc-windows-gnu",
@@ -2613,7 +2613,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "By Peter Atashian <retep998@gmail.com>",
         source: "https://github.com/retep998/winapi-rs",
         kind: Kind::Crate,
-        notices: &[187],
+        notices: &[188],
     },
     Component {
         name: "windows",
@@ -2622,7 +2622,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-collections",
@@ -2631,7 +2631,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-core",
@@ -2640,7 +2640,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-future",
@@ -2649,7 +2649,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-implement",
@@ -2658,7 +2658,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-interface",
@@ -2667,7 +2667,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-link",
@@ -2676,7 +2676,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-link",
@@ -2685,7 +2685,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-numerics",
@@ -2694,7 +2694,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-reference",
@@ -2703,7 +2703,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-result",
@@ -2712,7 +2712,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-strings",
@@ -2721,7 +2721,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-sys",
@@ -2730,7 +2730,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-sys",
@@ -2739,7 +2739,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-threading",
@@ -2748,7 +2748,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "windows-time",
@@ -2757,7 +2757,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
         kind: Kind::Crate,
-        notices: &[188, 189],
+        notices: &[189, 190],
     },
     Component {
         name: "winnow",
@@ -2766,7 +2766,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "",
         source: "https://github.com/winnow-rs/winnow",
         kind: Kind::Crate,
-        notices: &[190],
+        notices: &[191],
     },
     Component {
         name: "winnow",
@@ -2775,7 +2775,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "",
         source: "https://github.com/winnow-rs/winnow",
         kind: Kind::Crate,
-        notices: &[190],
+        notices: &[191],
     },
     Component {
         name: "write-fonts",
@@ -2793,7 +2793,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright Mozilla Foundation",
         source: "https://github.com/hsivonen/write16",
         kind: Kind::Crate,
-        notices: &[181, 86, 178],
+        notices: &[182, 86, 179],
     },
     Component {
         name: "writeable",
@@ -2811,7 +2811,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2019 Reizner Evgeniy",
         source: "https://github.com/RazrFalcon/xmlwriter",
         kind: Kind::Crate,
-        notices: &[191],
+        notices: &[192],
     },
     Component {
         name: "xmp-writer",
@@ -2847,7 +2847,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2023 The Fuchsia Authors",
         source: "https://github.com/google/zerocopy",
         kind: Kind::Crate,
-        notices: &[192, 193, 194],
+        notices: &[193, 194, 195],
     },
     Component {
         name: "zerocopy-derive",
@@ -2856,7 +2856,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2023 The Fuchsia Authors",
         source: "https://github.com/google/zerocopy",
         kind: Kind::Crate,
-        notices: &[192, 193, 194],
+        notices: &[193, 194, 195],
     },
     Component {
         name: "zerofrom",
@@ -2883,7 +2883,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2018-2026 The RustCrypto Project Developers",
         source: "https://github.com/RustCrypto/utils",
         kind: Kind::Crate,
-        notices: &[86, 195],
+        notices: &[86, 196],
     },
     Component {
         name: "zeroize_derive",
@@ -2892,7 +2892,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2019-2026 The RustCrypto Project Developers",
         source: "https://github.com/RustCrypto/utils",
         kind: Kind::Crate,
-        notices: &[86, 196],
+        notices: &[86, 197],
     },
     Component {
         name: "zerotrie",
@@ -2928,7 +2928,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) 2014 Mathijs van de Nes",
         source: "https://github.com/zip-rs/zip2",
         kind: Kind::Crate,
-        notices: &[197],
+        notices: &[198],
     },
     Component {
         name: "zlib-rs",
@@ -2937,7 +2937,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "",
         source: "https://github.com/trifectatechfoundation/zlib-rs",
         kind: Kind::Crate,
-        notices: &[198],
+        notices: &[199],
     },
     Component {
         name: "zmij",
@@ -2955,7 +2955,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright 2011 Google Inc.",
         source: "https://github.com/zopfli-rs/zopfli",
         kind: Kind::Crate,
-        notices: &[199],
+        notices: &[200],
     },
     Component {
         name: "zune-core",
@@ -2964,7 +2964,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) zune-image developers",
         source: "https://github.com/etemesi254/zune-image",
         kind: Kind::Crate,
-        notices: &[86, 200, 201],
+        notices: &[86, 201, 202],
     },
     Component {
         name: "zune-jpeg",
@@ -2973,7 +2973,7 @@ pub(super) const COMPONENTS: &[Component] = &[
         copyright: "Copyright (c) zune-image developers",
         source: "https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg",
         kind: Kind::Crate,
-        notices: &[86, 200, 201],
+        notices: &[86, 201, 202],
     },
 ];
 
@@ -9746,31 +9746,27 @@ have been licensed under extremely permissive terms.
 ------------------------------------------------------------------------------
 
 Copyright notices are retained in src/* files where relevant."#,
-    r#"Copyright 2019 Octavian Oncescu
+    r#"(libmimalloc-sys packages no licence file; this is the standard text of the licence it states.)
 
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
+MIT License
 
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
+Copyright (c) the libmimalloc-sys authors
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE."#,
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+"#,
     r#"                                 Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
@@ -10599,6 +10595,27 @@ LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE A
 EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE."#,
+    r#"(mimalloc packages no licence file; this is the standard text of the licence it states.)
+
+MIT License
+
+Copyright (c) the mimalloc authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+"#,
     r#"MIT License
 
 Copyright 2013-2014 RAD Game Tools and Valve Software
