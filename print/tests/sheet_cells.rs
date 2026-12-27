@@ -1,0 +1,728 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! Where the text, borders, fills, checkboxes and charts of a sheet's cells are on its pages,
+//! against numbers worked out from the sheet's own sizes: every column an inch wide, every row
+//! half an inch high, the margins an inch.
+
+use std::fmt::Write as _;
+
+use grind_core::layout::Metrics;
+use grind_core::style::TextStyle;
+use grind_print::ops::{Op, Rgb};
+use grind_print::{Fonts, Options, Typesetter, typeset_sheets};
+use grind_sheet::chart::{ChartKind, Spec};
+use grind_sheet::{App, Checkbox, Pos};
+
+const NAMES: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0""#;
+
+/// Points: a column, a row, a margin, and the room between a cell's edge and its text.
+const WIDE: f32 = 72.0;
+const HIGH: f32 = 36.0;
+const MARGIN: f32 = 72.0;
+const PAD: f32 = 0.35 * 72.0 / 25.4;
+
+/// The cells of one sheet, `|` between them and a line a row, each as `style:text`, `style:=1.5`
+/// for a number, or nothing. A style is the cell, paragraph and text properties its name has in
+/// `styles`. The page prints `shows` and has `layout`'s attributes.
+fn sheet(styles: &[(&str, &str)], cells: &str, shows: &str, layout: &str) -> App {
+    let mut named = String::new();
+    for (name, says) in styles {
+        let _ = write!(
+            named,
+            r#"<style:style style:name="{name}" style:family="table-cell">{says}</style:style>"#
+        );
+    }
+    let cell = |cell: &str| {
+        let (style, says) = cell.trim().split_once(':').unwrap_or(("", cell.trim()));
+        let style = if style.is_empty() {
+            String::new()
+        } else {
+            format!(r#" table:style-name="{style}""#)
+        };
+        if says.is_empty() {
+            return format!("<table:table-cell{style}/>");
+        }
+        if let Some(number) = says.strip_prefix('=') {
+            return format!(
+                r#"<table:table-cell{style} office:value-type="float" office:value="{number}"/>"#
+            );
+        }
+        let lines = says.replace('/', "</text:p><text:p>");
+        format!(
+            r#"<table:table-cell{style} office:value-type="string"><text:p>{lines}</text:p></table:table-cell>"#
+        )
+    };
+    let mut rows = String::new();
+    for row in cells.lines() {
+        let cells: String = row.split('|').map(cell).collect();
+        let _ = write!(
+            rows,
+            r#"<table:table-row table:style-name="ro">{cells}</table:table-row>"#
+        );
+    }
+    let source = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?><office:document {NAMES} office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:automatic-styles><style:style style:name="co" style:family="table-column"><style:table-column-properties style:column-width="1in"/></style:style><style:style style:name="ro" style:family="table-row"><style:table-row-properties style:row-height="0.5in" style:use-optimal-row-height="false"/></style:style><style:style style:name="ta" style:family="table" style:master-page-name="Default"><style:table-properties table:display="true"/></style:style>{named}<style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin="1in" style:print="{shows}" {layout}/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"/></office:master-styles><office:body><office:spreadsheet><table:table table:name="S" table:style-name="ta"><table:table-column table:style-name="co" table:number-columns-repeated="26"/>{rows}</table:table></office:spreadsheet></office:body></office:document>"#
+    );
+    let app = App::new();
+    app.open_bytes("test.fods", source.as_bytes()).unwrap();
+    app
+}
+
+fn setter() -> Typesetter {
+    Typesetter::new(Fonts::bundled())
+}
+
+/// What is on each page.
+fn pages(app: &App) -> Vec<Vec<Op>> {
+    let doc = typeset_sheets(app, &setter(), &Options::default(), None).unwrap();
+    doc.pages.iter().map(|page| page.ops.clone()).collect()
+}
+
+fn page(app: &App) -> Vec<Op> {
+    let mut pages = pages(app);
+    assert_eq!(pages.len(), 1);
+    pages.remove(0)
+}
+
+/// The left, top, right and bottom of a cell on the first page.
+fn cell(row: u8, col: u8) -> [f32; 4] {
+    let (x, y) = (
+        MARGIN + f32::from(col) * WIDE,
+        MARGIN + f32::from(row) * HIGH,
+    );
+    [x, y, x + WIDE, y + HIGH]
+}
+
+#[track_caller]
+fn near(is: f32, should: f32, what: &str) {
+    assert!((is - should).abs() < 0.03, "{what}: {is}, not {should}");
+}
+
+/// Where a text starts, where its baseline is, how wide it is, its size and colour.
+#[derive(Clone, Copy, Debug)]
+struct Said {
+    x: f32,
+    y: f32,
+    wide: f32,
+    size: f32,
+    color: Rgb,
+}
+
+#[track_caller]
+fn said(ops: &[Op], what: &str) -> Said {
+    let found = ops.iter().find_map(|op| match op {
+        Op::Text {
+            x,
+            y,
+            size,
+            glyphs,
+            text,
+            color,
+            ..
+        } if text == what => Some(Said {
+            x: *x,
+            y: *y,
+            wide: glyphs.iter().map(|glyph| glyph.x_advance).sum(),
+            size: *size,
+            color: *color,
+        }),
+        _ => None,
+    });
+    found.unwrap_or_else(|| panic!("{what:?} is not in {ops:?}"))
+}
+
+/// How far a line of `size` points is from its top to its baseline, and to the next.
+fn line(size: f32) -> (f32, f32) {
+    let style = TextStyle {
+        font_family: Some("Liberation Sans".to_owned()),
+        font_size: Some(format!("{size}pt")),
+        ..TextStyle::default()
+    };
+    (setter().ascent(&style), setter().line_height(&style))
+}
+
+/// The box each text is clipped to, or `None` for one that shows whole.
+fn clip_of(ops: &[Op], what: &str) -> Option<[f32; 4]> {
+    let mut open = Vec::new();
+    for op in ops {
+        match op {
+            Op::Clip {
+                x,
+                y,
+                width,
+                height,
+            } => open.push(Some([*x, *y, x + width, y + height])),
+            Op::Turn { .. } => open.push(None),
+            Op::Restore => {
+                open.pop().expect("something to restore");
+            }
+            Op::Text { text, .. } if text == what => return open.into_iter().flatten().next_back(),
+            _ => {}
+        }
+    }
+    panic!("{what:?} is not in {ops:?}");
+}
+
+#[track_caller]
+fn same_box(is: Option<[f32; 4]>, should: [f32; 4], what: &str) {
+    let is = is.unwrap_or_else(|| panic!("{what} is not cut"));
+    for (is, should) in is.into_iter().zip(should) {
+        near(is, should, what);
+    }
+}
+
+/// Every line drawn: from, to, its width and its colour.
+fn lines(ops: &[Op]) -> Vec<([f32; 4], f32, Rgb)> {
+    ops.iter()
+        .filter_map(|op| match op {
+            Op::Line {
+                from,
+                to,
+                width,
+                color,
+            } => Some(([from.0, from.1, to.0, to.1], *width, *color)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[track_caller]
+fn same_lines(is: &[([f32; 4], f32, Rgb)], should: &[[f32; 4]]) {
+    assert_eq!(is.len(), should.len(), "{is:?}");
+    for (is, should) in is.iter().zip(should) {
+        for (a, b) in is.0.iter().zip(should) {
+            near(*a, *b, &format!("{:?}, not {should:?}", is.0));
+        }
+    }
+}
+
+const LEFT: &str = r#"<style:paragraph-properties fo:text-align="start"/>"#;
+const CENTER: &str = r#"<style:table-cell-properties style:vertical-align="middle"/><style:paragraph-properties fo:text-align="center"/>"#;
+const RIGHT: &str = r#"<style:table-cell-properties style:vertical-align="top"/><style:paragraph-properties fo:text-align="end"/>"#;
+
+#[test]
+fn text_is_where_its_cell_aligns_it() {
+    let indented = |align: &str| {
+        format!(r#"<style:paragraph-properties fo:text-align="{align}" fo:margin-left="0.1in"/>"#)
+    };
+    let styles = [
+        ("l", LEFT),
+        ("c", CENTER),
+        ("r", RIGHT),
+        ("il", &indented("start")),
+        ("ir", &indented("end")),
+    ];
+    let ops = page(&sheet(
+        &styles,
+        "l:one|c:two|r:three\nil:four|ir:five|:=6",
+        "",
+        "",
+    ));
+    let (ascent, tall) = line(10.0);
+    let [top, middle, bottom] = [
+        PAD + ascent,
+        (HIGH - tall) / 2.0 + ascent,
+        HIGH - PAD - tall + ascent,
+    ];
+    for (what, (row, col), start, down) in [
+        ("one", (0, 0), 0.0, bottom),
+        ("two", (0, 1), 0.5, middle),
+        ("three", (0, 2), 1.0, top),
+        ("four", (1, 0), 0.0, bottom),
+        ("five", (1, 1), 1.0, bottom),
+        ("6", (1, 2), 1.0, bottom),
+    ] {
+        let [left, above, ..] = cell(row, col);
+        let text = said(&ops, what);
+        let indent = match what {
+            "four" => 7.2,
+            "five" => -7.2,
+            _ => 0.0,
+        };
+        let room = WIDE - 2.0 * PAD - text.wide;
+        near(text.x, left + PAD + start * room + indent, what);
+        near(text.y, above + down, what);
+        near(text.size, 10.0, what);
+        assert_eq!(clip_of(&ops, what), None, "{what}");
+    }
+}
+
+#[test]
+fn lines_under_and_through_text_are_as_long_as_it_is() {
+    let both = r##"<style:text-properties fo:font-size="20pt" fo:color="#336699" style:text-underline-style="solid" style:text-line-through-style="solid"/>"##;
+    let ops = page(&sheet(&[("u", both)], "u:word", "", ""));
+    let text = said(&ops, "word");
+    let blue = Rgb(0x33, 0x66, 0x99);
+    assert_eq!((text.size, text.color), (20.0, blue));
+    let drawn = lines(&ops);
+    let at = |down: f32| [text.x, text.y + down, text.x + text.wide, text.y + down];
+    same_lines(&drawn, &[at(2.4), at(-6.0)]);
+    for (_, width, color) in drawn {
+        near(width, 1.2, "a line's width");
+        assert_eq!(color, blue);
+    }
+}
+
+/// Text runs on over the empty cells beside it, on the side its alignment leaves, and is cut at
+/// the first that is not empty.
+#[test]
+fn long_text_runs_on_over_empty_cells() {
+    let long = "a text much too long for the cell it is in, or the two beside it, or four of them";
+    let [first, .., bottom] = cell(0, 0);
+    let top = MARGIN;
+    for (style, row, from, to) in [
+        ("l", format!("|l:{long}||:x"), 1.0, 3.0),
+        ("r", format!(":x||r:{long}|"), 1.0, 3.0),
+        ("c", format!(":x||c:{long}||:y"), 1.0, 4.0),
+        ("c", format!(":x|c:{long}||:y"), 1.0, 3.0),
+        ("l", format!("|l:{long}|:=1"), 1.0, 2.0),
+        // Nothing is left of the first column.
+        ("r", format!("|r:{long}|"), 0.0, 2.0),
+    ] {
+        let app = sheet(&[("l", LEFT), ("c", CENTER), ("r", RIGHT)], &row, "", "");
+        let ops = page(&app);
+        let bounds = [first + from * WIDE, top, first + to * WIDE, bottom];
+        same_box(clip_of(&ops, long), bounds, &format!("{style} in {row}"));
+    }
+    // Room enough beside it, and it is whole.
+    let ops = page(&sheet(
+        &[("l", LEFT)],
+        "l:rather more than fits||:x",
+        "",
+        "",
+    ));
+    assert!(said(&ops, "rather more than fits").wide > WIDE);
+    assert_eq!(clip_of(&ops, "rather more than fits"), None);
+    // A merged neighbour is in the way though it is empty, and merged text has its own cell.
+    let app = sheet(&[("l", LEFT)], &format!("l:{long}||\n||"), "", "");
+    app.merge(0, Pos::new(0, 1), Pos::new(1, 1)).unwrap();
+    same_box(clip_of(&page(&app), long), cell(0, 0), "beside a merge");
+    let app = sheet(&[("l", LEFT)], &format!("l:{long}||\n||"), "", "");
+    app.merge(0, Pos::new(0, 0), Pos::new(1, 0)).unwrap();
+    let [x0, y0, x1, y1] = cell(0, 0);
+    same_box(
+        clip_of(&page(&app), long),
+        [x0, y0, x1, y1 + HIGH],
+        "merged",
+    );
+}
+
+/// A number never runs on: it says less, then `###`; a column a little too narrow takes its padding.
+#[test]
+fn a_number_stays_in_its_cell() {
+    // Six digits are 70.7 of the 72 points.
+    let big = r#"<style:text-properties fo:font-size="21.2pt"/>"#;
+    let app = sheet(
+        &[("b", big)],
+        "|b:=3.14159265|\n|b:=123456789012|\n|b:=123456|",
+        "",
+        "",
+    );
+    let ops = page(&app);
+    let texts: Vec<&str> = (ops.iter())
+        .filter_map(|op| match op {
+            Op::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    let [short, big, tight] = texts[..] else {
+        panic!("{texts:?}")
+    };
+    assert!(short.starts_with("3.14") && short.len() < 10, "{short}");
+    assert!(big == "###" || big.contains('E'), "{big}");
+    assert_eq!(tight, "123456");
+    for (row, what) in [(0, short), (1, big), (2, tight)] {
+        let text = said(&ops, what);
+        let [left, _, right, _] = cell(row, 1);
+        let pad = PAD.min((WIDE - text.wide) / 2.0);
+        near(text.x, right - pad - text.wide, what);
+        assert!(text.x >= left - 0.02, "{what} at {}", text.x);
+        assert_eq!(clip_of(&ops, what), None, "{what}");
+    }
+    let tight = said(&ops, tight);
+    assert!(
+        tight.wide > WIDE - 2.0 * PAD && tight.wide < WIDE,
+        "{tight:?}"
+    );
+}
+
+#[test]
+fn wrapped_lines_are_aligned_each_on_its_own() {
+    let wrapping = |align: &str, at: &str| {
+        format!(
+            r#"<style:table-cell-properties fo:wrap-option="wrap" style:vertical-align="{at}"/><style:paragraph-properties fo:text-align="{align}"/>"#
+        )
+    };
+    let styles = [
+        ("r", &*wrapping("end", "top")),
+        ("c", &*wrapping("center", "middle")),
+        ("l", &*wrapping("start", "bottom")),
+    ];
+    let cells = "r:wrapped behaviour|c:centred understanding|l:leftmost arrangements|";
+    let ops = page(&sheet(&styles, cells, "", ""));
+    let (ascent, tall) = line(10.0);
+    for (col, words, share, top) in [
+        (0, ["wrapped", "behaviour"], 1.0, PAD),
+        (
+            1,
+            ["centred", "understanding"],
+            0.5,
+            (HIGH - 2.0 * tall) / 2.0,
+        ),
+        (
+            2,
+            ["leftmost", "arrangements"],
+            0.0,
+            HIGH - PAD - 2.0 * tall,
+        ),
+    ] {
+        let [left, above, ..] = cell(0, col);
+        for (i, word) in (0u8..).zip(words) {
+            let text = said(&ops, word);
+            let room = WIDE - 2.0 * PAD - text.wide;
+            near(text.x, left + PAD + share * room, word);
+            near(text.y, above + top + ascent + f32::from(i) * tall, word);
+            assert_eq!(clip_of(&ops, word), None, "{word}");
+        }
+    }
+    // More lines than the row holds are cut to the cell, though the one beside it is empty.
+    let ops = page(&sheet(&styles, "l:one/two/three/four|", "", ""));
+    same_box(clip_of(&ops, "four"), cell(0, 0), "four lines");
+}
+
+/// Turned text is a box turned about its middle, and the box round that is aligned in the cell.
+#[test]
+fn turned_text_is_aligned_by_the_box_round_it() {
+    let turned = |degrees: u32, align: &str, at: &str| {
+        format!(
+            r#"<style:table-cell-properties style:rotation-angle="{degrees}" style:vertical-align="{at}"/><style:paragraph-properties fo:text-align="{align}"/>"#
+        )
+    };
+    let (ascent, tall) = line(10.0);
+    for (degrees, sin, cos) in [
+        (90, 1.0, 0.0),
+        (30, 0.5, 0.866_025_4),
+        (150, 0.5, 0.866_025_4),
+        (300, 0.866_025_4, 0.5),
+    ] {
+        let styles = [
+            ("l", &*turned(degrees, "start", "top")),
+            ("c", &*turned(degrees, "center", "middle")),
+            ("r", &*turned(degrees, "end", "bottom")),
+        ];
+        let ops = page(&sheet(&styles, "l:abc|c:defg/hi|r:jk", "", ""));
+        let turns: Vec<_> = (ops.iter())
+            .filter_map(|op| match op {
+                Op::Turn { degrees, about } => Some((*degrees, *about)),
+                _ => None,
+            })
+            .collect();
+        for (col, (word, lines)) in (0u8..).zip([("abc", 1.0), ("defg", 2.0), ("jk", 1.0)]) {
+            let text = said(&ops, word);
+            let high = tall * lines;
+            let across = text.wide * cos + high * sin;
+            let down = text.wide * sin + high * cos;
+            let bounds = cell(0, col);
+            let [left, top, right, bottom] = bounds;
+            let (x, y) = match col {
+                0 => (left + PAD + across / 2.0, top + PAD + down / 2.0),
+                1 => (left + WIDE / 2.0, top + HIGH / 2.0),
+                _ => (right - PAD - across / 2.0, bottom - PAD - down / 2.0),
+            };
+            let (by, about) = turns[usize::from(col)];
+            near(by, degrees as f32, word);
+            near(about.0, x, word);
+            near(about.1, y, word);
+            // Not turned yet: its lines are round the same middle.
+            near(text.x, x - text.wide / 2.0, word);
+            near(text.y, y - high / 2.0 + ascent, word);
+            same_box(clip_of(&ops, word), bounds, word);
+        }
+        let (one, two) = (said(&ops, "defg"), said(&ops, "hi"));
+        near(two.y - one.y, tall, "the second line");
+        near(two.x + two.wide / 2.0, one.x + one.wide / 2.0, "its middle");
+    }
+}
+
+#[test]
+fn borders_are_on_the_edges_and_fills_between_them() {
+    let bordered = r#"<style:table-cell-properties fo:border-left="1pt solid #ff0000" fo:border-right="2pt solid #00ff00" fo:border-top="3pt solid #0000ff" fo:border-bottom="4pt solid #000000"/>"#;
+    let ops = page(&sheet(&[("b", bordered)], "|\n|b:", "", ""));
+    let [x0, y0, x1, y1] = cell(1, 1);
+    let mut drawn = lines(&ops);
+    drawn.sort_by(|a, b| a.1.total_cmp(&b.1));
+    same_lines(
+        &drawn,
+        &[
+            [x0, y0, x0, y1],
+            [x1, y0, x1, y1],
+            [x0, y0, x1, y0],
+            [x0, y1, x1, y1],
+        ],
+    );
+    let looks: Vec<_> = drawn
+        .iter()
+        .map(|(_, wide, color)| (*wide, *color))
+        .collect();
+    let should = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (0, 0, 0)];
+    for ((i, (r, g, b)), (wide, color)) in (1u8..).zip(should).zip(looks) {
+        near(wide, f32::from(i), "a border's width");
+        assert_eq!(color, Rgb(r, g, b));
+    }
+
+    let filled =
+        |color: &str| format!(r#"<style:table-cell-properties fo:background-color="{color}"/>"#);
+    let styles = [("a", &*filled("#ffcc00")), ("b", &*filled("#0066cc"))];
+    // Alike and side by side is one; another colour, a gap and the next row are not.
+    let ops = page(&sheet(&styles, "a:|a:x|a:|b:\na:||a:|", "", ""));
+    let rects: Vec<_> = (ops.iter())
+        .filter_map(|op| match op {
+            Op::Rect {
+                x,
+                y,
+                width,
+                height,
+                color,
+            } => Some(([*x, *y, x + width, y + height], *color)),
+            _ => None,
+        })
+        .collect();
+    let (yellow, blue) = (Rgb(0xff, 0xcc, 0), Rgb(0, 0x66, 0xcc));
+    let three = [cell(0, 0)[0], cell(0, 0)[1], cell(0, 2)[2], cell(0, 2)[3]];
+    let should = [
+        (three, yellow),
+        (cell(0, 3), blue),
+        (cell(1, 0), yellow),
+        (cell(1, 2), yellow),
+    ];
+    assert_eq!(rects.len(), should.len(), "{rects:?}");
+    for ((is, own), (at, color)) in rects.into_iter().zip(should) {
+        same_box(Some(is), at, "a fill");
+        assert_eq!(own, color);
+    }
+}
+
+#[test]
+fn a_checkbox_is_in_the_middle_of_its_cells_leading_edge() {
+    let app = sheet(&[], "||\n||\n:x||", "", "");
+    for (at, checked) in [(Pos::new(0, 1), false), (Pos::new(1, 2), true)] {
+        let checkbox = Checkbox {
+            checked,
+            ..Checkbox::default()
+        };
+        app.set_checkbox(0, at, Some(checkbox)).unwrap();
+    }
+    let side = 8.5;
+    let square = |row, col| {
+        let [left, top, ..] = cell(row, col);
+        let (x0, y0) = (left + PAD, top + (HIGH - side) / 2.0);
+        let (x1, y1) = (x0 + side, y0 + side);
+        [
+            [x0, y0, x1, y0],
+            [x1, y0, x1, y1],
+            [x1, y1, x0, y1],
+            [x0, y1, x0, y0],
+        ]
+    };
+    let drawn = lines(&page(&app));
+    let ticked = square(1, 2);
+    let [x, y, ..] = ticked[0];
+    let at = |across: f32, down: f32| (x + across * side, y + down * side);
+    let (from, corner, to) = (at(0.2, 0.5), at(0.42, 0.75), at(0.8, 0.25));
+    let mut should = Vec::from(square(0, 1));
+    should.extend(ticked);
+    should.push([from.0, from.1, corner.0, corner.1]);
+    should.push([corner.0, corner.1, to.0, to.1]);
+    same_lines(&drawn, &should);
+}
+
+/// A gridline goes round every cell and through no merged one; the letters and numbers are in the
+/// middle of their columns and rows, and hold everything else off by their own room.
+#[test]
+fn gridlines_and_headings_are_where_the_cells_are() {
+    let app = sheet(&[], ":a|:b|:c\n:d|:e|:f\n:g|:h|:i", "grid", "");
+    app.merge(0, Pos::new(0, 0), Pos::new(1, 1)).unwrap();
+    let col = |line: u8| MARGIN + f32::from(line) * WIDE;
+    let row = |line: u8| MARGIN + f32::from(line) * HIGH;
+    let drawn = lines(&page(&app));
+    same_lines(
+        &drawn,
+        &[
+            [col(0), row(0), col(3), row(0)],
+            [col(2), row(1), col(3), row(1)],
+            [col(0), row(2), col(3), row(2)],
+            [col(0), row(0), col(0), row(3)],
+            [col(1), row(2), col(1), row(3)],
+            [col(2), row(0), col(2), row(3)],
+            [col(0), row(3), col(3), row(3)],
+            [col(3), row(0), col(3), row(3)],
+        ],
+    );
+    assert!(
+        drawn
+            .iter()
+            .all(|(_, width, _)| (width - 0.1).abs() < 0.001)
+    );
+
+    let ops = page(&sheet(&[], ":a|:b\n:c|:d", "headers", ""));
+    let (numbers, letters) = (567.0 / 20.0, 256.0 / 20.0);
+    let (ascent, tall) = line(10.0);
+    let middle = |what: &str, x: f32, y: f32| {
+        let text = said(&ops, what);
+        near(text.x + text.wide / 2.0, x, what);
+        near(text.y, y - tall / 2.0 + ascent, what);
+    };
+    middle("A", col(0) + numbers + WIDE / 2.0, MARGIN + letters / 2.0);
+    middle("B", col(1) + numbers + WIDE / 2.0, MARGIN + letters / 2.0);
+    middle("1", MARGIN + numbers / 2.0, row(0) + letters + HIGH / 2.0);
+    middle("2", MARGIN + numbers / 2.0, row(1) + letters + HIGH / 2.0);
+    near(
+        said(&ops, "d").x,
+        col(1) + numbers + PAD,
+        "a cell beside them",
+    );
+}
+
+/// What is on one side of a page's edge is cut there, and the rest is on the next page.
+#[test]
+fn what_goes_over_a_pages_edge_is_on_both() {
+    // Six columns are 6 in, and the seventh would leave the paper's 6.27.
+    let framed = r##"<style:table-cell-properties fo:border="1pt solid #000000" fo:background-color="#ffcc00"/>"##;
+    let app = sheet(&[("f", framed)], "|||||f:merged|\n||||||", "", "");
+    app.merge(0, Pos::new(0, 5), Pos::new(0, 6)).unwrap();
+    let made = pages(&app);
+    assert_eq!(made.len(), 2);
+    let clipped = |ops: &[Op]| -> Vec<[f32; 4]> {
+        (ops.iter())
+            .filter_map(|op| match op {
+                Op::Clip {
+                    x,
+                    y,
+                    width,
+                    height,
+                } => Some([*x, *y, x + width, y + height]),
+                _ => None,
+            })
+            .collect()
+    };
+    let rect = |ops: &[Op]| {
+        ops.iter().find_map(|op| match op {
+            Op::Rect {
+                x,
+                y,
+                width,
+                height,
+                ..
+            } => Some([*x, *y, x + width, y + height]),
+            _ => None,
+        })
+    };
+    same_box(rect(&made[0]), cell(0, 5), "its fill");
+    same_box(rect(&made[1]), cell(0, 0), "the rest of its fill");
+    let [left, top, right, bottom] = cell(0, 5);
+    same_box(
+        clipped(&made[0]).first().copied(),
+        [MARGIN, top, right, bottom],
+        "borders",
+    );
+    let long = |x: f32| [x, top, x + 2.0 * WIDE, top];
+    let top_edge = |ops: &[Op]| {
+        let all = lines(ops);
+        all.iter()
+            .map(|line| line.0)
+            .find(|at| at[1] == at[3] && (at[1] - top).abs() < 0.1)
+    };
+    same_box(top_edge(&made[0]), long(left), "its top");
+    same_box(top_edge(&made[1]), long(MARGIN - WIDE), "its top again");
+}
+
+#[test]
+fn a_chart_is_where_it_was_put_and_goes_on_over_the_edge() {
+    let app = sheet(&[], ":=1|:=2|:=3", "charts", "");
+    let mut spec = Spec::new(ChartKind::Bar);
+    spec.series = vec![("A1:C1".to_owned(), None)];
+    spec.title = Some("Three".to_owned());
+    app.add_chart(0, &spec, "5in", "2in", "2in", "1in").unwrap();
+    let made = pages(&app);
+    let image = |ops: &[Op]| {
+        ops.iter().find_map(|op| match op {
+            Op::Image {
+                x,
+                y,
+                width,
+                height,
+                ..
+            } => Some([*x, *y, x + width, y + height]),
+            _ => None,
+        })
+    };
+    assert_eq!(made.len(), 2);
+    let put = [
+        MARGIN + 360.0,
+        MARGIN + 144.0,
+        MARGIN + 504.0,
+        MARGIN + 216.0,
+    ];
+    same_box(image(&made[0]), put, "the chart");
+    let [x0, y0, x1, y1] = put;
+    let before = 6.0 * WIDE;
+    same_box(
+        image(&made[1]),
+        [x0 - before, y0, x1 - before, y1],
+        "the rest of it",
+    );
+    for ops in &made {
+        let at = ops
+            .iter()
+            .position(|op| matches!(op, Op::Image { .. }))
+            .unwrap();
+        assert!(matches!(ops[at - 1], Op::Clip { .. }), "cut at the edge");
+        assert_eq!(ops[at + 1], Op::Restore);
+    }
+
+    // Whole on its page it is not cut, and it is on no other.
+    app.remove_chart(0, 0).unwrap();
+    app.add_chart(0, &spec, "1in", "2in", "2in", "1in").unwrap();
+    let ops = page(&app);
+    same_box(image(&ops), [x0 - 288.0, y0, x1 - 288.0, y1], "moved");
+    assert!(!ops.iter().any(|op| matches!(op, Op::Clip { .. })));
+}
+
+/// Nothing but fills on it, and a page is left out; a border alone is something.
+#[test]
+fn a_page_needs_something_on_it() {
+    let filled = r##"<style:table-cell-properties fo:background-color="#ffcc00"/>"##;
+    let framed = r#"<style:table-cell-properties fo:border="1pt solid #000000"/>"#;
+    let styles = [("f", filled), ("b", framed)];
+    let count = |cells: &str, shows: &str| pages(&sheet(&styles, cells, shows, "")).len();
+    assert_eq!(count(":x|||||||f:", ""), 1);
+    assert_eq!(count(":x|||||||b:", ""), 2);
+    assert_eq!(count(":x|||||||:=0", "zero-values"), 2);
+    assert_eq!(
+        count(":x|||||||:=0", "grid"),
+        1,
+        "a zero the page leaves out"
+    );
+}
+
+/// Twice as big or half, everything is, and in the middle of what the margins leave.
+#[test]
+fn a_scaled_and_centred_page_is_scaled_from_its_corner() {
+    let app = sheet(
+        &[],
+        ":a|:b",
+        "grid",
+        r#"style:scale-to="50%" style:table-centering="horizontal""#,
+    );
+    let ops = page(&app);
+    let paper = 21.0 / 2.54 * 72.0;
+    let left = (paper - WIDE) / 2.0;
+    let [from, ..] = lines(&ops)[0].0;
+    near(from, left, "the grid's left edge");
+    let (one, two) = (said(&ops, "a"), said(&ops, "b"));
+    near(one.size, 5.0, "half of 10 pt");
+    near(two.x - one.x, WIDE / 2.0, "a column");
+    near(one.x, left + PAD / 2.0, "the first cell");
+}
