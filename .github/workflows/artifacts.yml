@@ -77,6 +77,9 @@ on:
         type: string
         required: true
 
+permissions:
+  contents: read
+
 # A superseded pull-request run has no reason to finish — nothing depends on its output.
 # `main` is exempt: its runs are what `scripts/install.sh` downloads and what the next run
 # takes its size baseline from, so they are always allowed to complete.
@@ -1177,6 +1180,46 @@ jobs:
           name: grind-wasi
           path: ${{ env.WASM }}
           if-no-files-found: error
+
+  # ghcr.io/fwilhe2/grind-wasi:dev, main's newest component for tools that fetch one from a registry
+  # (`doc/wasi.md`): the bytes the `wasi` job tested. release.yml pushes a release's.
+  wasi-registry:
+    needs: wasi
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/fwilhe2/grind-wasi
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: grind-wasi
+          path: wasi
+      # The attestation is pushed beside it with these credentials.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Push it, and pull it back
+        id: push
+        env:
+          WKG_OCI_USERNAME: ${{ github.actor }}
+          WKG_OCI_PASSWORD: ${{ github.token }}
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)"
+          .github/scripts/wasi-push.sh wasi/grind.wasm "$version" dev
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
 
   # The one table. Every artifact from every runner, sorted largest first, with the delta
   # against the last successful run of this workflow on `main`.

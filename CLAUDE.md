@@ -289,7 +289,8 @@ A dry run does all of it on a scratch branch and publishes nothing; run one afte
   their release; the Mac bundle and the extension carry the number alone.
 - A build that fails after the push: re-run the failed jobs, which build from the tag. A new run
   releases the version after it and leaves this one a draft.
-- Images: `dev` is the newest build of main, `latest` the newest release.
+- Images, and the WASI component on ghcr.io (`grind-wasi`, `.github/scripts/wasi-push.sh`): `dev` is
+  the newest build of main, `latest` the newest release.
 
 ## Architecture
 

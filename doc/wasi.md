@@ -84,6 +84,21 @@ wasmtime run --allow-precompiled --dir . grind.cwasm info book.ods
 
 Only run a `.cwasm` you made: unlike the `.wasm`, it is machine code that Wasmtime trusts.
 
+### From a registry
+
+The same bytes are on ghcr.io as a Wasm OCI artifact, for tools that fetch components from a
+registry: Spin, wasmCloud, containerd's Wasm shim, or [`wkg`](https://github.com/bytecodealliance/wasm-pkg-tools):
+
+```sh
+wkg oci pull ghcr.io/fwilhe2/grind-wasi:latest -o grind.wasm
+wasmtime run --dir . grind.wasm info book.ods
+```
+
+It is not a container image, so `docker pull` does not take it. `latest` is the newest release, a
+version such as `0.11.0` stays that release's, and `dev` is the newest build of main. To pin the bytes,
+name the digest: `ghcr.io/fwilhe2/grind-wasi@sha256:…`. Who built them:
+`gh attestation verify oci://ghcr.io/fwilhe2/grind-wasi:latest -R fwilhe2/grind`.
+
 ## What it can reach
 
 Each of these is what Wasmtime is told; `grind-wasi` says the same with the options above, and

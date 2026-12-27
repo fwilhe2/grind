@@ -73,6 +73,8 @@ lands, and the release workflow publishes the section as it stands.
   follow the system's language, or the browser's; **Interface Language…** in the GNOME windows' menu,
   Preferences in every window, or `grind settings set language de` or `en`, chooses one. The names
   and descriptions of functions are still in English.
+- The sandboxed command is also published to ghcr.io, as `ghcr.io/fwilhe2/grind-wasi`, for tools that
+  fetch WebAssembly components from a registry.
 - The spelling language on the status bar says that it is that, as in `Spelling: DE`. It was a flag,
   or `DE` alone, which looked like the language of the window.
 

@@ -54,23 +54,19 @@ Decisions:
 
 ## To do
 
-- [ ] Measure: push a test artifact with the pinned `wkg` to a scratch package. Check that
-      `wkg oci pull` gets the same bytes back, and note the manifest's media types and annotations
-      against the CNCF layout.
-- [ ] `artifacts.yml`, `wasi` job: log in to ghcr.io, push `grind-wasi:dev` on main, attest.
-- [ ] `release.yml`: push `grind-wasi:<version>` and `:latest` from the release's
-      `grind-X.Y.Z-wasi.wasm`, and attest. Run a dry run, which must push nothing.
-- [ ] After the first push, make the `grind-wasi` package public and link it to the repository.
-      This is a one-time step in the package settings, done by the owner.
-- [ ] CI check: pull `grind-wasi:dev` by digest after the push, compare it with the built file
-      byte for byte, and run one command from it.
-- [ ] `doc/wasi.md`: a "From the registry" part with the two commands above, the tags, pinning by
-      digest, and the attestation check. Add a line to `CLAUDE.md`'s CI section on what `dev` and
-      `latest` mean for `grind-wasi`.
-- [ ] User guide: the WASI section in `doc/user-guide.fodt` through `grind text`, then the
-      Markdown export.
-- [ ] `CHANGELOG.md`, *Changes*: "The sandboxed command is also published to ghcr.io, for tools
-      that fetch WebAssembly components from a registry."
+- [x] Measured with `wkg` 0.16.3 against a registry on 127.0.0.1: the bytes come back the same, and the
+      manifest is the CNCF layout (one `application/wasm` layer, config
+      `application/vnd.wasm.config.v0+json`). The config says `os: wasip2` for a WASI 0.3 component.
+      `wkg` stamps the time into the config, so each push is a new digest, and it prints the tag where
+      the digest should be; `.github/scripts/wasi-push.sh` gives every tag the first one's manifest and
+      reads the digest from the registry.
+- [x] `artifacts.yml`, `wasi-registry` job: push `grind-wasi:dev` on main, pull it back by digest, compare it
+      byte for byte with the component the `wasi` job tested, attest.
+- [x] `release.yml`, `wasi-registry` job: the same for `grind-wasi:<version>` and `:latest`; a dry run skips it.
+- [ ] See both run: main's next push, then a dry run of the release, since its permissions changed.
+- [ ] After the first push, make the `grind-wasi` package public and check that it is linked to the
+      repository. This is a one-time step in the package settings, done by the owner.
+- [x] `doc/wasi.md`, "From a registry"; `CLAUDE.md`; the user guide; `CHANGELOG.md`.
 
 ## Caveats
 
