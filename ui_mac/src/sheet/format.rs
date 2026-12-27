@@ -188,7 +188,7 @@ mod tests {
             panic!("grouping is a format");
         };
         assert!(!format::is_grouped(Some(&ungrouped)));
-        assert_eq!(write(Command::Currency(9), &plain, None), None);
+        assert_eq!(write(Command::Currency(u8::MAX), &plain, None), None);
     }
 
     #[test]
