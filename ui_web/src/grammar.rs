@@ -4,6 +4,7 @@
 
 //! Grammar in the browser (`doc/grammar.md`): the built-in checker of every other client.
 
+use grind_core::tr;
 use grind_grammar::setting::Setting;
 
 use crate::command::Entry;
@@ -31,9 +32,13 @@ pub fn offers(finding: &grind_text::grammar::Finding, covered: &str, query: &str
         .enumerate()
         .map(|(n, with)| {
             let title = if with.trim().is_empty() && with.len() < 2 && with.is_empty() {
-                format!("Remove \u{201c}{covered}\u{201d}")
+                tr!("Remove “{covered}”", covered = covered)
             } else {
-                format!("Replace \u{201c}{covered}\u{201d} with \u{201c}{with}\u{201d}")
+                tr!(
+                    "Replace “{covered}” with “{with}”",
+                    covered = covered,
+                    with = with
+                )
             };
             Entry::target(
                 format!("grammar.fix:{n}"),
@@ -44,7 +49,7 @@ pub fn offers(finding: &grind_text::grammar::Finding, covered: &str, query: &str
         .collect();
     out.push(Entry::target(
         "grammar.ignore",
-        format!("Ignore this rule ({})", finding.rule),
+        tr!("Ignore this rule ({rule})", rule = finding.rule),
         "Grammar",
     ));
     out
@@ -61,14 +66,14 @@ pub(crate) fn rows(finding: &grind_text::grammar::Finding) -> Vec<Row> {
             .enumerate()
             .map(|(n, with)| {
                 let title = match with.as_str() {
-                    "" => "Remove",
-                    " " => "One space",
+                    "" => tr!("Remove"),
+                    " " => tr!("One space"),
                     with => with,
                 };
                 Row::new(format!("grammar.fix:{n}"), title)
             }),
     );
-    out.push(Row::new("grammar.ignore", "Ignore this rule"));
+    out.push(Row::new("grammar.ignore", tr!("Ignore this rule")));
     out
 }
 
@@ -94,10 +99,10 @@ impl crate::Shell {
             "grammar.ignore" => {
                 if let Some(flag) = self.text.grammar_here() {
                     setting.ignored.push(flag.finding.rule.clone());
-                    self.set_message(format!("{} is ignored", flag.finding.rule));
+                    self.set_message(tr!("{rule} is ignored", rule = flag.finding.rule));
                     true
                 } else {
-                    self.set_message("No grammar finding here".to_owned());
+                    self.set_message(tr!("No grammar finding here").to_owned());
                     false
                 }
             }
@@ -111,7 +116,7 @@ impl crate::Shell {
                     .and_then(|n| n.parse::<usize>().ok())
                 {
                     Some(n) => self.text.fix_grammar(n),
-                    None => self.set_message(format!("No such command: {id}")),
+                    None => self.set_message(tr!("No such command: {id}", id = id)),
                 }
                 false
             }

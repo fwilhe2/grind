@@ -14,6 +14,7 @@
 //! **The words a person added are kept in the browser**, theirs and never the document's, as is
 //! the setting (`settings.rs`).
 
+use grind_core::{said, tr, tr_later};
 use std::rc::Rc;
 
 use grind_core::DocumentKind;
@@ -60,19 +61,19 @@ pub fn words() -> Vec<String> {
 
 /// Add a word to the personal dictionary, for good.
 pub fn add_word(word: &str) -> Result<(), String> {
-    let storage = storage().ok_or("the browser keeps nothing for this page")?;
+    let storage = storage().ok_or(tr!("the browser keeps nothing for this page"))?;
     let mut all = words();
     if !all.iter().any(|w| w == word) {
         all.push(word.to_owned());
     }
     storage
         .set_item(WORDS, &all.join("\n"))
-        .map_err(|_| "the browser refused to keep it".to_owned())
+        .map_err(|_| tr!("the browser refused to keep it").to_owned())
 }
 
 /// Take a word off the personal dictionary. `Ok(false)` when it was not on it.
 pub fn remove_word(word: &str) -> Result<bool, String> {
-    let storage = storage().ok_or("the browser keeps nothing for this page")?;
+    let storage = storage().ok_or(tr!("the browser keeps nothing for this page"))?;
     let mut all = words();
     let before = all.len();
     all.retain(|w| w != word);
@@ -82,7 +83,7 @@ pub fn remove_word(word: &str) -> Result<bool, String> {
     storage
         .set_item(WORDS, &all.join("\n"))
         .map(|()| true)
-        .map_err(|_| "the browser refused to keep it".to_owned())
+        .map_err(|_| tr!("the browser refused to keep it").to_owned())
 }
 
 /// The palette's rows for a misspelt word under the caret or in the active cell: its first five
@@ -111,19 +112,19 @@ pub fn offers(word: &str, suggestions: &[String], query: &str) -> Vec<crate::com
         .map(|(n, with)| {
             Entry::target(
                 format!("spell.fix:{n}"),
-                format!("Replace \u{201c}{word}\u{201d} with \u{201c}{with}\u{201d}"),
+                tr!("Replace “{word}” with “{with}”", word = word, with = with),
                 "Spelling",
             )
         })
         .collect();
     out.push(Entry::target(
         "spell.ignore",
-        format!("Ignore \u{201c}{word}\u{201d}"),
+        tr!("Ignore “{word}”", word = word),
         "Spelling",
     ));
     out.push(Entry::target(
         "spell.add",
-        format!("Add \u{201c}{word}\u{201d} to your dictionary"),
+        tr!("Add “{word}” to your dictionary", word = word),
         "Spelling",
     ));
     out
@@ -141,16 +142,16 @@ pub(crate) fn rows(word: &str, suggestions: Vec<String>) -> Vec<Row> {
     if out.is_empty() {
         out.push(Row::new(
             "",
-            format!("No suggestions for \u{201c}{word}\u{201d}"),
+            tr!("No suggestions for “{word}”", word = word),
         ));
     }
-    out.push(Row::new("spell.ignore", "Ignore"));
-    out.push(Row::new("spell.add", "Add to your dictionary"));
+    out.push(Row::new("spell.ignore", tr!("Ignore")));
+    out.push(Row::new("spell.add", tr!("Add to your dictionary")));
     out
 }
 
 /// The palette's row prefix for a word on the personal dictionary — picking it removes it.
-pub const FORGET: &str = "Remove from your dictionary: ";
+pub const FORGET: &str = tr_later!("Remove from your dictionary: ");
 
 /// The palette's rows for the personal dictionary, as `(command id, title)`: one per word, once
 /// the query is a beginning of [`FORGET`] at least `Remove` long, or [`FORGET`] and then part of
@@ -158,7 +159,8 @@ pub const FORGET: &str = "Remove from your dictionary: ";
 #[must_use]
 pub fn forget(query: &str, words: &[String]) -> Vec<(String, String)> {
     let query = query.trim_start().to_lowercase();
-    let prefix = FORGET.to_lowercase();
+    let forget = said(FORGET);
+    let prefix = forget.to_lowercase();
     let narrow = match query.strip_prefix(&prefix) {
         Some(rest) => rest.trim().to_owned(),
         None if query.trim().len() >= "remove".len() && prefix.starts_with(query.trim()) => {
@@ -169,7 +171,7 @@ pub fn forget(query: &str, words: &[String]) -> Vec<(String, String)> {
     words
         .iter()
         .filter(|word| word.to_lowercase().contains(&narrow))
-        .map(|word| (format!("spell.forget:{word}"), format!("{FORGET}{word}")))
+        .map(|word| (format!("spell.forget:{word}"), format!("{forget}{word}")))
         .collect()
 }
 
@@ -191,15 +193,24 @@ pub async fn fetch(language: Language) -> Result<(), String> {
         async move {
             let response: web_sys::Response = JsFuture::from(window.fetch_with_str(&url))
                 .await
-                .map_err(|_| format!("could not fetch {url}"))?
+                .map_err(|_| tr!("could not fetch {url}", url = url))?
                 .unchecked_into();
             if !response.ok() {
-                return Err(format!("could not fetch {url}: {}", response.status()));
+                return Err(tr!(
+                    "could not fetch {url}: {status}",
+                    url = url,
+                    status = response.status()
+                ));
             }
-            let text = JsFuture::from(response.text().map_err(|_| format!("{url} has no text"))?)
-                .await
-                .map_err(|_| format!("could not read {url}"))?;
-            text.as_string().ok_or_else(|| format!("{url} is not text"))
+            let text = JsFuture::from(
+                response
+                    .text()
+                    .map_err(|_| tr!("could not read {url}", url = url))?,
+            )
+            .await
+            .map_err(|_| tr!("could not read {url}", url = url))?;
+            text.as_string()
+                .ok_or_else(|| tr!("could not read {url}", url = url))
         }
     };
     let (aff, dic) = (get("aff").await?, get("dic").await?);
@@ -216,16 +227,16 @@ impl Shell {
     /// A `spell.*` command: choosing a language, or acting on the word at the caret.
     pub(crate) fn run_spelling(self: &Rc<Self>, id: &str) {
         if id == "spell.choose" {
-            return self.open_palette_with("Spelling: ");
+            return self.open_palette_with(tr!("Spelling: "));
         }
         // The personal dictionary: its words as palette rows, each one's pick removing it.
         if id == "spell.words" {
-            return self.open_palette_with(FORGET);
+            return self.open_palette_with(said(FORGET));
         }
         if id == "spell.add-word" {
             let typed = web_sys::window()
                 .and_then(|w| {
-                    w.prompt_with_message("A word spelling should accept in every document")
+                    w.prompt_with_message(tr!("A word spelling should accept in every document"))
                         .ok()
                 })
                 .flatten();
@@ -234,14 +245,14 @@ impl Shell {
                 Err(why) => why.to_owned(),
                 Ok(word) => {
                     if let Err(why) = add_word(&word) {
-                        format!("{word} was not added: {why}")
+                        tr!("{word} was not added: {why}", word = word, why = why)
                     } else {
                         for speller in [&self.sheet_speller, &self.text_speller] {
                             if let Some(speller) = speller.borrow().as_ref() {
                                 speller.accept(&word);
                             }
                         }
-                        format!("{word} added to your dictionary")
+                        tr!("{word} added to your dictionary", word = word)
                     }
                 }
             };
@@ -256,10 +267,10 @@ impl Shell {
                             speller.forget(word);
                         }
                     }
-                    format!("{word} removed from your dictionary")
+                    tr!("{word} removed from your dictionary", word = word)
                 }
-                Ok(false) => format!("{word} is not in your dictionary"),
-                Err(why) => format!("{word} was not removed: {why}"),
+                Ok(false) => tr!("{word} is not in your dictionary", word = word),
+                Err(why) => tr!("{word} was not removed: {why}", word = word, why = why),
             };
             self.set_message(said);
             return request_repaint(&self.pending);
@@ -288,7 +299,7 @@ impl Shell {
                     self.text.misspelt_here().map(|wrong| wrong.word)
                 };
                 let Some(word) = word else {
-                    return self.set_message("No misspelt word here".to_owned());
+                    return self.set_message(tr!("No misspelt word here").to_owned());
                 };
                 let speller = if sheet {
                     &self.sheet_speller
@@ -300,11 +311,15 @@ impl Shell {
                 }
                 let said = if id == "spell.add" {
                     match add_word(&word) {
-                        Ok(()) => format!("{word} added to your dictionary"),
-                        Err(why) => format!("{word} is ignored, but not kept: {why}"),
+                        Ok(()) => tr!("{word} added to your dictionary", word = word),
+                        Err(why) => tr!(
+                            "{word} is ignored, but not kept: {why}",
+                            word = word,
+                            why = why
+                        ),
                     }
                 } else {
-                    format!("{word} is ignored for this visit")
+                    tr!("{word} is ignored for this visit", word = word)
                 };
                 self.set_message(said);
                 request_repaint(&self.pending);
@@ -315,7 +330,7 @@ impl Shell {
             {
                 Some(n) if sheet => self.sheet.fix_misspelt(n),
                 Some(n) => self.text.fix_misspelt(n),
-                None => self.set_message(format!("No such command: {id}")),
+                None => self.set_message(tr!("No such command: {id}", id = id)),
             },
         }
     }
@@ -335,9 +350,12 @@ impl Shell {
             match outcome {
                 Err(Unchecked::NotLoaded(language)) => {
                     fetching = true;
-                    self.set_message(format!("Fetching the {} dictionary…", language.name()));
+                    self.set_message(tr!(
+                        "Fetching the {language} dictionary…",
+                        language = language.name()
+                    ));
                     if let Err(why) = fetch(language).await {
-                        return self.set_message(format!("Spelling is not checked: {why}"));
+                        return self.set_message(tr!("Spelling is not checked: {why}", why = why));
                     }
                     continue;
                 }
@@ -352,7 +370,10 @@ impl Shell {
                         _ => *self.text_speller.borrow_mut() = Some(speller),
                     }
                     if announce {
-                        self.set_message(format!("Checking spelling in {}", choice.describe()));
+                        self.set_message(tr!(
+                            "Checking spelling in {language}",
+                            language = choice.describe()
+                        ));
                     } else if fetching {
                         self.set_message(String::new());
                     }
@@ -363,12 +384,12 @@ impl Shell {
                         _ => *self.text_speller.borrow_mut() = None,
                     }
                     if announce {
-                        self.set_message("Spelling is off".to_owned());
+                        self.set_message(tr!("Spelling is off").to_owned());
                     }
                 }
                 Err(why) => {
                     if announce {
-                        self.set_message(format!("Spelling is not checked: {why}"));
+                        self.set_message(tr!("Spelling is not checked: {why}", why = why));
                     }
                 }
             }
@@ -386,7 +407,10 @@ impl Shell {
         let setting = load(kind);
         let picker = &self.dom.spelling_picker;
         picker.set_text_content(Some(setting.chip(draws_flags())));
-        picker.set_title(&format!("Spelling: {} — click to choose", setting.label()));
+        picker.set_title(&tr!(
+            "Spelling: {language} — click to choose",
+            language = setting.label()
+        ));
     }
 }
 

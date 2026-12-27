@@ -6,6 +6,7 @@
 //! which Chrome and Edge have and Firefox and Safari do not. `web-sys` calls it unstable, so the
 //! few calls needed are declared here.
 
+use grind_core::tr;
 use std::cell::Cell;
 
 use js_sys::{Array, Object, Promise, Reflect, Uint8Array};
@@ -71,11 +72,13 @@ impl From<JsValue> for Failed {
         let field = |name: &str| Reflect::get(&error, &name.into()).ok()?.as_string();
         match field("name").as_deref() {
             Some("AbortError") => Failed::Cancelled,
-            Some("NotFoundError") => Failed::Said("it was moved or deleted".to_owned()),
+            Some("NotFoundError") => Failed::Said(tr!("it was moved or deleted").to_owned()),
             Some("NotAllowedError" | "SecurityError") => {
-                Failed::Said("the browser was not allowed to write to it".to_owned())
+                Failed::Said(tr!("the browser was not allowed to write to it").to_owned())
             }
-            _ => Failed::Said(field("message").unwrap_or_else(|| "the browser refused".to_owned())),
+            _ => Failed::Said(
+                field("message").unwrap_or_else(|| tr!("the browser refused").to_owned()),
+            ),
         }
     }
 }

@@ -13,6 +13,7 @@
 //! [`grind_core::Frame::HANDLE_SLOP`] — so the arithmetic is `chart_frame`'s. Frames are in the chart
 //! layer's pixels, which CSS `zoom` scales, so pointer movement is divided by the zoom.
 
+use grind_core::tr;
 use grind_core::{Frame, Grip};
 use grind_sheet::style::{length_mm, mm_length};
 use grind_sheet::{ChartKind, chart_frame};
@@ -107,7 +108,7 @@ impl Ui {
         if self.chart_selected.replace(index) != index {
             if index.is_some() {
                 self.set_message(
-                    "Chart selected — drag to move, a handle to resize, Delete deletes it"
+                    tr!("Chart selected — drag to move, a handle to resize, Delete deletes it")
                         .to_owned(),
                 );
             }
@@ -253,7 +254,7 @@ impl Ui {
             &mm_length(on_sheet.h.max(0.1)),
         );
         match result {
-            Ok(()) => self.set_message("Chart moved — Ctrl+Z puts it back".to_owned()),
+            Ok(()) => self.set_message(tr!("Chart moved — Ctrl+Z puts it back").to_owned()),
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -319,7 +320,12 @@ impl Ui {
                 checked: Some(kind == Some(each)),
                 ..Row::new(
                     format!("chart.kind-{}", name.to_lowercase()),
-                    format!("{name} chart"),
+                    match each {
+                        ChartKind::Bar => tr!("Bar chart"),
+                        ChartKind::Line => tr!("Line chart"),
+                        ChartKind::Pie => tr!("Pie chart"),
+                        ChartKind::Area => tr!("Area chart"),
+                    },
                 )
             }
         });
@@ -328,14 +334,14 @@ impl Ui {
             ..Row::new(id, title)
         };
         vec![
-            vec![keyed("chart.restyle", "Change chart…", "Enter")],
+            vec![keyed("chart.restyle", tr!("Change chart…"), "Enter")],
             kinds.collect(),
-            vec![Row::new("chart.move", "Move to the active cell")],
+            vec![Row::new("chart.move", tr!("Move to the active cell"))],
             vec![
-                Row::new("chart.save-png", "Save as PNG"),
-                Row::new("chart.save-svg", "Save as SVG"),
+                Row::new("chart.save-png", tr!("Save as PNG")),
+                Row::new("chart.save-svg", tr!("Save as SVG")),
             ],
-            vec![keyed("chart.delete", "Delete chart", "Delete")],
+            vec![keyed("chart.delete", tr!("Delete chart"), "Del")],
         ]
     }
 }

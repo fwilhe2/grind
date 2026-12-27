@@ -13,6 +13,7 @@ pub mod keymap;
 mod paged;
 mod runs;
 
+use grind_core::{tr, tr_n};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -250,7 +251,9 @@ impl Ui {
             return self.render_pages();
         }
         self.dom.flow.set_class_name("flow waiting");
-        self.dom.flow.set_text_content(Some("Setting the pages…"));
+        self.dom
+            .flow
+            .set_text_content(Some(tr!("Setting the pages…")));
         self.render_chrome();
         Ok(())
     }
@@ -409,8 +412,8 @@ impl Ui {
                         continue;
                     };
                     let (class, label, says) = match image.title {
-                        Some(_) => ("alt-badge", "ALT", "Edit the alt text"),
-                        None => ("alt-badge missing", "+ Alt text", "Add alt text"),
+                        Some(_) => ("alt-badge", "ALT", tr!("Edit the alt text")),
+                        None => ("alt-badge missing", tr!("+ Alt text"), tr!("Add alt text")),
                     };
                     let badge = self.dom.document.create_element("button")?;
                     badge.set_class_name(class);
@@ -545,16 +548,21 @@ impl Ui {
             format!("{here} · {words}")
         };
         let line = match self.page_here() {
-            Some((page, count)) => format!("Page {page} of {count} · {line}"),
+            Some((page, count)) => tr!(
+                "Page {page} of {count} · {line}",
+                page = page,
+                count = count,
+                line = line
+            ),
             None => line,
         };
         self.dom.summary.set_text_content(Some(&line));
         let _ = self.dom.summary.set_attribute(
             "title",
-            &format!(
-                "At {} — {} blocks",
-                loc::format_offset(caret.block, caret.offset),
-                counts.blocks
+            &tr!(
+                "At {place} — {n} blocks",
+                place = loc::format_offset(caret.block, caret.offset),
+                n = counts.blocks
             ),
         );
         self.dom
@@ -615,13 +623,14 @@ impl Ui {
             "char.underline" => self.toggle_char(Emphasis::Underline),
             "char.strike" => self.toggle_char(Emphasis::Strike),
             "char.code" => self.toggle_char(Emphasis::Code),
-            "char.family" => self.ask_char("Font family — empty for the document's own", |name| {
-                Change::Family(name)
-            }),
-            "char.size" => self
-                .ask_char("Font size — 14pt, 1.2em; empty for the default", |size| {
-                    Change::Size(size)
+            "char.family" => self
+                .ask_char(tr!("Font family — empty for the document's own"), |name| {
+                    Change::Family(name)
                 }),
+            "char.size" => self.ask_char(
+                tr!("Font size — 14pt, 1.2em; empty for the default"),
+                Change::Size,
+            ),
             "char.clear" => self.change_char(Change::Clear),
             "char.link" => self.link(),
             "char.unlink" => self.unlink(),
@@ -697,17 +706,16 @@ impl Ui {
                 let on = !self.names.get();
                 self.names.set(on);
                 self.set_message(if on {
-                    "Bookmarks are shown where they anchor — nothing was written; \
-                     run it again to stop"
+                    tr!("Bookmarks are shown where they anchor — nothing was written; run it again to stop")
                         .to_owned()
                 } else {
-                    "Bookmarks are invisible again".to_owned()
+                    tr!("Bookmarks are invisible again").to_owned()
                 });
             }
             id => match (id.strip_prefix("goto:"), id.strip_prefix("find:")) {
                 (Some(where_), _) => self.go_to(where_),
                 (_, Some(found)) => self.pick_found(found),
-                _ => self.set_message(format!("No such command: {id}")),
+                _ => self.set_message(tr!("No such command: {id}", id = id)),
             },
         }
     }
@@ -772,7 +780,7 @@ impl Ui {
         {
             out.push(Entry::target(
                 format!("goto:{index}"),
-                format!("Go to {query}"),
+                tr!("Go to {query}", query = query),
                 "Go",
             ));
         }
@@ -804,10 +812,14 @@ impl Ui {
     /// formatting kept (`App::correct`).
     pub fn fix_misspelt(&self, n: usize) {
         let Some(wrong) = self.misspelt_here() else {
-            return self.set_message("No misspelt word here".to_owned());
+            return self.set_message(tr!("No misspelt word here").to_owned());
         };
         let Some(with) = self.app.suggest(&wrong.word).into_iter().nth(n) else {
-            return self.set_message(format!("No suggestion {} for {}", n + 1, wrong.word));
+            return self.set_message(tr!(
+                "No suggestion {n} for {word}",
+                n = n + 1,
+                word = wrong.word
+            ));
         };
         match self.app.correct(wrong.caret(), &wrong.word, &with) {
             Ok(()) => {
@@ -828,12 +840,12 @@ impl Ui {
         let at = self.caret();
         let after = |m: &grind_text::Misspelling| (m.block, m.offset) > (at.block, at.offset);
         let Some(wrong) = all.iter().find(|m| after(m)).or_else(|| all.first()) else {
-            return self.set_message("Nothing is misspelt".to_owned());
+            return self.set_message(tr!("Nothing is misspelt").to_owned());
         };
         self.move_to(wrong.caret());
         let suggestions: Vec<String> = self.app.suggest(&wrong.word).into_iter().take(3).collect();
         self.set_message(if suggestions.is_empty() {
-            format!("{} \u{2014} no suggestion", wrong.word)
+            tr!("{word} — no suggestion", word = wrong.word)
         } else {
             format!("{} \u{2014} {}", wrong.word, suggestions.join(", "))
         });
@@ -883,10 +895,10 @@ impl Ui {
     /// Replace the finding at the caret with its `n`th replacement — one undo step.
     pub fn fix_grammar(&self, n: usize) {
         let Some(flag) = self.grammar_here() else {
-            return self.set_message("No grammar finding here".to_owned());
+            return self.set_message(tr!("No grammar finding here").to_owned());
         };
         let Some(with) = flag.finding.replacements.get(n).cloned() else {
-            return self.set_message(format!("No replacement {} here", n + 1));
+            return self.set_message(tr!("No replacement {n} here", n = n + 1));
         };
         let covered = self.covered(&flag);
         match self.app.correct(flag.caret(), &covered, &with) {
@@ -911,7 +923,7 @@ impl Ui {
             (f.block, f.finding.range.start) > (at.block, at.offset)
         };
         let Some(flag) = all.iter().find(|f| after(f)).or_else(|| all.first()) else {
-            return self.set_message("No grammar findings".to_owned());
+            return self.set_message(tr!("No grammar findings").to_owned());
         };
         self.move_to(flag.caret());
         self.set_message(flag.finding.message.clone());
@@ -937,7 +949,7 @@ impl Ui {
     pub fn insert_picture(&self, data: Vec<u8>) {
         let Some(mime) = grind_text::picture::mime(&data) else {
             return self.set_message(
-                "That file is not a picture — a PNG, JPEG, GIF, WebP, BMP or SVG can go in"
+                tr!("That file is not a picture — a PNG, JPEG, GIF, WebP, BMP or SVG can go in")
                     .to_owned(),
             );
         };
@@ -945,7 +957,7 @@ impl Ui {
             Ok(block) => {
                 self.move_to(Caret { block, offset: 1 });
                 self.set_message(
-                    "Picture inserted — its “+ Alt text” chip says what a screen reader will"
+                    tr!("Picture inserted — its “+ Alt text” chip says what a screen reader will")
                         .to_owned(),
                 );
             }
@@ -961,12 +973,12 @@ impl Ui {
             return;
         };
         let Some((offset, image)) = grind_text::picture::at(&block, caret.offset) else {
-            return self.set_message("Put the caret beside a picture first".to_owned());
+            return self.set_message(tr!("Put the caret beside a picture first").to_owned());
         };
         let had_alt = image.title.is_some();
         let Some(mime) = grind_text::picture::mime(&data) else {
             return self.set_message(
-                "That file is not a picture — a PNG, JPEG, GIF, WebP, BMP or SVG can go in"
+                tr!("That file is not a picture — a PNG, JPEG, GIF, WebP, BMP or SVG can go in")
                     .to_owned(),
             );
         };
@@ -977,9 +989,9 @@ impl Ui {
         match self.app.replace_image(at, mime.to_owned(), data) {
             Ok(()) => self.set_message(
                 if had_alt {
-                    "Picture replaced — its alt text was kept; check it still says what this one shows"
+                    tr!("Picture replaced — its alt text was kept; check it still says what this one shows")
                 } else {
-                    "Picture replaced"
+                    tr!("Picture replaced")
                 }
                 .to_owned(),
             ),
@@ -997,7 +1009,7 @@ impl Ui {
             return;
         };
         let Some((offset, image)) = grind_text::picture::at(&block, caret.offset) else {
-            return self.set_message("Put the caret beside a picture first".to_owned());
+            return self.set_message(tr!("Put the caret beside a picture first").to_owned());
         };
         let Ok(parts) = self.alt_parts() else {
             return;
@@ -1070,9 +1082,9 @@ impl Ui {
             match grind_text::picture::set_alt(&self.app, at, &title.value(), &description.value())
             {
                 Ok(()) => self.set_message(if title.value().trim().is_empty() {
-                    "The picture has no alt text".to_owned()
+                    tr!("The picture has no alt text").to_owned()
                 } else {
-                    "Alt text saved".to_owned()
+                    tr!("Alt text saved").to_owned()
                 }),
                 Err(error) => self.set_message(error.to_string()),
             }
@@ -1095,7 +1107,11 @@ impl Ui {
                     block: at,
                     offset: 0,
                 });
-                self.set_message(format!("Imported {n} block(s) from Markdown"));
+                self.set_message(tr_n!(
+                    "Imported {count} block from Markdown",
+                    "Imported {count} blocks from Markdown",
+                    n
+                ));
             }
             Err(error) => self.set_message(error.to_string()),
         }
@@ -1129,12 +1145,13 @@ impl Ui {
             return;
         };
         let Ok(Some(answer)) =
-            window.prompt_with_message_and_default("Table size — rows × columns", "3x3")
+            window.prompt_with_message_and_default(tr!("Table size — rows × columns"), "3x3")
         else {
             return;
         };
         let Some((rows, columns)) = grind_text::table::parse_size(&answer) else {
-            return self.set_message("A table size looks like 3x4 — rows, then columns".to_owned());
+            return self
+                .set_message(tr!("A table size looks like 3x4 — rows, then columns").to_owned());
         };
         match grind_text::table::insert_below(&self.app, self.caret().block, rows, columns) {
             Ok(at) => {
@@ -1142,7 +1159,11 @@ impl Ui {
                     block: at,
                     offset: 0,
                 });
-                self.set_message(format!("A {rows}×{columns} table — Ctrl+Z takes it back"));
+                self.set_message(tr!(
+                    "A {rows}×{columns} table — Ctrl+Z takes it back",
+                    rows = rows,
+                    columns = columns
+                ));
             }
             Err(error) => self.set_message(error.to_string()),
         }
@@ -1171,7 +1192,7 @@ impl Ui {
             .flatten()
             .and_then(|(from, to)| self.app.link(from, to).ok().flatten());
         let Ok(Some(answer)) = window.prompt_with_message_and_default(
-            "Link to — https://… or #bookmark",
+            tr!("Link to — https://… or #bookmark"),
             href.as_deref().unwrap_or(""),
         ) else {
             return;
@@ -1186,7 +1207,7 @@ impl Ui {
         match self.app.link_here(from, to, answer) {
             Ok(end) => {
                 self.move_to(end);
-                self.set_message(format!("Linked to {answer}"));
+                self.set_message(tr!("Linked to {answer}", answer = answer));
             }
             Err(error) => self.set_message(error.to_string()),
         }
@@ -1197,10 +1218,10 @@ impl Ui {
         let (from, to) = self.span();
         match self.app.link_span(from, to) {
             Ok(Some((from, to))) => match self.app.set_link(from, to, None) {
-                Ok(_) => self.set_message("Link removed — Ctrl+Z puts it back".to_owned()),
+                Ok(_) => self.set_message(tr!("Link removed — Ctrl+Z puts it back").to_owned()),
                 Err(error) => self.set_message(error.to_string()),
             },
-            Ok(None) => self.set_message("No link here".to_owned()),
+            Ok(None) => self.set_message(tr!("No link here").to_owned()),
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -1214,7 +1235,8 @@ impl Ui {
         let Some(window) = web_sys::window() else {
             return;
         };
-        let Ok(Some(name)) = window.prompt_with_message_and_default("Bookmark name", "") else {
+        let Ok(Some(name)) = window.prompt_with_message_and_default(tr!("Bookmark name"), "")
+        else {
             return;
         };
         let name = name.trim().trim_start_matches('#');
@@ -1225,9 +1247,9 @@ impl Ui {
             Ok(moved) => {
                 self.names.set(true);
                 self.set_message(if moved {
-                    format!("#{name} moved here")
+                    tr!("#{name} moved here", name = name)
                 } else {
-                    format!("#{name} anchored here")
+                    tr!("#{name} anchored here", name = name)
                 });
             }
             Err(error) => self.set_message(error.to_string()),
@@ -1239,7 +1261,11 @@ impl Ui {
         let Some(window) = web_sys::window() else {
             return;
         };
-        let title = if endnote { "Endnote" } else { "Footnote" };
+        let title = if endnote {
+            tr!("Endnote")
+        } else {
+            tr!("Footnote")
+        };
         let Ok(Some(text)) = window.prompt_with_message_and_default(title, "") else {
             return;
         };
@@ -1255,16 +1281,16 @@ impl Ui {
             return;
         };
         let Some((mark, text)) = self.app.note_near(self.caret()) else {
-            self.set_message("No footnote or endnote is cited at the caret".to_owned());
+            self.set_message(tr!("No footnote or endnote is cited at the caret").to_owned());
             return;
         };
         if text.contains('\n') {
             self.set_message(
-                "This note has several paragraphs; change it with grind text set".to_owned(),
+                tr!("This note has several paragraphs; change it with grind text set").to_owned(),
             );
             return;
         }
-        let Ok(Some(text)) = window.prompt_with_message_and_default("Note", &text) else {
+        let Ok(Some(text)) = window.prompt_with_message_and_default(tr!("Note"), &text) else {
             return;
         };
         if let Err(error) = self.app.set_note_text(mark, text.trim()) {
@@ -1286,7 +1312,8 @@ impl Ui {
             .block_at(from.block)
             .and_then(|block| block.style)
             .unwrap_or_default();
-        let Ok(Some(name)) = window.prompt_with_message_and_default("Paragraph style", &current)
+        let Ok(Some(name)) =
+            window.prompt_with_message_and_default(tr!("Paragraph style"), &current)
         else {
             return;
         };
@@ -1294,9 +1321,9 @@ impl Ui {
         let style = (!name.is_empty()).then(|| name.to_owned());
         match self.app.set_style(from.block..to.block + 1, style) {
             Ok(_) => self.set_message(if name.is_empty() {
-                "Style name removed".to_owned()
+                tr!("Style name removed").to_owned()
             } else {
-                format!("Style “{name}” set")
+                tr!("Style “{name}” set", name = name)
             }),
             Err(error) => self.set_message(error.to_string()),
         }
@@ -1331,9 +1358,10 @@ impl Ui {
         if hits.len() > SHOWN {
             out.push(Entry::target(
                 format!("find:\n{query}"),
-                format!(
-                    "All {} places holding “{query}” — F3 steps through them",
-                    hits.len()
+                tr!(
+                    "All {n} places holding “{query}” — F3 steps through them",
+                    n = hits.len(),
+                    query = query
                 ),
                 "Find",
             ));
@@ -1371,7 +1399,7 @@ impl Ui {
     fn find_step(&self, towards: Towards) {
         let needle = self.needle.borrow().clone();
         if needle.is_empty() {
-            return self.set_message("Nothing to find yet — Ctrl+F, then type".to_owned());
+            return self.set_message(tr!("Nothing to find yet — Ctrl+F, then type").to_owned());
         }
         let hits = find::hits(&self.app, &needle);
         // From the selection's start when there is one — usually the last hit — and the caret
@@ -1380,13 +1408,13 @@ impl Ui {
             .selection()
             .map_or_else(|| self.caret(), |(from, _)| from);
         let Some(index) = find::step(&hits, at, towards) else {
-            return self.set_message(format!("“{needle}” is not in the document"));
+            return self.set_message(tr!("“{needle}” is not in the document", needle = needle));
         };
         self.select_hit(hits[index], &needle);
-        self.set_message(format!(
-            "{} of {} · F3 next, Shift+F3 previous",
-            index + 1,
-            hits.len()
+        self.set_message(tr!(
+            "{at} of {count} · F3 next, Shift+F3 previous",
+            at = index + 1,
+            count = hits.len()
         ));
     }
 
@@ -1411,7 +1439,7 @@ impl Ui {
             page.top
         );
         let Ok(Some(words)) = window.prompt_with_message_and_default(
-            "Page setup — a paper, landscape or portrait, and the margins, e.g. a5 landscape 15mm",
+            tr!("Page setup — a paper, landscape or portrait, and the margins, e.g. a5 landscape 15mm"),
             offered.trim(),
         ) else {
             return;
@@ -1430,7 +1458,7 @@ impl Ui {
             return;
         };
         let offered = self.needle.borrow().clone();
-        let Ok(Some(what)) = window.prompt_with_message_and_default("Replace what?", &offered)
+        let Ok(Some(what)) = window.prompt_with_message_and_default(tr!("Replace what?"), &offered)
         else {
             return;
         };
@@ -1438,18 +1466,19 @@ impl Ui {
             return;
         }
         let Ok(Some(with)) =
-            window.prompt_with_message_and_default(&format!("Replace “{what}” with"), "")
+            window.prompt_with_message_and_default(&tr!("Replace “{what}” with", what = what), "")
         else {
             return;
         };
         (*self.needle.borrow_mut()).clone_from(&what);
         match self.app.replace(&what, &with) {
-            Ok(0) => self.set_message(format!("“{what}” is not in the document")),
+            Ok(0) => self.set_message(tr!("“{what}” is not in the document", what = what)),
             Ok(n) => {
                 self.move_to(self.caret());
-                self.set_message(format!(
-                    "Replaced in {n} paragraph{} — Ctrl+Z takes it back",
-                    if n == 1 { "" } else { "s" }
+                self.set_message(tr_n!(
+                    "Replaced in {count} paragraph — Ctrl+Z takes it back",
+                    "Replaced in {count} paragraphs — Ctrl+Z takes it back",
+                    n
                 ));
             }
             Err(error) => self.set_message(error.to_string()),
@@ -1597,7 +1626,7 @@ impl Ui {
             return;
         };
         let BlockKind::ListItem { depth, numbered } = block.kind else {
-            return self.set_message("Only a list item is nested".to_owned());
+            return self.set_message(tr!("Only a list item is nested").to_owned());
         };
         let depth = (depth as i32 + by).clamp(1, 9) as u32;
         if let Err(error) = self
@@ -2292,16 +2321,28 @@ fn wire(ui: &Rc<Ui>) -> Result<(), JsValue> {
 /// selected`; a selection without a word is counted in characters.
 fn length(counts: grind_text::Counts, selected: grind_text::Counts) -> String {
     let words = match (counts.words, counts.reading_minutes()) {
-        (_, 0) => "0 words".to_owned(),
-        (1, minutes) => format!("1 word · {minutes} min read"),
-        (n, minutes) => format!("{n} words · {minutes} min read"),
+        (_, 0) => tr_n!("{count} word", "{count} words", 0),
+        (n, minutes) => tr_n!(
+            "{count} word · {minutes} min read",
+            "{count} words · {minutes} min read",
+            n,
+            minutes = minutes
+        ),
     };
     match (selected.words, selected.characters) {
         (_, 0) => words,
-        (0, 1) => format!("{words} · 1 character selected"),
-        (0, n) => format!("{words} · {n} characters selected"),
-        (1, _) => format!("{words} · 1 word selected"),
-        (n, _) => format!("{words} · {n} words selected"),
+        (0, n) => tr_n!(
+            "{words} · {count} character selected",
+            "{words} · {count} characters selected",
+            n,
+            words = words
+        ),
+        (n, _) => tr_n!(
+            "{words} · {count} word selected",
+            "{words} · {count} words selected",
+            n,
+            words = words
+        ),
     }
 }
 
@@ -2310,9 +2351,11 @@ fn length(counts: grind_text::Counts, selected: grind_text::Counts) -> String {
 /// draws is shown after it, with ODF's `_20_` escaping undone.
 fn describe(kind: &BlockKind, style: Option<&str>) -> String {
     let name = match (kind, style) {
-        (BlockKind::Paragraph, Some(named @ ("Title" | "Subtitle"))) => return named.to_owned(),
-        (BlockKind::Paragraph, _) => "Body text".to_owned(),
-        (BlockKind::Heading { level }, _) => format!("Heading {level}"),
+        (BlockKind::Paragraph, Some(named @ ("Title" | "Subtitle"))) => {
+            return grind_core::said(named).to_owned();
+        }
+        (BlockKind::Paragraph, _) => tr!("Body text").to_owned(),
+        (BlockKind::Heading { level }, _) => tr!("Heading {level}", level = level),
         (BlockKind::ListItem { depth, numbered }, _) => BlockKind::item_name(*depth, *numbered),
     };
     match style {

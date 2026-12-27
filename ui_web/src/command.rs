@@ -14,6 +14,8 @@
 //! whatever the query looks like — an address, a sheet, a heading — so the box that runs *Bold*
 //! also jumps to `B12`.
 
+use grind_core::said;
+
 /// One verb, as the palette shows it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Command {
@@ -46,7 +48,7 @@ impl Entry {
         Entry {
             id: id.into(),
             title: title.into(),
-            group: group.to_owned(),
+            group: said(group).to_owned(),
             keys: String::new(),
             hits: Vec::new(),
         }
@@ -112,28 +114,10 @@ pub const SHEET: &[Command] = &[
         false,
     ),
     cmd("spell.de-DE", "Spelling: Deutsch", "Spelling", "", false),
-    cmd(
-        "spell.fr-FR",
-        "Spelling: Fran\u{e7}ais",
-        "Spelling",
-        "",
-        false,
-    ),
-    cmd(
-        "spell.es-ES",
-        "Spelling: Espa\u{f1}ol",
-        "Spelling",
-        "",
-        false,
-    ),
+    cmd("spell.fr-FR", "Spelling: Français", "Spelling", "", false),
+    cmd("spell.es-ES", "Spelling: Español", "Spelling", "", false),
     cmd("spell.it-IT", "Spelling: Italiano", "Spelling", "", false),
-    cmd(
-        "spell.pt-PT",
-        "Spelling: Portugu\u{ea}s",
-        "Spelling",
-        "",
-        false,
-    ),
+    cmd("spell.pt-PT", "Spelling: Português", "Spelling", "", false),
     cmd("spell.pl-PL", "Spelling: Polski", "Spelling", "", false),
     cmd("spell.off", "Spelling: off", "Spelling", "", false),
     cmd(
@@ -180,7 +164,7 @@ pub const SHEET: &[Command] = &[
     cmd("edit.copy", "Copy", "Edit", "Ctrl+C", true),
     cmd("edit.cut", "Cut", "Edit", "Ctrl+X", false),
     cmd("edit.paste", "Paste", "Edit", "Ctrl+V", false),
-    cmd("edit.clear", "Clear contents", "Edit", "Delete", false),
+    cmd("edit.clear", "Clear contents", "Edit", "Del", false),
     cmd("edit.fill-down", "Fill down", "Edit", "Ctrl+D", true),
     cmd("edit.fill-right", "Fill right", "Edit", "Ctrl+R", false),
     cmd(
@@ -228,14 +212,14 @@ pub const SHEET: &[Command] = &[
         "edit.insert-rows",
         "Insert rows above",
         "Edit",
-        "Alt+Shift+\u{2191}",
+        "Alt+Shift+↑",
         false,
     ),
     cmd(
         "edit.insert-rows-below",
         "Insert rows below",
         "Edit",
-        "Alt+Shift+\u{2193}",
+        "Alt+Shift+↓",
         false,
     ),
     cmd("edit.delete-rows", "Delete rows", "Edit", "", false),
@@ -243,14 +227,14 @@ pub const SHEET: &[Command] = &[
         "edit.insert-cols",
         "Insert columns left",
         "Edit",
-        "Alt+Shift+\u{2190}",
+        "Alt+Shift+←",
         false,
     ),
     cmd(
         "edit.insert-cols-right",
         "Insert columns right",
         "Edit",
-        "Alt+Shift+\u{2192}",
+        "Alt+Shift+→",
         false,
     ),
     cmd("edit.delete-cols", "Delete columns", "Edit", "", false),
@@ -704,10 +688,10 @@ pub const SHEET: &[Command] = &[
     ),
     // §5.4, the CLI's `sheet hide`/`--unhide` reached from here: hide or show the rows or
     // columns the selection spans.
-    cmd("sheet.hide-rows", "Hide row(s)", "Sheets", "", false),
-    cmd("sheet.unhide-rows", "Unhide row(s)", "Sheets", "", false),
-    cmd("sheet.hide-cols", "Hide column(s)", "Sheets", "", false),
-    cmd("sheet.unhide-cols", "Unhide column(s)", "Sheets", "", false),
+    cmd("sheet.hide-rows", "Hide rows", "Sheets", "", false),
+    cmd("sheet.unhide-rows", "Unhide rows", "Sheets", "", false),
+    cmd("sheet.hide-cols", "Hide columns", "Sheets", "", false),
+    cmd("sheet.unhide-cols", "Unhide columns", "Sheets", "", false),
     // A length asked for in a prompt, over every selected row or column in one undo step — the
     // browser has no edge to drag.
     cmd("sheet.row-height", "Row height…", "Sheets", "", false),
@@ -744,13 +728,7 @@ pub const SHEET: &[Command] = &[
         "",
         false,
     ),
-    cmd(
-        "sheet.choose",
-        "Choose from list",
-        "Sheets",
-        "Alt+\u{2193}",
-        false,
-    ),
+    cmd("sheet.choose", "Choose from list", "Sheets", "Alt+↓", false),
     cmd("sheet.accept", "Accepted entries…", "Sheets", "", false),
     cmd("sheet.link", "Link this cell…", "Sheets", "", false),
     cmd("sheet.follow-link", "Open link", "Sheets", "", false),
@@ -1007,28 +985,10 @@ pub const TEXT: &[Command] = &[
         false,
     ),
     cmd("spell.de-DE", "Spelling: Deutsch", "Spelling", "", false),
-    cmd(
-        "spell.fr-FR",
-        "Spelling: Fran\u{e7}ais",
-        "Spelling",
-        "",
-        false,
-    ),
-    cmd(
-        "spell.es-ES",
-        "Spelling: Espa\u{f1}ol",
-        "Spelling",
-        "",
-        false,
-    ),
+    cmd("spell.fr-FR", "Spelling: Français", "Spelling", "", false),
+    cmd("spell.es-ES", "Spelling: Español", "Spelling", "", false),
     cmd("spell.it-IT", "Spelling: Italiano", "Spelling", "", false),
-    cmd(
-        "spell.pt-PT",
-        "Spelling: Portugu\u{ea}s",
-        "Spelling",
-        "",
-        false,
-    ),
+    cmd("spell.pt-PT", "Spelling: Português", "Spelling", "", false),
     cmd("spell.pl-PL", "Spelling: Polski", "Spelling", "", false),
     cmd("spell.off", "Spelling: off", "Spelling", "", false),
     cmd(
@@ -1331,6 +1291,7 @@ pub const SERVER_HISTORY: &[Command] = &[cmd(
 
 /// `const fn` so the tables above stay readable — a struct literal per row is the same
 /// information three times as tall.
+/// The title and the group are in English, for [`said`].
 const fn cmd(
     id: &'static str,
     title: &'static str,
@@ -1366,12 +1327,12 @@ pub fn filter(commands: &[Command], needle: &str) -> Vec<Entry> {
         .filter_map(|(order, command)| {
             // The group is searchable too, so "number" finds every number format even though
             // none of their titles start with it.
-            let haystack = format!("{} {}", command.title, command.group);
+            let haystack = format!("{} {}", said(command.title), said(command.group));
             let (score, hits) = score(&haystack, needle)?;
             // Only the hits inside the title can be drawn; the group's are off the end.
             let hits = hits
                 .into_iter()
-                .filter(|at| *at < command.title.chars().count())
+                .filter(|at| *at < said(command.title).chars().count())
                 .collect();
             Some((score, order, entry(command, hits)))
         })
@@ -1405,9 +1366,9 @@ pub fn filter_lately(commands: &[Command], needle: &str, lately: &Lately) -> Vec
 fn entry(command: &Command, hits: Vec<usize>) -> Entry {
     Entry {
         id: command.id.to_owned(),
-        title: command.title.to_owned(),
-        group: command.group.to_owned(),
-        keys: command.keys.to_owned(),
+        title: said(command.title).to_owned(),
+        group: said(command.group).to_owned(),
+        keys: crate::keys::spelled(command.keys),
         hits,
     }
 }

@@ -218,7 +218,7 @@ fn starters() -> gio::Menu {
     let menu = gio::Menu::new();
     for (at, starter) in grind_open::STARTERS.iter().enumerate() {
         if starter.kind == crate::KIND {
-            let item = gio::MenuItem::new(Some(starter.title), None);
+            let item = gio::MenuItem::new(Some(grind_core::said(starter.title)), None);
             item.set_action_and_target_value(
                 Some("win.new-from-starter"),
                 Some(&u32::try_from(at).unwrap_or(u32::MAX).to_variant()),

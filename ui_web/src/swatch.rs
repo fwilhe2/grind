@@ -70,6 +70,7 @@ impl Swatches {
             let button = self.document.create_element("button")?;
             button.set_attribute("type", "button")?;
             button.set_attribute("data-color", hex)?;
+            let name = grind_core::said(name);
             button.set_attribute("title", name)?;
             button.set_attribute("style", &format!("background:{hex}"))?;
             let label = self.document.create_element("span")?;
@@ -83,7 +84,7 @@ impl Swatches {
         none.set_attribute("type", "button")?;
         none.set_class_name("none");
         none.set_attribute("data-color", "")?;
-        none.set_text_content(Some("Default"));
+        none.set_text_content(Some(grind_core::tr!("Default")));
         self.root.append_child(&none)?;
         Ok(())
     }

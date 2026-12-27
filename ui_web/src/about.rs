@@ -7,6 +7,7 @@
 //! backdrop; each component is a `<details>`, one line until opened.
 
 use grind_core::third_party;
+use grind_core::tr;
 use std::fmt::Write as _;
 
 /// The dialog's content.
@@ -22,15 +23,20 @@ pub fn html() -> String {
             env!("CARGO_PKG_VERSION")
         ))
     );
-    out.push_str(
-        "<p>Free software under the GNU Affero General Public License, version 3 or later. \
-         <a href=\"https://github.com/fwilhe2/grind\" target=\"_blank\" rel=\"noopener\">\
-         Source</a></p>",
+    let _ = write!(
+        out,
+        "<p>{} <a href=\"https://github.com/fwilhe2/grind\" target=\"_blank\" \
+         rel=\"noopener\">{}</a></p>",
+        tr!("Free software under the GNU Affero General Public License, version 3 or later."),
+        tr!("Source")
     );
     let _ = write!(
         out,
-        "<h3>Third-party components ({})</h3><div class=\"about-list\">",
-        third_party::components().len()
+        "<h3>{}</h3><div class=\"about-list\">",
+        tr!(
+            "Third-party components ({n})",
+            n = third_party::components().len()
+        )
     );
     for component in third_party::components() {
         let _ = write!(
@@ -45,10 +51,26 @@ pub fn html() -> String {
         let _ = write!(out, "<pre>{}</pre></details>", escape(&component.text()));
     }
     out.push_str("</div>");
-    out.push_str(
-        "<form method=\"dialog\"><button class=\"about-close\" type=\"submit\">Close</button></form>",
-    );
+    out.push_str(&closing());
     out
+}
+
+/// The button that closes a dialog which is only read.
+pub(crate) fn closing() -> String {
+    format!(
+        "<form method=\"dialog\"><button class=\"about-close\" type=\"submit\">{}</button></form>",
+        tr!("Close")
+    )
+}
+
+/// The two buttons of a dialog that asks: Cancel, and `agree` answering `value`.
+pub(crate) fn asking(agree: &str, value: &str) -> String {
+    format!(
+        "<div class=\"alt-actions\">\
+         <button type=\"submit\" value=\"cancel\">{}</button>\
+         <button class=\"alt-save\" type=\"submit\" value=\"{value}\">{agree}</button></div>",
+        tr!("Cancel")
+    )
 }
 
 pub(crate) fn escape(text: &str) -> String {

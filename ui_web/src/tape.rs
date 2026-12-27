@@ -7,6 +7,7 @@
 //! `grind_sheet::Notebook`'s, what to offer and how to colour a line the tape's; this maps keys
 //! and keeps the rows in step. The page keeps one tape, so closing the dialog keeps its lines.
 
+use grind_core::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -94,8 +95,9 @@ impl TapeDialog {
         };
         *self.book.borrow_mut() = Notebook::default();
         self.refresh(true);
-        self.say(&format!(
-            "Opened {name}; Undo brings back the lines it replaced."
+        self.say(&tr!(
+            "Opened {name}; Undo brings back the lines it replaced.",
+            name = name
         ));
         self.focus(Row::Blank(len));
     }
@@ -114,7 +116,10 @@ impl TapeDialog {
     fn say_circles(&self) {
         let said = self.tape.borrow().as_ref().and_then(Tape::circles);
         self.say(&said.map_or_else(String::new, |circles| {
-            format!("{circles}: #NUM! until the circle is broken, and no spreadsheet before then")
+            tr!(
+                "{circles}: #NUM! until the circle is broken, and no spreadsheet before then",
+                circles = circles
+            )
         }));
     }
 
@@ -217,7 +222,8 @@ impl TapeDialog {
             }
             if let Some(delete) = part::<HtmlElement>(&li, ".tape-delete") {
                 delete.set_hidden(matches!(row, Row::Blank(_)));
-                let _ = delete.set_attribute("aria-label", &format!("Delete line {label}"));
+                let _ =
+                    delete.set_attribute("aria-label", &tr!("Delete line {label}", label = label));
             }
             let (kind, n) = match row {
                 Row::Line(n) => ("line", n),
@@ -228,8 +234,8 @@ impl TapeDialog {
             let _ = input.set_attribute(
                 "aria-label",
                 &match row {
-                    Row::Line(_) => format!("Line {label}"),
-                    Row::Blank(_) => "New line".to_owned(),
+                    Row::Line(_) => tr!("Line {label}", label = label),
+                    Row::Blank(_) => tr!("New line").to_owned(),
                 },
             );
             input.set_placeholder(match row {
@@ -279,7 +285,7 @@ impl TapeDialog {
         let delete = doc.create_element("button")?;
         delete.set_class_name("tape-delete");
         delete.set_attribute("type", "button")?;
-        delete.set_attribute("title", "Delete the line")?;
+        delete.set_attribute("title", tr!("Delete the line"))?;
         delete.set_text_content(Some("\u{d7}"));
         for child in [&handle, &edit, &value, &delete] {
             li.append_child(child)?;
@@ -334,9 +340,9 @@ impl TapeDialog {
             "assist tape-assist"
         });
         if pieces.is_empty() {
-            self.band.set_text_content(Some(
-                "Enter: next line   \u{b7}   \u{2191}\u{2193}: move   \u{b7}   Tab: complete",
-            ));
+            self.band.set_text_content(Some(tr!(
+                "Enter: next line   ·   ↑↓: move   ·   Tab: complete"
+            )));
         }
         for piece in pieces {
             let Ok(span) = self.document.create_element("span") else {

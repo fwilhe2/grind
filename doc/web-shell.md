@@ -359,7 +359,8 @@ make that seamless:
 An embedding page may also read the frame's DOM, and these stay as they are: `#welcome` gets
 `hidden` once a document is open, `#message` holds the reason when `?doc=` fails, and `#undo` is
 `disabled` exactly when there is nothing to undo. Nothing in the page needs a parent on another
-origin. `smoke-embed.js` opens the page as a frame does, once arriving and once not.
+origin. `smoke-embed.js` opens the page as a frame does, once arriving and once not, and
+`smoke-german.js` in a German browser, once as it is and once with the setting `language en`.
 
 ## How to see it
 

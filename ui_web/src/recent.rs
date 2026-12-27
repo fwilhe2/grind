@@ -8,6 +8,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use grind_core::tr;
 
 use crate::command::Entry;
 use crate::storage;
@@ -94,14 +95,17 @@ pub fn entries(query: &str, names: &[String], welcome: bool) -> Vec<Entry> {
     let rows = names
         .iter()
         .enumerate()
-        .map(|(n, name)| (format!("doc.recent:{n}"), format!("Open {name}")))
-        .chain([("doc.forget-recent".to_owned(), FORGET.to_owned())]);
+        .map(|(n, name)| (format!("doc.recent:{n}"), tr!("Open {name}", name = name)))
+        .chain([(
+            "doc.forget-recent".to_owned(),
+            grind_core::said(FORGET).to_owned(),
+        )]);
     rows.filter(|(_, title)| title.to_lowercase().contains(&query))
         .map(|(id, title)| Entry::target(id, title, "Recent"))
         .collect()
 }
 
-const FORGET: &str = "Forget the recent documents";
+const FORGET: &str = grind_core::tr_later!("Forget the recent documents");
 
 #[cfg(test)]
 mod tests {

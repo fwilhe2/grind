@@ -173,6 +173,7 @@ mod tests {
     fn a_person_is_who_the_settings_say() {
         let settings = Settings::of_text(
             "identity {\n    name \"Jane Example\"\n    anonymous on\n}\n",
+            None,
             |_| false,
         );
         let person = Person::of(&settings);

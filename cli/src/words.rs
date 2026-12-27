@@ -86,10 +86,16 @@ mod tests {
     /// windows. They only go down.
     const HELP_LEFT: usize = 1;
     const SENTENCES_LEFT: usize = 90;
-    const WINDOWS_LEFT: usize = 86;
+    const WINDOWS_LEFT: usize = 167;
 
     /// The crates of the clients with a screen, and the ones under them that say something.
-    const WINDOWS: [&str; 3] = ["ui_sheet_gtk", "ui_text_gtk", "ui_tui"];
+    const WINDOWS: [&str; 5] = [
+        "ui_sheet_gtk",
+        "ui_text_gtk",
+        "ui_tui",
+        "ui_web",
+        "ui_web_print",
+    ];
     const UNDER: [&str; 10] = [
         "core", "sheet", "text", "open", "spell", "print", "ooxml", "xlsx", "docx", "grammar",
     ];
@@ -130,7 +136,8 @@ mod tests {
             .unwrap()
     }
 
-    /// The string literals of `source` outside its tests, and whether each is given to `tr!`.
+    /// The string literals of `source` outside its tests, and whether each is given to `tr!` or is
+    /// the title or the group of the browser's command table, which looks them up.
     fn literals(source: &str) -> Vec<(String, bool)> {
         let mut parts = source.split("#[cfg(test)]\nmod ");
         let mut source = parts.next().unwrap().to_owned();
@@ -139,7 +146,7 @@ mod tests {
         }
         let mut out = Vec::new();
         let mut rest = source.as_str();
-        let mut second = false;
+        let mut more = 0;
         while let Some(at) = rest.find(['"', '/', '\'']) {
             let (before, from) = rest.split_at(at);
             if from.starts_with("//") {
@@ -186,11 +193,47 @@ mod tests {
             };
             let plural = given_to("tr_n!(");
             let one = given_to("tr!(") || given_to("tr_later!(");
-            out.push((text, plural || second || one));
-            second = plural;
+            out.push((text, plural || one || more > 0));
+            more = if plural {
+                1
+            } else if given_to("cmd(") {
+                2
+            } else {
+                usize::saturating_sub(more, 1)
+            };
             rest = &from[end..];
         }
         out
+    }
+
+    /// What a person reads in the browser's page: its texts, and the labels of its elements.
+    fn page() -> BTreeSet<String> {
+        let mut page = include_str!("../../ui_web/index.html").to_owned();
+        for (from, to) in [("<!--", "-->"), ("<script", "</script>")] {
+            while let Some(at) = page.find(from) {
+                let end = page[at..].find(to).unwrap();
+                page.replace_range(at..at + end + to.len(), "");
+            }
+        }
+        let mut out = Vec::new();
+        for part in page.split('<').skip(1) {
+            let (tag, text) = part.split_once('>').unwrap();
+            out.push(text);
+            for name in [
+                " title=\"",
+                " aria-label=\"",
+                " placeholder=\"",
+                " label=\"",
+            ] {
+                let tag = tag.split_once(name).map(|(_, label)| label);
+                out.extend(tag.and_then(|label| label.split_once('"')).map(|(l, _)| l));
+            }
+        }
+        out.into_iter()
+            .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|text| text.chars().filter(|c| c.is_alphabetic()).count() > 2)
+            .filter(|text| text != "grind")
+            .collect()
     }
 
     /// Two words in a row, which is what tells a sentence from a name.
@@ -249,12 +292,16 @@ mod tests {
         let windows: Vec<_> = WINDOWS.into_iter().flat_map(said_in).collect();
         let under: Vec<_> = UNDER.into_iter().flat_map(said_in).collect();
         let all = || here.iter().chain(&windows).chain(&under);
+        let page = page();
         let wrapped: BTreeSet<&str> = all()
             .filter(|(_, wrapped)| *wrapped)
             .map(|(text, _)| text.as_str())
+            .chain(page.iter().map(String::as_str))
             .collect();
         // Under the windows are lists whose labels a window looks up itself.
-        let known: BTreeSet<&str> = all().map(|(text, _)| text.as_str()).collect();
+        let known: BTreeSet<&str> = (all().map(|(text, _)| text.as_str()))
+            .chain(page.iter().map(String::as_str))
+            .collect();
         for english in german.sentences() {
             assert!(
                 help.contains(english) || known.contains(english),
@@ -294,7 +341,8 @@ mod tests {
     #[test]
     fn a_literal_is_told_from_a_comment_and_a_character() {
         let source = "// \"no\"\nlet a = '\"'; f(\"one \\\n   two\"); tr!(\"a \\\"b\\\"\"); \
-                      tr_n!(\"x\", \"y\", 2); include_str!(\"z\")";
+                      tr_n!(\"x\", \"y\", 2); include_str!(\"z\"); \
+                      cmd(\"id\", \"Go\", \"View\", \"F5\")";
         let found = literals(source);
         let found: Vec<(&str, bool)> = found.iter().map(|(t, w)| (t.as_str(), *w)).collect();
         let wanted = [
@@ -303,6 +351,10 @@ mod tests {
             ("x", true),
             ("y", true),
             ("z", false),
+            ("id", false),
+            ("Go", true),
+            ("View", true),
+            ("F5", false),
         ];
         assert_eq!(found, wanted);
     }

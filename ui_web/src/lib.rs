@@ -30,6 +30,7 @@ pub mod ink;
 mod keys;
 mod menu;
 mod merge;
+mod page;
 pub mod palette;
 pub mod problems;
 mod recent;
@@ -42,6 +43,7 @@ pub mod swatch;
 mod tape;
 pub mod text;
 
+use grind_core::{tr, tr_n};
 use std::cell::{Cell, RefCell};
 use std::fmt::Write as _;
 use std::rc::Rc;
@@ -131,6 +133,8 @@ pub fn start() -> Result<(), JsValue> {
     let document = window
         .document()
         .ok_or_else(|| JsValue::from_str("no document"))?;
+
+    page::speak(&document)?;
 
     // One flag for both panes: it says "a repaint is owed", and which pane owes it is
     // whichever one is showing.
@@ -565,21 +569,21 @@ impl Shell {
         }
         self.dom.redo.set_disabled(!self.can_redo());
         let (undo, redo) = self.history_names();
-        let said = |verb: &str, name: Option<String>, key: &str| match name {
-            Some(name) => format!("{verb} {name} ({key})"),
-            None => format!("{verb} ({key})"),
-        };
-        let _ = self
-            .dom
-            .undo
-            .set_attribute("title", &said("Undo", undo, "Ctrl+Z"));
-        let _ = self
-            .dom
-            .redo
-            .set_attribute("title", &said("Redo", redo, "Ctrl+Shift+Z"));
+        let (undo, redo) = (
+            match undo {
+                Some(what) => tr!("Undo {what} (Ctrl+Z)", what = what),
+                None => tr!("Undo (Ctrl+Z)").to_owned(),
+            },
+            match redo {
+                Some(what) => tr!("Redo {what} (Ctrl+Shift+Z)", what = what),
+                None => tr!("Redo (Ctrl+Shift+Z)").to_owned(),
+            },
+        );
+        let _ = self.dom.undo.set_attribute("title", &undo);
+        let _ = self.dom.redo.set_attribute("title", &redo);
         let what = match self.mode.get() {
-            Mode::Sheet => "sheet",
-            Mode::Text => "text",
+            Mode::Sheet => tr!("sheet"),
+            Mode::Text => tr!("text"),
             Mode::Welcome => "",
         };
         // The tab says the application's name on its own with nothing open, rather than the name
@@ -792,7 +796,7 @@ impl Shell {
             "doc.forget-recent" => {
                 recent::forget();
                 let _ = self.fill_recent();
-                self.set_message("Forgot the recent documents".to_owned());
+                self.set_message(tr!("Forgot the recent documents").to_owned());
             }
             id if id.starts_with("doc.starter:") => {
                 if let Ok(at) = id["doc.starter:".len()..].parse() {
@@ -808,33 +812,45 @@ impl Shell {
                     Some((name, bytes)) => {
                         let _ = self.open(name, &bytes);
                     }
-                    None => self.set_message("That document is no longer kept".to_owned()),
+                    None => self.set_message(tr!("That document is no longer kept").to_owned()),
                 }
             }
             "doc.guide" => self.open_guide(),
             "doc.keys" => {
                 if let Err(error) = self.shortcuts() {
-                    self.set_message(format!("Could not show the shortcuts: {error:?}"));
+                    self.set_message(tr!(
+                        "Could not show the shortcuts: {why}",
+                        why = said_by(&error)
+                    ));
                 }
             }
             "doc.properties" => {
                 if let Err(error) = self.show_properties() {
-                    self.set_message(format!("Could not show the properties: {error:?}"));
+                    self.set_message(tr!(
+                        "Could not show the properties: {why}",
+                        why = said_by(&error)
+                    ));
                 }
             }
             "doc.import-report" => {
                 if let Err(error) = self.show_import_report() {
-                    self.set_message(format!("Could not show the import report: {error:?}"));
+                    self.set_message(tr!(
+                        "Could not show the import report: {why}",
+                        why = said_by(&error)
+                    ));
                 }
             }
             "doc.preferences" => {
                 if let Err(error) = self.show_preferences() {
-                    self.set_message(format!("Could not show the preferences: {error:?}"));
+                    self.set_message(tr!(
+                        "Could not show the preferences: {why}",
+                        why = said_by(&error)
+                    ));
                 }
             }
             "doc.about" => {
                 if let Err(error) = self.about() {
-                    self.set_message(format!("Could not show About: {error:?}"));
+                    self.set_message(tr!("Could not show About: {why}", why = said_by(&error)));
                 }
             }
             // Only in `command::SHEET`, so the text pane never offers them — but the ids are
@@ -848,7 +864,7 @@ impl Shell {
                     return;
                 };
                 let Ok(Some(words)) = window.prompt_with_message_and_default(
-                    "Import options — delimiter=semicolon locale=de-DE text formulas trim no-dates",
+                    tr!("Import options — delimiter=semicolon locale=de-DE text formulas trim no-dates"),
                     "",
                 ) else {
                     return;
@@ -950,15 +966,15 @@ impl Shell {
     /// *Import report*: everything the import of the open document carried and did not.
     fn show_import_report(&self) -> Result<(), JsValue> {
         let Some(report) = self.import_report.borrow().clone() else {
-            self.set_message("This document was not imported".to_owned());
+            self.set_message(tr!("This document was not imported").to_owned());
             return Ok(());
         };
         let dialog: web_sys::HtmlDialogElement = element(&self.dom.document, "import-report")?;
         dialog.set_inner_html(&format!(
-            "<h2>Import report</h2><pre class=\"import-report-text\">{}</pre>\
-             <form method=\"dialog\"><button class=\"about-close\" type=\"submit\">Close\
-             </button></form>",
-            about::escape(&report)
+            "<h2>{}</h2><pre class=\"import-report-text\">{}</pre>{}",
+            tr!("Import report"),
+            about::escape(&report),
+            about::closing()
         ));
         dialog.show_modal()
     }
@@ -977,7 +993,7 @@ impl Shell {
                 body,
                 "<label class=\"alt-label\" for=\"property-{at}\">{}</label>\
                  <input id=\"property-{at}\" type=\"text\" autocomplete=\"off\" value=\"{}\">",
-                about::escape(label),
+                about::escape(grind_core::said(label)),
                 about::escape(value)
             );
         }
@@ -988,7 +1004,7 @@ impl Shell {
                 let _ = write!(
                     body,
                     "<dt>{}</dt><dd>{}</dd>",
-                    about::escape(label),
+                    about::escape(grind_core::said(label)),
                     about::escape(&value)
                 );
             }
@@ -996,11 +1012,9 @@ impl Shell {
         }
         let dialog: web_sys::HtmlDialogElement = element(&self.dom.document, "properties")?;
         dialog.set_inner_html(&format!(
-            "<form method=\"dialog\"><h2>Document properties</h2>{body}\
-             <div class=\"alt-actions\">\
-             <button type=\"submit\" value=\"cancel\">Cancel</button>\
-             <button class=\"alt-save\" type=\"submit\" value=\"save\">Save</button>\
-             </div></form>"
+            "<form method=\"dialog\"><h2>{}</h2>{body}{}</form>",
+            tr!("Document properties"),
+            about::asking(tr!("Save"), "save")
         ));
         dialog.show_modal()
     }
@@ -1030,7 +1044,7 @@ impl Shell {
             Mode::Welcome => Ok(()),
         };
         if let Err(why) = set {
-            self.set_message(format!("Could not set the properties: {why}"));
+            self.set_message(tr!("Could not set the properties: {why}", why = why));
         }
     }
 
@@ -1044,10 +1058,10 @@ impl Shell {
             let _ = write!(
                 body,
                 "<label class=\"alt-label\" for=\"preference-{at}\">{}</label>",
-                about::escape(one.about)
+                about::escape(grind_core::said(one.about))
             );
             let choices: Vec<(&str, &str)> = match &one.control {
-                Control::Switch => vec![("on", "On"), ("off", "Off")],
+                Control::Switch => vec![("on", tr!("On")), ("off", tr!("Off"))],
                 Control::Choice(choices) => choices.clone(),
                 Control::Text => {
                     let _ = write!(
@@ -1066,18 +1080,16 @@ impl Shell {
                     body,
                     "<option value=\"{}\"{chosen}>{}</option>",
                     about::escape(value),
-                    about::escape(label)
+                    about::escape(grind_core::said(label))
                 );
             }
             body.push_str("</select>");
         }
         let dialog: web_sys::HtmlDialogElement = element(&self.dom.document, "preferences")?;
         dialog.set_inner_html(&format!(
-            "<form method=\"dialog\"><h2>Preferences</h2>{body}\
-             <div class=\"alt-actions\">\
-             <button type=\"submit\" value=\"cancel\">Cancel</button>\
-             <button class=\"alt-save\" type=\"submit\" value=\"save\">Save</button>\
-             </div></form>"
+            "<form method=\"dialog\"><h2>{}</h2>{body}{}</form>",
+            tr!("Preferences"),
+            about::asking(tr!("Save"), "save")
         ));
         dialog.show_modal()
     }
@@ -1147,12 +1159,11 @@ impl Shell {
             return;
         };
         dialog.set_inner_html(&format!(
-            "<form method=\"dialog\"><h2 id=\"pdf-options-heading\">Export PDF</h2>\
-             <p class=\"alt-hint\">{}</p>{choices}<div class=\"alt-actions\">\
-             <button type=\"submit\" value=\"cancel\">Cancel</button>\
-             <button class=\"alt-save\" type=\"submit\" value=\"export\">Export</button>\
-             </div></form>",
-            about::escape(&question)
+            "<form method=\"dialog\"><h2 id=\"pdf-options-heading\">{}</h2>\
+             <p class=\"alt-hint\">{}</p>{choices}{}</form>",
+            tr!("Export PDF"),
+            about::escape(&question),
+            about::asking(tr!("Export"), "export")
         ));
         let _ = dialog.show_modal();
     }
@@ -1399,29 +1410,30 @@ impl Shell {
     /// and Ctrl+X; both end in the same two calls.
     fn copy_out(&self, cut: bool) {
         let Some(text) = self.clipboard_text() else {
-            return self.set_message("Nothing to copy".to_owned());
+            return self.set_message(tr!("Nothing to copy").to_owned());
         };
         let Some(clipboard) = clipboard() else {
-            return self.set_message("Press Ctrl+C to copy".to_owned());
+            return self.set_message(tr!("Press Ctrl+C to copy").to_owned());
         };
         let _ = clipboard.write_text(&text);
         if cut {
             self.delete_selection();
         }
         self.set_message(if cut {
-            "Cut".to_owned()
+            tr!("Cut").to_owned()
         } else {
-            "Copied".to_owned()
+            tr!("Copied").to_owned()
         });
     }
 
     /// *Copy as shown* — the selection's displayed values rather than its formulas.
     fn copy_value(&self) {
         let Some(clipboard) = clipboard() else {
-            return self.set_message("The browser's clipboard is not available here".to_owned());
+            return self
+                .set_message(tr!("The browser's clipboard is not available here").to_owned());
         };
         let _ = clipboard.write_text(&self.sheet.value_text());
-        self.set_message("Copied the values as shown".to_owned());
+        self.set_message(tr!("Copied the values as shown").to_owned());
     }
 
     /// Paste from a command. Reading the clipboard is the half browsers guard: it may prompt,
@@ -1430,7 +1442,7 @@ impl Shell {
     /// `special` is Paste Special's, over a spreadsheet only.
     fn paste_in(self: &Rc<Self>, special: Option<sheet::Special>) {
         let Some(clipboard) = clipboard() else {
-            return self.set_message("Press Ctrl+V to paste".to_owned());
+            return self.set_message(tr!("Press Ctrl+V to paste").to_owned());
         };
         let shell = self.clone();
         spawn_local(async move {
@@ -1444,7 +1456,7 @@ impl Shell {
                         _ => shell.paste_text(&text, None),
                     }
                 }
-                Err(_) => shell.set_message("Press Ctrl+V to paste".to_owned()),
+                Err(_) => shell.set_message(tr!("Press Ctrl+V to paste").to_owned()),
             }
         });
     }
@@ -1512,7 +1524,7 @@ impl Shell {
             Mode::Welcome => false,
         };
         if !moved {
-            self.set_message("Nothing to undo".to_owned());
+            self.set_message(tr!("Nothing to undo").to_owned());
         }
     }
 
@@ -1523,7 +1535,7 @@ impl Shell {
             Mode::Welcome => false,
         };
         if !moved {
-            self.set_message("Nothing to redo".to_owned());
+            self.set_message(tr!("Nothing to redo").to_owned());
         }
     }
 
@@ -1562,7 +1574,7 @@ impl Shell {
     async fn load(self: Rc<Self>, file: File) {
         let name = file.name();
         let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
-            return self.set_message(format!("Could not read {name}"));
+            return self.set_message(tr!("Could not read {name}", name = name));
         };
         let _ = self.open(name, &js_sys::Uint8Array::new(&buffer).to_vec());
     }
@@ -1572,7 +1584,7 @@ impl Shell {
     async fn load_dropped(self: Rc<Self>, file: File, handle: Option<js_sys::Promise>) {
         let name = file.name();
         let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
-            return self.set_message(format!("Could not read {name}"));
+            return self.set_message(tr!("Could not read {name}", name = name));
         };
         let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
         let onto = match self.mode.get() {
@@ -1599,7 +1611,7 @@ impl Shell {
     async fn load_csv(self: Rc<Self>, file: File) {
         let name = file.name();
         let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
-            return self.set_message(format!("Could not read {name}"));
+            return self.set_message(tr!("Could not read {name}", name = name));
         };
         let words = self.csv_words.take();
         match csv::decode(js_sys::Uint8Array::new(&buffer).to_vec()) {
@@ -1612,7 +1624,7 @@ impl Shell {
     async fn load_tape(self: Rc<Self>, file: File) {
         let name = file.name();
         let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
-            return self.set_message(format!("Could not read {name}"));
+            return self.set_message(tr!("Could not read {name}", name = name));
         };
         self.tape
             .load(&name, &js_sys::Uint8Array::new(&buffer).to_vec());
@@ -1621,11 +1633,11 @@ impl Shell {
     async fn load_markdown(self: Rc<Self>, file: File) {
         let name = file.name();
         let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
-            return self.set_message(format!("Could not read {name}"));
+            return self.set_message(tr!("Could not read {name}", name = name));
         };
         match String::from_utf8(js_sys::Uint8Array::new(&buffer).to_vec()) {
             Ok(text) => self.text.import_markdown(&text),
-            Err(_) => self.set_message(format!("{name}: not UTF-8")),
+            Err(_) => self.set_message(tr!("{name}: not UTF-8", name = name)),
         }
     }
 
@@ -1642,8 +1654,8 @@ impl Shell {
             return;
         };
         match self.download(&name, text.as_bytes()) {
-            Ok(()) => self.set_message(format!("Saved {name} to your downloads")),
-            Err(_) => self.set_message(format!("The browser refused to download {name}")),
+            Ok(()) => self.set_message(tr!("Saved {name} to your downloads", name = name)),
+            Err(_) => self.set_message(tr!("The browser refused to download {name}", name = name)),
         }
     }
 
@@ -1655,7 +1667,7 @@ impl Shell {
             return Some(fonts);
         }
         let window = web_sys::window()?;
-        self.set_message("Fetching fonts…".to_owned());
+        self.set_message(tr!("Fetching fonts…").to_owned());
         let fonts = js_sys::Array::new();
         for name in FONT_FILES {
             let url = format!("fonts/{name}");
@@ -1672,7 +1684,7 @@ impl Shell {
             if let Some(bytes) = fetched.await {
                 fonts.push(&bytes);
             } else {
-                self.set_message(format!("Could not load {url}"));
+                self.set_message(tr!("Could not load {url}", url = url));
                 return None;
             }
         }
@@ -1721,9 +1733,20 @@ impl Shell {
             .ok()?;
         let promise: js_sys::Promise = loader.call0(&window).ok()?.dyn_into().ok()?;
         if let Ok(module) = JsFuture::from(promise).await {
+            // It is a program of its own, which starts in English.
+            let language = settings::load()
+                .value("language")
+                .unwrap_or_default()
+                .to_owned();
+            if let Some(catalogue) = grind_open::catalogue(&language)
+                && let Ok(speak) = js_sys::Reflect::get(&module, &"speak".into())
+                && let Some(speak) = speak.dyn_ref::<js_sys::Function>()
+            {
+                let _ = speak.call1(&JsValue::NULL, &catalogue.into());
+            }
             Some(module)
         } else {
-            self.set_message("Could not load the PDF module".to_owned());
+            self.set_message(tr!("Could not load the PDF module").to_owned());
             None
         }
     }
@@ -1745,7 +1768,7 @@ impl Shell {
             self.text.app.save_bytes(grind_text::Form::Flat).ok()
         };
         let Some(document) = bytes else {
-            return self.set_message("Could not put the document on paper".to_owned());
+            return self.set_message(tr!("Could not put the document on paper").to_owned());
         };
         let document = js_sys::Uint8Array::from(document.as_slice());
         let stem = std::path::Path::new(&self.document_name())
@@ -1768,7 +1791,9 @@ impl Shell {
                 let args = js_sys::Array::of3(&document, &fonts, &scale.into());
                 match call("preview", &args) {
                     Ok(pages) => self.preview(&js_sys::Array::from(&pages), ratio),
-                    Err(error) => self.set_message(format!("Could not preview: {error:?}")),
+                    Err(error) => {
+                        self.set_message(tr!("Could not preview: {why}", why = said_by(&error)));
+                    }
                 }
             }
             Paper::Export(_) | Paper::Print => {
@@ -1790,18 +1815,30 @@ impl Shell {
                     .and_then(|p| get(p, "summary").ok()?.as_string())
                     .unwrap_or_default();
                 let Some(pdf) = pdf else {
-                    return self.set_message(format!("Could not export: {:?}", printed.err()));
+                    return self.set_message(tr!(
+                        "Could not export: {why}",
+                        why = printed.as_ref().err().map_or_default(said_by)
+                    ));
                 };
                 if what == Paper::Print {
                     if Self::open_pdf(&pdf).is_err() {
-                        self.set_message("The browser would not open the PDF".to_owned());
+                        self.set_message(tr!("The browser would not open the PDF").to_owned());
                     }
                     return;
                 }
                 let name = format!("{stem}.pdf");
                 match self.download(&name, &pdf) {
-                    Ok(()) => self.set_message(format!("Saved {name} — {summary}")),
-                    Err(_) => self.set_message(format!("The browser refused to download {name}")),
+                    Ok(()) => self.set_message(tr!(
+                        "Saved {name} — {summary}",
+                        name = name,
+                        summary = summary
+                    )),
+                    Err(_) => {
+                        self.set_message(tr!(
+                            "The browser refused to download {name}",
+                            name = name
+                        ));
+                    }
                 }
             }
         }
@@ -1811,7 +1848,7 @@ impl Shell {
     /// has the font stack that draws one.
     async fn save_chart(self: Rc<Self>, ending: &'static str) {
         let Some((sheet, index)) = self.sheet.chart_to_save() else {
-            return self.set_message("This sheet has no chart".to_owned());
+            return self.set_message(tr!("This sheet has no chart").to_owned());
         };
         let Some(fonts) = self.fonts().await else {
             return;
@@ -1820,7 +1857,7 @@ impl Shell {
             return;
         };
         let Ok(document) = self.sheet.app.save_bytes(grind_sheet::Form::Flat) else {
-            return self.set_message("Could not save the chart".to_owned());
+            return self.set_message(tr!("Could not save the chart").to_owned());
         };
         let document = js_sys::Uint8Array::from(document.as_slice());
         let picture = js_sys::Reflect::get(&module, &"export_chart".into())
@@ -1839,11 +1876,14 @@ impl Shell {
         let get = |name: &str| js_sys::Reflect::get(picture.as_ref().ok()?, &name.into()).ok();
         let (Some(name), Some(bytes)) = (get("name").and_then(|n| n.as_string()), get("bytes"))
         else {
-            return self.set_message(format!("Could not save the chart: {:?}", picture.err()));
+            return self.set_message(tr!(
+                "Could not save the chart: {why}",
+                why = picture.as_ref().err().map_or_default(said_by)
+            ));
         };
         match self.download(&name, &js_sys::Uint8Array::new(&bytes).to_vec()) {
-            Ok(()) => self.set_message(format!("Saved {name} to your downloads")),
-            Err(_) => self.set_message(format!("The browser refused to download {name}")),
+            Ok(()) => self.set_message(tr!("Saved {name} to your downloads", name = name)),
+            Err(_) => self.set_message(tr!("The browser refused to download {name}", name = name)),
         }
     }
 
@@ -1853,14 +1893,15 @@ impl Shell {
         // Each of a spreadsheet's sheets has a paper of its own.
         let name = if self.mode.get() == Mode::Text {
             let paper = self.text.app.page().unwrap_or_default();
-            let name = paper.iso_name().unwrap_or_else(|| "custom".to_owned());
+            let name = paper.iso_name().unwrap_or_else(|| tr!("custom").to_owned());
             format!(" · {name}")
         } else {
             String::new()
         };
-        self.dom.preview_title.set_text_content(Some(&format!(
-            "Print preview · {count} page{}{name}",
-            if count == 1 { "" } else { "s" }
+        let pages_said = tr_n!("{count} page", "{count} pages", count as usize);
+        (self.dom.preview_title).set_text_content(Some(&format!(
+            "{} · {pages_said}{name}",
+            tr!("Print preview")
         )));
         self.dom.preview_pages.set_inner_html("");
         for page in pages.iter() {
@@ -1929,7 +1970,7 @@ impl Shell {
     async fn load_image(self: Rc<Self>, file: File, replace: bool) {
         let name = file.name();
         let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
-            return self.set_message(format!("Could not read {name}"));
+            return self.set_message(tr!("Could not read {name}", name = name));
         };
         let data = js_sys::Uint8Array::new(&buffer).to_vec();
         if replace {
@@ -1954,8 +1995,8 @@ impl Shell {
             return;
         };
         match self.download(&name, text.as_bytes()) {
-            Ok(()) => self.set_message(format!("Saved {name} to your downloads")),
-            Err(_) => self.set_message(format!("The browser refused to download {name}")),
+            Ok(()) => self.set_message(tr!("Saved {name} to your downloads", name = name)),
+            Err(_) => self.set_message(tr!("The browser refused to download {name}", name = name)),
         }
     }
 
@@ -1985,8 +2026,8 @@ impl Shell {
 
     /// [`Shell::fetch`]'s fetching and opening, and why it did not.
     async fn fetch_and_open(&self, url: &str) -> Result<Mode, String> {
-        let window = web_sys::window().ok_or_else(|| "No window".to_owned())?;
-        let failed = || format!("Could not load {url}");
+        let window = web_sys::window().ok_or_else(|| tr!("No window").to_owned())?;
+        let failed = || tr!("Could not load {url}", url = url);
         let response = match JsFuture::from(window.fetch_with_str(url)).await {
             Ok(response) => web_sys::Response::from(response),
             Err(_) => return Err(failed()),
@@ -2020,8 +2061,8 @@ impl Shell {
         bytes: &[u8],
         backend: save::Backend,
     ) -> Result<Mode, String> {
-        if !self.may_replace(&format!("Open {name}")) {
-            return Err(format!("{name} was not opened"));
+        if !self.may_replace(&tr!("Open {name}", name = name)) {
+            return Err(tr!("{name} was not opened", name = name));
         }
         // An import arrives as the flat ODF document it became, under the name it will
         // be saved as.
@@ -2043,11 +2084,14 @@ impl Shell {
             Some(DocumentKind::Text) => self.text.open(&name, bytes).map(|()| Mode::Text),
             // A presentation is a document type this suite reserves and does not have
             // (`doc/suite.md`); anything else is not an ODF document at all.
-            other => Err(match other {
-                Some(kind) => {
-                    format!("{name} is a {kind:?} document — this build has no editor for one")
-                }
-                None => format!("{name} is not an OpenDocument file"),
+            other => Err(if let Some(kind) = other {
+                tr!(
+                    "{name} is a {kind} — grind does not open those",
+                    name = name,
+                    kind = format!("{kind:?}")
+                )
+            } else {
+                tr!("{name} is not an OpenDocument file", name = name)
             }),
         };
         match opened {
@@ -2057,7 +2101,7 @@ impl Shell {
                     recent::note(&name, bytes);
                 }
                 let backend = backend.for_document(mode, &name, imported.is_some());
-                let message = format!("Opened {name}");
+                let message = tr!("Opened {name}", name = name);
                 let cut = match mode {
                     Mode::Sheet => self.sheet.app.is_cut_short(),
                     Mode::Text => self.text.app.is_cut_short(),
@@ -2089,7 +2133,7 @@ impl Shell {
                 Mode::Text,
                 name.to_owned(),
                 save::Backend::Local,
-                "The user guide is read-only".to_owned(),
+                tr!("The user guide is read-only").to_owned(),
             ),
             Err(error) => self.set_message(error),
         }
@@ -2166,8 +2210,9 @@ impl Shell {
     /// thing that throws a document away.
     fn may_replace(&self, what: &str) -> bool {
         !self.unsaved(self.mode.get())
-            || confirm(&format!(
-                "{what}? Unsaved changes to the document you have will be lost."
+            || confirm(&tr!(
+                "{what}? Unsaved changes to the document you have will be lost.",
+                what = what
             ))
     }
 
@@ -2180,7 +2225,7 @@ impl Shell {
             DocumentKind::Spreadsheet => Mode::Sheet,
             _ => Mode::Text,
         };
-        if !self.may_replace("Start a new document") {
+        if !self.may_replace(tr!("Start a new document")) {
             return;
         }
         match starter.document(None) {
@@ -2202,8 +2247,8 @@ impl Shell {
                 .dataset()
                 .set("command", &format!("doc.starter:{n}"))?;
             for (class, text) in [
-                ("welcome-card-title", sentence_case(starter.title).as_str()),
-                ("welcome-card-detail", starter.detail),
+                ("welcome-card-title", starter_name(starter).as_str()),
+                ("welcome-card-detail", grind_core::said(starter.detail)),
             ] {
                 let span = self.dom.document.create_element("span")?;
                 span.set_class_name(class);
@@ -2222,7 +2267,7 @@ impl Shell {
     /// `App::new_document` would be a capability every other shell owed the CLI (rule 4) for a
     /// case none has, since native shells open a window per document.
     fn new_document(&self, mode: Mode) {
-        if !self.may_replace("Start a new document") {
+        if !self.may_replace(tr!("Start a new document")) {
             return;
         }
         let Some((name, bytes)) = blank(mode) else {
@@ -2244,8 +2289,9 @@ impl Shell {
         };
         let closing = self.document_name();
         if self.unsaved(mode)
-            && !confirm(&format!(
-                "Close {closing}? The changes you have not saved will be lost."
+            && !confirm(&tr!(
+                "Close {closing}? The changes you have not saved will be lost.",
+                closing = closing
             ))
         {
             return;
@@ -2256,7 +2302,7 @@ impl Shell {
         if let Err(error) = self.show(Mode::Welcome) {
             web_sys::console::error_1(&error);
         }
-        self.set_message(format!("Closed {closing}"));
+        self.set_message(tr!("Closed {closing}", closing = closing));
         if self.offers.borrow().is_some() {
             // Somebody else may have added to it since it was last listed.
             spawn_local({
@@ -2276,7 +2322,7 @@ impl Shell {
             Ok(bytes) => bytes,
             Err(error) => return self.set_message(error.to_string()),
         };
-        if !self.may_replace("Open the tape as a new spreadsheet") {
+        if !self.may_replace(tr!("Open the tape as a new spreadsheet")) {
             return;
         }
         self.tape.close();
@@ -2339,17 +2385,17 @@ impl Shell {
                     web_sys::console::error_1(&error);
                 }
                 self.refresh_saving();
-                self.dom.welcome_hint.set_text_content(Some(
+                self.dom.welcome_hint.set_text_content(Some(tr!(
                     "Or drop a file anywhere on this page. A document from this server is saved \
-                     back to it; anything else stays in this tab until you save it to the server.",
-                ));
+                     back to it; anything else stays in this tab until you save it to the server."
+                )));
                 self.refresh_library().await;
                 if let Some(id) = linked {
                     self.clone().open_linked(&id).await;
                 }
             }
             Ok(None) if linked.is_some() => {
-                self.set_message("There is no server here to open that link from".to_owned());
+                self.set_message(tr!("There is no server here to open that link from").to_owned());
             }
             Ok(None) => {}
             Err(skew) => self.set_message(skew),
@@ -2364,7 +2410,9 @@ impl Shell {
         match doc {
             Some(doc) => self.open_remote(doc).await,
             None => {
-                self.set_message("The document this link opens is gone from the server".to_owned());
+                self.set_message(
+                    tr!("The document this link opens is gone from the server").to_owned(),
+                );
             }
         }
     }
@@ -2381,7 +2429,7 @@ impl Shell {
         match clipboard() {
             Some(clipboard) => {
                 let _ = clipboard.write_text(&link);
-                self.set_message(format!("Copied {link}"));
+                self.set_message(tr!("Copied {link}", link = link));
             }
             // Without the clipboard, the link is still there to be read.
             None => self.set_message(link),
@@ -2391,7 +2439,7 @@ impl Shell {
     async fn refresh_library(&self) {
         match server::list().await {
             Ok(docs) => *self.library.borrow_mut() = docs,
-            Err(error) => self.set_message(format!("The server's documents: {error}")),
+            Err(error) => self.set_message(tr!("The server's documents: {error}", error = error)),
         }
         let shown = match self.mode.get() {
             Mode::Welcome => self.fill_library(),
@@ -2428,9 +2476,9 @@ impl Shell {
         }
         if list.child_element_count() == 0 {
             list.set_text_content(Some(if library.is_empty() {
-                "No documents yet."
+                tr!("No documents yet.")
             } else {
-                "No document has that in its name."
+                tr!("No document has that in its name.")
             }));
         }
         Ok(())
@@ -2471,9 +2519,9 @@ impl Shell {
         if library.is_empty() {
             let empty = self.dom.document.create_element("p")?;
             empty.set_class_name("welcome-server-empty");
-            empty.set_text_content(Some(
-                "No documents yet — start one above, then save it to the server.",
-            ));
+            empty.set_text_content(Some(tr!(
+                "No documents yet — start one above, then save it to the server."
+            )));
             self.dom.welcome_server_list.append_child(&empty)?;
         }
         // The top's own documents first, then each folder's under its name.
@@ -2554,18 +2602,18 @@ impl Shell {
         }
         match found {
             Ok(found) => self.show_found(Some(found)),
-            Err(why) => self.set_message(format!("Not searched: {why}")),
+            Err(why) => self.set_message(tr!("Not searched: {why}", why = why)),
         }
     }
 
     async fn check_library(self: Rc<Self>) {
-        self.set_message("Checking every document…".to_owned());
+        self.set_message(tr!("Checking every document…").to_owned());
         match server::lint().await {
             Ok(found) => {
                 self.set_message(found.summary.clone());
                 self.show_found(Some(found));
             }
-            Err(why) => self.set_message(format!("Not checked: {why}")),
+            Err(why) => self.set_message(tr!("Not checked: {why}", why = why)),
         }
     }
 
@@ -2588,7 +2636,7 @@ impl Shell {
         let needle = query.trim().to_lowercase();
         if welcome || !needle.is_empty() {
             for (n, doc) in self.library.borrow().iter().enumerate() {
-                let title = format!("Open {}", doc.name);
+                let title = tr!("Open {name}", name = doc.name);
                 if title.to_lowercase().contains(&needle) {
                     entries.push(Entry::target(format!("server.open:{n}"), title, "Server"));
                 }
@@ -2596,7 +2644,10 @@ impl Shell {
         }
         for (n, version) in self.versions.borrow().iter().enumerate() {
             let described = server::describe(version);
-            for (id, verb) in [("server.version", "Version"), ("server.restore", "Restore")] {
+            for (id, verb) in [
+                ("server.version", tr!("Version")),
+                ("server.restore", tr!("Restore")),
+            ] {
                 let title = format!("{verb}: {described}");
                 if title.to_lowercase().contains(&needle) {
                     entries.push(Entry::target(format!("{id}:{n}"), title, "Server"));
@@ -2625,7 +2676,7 @@ impl Shell {
                 let doc = self.library.borrow().get(n).cloned();
                 match doc {
                     Some(doc) => spawn_local(self.clone().open_remote(doc)),
-                    None => self.set_message("That document is no longer listed".to_owned()),
+                    None => self.set_message(tr!("That document is no longer listed").to_owned()),
                 }
             }
             "server.place" => {
@@ -2678,8 +2729,9 @@ impl Shell {
             return;
         };
         let name = self.document_name();
-        if !confirm(&format!(
-            "Delete {name} from the server? It stays open here until you close the tab."
+        if !confirm(&tr!(
+            "Delete {name} from the server? It stays open here until you close the tab.",
+            name = name
         )) {
             return;
         }
@@ -2689,21 +2741,22 @@ impl Shell {
                 self.lives_in(save::Backend::Local);
                 self.nowhere_saved();
                 self.versions.borrow_mut().clear();
-                self.set_message(format!("Deleted {name} from the server"));
+                self.set_message(tr!("Deleted {name} from the server", name = name));
                 self.refresh_library().await;
             }
             deleted
         });
         match deleted.await {
             Some(Ok(())) => {}
-            Some(Err(server::Refused::Stale)) => self.set_message(format!(
-                "Somebody saved {name} since you opened it, so it was not deleted"
+            Some(Err(server::Refused::Stale)) => self.set_message(tr!(
+                "Somebody saved {name} since you opened it, so it was not deleted",
+                name = name
             )),
-            Some(Err(server::Refused::Gone)) => self.gone("somebody"),
+            Some(Err(server::Refused::Gone)) => self.gone(tr!("somebody")),
             Some(Err(server::Refused::Said(why))) => {
-                self.set_message(format!("Not deleted: {why}"));
+                self.set_message(tr!("Not deleted: {why}", why = why));
             }
-            None => self.set_message("Still busy with the server; try again".to_owned()),
+            None => self.set_message(tr!("Still busy with the server; try again").to_owned()),
         }
     }
 
@@ -2714,13 +2767,15 @@ impl Shell {
         };
         match server::history(&id).await {
             Ok(versions) if versions.is_empty() => {
-                self.set_message("The server has no earlier versions of this document".to_owned());
+                self.set_message(
+                    tr!("The server has no earlier versions of this document").to_owned(),
+                );
             }
             Ok(versions) => {
                 *self.versions.borrow_mut() = versions;
-                self.open_palette_with("Version: ");
+                self.open_palette_with(&format!("{}: ", tr!("Version")));
             }
-            Err(why) => self.set_message(format!("Earlier versions: {why}")),
+            Err(why) => self.set_message(tr!("Earlier versions: {why}", why = why)),
         }
     }
 
@@ -2744,15 +2799,16 @@ impl Shell {
             return;
         };
         let name = self.document_name();
-        if !confirm(&format!(
-            "Put back {name} as it was at {}? Unsaved changes here are replaced.",
-            server::describe(&version)
+        if !confirm(&tr!(
+            "Put back {name} as it was at {version}? Unsaved changes here are replaced.",
+            name = name,
+            version = server::describe(&version)
         )) {
             return;
         }
         let work = self.undisturbed(self.restore_and_show(&id, &etag, &version.rev, &name));
         if work.await.is_none() {
-            self.set_message("Still busy with the server; try again".to_owned());
+            self.set_message(tr!("Still busy with the server; try again").to_owned());
         }
     }
 
@@ -2762,12 +2818,13 @@ impl Shell {
         let restored = match server::restore(id, etag, rev).await {
             Ok(doc) => doc,
             Err(server::Refused::Stale) => {
-                return self.set_message(format!(
-                    "Somebody saved {name} since you opened it; open it again to restore a version"
+                return self.set_message(tr!(
+                    "Somebody saved {name} since you opened it; open it again to restore a version",
+                    name = name
                 ));
             }
             Err(refused) => {
-                return self.set_message(format!("Not restored: {}", refused.why()));
+                return self.set_message(tr!("Not restored: {why}", why = refused.why()));
             }
         };
         self.refresh_library().await;
@@ -2784,7 +2841,7 @@ impl Shell {
                     base: Some(bytes.as_slice().into()),
                 };
                 let _ = self.open_from(restored.name.clone(), &bytes, backend);
-                self.set_message(format!("Restored {}", restored.name));
+                self.set_message(tr!("Restored {name}", name = restored.name));
             }
             Err(refused) => self.set_message(format!("{}: {}", restored.name, refused.why())),
         }
@@ -2887,6 +2944,15 @@ fn confirm(question: &str) -> bool {
 const LATELY: &str = "grind.palette";
 
 /// `localStorage`, if the browser keeps anything for this page.
+/// What a promise or a call of the browser's was refused with, in its words.
+pub(crate) fn said_by(error: &JsValue) -> String {
+    let message = js_sys::Reflect::get(error, &"message".into()).ok();
+    error
+        .as_string()
+        .or_else(|| message.and_then(|message| message.as_string()))
+        .unwrap_or_else(|| format!("{error:?}"))
+}
+
 fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok().flatten()
 }
@@ -2897,6 +2963,15 @@ fn local(key: &str) -> Option<String> {
 
 /// The palette's rows for `grind_open::STARTERS`: on the welcome pane all of them, elsewhere
 /// those the query finds.
+fn starter_name(starter: &grind_open::Starter) -> String {
+    let title = grind_core::said(starter.title);
+    if title == starter.title {
+        sentence_case(title)
+    } else {
+        title.to_owned()
+    }
+}
+
 /// A title as this page spells its own: only the first word capitalised, `Monthly Budget` as
 /// `Monthly budget`.
 fn sentence_case(title: &str) -> String {
@@ -2914,7 +2989,12 @@ fn starter_entries(query: &str, welcome: bool) -> Vec<Entry> {
     grind_open::STARTERS
         .iter()
         .enumerate()
-        .map(|(n, starter)| (n, format!("New from {}", starter.title.to_lowercase())))
+        .map(|(n, starter)| {
+            (n, {
+                let name = starter_name(starter);
+                tr!("New from “{name}”", name = name)
+            })
+        })
         .filter(|(_, title)| title.to_lowercase().contains(&query))
         .map(|(n, title)| Entry::target(format!("doc.starter:{n}"), title, "Start"))
         .collect()
@@ -3138,7 +3218,7 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
     for (symbol, name) in grind_sheet::numfmt::CURRENCIES {
         let option = shell.dom.document.create_element("option")?;
         option.set_attribute("value", &sheet::currency_id(symbol))?;
-        option.set_text_content(Some(&format!("{name} ({symbol})")));
+        option.set_text_content(Some(&format!("{} ({symbol})", grind_core::said(name))));
         currencies.append_child(&option)?;
     }
 
@@ -3686,7 +3766,7 @@ mod tests {
             .map(|entry| entry.title)
             .collect();
         assert!(
-            rows.contains(&"New from meeting notes".to_owned()),
+            rows.contains(&"New from “Meeting notes”".to_owned()),
             "{rows:?}"
         );
     }

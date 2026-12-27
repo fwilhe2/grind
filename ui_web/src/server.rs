@@ -7,7 +7,7 @@
 //! to the page's own address — **the one module that sends anything but a plain GET**, held to
 //! that by `cli/tests/local_only.rs`.
 
-use std::fmt::Write as _;
+use grind_core::{said, tr, tr_n};
 
 use js_sys::{JSON, Reflect, Uint8Array};
 use wasm_bindgen::closure::Closure;
@@ -51,12 +51,16 @@ impl Who {
     /// the server never hears of.
     pub fn line(&self, preferred: Option<&str>) -> Option<String> {
         match self {
-            Who::Named(name) => Some(format!("You save as {name}.")),
+            Who::Named(name) => Some(tr!("You save as {name}.", name = name)),
             Who::Nobody => Some(
-                "The server was not told who you are, so nothing can be saved to it.".to_owned(),
+                tr!("The server was not told who you are, so nothing can be saved to it.")
+                    .to_owned(),
             ),
             Who::Unasked => preferred.map(|name| {
-                format!("Your name in Preferences is {name}. The server does not record it.")
+                tr!(
+                    "Your name in Preferences is {name}. The server does not record it.",
+                    name = name
+                )
             }),
         }
     }
@@ -109,11 +113,11 @@ pub enum Refused {
 }
 
 impl Refused {
-    pub fn why(self) -> String {
+    pub fn why(&self) -> String {
         match self {
-            Refused::Stale => "somebody saved it first".to_owned(),
-            Refused::Gone => "it is no longer on the server".to_owned(),
-            Refused::Said(why) => why,
+            Refused::Stale => tr!("somebody saved it first").to_owned(),
+            Refused::Gone => tr!("it is no longer on the server").to_owned(),
+            Refused::Said(why) => why.clone(),
         }
     }
 }
@@ -139,7 +143,7 @@ impl Reply {
     fn error(&self) -> String {
         self.json()
             .and_then(|v| string(&v, "error"))
-            .unwrap_or_else(|| format!("the server answered {}", self.status))
+            .unwrap_or_else(|| tr!("the server answered {status}", status = self.status))
     }
 }
 
@@ -166,7 +170,7 @@ async fn request(
     if let Some(body) = body {
         init.set_body(&Uint8Array::from(body));
     }
-    let unreachable = |_| "the server did not answer".to_owned();
+    let unreachable = |_| tr!("the server did not answer").to_owned();
     let response = JsFuture::from(window.fetch_with_str_and_init(&format!("{API}{path}"), &init))
         .await
         .map_err(unreachable)?;
@@ -221,7 +225,7 @@ pub async fn probe() -> Result<Option<Offers>, String> {
         return Ok(None);
     }
     if string(&hello, "commit").as_deref() != Some(grind_core::build_info::COMMIT) {
-        return Err("This page and the server are different builds of grind — reload the page to talk to the server".to_owned());
+        return Err(tr!("This page and the server are different builds of grind — reload the page to talk to the server").to_owned());
     }
     let offers = list_of(&hello, "offers");
     Ok(Some(Offers {
@@ -273,17 +277,29 @@ fn found(answer: &JsValue, query: &str) -> Found {
         .collect();
     let more = Reflect::get(answer, &"truncated".into()).is_ok_and(|t| t.is_truthy());
     let mut summary = match places.len() {
-        0 => format!("No document says “{query}”"),
-        n if more => format!("The first {n} places that say “{query}”"),
-        1 => format!("1 place says “{query}”"),
-        n => format!("{n} places say “{query}”"),
+        0 => tr!("No document says “{query}”", query = query),
+        n if more => tr!(
+            "The first {n} places that say “{query}”",
+            n = n,
+            query = query
+        ),
+        n => tr_n!(
+            "{count} place says “{query}”",
+            "{count} places say “{query}”",
+            n,
+            query = query
+        ),
     };
     let unread: Vec<String> = list_of(answer, "unread")
         .iter()
         .filter_map(|doc| string(doc, "name"))
         .collect();
     if !unread.is_empty() {
-        let _ = write!(summary, ". Not readable: {}", unread.join(", "));
+        summary = tr!(
+            "{found}. Not readable: {names}",
+            found = summary,
+            names = unread.join(", ")
+        );
     }
     Found { summary, places }
 }
@@ -302,11 +318,14 @@ fn checked(answer: &JsValue) -> Found {
             says,
         };
         if let Some(error) = string(doc, "error") {
-            places.push(place(String::new(), format!("cannot be read: {error}")));
+            places.push(place(
+                String::new(),
+                tr!("cannot be read: {error}", error = error),
+            ));
         }
         for finding in list_of(doc, "diagnostics") {
             let field = |key| string(&finding, key).unwrap_or_default();
-            let says = format!("{}: {}", field("severity"), field("message"));
+            let says = format!("{}: {}", said(&field("severity")), field("message"));
             places.push(place(field("at"), says));
         }
     }
@@ -314,11 +333,18 @@ fn checked(answer: &JsValue) -> Found {
         .ok()
         .and_then(|n| n.as_f64())
         .unwrap_or(0.0);
-    let summary = match (read, places.len()) {
-        (1.0, 0) => "Checked 1 document: no problems found".to_owned(),
-        (n, 0) => format!("Checked {n} documents: no problems found"),
-        (_, 1) => "1 finding".to_owned(),
-        (_, n) => format!("{n} findings in {} documents", docs.len()),
+    let summary = match places.len() {
+        0 => tr_n!(
+            "Checked {count} document: no problems found",
+            "Checked {count} documents: no problems found",
+            read as usize
+        ),
+        1 => tr!("1 finding").to_owned(),
+        n => tr!(
+            "{n} findings in {documents} documents",
+            n = n,
+            documents = docs.len()
+        ),
     };
     Found { summary, places }
 }
@@ -443,7 +469,7 @@ fn refused(reply: &Reply) -> Refused {
 pub async fn create(name: &str, bytes: &[u8]) -> Result<Doc, String> {
     let path = format!("docs?name={}", path_segment(name));
     let reply = request("POST", &path, None, Some(bytes)).await?;
-    written(reply).map_err(Refused::why)
+    written(reply).map_err(|refused| refused.why())
 }
 
 pub async fn rename(id: &str, etag: &str, name: &str) -> Result<Doc, Refused> {

@@ -155,7 +155,7 @@ pub static LIST: [Setting; 11] = [
         takes: Takes::Language,
         default: "en",
         about: tr_later!(
-            "The language of the command line, the terminal and the GNOME windows, from their next start"
+            "The language of the command line, the terminal, the GNOME windows and the browser, from their next start"
         ),
     },
     Setting {
@@ -290,10 +290,11 @@ impl Settings {
         Settings::gather(file, text, &var, dictionary)
     }
 
-    /// The settings a file's text alone gives, for a page in a browser.
+    /// The settings a file's text alone gives, for a page in a browser, which asks for `language`.
     #[must_use]
-    pub fn of_text(text: &str, dictionary: HasDictionary) -> Settings {
-        Settings::gather(None, Ok(text.to_owned()), &|_| None, dictionary)
+    pub fn of_text(text: &str, language: Option<&str>, dictionary: HasDictionary) -> Settings {
+        let asked = |name: &str| language.filter(|_| name == "LC_MESSAGES").map(Into::into);
+        Settings::gather(None, Ok(text.to_owned()), &asked, dictionary)
     }
 
     /// This process's settings, languages taken as they are written.
@@ -1258,7 +1259,7 @@ spelling { text auto }
 
     #[test]
     fn a_name_close_to_a_settings_is_pointed_out() {
-        let settings = Settings::of_text("identity { anonymos on }\ncolour blue\n", german);
+        let settings = Settings::of_text("identity { anonymos on }\ncolour blue\n", None, german);
         let said: Vec<String> = settings.unknown.iter().map(ToString::to_string).collect();
         assert_eq!(
             said,

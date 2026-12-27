@@ -6,6 +6,7 @@
 //! over a copy**, and the button says the one it does. Beside the document's name stands what has
 //! become of it, and the name itself is where it is changed.
 
+use grind_core::tr;
 use std::cell::Cell;
 use std::fmt::Write as _;
 use std::rc::Rc;
@@ -63,16 +64,20 @@ fn kinds(mode: Mode) -> Vec<disk::Type> {
         mime,
         extensions: extensions.to_vec(),
     };
-    let projection = kind("Grind projection", "application/vnd.grind", &[".grind"]);
+    let projection = kind(
+        tr!("Grind projection"),
+        "application/vnd.grind",
+        &[".grind"],
+    );
     match mode {
         Mode::Sheet => vec![
             kind(
-                "Flat ODF spreadsheet",
+                tr!("Flat ODF spreadsheet"),
                 "application/vnd.oasis.opendocument.spreadsheet-flat-xml",
                 &[".fods", ".xml"],
             ),
             kind(
-                "ODF spreadsheet",
+                tr!("ODF spreadsheet"),
                 "application/vnd.oasis.opendocument.spreadsheet",
                 &[".ods"],
             ),
@@ -80,12 +85,12 @@ fn kinds(mode: Mode) -> Vec<disk::Type> {
         ],
         Mode::Text => vec![
             kind(
-                "Flat ODF text document",
+                tr!("Flat ODF text document"),
                 "application/vnd.oasis.opendocument.text-flat-xml",
                 &[".fodt", ".xml"],
             ),
             kind(
-                "ODF text document",
+                tr!("ODF text document"),
                 "application/vnd.oasis.opendocument.text",
                 &[".odt"],
             ),
@@ -206,7 +211,7 @@ impl Shell {
     /// Save: back to where the document lives, or the question of where that shall be.
     pub(crate) fn save(self: &Rc<Self>) {
         if self.mode.get() == Mode::Welcome {
-            return self.set_message("There is no document to save yet".to_owned());
+            return self.set_message(tr!("There is no document to save yet").to_owned());
         }
         let backend = self.backend.borrow().clone();
         match backend {
@@ -230,7 +235,7 @@ impl Shell {
     /// Open…, where the browser lets the page write the file back.
     pub(crate) async fn open_from_disk(self: Rc<Self>) {
         let documents = disk::Type {
-            description: "Documents",
+            description: tr!("Documents"),
             mime: "application/vnd.oasis.opendocument.text",
             extensions: DOCUMENT_TYPES.split(',').collect(),
         };
@@ -242,7 +247,7 @@ impl Shell {
         };
         let name = on_disk.name();
         let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
-            return self.set_message(format!("Could not read {name}"));
+            return self.set_message(tr!("Could not read {name}", name = name));
         };
         let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
         let _ = self.open_from(name, &bytes, Backend::Disk(on_disk));
@@ -294,9 +299,10 @@ impl Shell {
         let edits = self.edits(self.mode.get());
         let mut written = file.write(&bytes, over).await;
         if matches!(written, Err(disk::Failed::Changed))
-            && confirm(&format!(
+            && confirm(&tr!(
                 "Another program changed {name} since you opened it. Replace that version with \
-                 yours?"
+                 yours?",
+                name = name
             ))
         {
             written = file.write(&bytes, true).await;
@@ -305,16 +311,16 @@ impl Shell {
             Ok(()) => {
                 self.saved.set(edits);
                 recent::note(name, &bytes);
-                self.set_message(format!("Saved {name}"));
+                self.set_message(tr!("Saved {name}", name = name));
                 self.refresh_saving();
                 true
             }
             Err(disk::Failed::Said(why)) => {
-                self.set_message(format!("Not saved: {why}"));
+                self.set_message(tr!("Not saved: {why}", why = why));
                 false
             }
             Err(disk::Failed::Cancelled | disk::Failed::Changed) => {
-                self.set_message(format!("{name} is not saved"));
+                self.set_message(tr!("{name} is not saved", name = name));
                 false
             }
         }
@@ -335,10 +341,10 @@ impl Shell {
                     self.saved.set(self.edits(self.mode.get()));
                     recent::note(&name, &bytes);
                 }
-                self.set_message(format!("Downloaded {name}"));
+                self.set_message(tr!("Downloaded {name}", name = name));
                 self.refresh_saving();
             }
-            Err(_) => self.set_message(format!("The browser refused to download {name}")),
+            Err(_) => self.set_message(tr!("The browser refused to download {name}", name = name)),
         }
     }
 
@@ -355,7 +361,7 @@ impl Shell {
             Mode::Sheet => self.sheet.save_bytes(form),
             Mode::Text => self.text.save_bytes(name, form),
             // The palette has no row for it here and the button is off the bar: only Ctrl+S.
-            Mode::Welcome => Err("There is no document to save yet".to_owned()),
+            Mode::Welcome => Err(tr!("There is no document to save yet").to_owned()),
         }
     }
 
@@ -389,7 +395,11 @@ impl Shell {
                 self.save_no_more();
                 return self.set_message(match written {
                     Ok(doc) => self.saved_on_server(&name, &doc),
-                    Err(refused) => format!("{name} was not saved: {}", refused.why()),
+                    Err(refused) => tr!(
+                        "{name} was not saved: {why}",
+                        name = name,
+                        why = refused.why()
+                    ),
                 });
             }
             match written {
@@ -402,7 +412,11 @@ impl Shell {
                     });
                     self.saved.set(edits);
                     if let Some(brought) = brought.take() {
-                        let _ = write!(says, ", together with what {} saved", brought.who);
+                        says = tr!(
+                            "{saved}, together with what {who} saved",
+                            saved = says,
+                            who = brought.who
+                        );
                         for line in brought.stale {
                             let _ = write!(says, ". {line}");
                         }
@@ -423,20 +437,21 @@ impl Shell {
                     };
                     if !self.unsaved(self.mode.get()) {
                         self.save_no_more();
-                        return self.set_message(format!(
-                            "{name} is now as {} saved it, with nothing of yours to add",
-                            theirs.who
+                        return self.set_message(tr!(
+                            "{name} is now as {who} saved it, with nothing of yours to add",
+                            name = name,
+                            who = theirs.who
                         ));
                     }
                     brought = Some(theirs);
                 }
                 Err(server::Refused::Gone) => {
                     self.save_no_more();
-                    return self.gone("somebody");
+                    return self.gone(tr!("somebody"));
                 }
                 Err(server::Refused::Said(why)) => {
                     self.save_no_more();
-                    return self.set_message(format!("Not saved: {why}"));
+                    return self.set_message(tr!("Not saved: {why}", why = why));
                 }
             }
         }
@@ -444,12 +459,23 @@ impl Shell {
 
     /// What a save to the server says, with the name it went under when the server knows it.
     fn saved_on_server(&self, name: &str, doc: &server::Doc) -> String {
-        let mut says = match self.offers.borrow().as_ref().map(|offers| &offers.who) {
-            Some(server::Who::Named(who)) => format!("Saved {name} on the server as {who}"),
-            _ => format!("Saved {name} on the server"),
+        let mut says = if let Some(server::Who::Named(who)) =
+            self.offers.borrow().as_ref().map(|offers| &offers.who)
+        {
+            tr!(
+                "Saved {name} on the server as {who}",
+                name = name,
+                who = who
+            )
+        } else {
+            tr!("Saved {name} on the server", name = name)
         };
         if let Some(why) = &doc.behind {
-            let _ = write!(says, ", but not in its history yet ({why})");
+            says = tr!(
+                "{saved}, but not in its history yet ({why})",
+                saved = says,
+                why = why
+            );
         }
         says
     }
@@ -483,14 +509,15 @@ impl Shell {
         };
         match server::rename(&id, &etag, name).await {
             Ok(doc) => {
-                self.set_message(format!("Renamed to {}", doc.name));
+                self.set_message(tr!("Renamed to {name}", name = doc.name));
                 self.lives_at(doc, base);
                 self.refresh_library().await;
                 Ok(())
             }
-            Err(server::Refused::Stale) => Err(format!(
-                "Somebody saved {current} since you opened it. Save first, which brings the two \
-                 together, and then rename it."
+            Err(server::Refused::Stale) => Err(tr!(
+                "Somebody saved {name} since you opened it. Save first, which brings the two \
+                 together, and then rename it.",
+                name = current
             )),
             Err(refused) => Err(refused.why()),
         }
@@ -545,9 +572,9 @@ impl Shell {
 
     fn ask_name(&self, naming: Naming) {
         let (heading, agree) = match naming {
-            Naming::Store => ("Save on the server", "Save"),
-            Naming::Copy => ("Save yours as a copy", "Save"),
-            Naming::Rename => ("Rename the document", "Rename"),
+            Naming::Store => (tr!("Save on the server"), tr!("Save")),
+            Naming::Copy => (tr!("Save yours as a copy"), tr!("Save")),
+            Naming::Rename => (tr!("Rename the document"), tr!("Rename")),
         };
         let dom = &self.saving;
         dom.naming.set(naming);
@@ -592,7 +619,7 @@ impl Shell {
         let dom = &self.saving;
         let typed = dom.input.value().trim().to_owned();
         if typed.is_empty() {
-            return dom.problem.set_text_content(Some("It needs a name."));
+            return dom.problem.set_text_content(Some(tr!("It needs a name.")));
         }
         dom.agree.set_disabled(true);
         let mode = self.mode.get();
@@ -613,7 +640,7 @@ impl Shell {
             }
         });
         let done = (done.await)
-            .unwrap_or_else(|| Err("Still busy with the server; try again.".to_owned()));
+            .unwrap_or_else(|| Err(tr!("Still busy with the server; try again.").to_owned()));
         dom.agree.set_disabled(false);
         match done {
             Ok(()) => {
@@ -674,12 +701,12 @@ impl Shell {
             return "";
         }
         match (&*self.backend.borrow(), self.unsaved(mode)) {
-            (Backend::Local, true) => "Not saved yet",
-            (Backend::Local, false) if self.saved.get().is_some() => "Downloaded",
+            (Backend::Local, true) => tr!("Not saved yet"),
+            (Backend::Local, false) if self.saved.get().is_some() => tr!("Downloaded"),
             (Backend::Local, false) => "",
-            (_, true) => "Edited",
-            (Backend::Remote { .. }, false) => "Saved on the server",
-            (Backend::Disk(_), false) => "Saved to your computer",
+            (_, true) => tr!("Edited"),
+            (Backend::Remote { .. }, false) => tr!("Saved on the server"),
+            (Backend::Disk(_), false) => tr!("Saved to your computer"),
         }
     }
 
@@ -688,16 +715,18 @@ impl Shell {
         self.dom.name.set_text_content(Some(&self.document_name()));
         let on_disk = matches!(*self.backend.borrow(), Backend::Disk(_));
         self.dom.name.set_disabled(on_disk);
-        self.dom.name.set_title(if on_disk { "" } else { "Rename" });
+        self.dom
+            .name
+            .set_title(if on_disk { "" } else { tr!("Rename") });
         let state = self.state();
         // Written only when it differs: it is read out when it changes.
         if self.saving.state.text_content().as_deref() != Some(state) {
             self.saving.state.set_text_content(Some(state));
         }
         let (word, hint) = if self.can_save() {
-            ("Save", "Save (Ctrl+S)")
+            (tr!("Save"), tr!("Save (Ctrl+S)"))
         } else {
-            ("Download", "Download a copy (Ctrl+S)")
+            (tr!("Download"), tr!("Download a copy (Ctrl+S)"))
         };
         self.dom.save.set_text_content(Some(word));
         let _ = self.dom.save.set_attribute("title", hint);

@@ -1591,7 +1591,7 @@ mod tests {
         use grind_core::Settings;
         use preference::{has_dictionary, of};
         let text = "spelling {\n    spreadsheet klingon\n    text de\n}\n";
-        let settings = Settings::of_text(text, has_dictionary);
+        let settings = Settings::of_text(text, None, has_dictionary);
         assert_eq!(of(&settings, Spreadsheet), Setting::Automatic);
         assert_eq!(of(&settings, Text), Setting::In(Language::German));
         assert_eq!(settings.problems.len(), 1);
@@ -1599,7 +1599,7 @@ mod tests {
             let wanted = [("spelling.text", Some(vec![setting.tag().to_owned()]))];
             let changed = Settings::changed(text, &wanted, has_dictionary).expect("a value");
             assert_eq!(
-                of(&Settings::of_text(&changed, has_dictionary), Text),
+                of(&Settings::of_text(&changed, None, has_dictionary), Text),
                 setting
             );
         }

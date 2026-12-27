@@ -6,6 +6,7 @@
 //! have there as sections of [`Row`]s, each a command id with its palette title, and the shell
 //! runs the one chosen. Held with Shift, the browser's own menu opens instead.
 
+use grind_core::tr;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -176,7 +177,7 @@ pub(crate) fn row(table: &[Command], id: &str) -> Option<Row> {
     let command = table.iter().find(|command| command.id == id)?;
     Some(Row {
         keys: command.keys,
-        ..Row::new(id, command.title)
+        ..Row::new(id, grind_core::said(command.title))
     })
 }
 
@@ -277,7 +278,7 @@ impl ContextMenu {
         button.append_child(&title)?;
         if !row.keys.is_empty() {
             let keys = self.document.create_element("kbd")?;
-            keys.set_text_content(Some(row.keys));
+            keys.set_text_content(Some(&crate::keys::spelled(row.keys)));
             button.append_child(&keys)?;
         }
         Ok(button)
@@ -382,7 +383,7 @@ impl Shell {
         self.sheet.close_filter_menu();
         rows.push(vec![Row {
             keys: "Ctrl+K",
-            ..Row::new(PALETTE, "All commands…")
+            ..Row::new(PALETTE, tr!("All commands…"))
         }]);
         self.menu.open(&rows, at, by_key)
     }

@@ -48,7 +48,7 @@ fn open_sheet(document: &[u8]) -> Result<grind_sheet::App, String> {
 /// reader is tolerant and would otherwise hand back an empty one (`grind_core::kind`).
 fn open(document: &[u8]) -> Result<App, String> {
     if grind_core::kind(document) != Some(grind_core::DocumentKind::Text) {
-        return Err("those bytes are not a text document".to_owned());
+        return Err(grind_core::tr!("those bytes are not a text document").to_owned());
     }
     let app = App::new();
     app.open_bytes("document.fodt", document)
@@ -220,11 +220,19 @@ impl Sheet {
     }
 }
 
+/// Say everything in the language of `catalogue`, a `.po` file, from now on.
+#[wasm_bindgen]
+pub fn speak(catalogue: &str) {
+    if let Ok(catalogue) = grind_core::Catalogue::read(catalogue) {
+        grind_core::speak(catalogue);
+    }
+}
+
 /// What the page asks before [`export_pdf`].
 #[wasm_bindgen]
 #[must_use]
 pub fn pdf_question() -> String {
-    grind_print::Properties::QUESTION.to_owned()
+    grind_core::said(grind_print::Properties::QUESTION).to_owned()
 }
 
 /// The answers to [`pdf_question`], in the order [`export_pdf`] indexes them.
@@ -233,7 +241,7 @@ pub fn pdf_question() -> String {
 pub fn pdf_choices() -> Vec<String> {
     grind_print::Properties::CHOICES
         .iter()
-        .map(|choice| choice.label().to_owned())
+        .map(|choice| grind_core::said(choice.label()).to_owned())
         .collect()
 }
 

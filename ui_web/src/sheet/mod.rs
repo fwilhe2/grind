@@ -16,6 +16,7 @@ pub mod keymap;
 mod layout;
 mod touch;
 
+use grind_core::{tr, tr_n};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashSet};
 use std::fmt::Write as _;
@@ -366,9 +367,9 @@ impl Ui {
         self.set_message(match (on, kept) {
             (_, Err(why)) => why,
             (true, Ok(())) => {
-                "Fit on open: on — shown, not written; Keep these sizes writes them".to_owned()
+                tr!("Fit on open: on — shown, not written; Keep these sizes writes them").to_owned()
             }
-            (false, Ok(())) => "Fit on open: off — the document's own sizes".to_owned(),
+            (false, Ok(())) => tr!("Fit on open: off — the document's own sizes").to_owned(),
         });
         self.refresh();
     }
@@ -377,7 +378,8 @@ impl Ui {
     fn keep_fit(&self) {
         let sheets = 0..self.app.sheet_count();
         if !sheets.clone().any(|sheet| self.app.shows_fit(sheet)) {
-            return self.set_message("No fitted sizes to keep: turn on Fit on open".to_owned());
+            return self
+                .set_message(tr!("No fitted sizes to keep: turn on Fit on open").to_owned());
         }
         for sheet in sheets {
             if let Err(error) = self.app.keep_fit(sheet) {
@@ -501,9 +503,9 @@ impl Ui {
                 cell.class_list().add_1("after-hidden")?;
                 cell.set_attribute(
                     "title",
-                    &format!(
-                        "Column {} is hidden — Ctrl+K, Unhide columns",
-                        lex::column_name(col - 1)
+                    &tr!(
+                        "Column {column} is hidden — Ctrl+K, Unhide columns",
+                        column = lex::column_name(col - 1)
                     ),
                 )?;
             }
@@ -512,7 +514,7 @@ impl Ui {
                 cell.class_list().add_1("frozen-right")?;
             }
             cell.set_text_content(Some(&lex::column_name(col)));
-            self.append_head_menu(&cell, col == selection.active.col, "Column menu")?;
+            self.append_head_menu(&cell, col == selection.active.col, tr!("Column menu"))?;
             self.dom.head.append_child(&cell)?;
         }
 
@@ -546,7 +548,7 @@ impl Ui {
                 header.class_list().add_1("frozen-below")?;
             }
             header.set_text_content(Some(&(row + 1).to_string()));
-            self.append_head_menu(&header, row == selection.active.row, "Row menu")?;
+            self.append_head_menu(&header, row == selection.active.row, tr!("Row menu"))?;
             line.append_child(&header)?;
 
             for &col in &shown {
@@ -716,7 +718,8 @@ impl Ui {
                 if pos == selection.rect().1 && !editing {
                     let handle = self.dom.document.create_element("span")?;
                     handle.set_class_name("fill-handle");
-                    handle.set_attribute("title", "Drag to fill; double-click to fill down")?;
+                    handle
+                        .set_attribute("title", tr!("Drag to fill; double-click to fill down"))?;
                     cell.append_child(&handle)?;
                 }
                 // A cell is made anew each paint, so its fade starts as far in as time has run.
@@ -783,10 +786,10 @@ impl Ui {
                         "filter-btn"
                     });
                     button.set_attribute("data-field", &field.to_string())?;
-                    button.set_attribute("title", "Filter this column")?;
+                    button.set_attribute("title", tr!("Filter this column"))?;
                     let label = self.dom.document.create_element("span")?;
                     label.set_class_name("sr");
-                    label.set_text_content(Some("Filter this column"));
+                    label.set_text_content(Some(tr!("Filter this column")));
                     button.append_child(&label)?;
                     cell.append_child(&button)?;
                 }
@@ -822,8 +825,8 @@ impl Ui {
         button.set_attribute("type", "button")?;
         button.set_attribute("tabindex", "-1")?;
         button.set_class_name("list-btn");
-        button.set_attribute("title", "Choose from list (Alt+\u{2193})")?;
-        button.set_attribute("aria-label", "Choose from list")?;
+        button.set_attribute("title", tr!("Choose from list (Alt+↓)"))?;
+        button.set_attribute("aria-label", tr!("Choose from list"))?;
         let (left, top) = (
             at.right() - layer.left() + 1.0,
             at.top() - layer.top() + 1.0,
@@ -838,7 +841,7 @@ impl Ui {
     fn open_list_menu(&self) -> Result<(), JsValue> {
         let sheet = self.sheet.get();
         let Some(at) = validation::offered_at(&self.app, sheet, self.selection.get()) else {
-            self.set_message("No list for this cell".to_owned());
+            self.set_message(tr!("No list for this cell").to_owned());
             return Ok(());
         };
         let menu = &self.dom.list_menu;
@@ -861,7 +864,7 @@ impl Ui {
             }
         }
         let Some(focused) = focused else {
-            self.set_message("The cells of this list are empty".to_owned());
+            self.set_message(tr!("The cells of this list are empty").to_owned());
             return Ok(());
         };
         menu.set_hidden(false);
@@ -904,7 +907,7 @@ impl Ui {
     fn edit_accepted(&self) {
         let (sheet, selection) = (self.sheet.get(), self.selection.get());
         let was = validation::accepted_line(&self.app, sheet, selection);
-        let ask = format!("Accepted entries. {}", validation::LINE_HELP);
+        let ask = tr!("Accepted entries. {hint}", hint = validation::LINE_HELP);
         let Some(line) = Self::ask(&ask, &was) else {
             return;
         };
@@ -969,7 +972,7 @@ impl Ui {
         button.set_class_name(if here { "head-menu here" } else { "head-menu" });
         button.set_attribute("type", "button")?;
         button.set_attribute("tabindex", "-1")?;
-        button.set_attribute("title", &format!("{says} — insert, delete, hide…"))?;
+        button.set_attribute("title", &tr!("{menu} — insert, delete, hide…", menu = says))?;
         button.set_attribute("aria-label", says)?;
         head.append_child(&button)?;
         Ok(())
@@ -1134,7 +1137,7 @@ impl Ui {
             .set_text_content(why.as_ref().map(|(text, ..)| text.as_str()));
         let _ = self.dom.summary.set_attribute(
             "title",
-            "Click to copy the total; right-click to insert totals below",
+            tr!("Click to copy the total; right-click to insert totals below"),
         );
         self.dom
             .numbers
@@ -1430,18 +1433,18 @@ impl Ui {
             "sheet.recalc" => self.recalc(),
             "view.roles" => self.overlay(
                 |o| &mut o.roles,
-                "Cell colours say what each cell is",
-                "Back to the document's own colours",
+                tr!("Cell colours say what each cell is"),
+                tr!("Back to the document's own colours"),
             ),
             "view.names" => self.overlay(
                 |o| &mut o.names,
-                "Names are shown where they live",
-                "Names hidden again",
+                tr!("Names are shown where they live"),
+                tr!("Names hidden again"),
             ),
             "view.findings" => self.overlay(
                 |o| &mut o.findings,
-                "Each cell with a finding is marked in its corner",
-                "Findings no longer marked",
+                tr!("Each cell with a finding is marked in its corner"),
+                tr!("Findings no longer marked"),
             ),
             "view.zoom-in" => self.zoom_by(1.25),
             "view.zoom-out" => self.zoom_by(0.8),
@@ -1451,9 +1454,9 @@ impl Ui {
                 self.request_repaint();
                 self.set_message(
                     if self.friendly.get() {
-                        "Formulas are read in plain words beside the bar"
+                        tr!("Formulas are read in plain words beside the bar")
                     } else {
-                        "Formulas are shown as stored only"
+                        tr!("Formulas are shown as stored only")
                     }
                     .to_owned(),
                 );
@@ -1461,7 +1464,7 @@ impl Ui {
             "view.formulas" => {
                 self.formulas.set(!self.formulas.get());
                 self.request_repaint();
-                self.set_message(if self.formulas.get() { "Formulas are shown instead of their results — nothing was written; run it again to stop".to_owned() } else { "Results are shown again".to_owned() });
+                self.set_message(if self.formulas.get() { tr!("Formulas are shown instead of their results — nothing was written; run it again to stop").to_owned() } else { tr!("Results are shown again").to_owned() });
             }
             "edit.clear" => self.clear(),
             "edit.fill-down" => self.fill(true),
@@ -1502,7 +1505,7 @@ impl Ui {
             "sheet.link" => self.edit_link(),
             "sheet.follow-link" => {
                 if !self.follow_link(self.selection.get().active) {
-                    self.set_message("No link in this cell".to_owned());
+                    self.set_message(tr!("No link in this cell").to_owned());
                 }
             }
             "name.define" => self.define_name(),
@@ -1602,7 +1605,7 @@ impl Ui {
                         web_sys::console::error_1(&error);
                     }
                 }
-                _ => self.set_message(format!("No such command: {id}")),
+                _ => self.set_message(tr!("No such command: {id}", id = id)),
             },
         }
     }
@@ -1623,7 +1626,7 @@ impl Ui {
         if names_a_cell {
             out.push(Entry::target(
                 format!("goto:{query}"),
-                format!("Go to {}", query.to_uppercase()),
+                tr!("Go to {place}", place = query.to_uppercase()),
                 "Go",
             ));
         }
@@ -1644,7 +1647,7 @@ impl Ui {
             if index != self.sheet.get() && name.to_lowercase().contains(&lower) {
                 out.push(Entry::target(
                     format!("goto:{name}."),
-                    format!("Sheet {name}"),
+                    tr!("Sheet {name}", name = name),
                     "Go",
                 ));
             }
@@ -1713,9 +1716,10 @@ impl Ui {
         if hits.len() > SHOWN {
             out.push(Entry::target(
                 format!("find:\n{query}"),
-                format!(
-                    "All {} cells holding “{query}” — F3 steps through them",
-                    hits.len()
+                tr!(
+                    "All {n} cells holding “{query}” — F3 steps through them",
+                    n = hits.len(),
+                    query = query
                 ),
                 "Find",
             ));
@@ -1744,12 +1748,12 @@ impl Ui {
     fn find_step(&self, towards: Towards) {
         let needle = self.needle.borrow().clone();
         if needle.is_empty() {
-            return self.set_message("Nothing to find yet — Ctrl+F, then type".to_owned());
+            return self.set_message(tr!("Nothing to find yet — Ctrl+F, then type").to_owned());
         }
         let hits = self.hits(&needle);
         let here = (self.sheet.get(), self.selection.get().active);
         let Some(index) = find::step(&hits, here, towards) else {
-            return self.set_message(format!("No cell holds “{needle}”"));
+            return self.set_message(tr!("No cell holds “{needle}”", needle = needle));
         };
         let (sheet, pos) = hits[index];
         if sheet != self.sheet.get() {
@@ -1760,10 +1764,10 @@ impl Ui {
         }
         self.set_selection(Selection::at(pos));
         let _ = self.dom.surface.focus();
-        self.set_message(format!(
-            "{} of {} · F3 next, Shift+F3 previous",
-            index + 1,
-            hits.len()
+        self.set_message(tr!(
+            "{at} of {count} · F3 next, Shift+F3 previous",
+            at = index + 1,
+            count = hits.len()
         ));
     }
 
@@ -1773,10 +1777,10 @@ impl Ui {
         let hits = self.hits(&needle);
         let here = (self.sheet.get(), self.selection.get().active);
         if let Some(index) = hits.iter().position(|hit| *hit == here) {
-            self.set_message(format!(
-                "{} of {} · F3 next, Shift+F3 previous",
-                index + 1,
-                hits.len()
+            self.set_message(tr!(
+                "{at} of {count} · F3 next, Shift+F3 previous",
+                at = index + 1,
+                count = hits.len()
             ));
         }
     }
@@ -1795,7 +1799,7 @@ impl Ui {
             return;
         };
         let offered = self.needle.borrow().clone();
-        let Ok(Some(what)) = window.prompt_with_message_and_default("Replace what?", &offered)
+        let Ok(Some(what)) = window.prompt_with_message_and_default(tr!("Replace what?"), &offered)
         else {
             return;
         };
@@ -1803,7 +1807,7 @@ impl Ui {
             return;
         }
         let Ok(Some(with)) =
-            window.prompt_with_message_and_default(&format!("Replace “{what}” with"), "")
+            window.prompt_with_message_and_default(&tr!("Replace “{what}” with", what = what), "")
         else {
             return;
         };
@@ -1841,8 +1845,9 @@ impl Ui {
     /// dismissed.
     pub fn find_calculations(&self) -> Option<Vec<grind_sheet::Calculation>> {
         let needle = Self::ask(
-            "Find a calculation — a word in its formula, its address or a function it calls \
-             (empty lists every one)",
+            tr!(
+                "Find a calculation — a word in its formula, its address or a function it calls (empty lists every one)"
+            ),
             "",
         )?;
         Some(
@@ -1897,10 +1902,14 @@ impl Ui {
     /// cell staying text (`App::correct`).
     pub fn fix_misspelt(&self, n: usize) {
         let Some(wrong) = self.misspelt_here() else {
-            return self.set_message("No misspelt word here".to_owned());
+            return self.set_message(tr!("No misspelt word here").to_owned());
         };
         let Some(with) = self.app.suggest(&wrong.word).into_iter().nth(n) else {
-            return self.set_message(format!("No suggestion {} for {}", n + 1, wrong.word));
+            return self.set_message(tr!(
+                "No suggestion {n} for {word}",
+                n = n + 1,
+                word = wrong.word
+            ));
         };
         let said = match self
             .app
@@ -1923,7 +1932,7 @@ impl Ui {
         let after =
             |m: &&grind_sheet::spell::Misspelling| key(m) > (here.0, here.1.row, here.1.col);
         let Some(wrong) = all.iter().find(after).or_else(|| all.first()) else {
-            return self.set_message("Nothing is misspelt".to_owned());
+            return self.set_message(tr!("Nothing is misspelt").to_owned());
         };
         if wrong.sheet != self.sheet.get() {
             self.sheet.set(wrong.sheet);
@@ -1934,7 +1943,7 @@ impl Ui {
         self.set_selection(Selection::at(wrong.pos));
         let suggestions: Vec<String> = self.app.suggest(&wrong.word).into_iter().take(3).collect();
         self.set_message(if suggestions.is_empty() {
-            format!("{} \u{2014} no suggestion", wrong.word)
+            tr!("{word} — no suggestion", word = wrong.word)
         } else {
             format!("{} \u{2014} {}", wrong.word, suggestions.join(", "))
         });
@@ -1972,7 +1981,7 @@ impl Ui {
             a1::parse(address)
         };
         let Ok(reference) = parsed else {
-            return self.set_message(format!("{where_} is not an address"));
+            return self.set_message(tr!("{place} is not an address", place = where_));
         };
         match a1::resolve_in(&self.app, self.sheet.get(), &reference) {
             Ok((sheet, start, end)) => {
@@ -2062,7 +2071,7 @@ impl Ui {
         match format::grouped(current.as_ref(), shown, None) {
             Some(grouped) => self.set_format_of_selection(Some(grouped)),
             None => self.set_message(
-                "Only a number, a percentage or a currency has thousands to group".to_owned(),
+                tr!("Only a number, a percentage or a currency has thousands to group").to_owned(),
             ),
         }
     }
@@ -2159,7 +2168,11 @@ impl Ui {
             end,
             RecalcMode::Document,
         ) {
-            Ok(outcome) => self.set_message(format!("Filled {} cell(s)", outcome.cells)),
+            Ok(outcome) => self.set_message(tr_n!(
+                "Filled {count} cell",
+                "Filled {count} cells",
+                outcome.cells
+            )),
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -2168,8 +2181,12 @@ impl Ui {
     fn formula_to_value(&self) {
         let (start, end) = self.rect();
         match grind_sheet::verbs::formulas_to_values(&self.app, self.sheet.get(), start, end) {
-            Ok(0) => self.set_message("There was no formula in the selection".to_owned()),
-            Ok(n) => self.set_message(format!("{n} formula(s) are now plain values")),
+            Ok(0) => self.set_message(tr!("There was no formula in the selection").to_owned()),
+            Ok(n) => self.set_message(tr_n!(
+                "{count} formula is a plain value now",
+                "{count} formulas are plain values now",
+                n
+            )),
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -2185,8 +2202,9 @@ impl Ui {
                     anchor: Pos::new(start.row.min(to.row), start.col.min(to.col)),
                     active: Pos::new(end.row.max(to.row), end.col.max(to.col)),
                 });
-                self.set_message(format!(
-                    "Filled {} cell(s) \u{2014} Ctrl+Z takes it back",
+                self.set_message(tr_n!(
+                    "Filled {count} cell — Ctrl+Z takes it back",
+                    "Filled {count} cells — Ctrl+Z takes it back",
                     outcome.cells
                 ));
             }
@@ -2208,7 +2226,7 @@ impl Ui {
             grind_sheet::nav::occupied(&self.app, sheet),
         ) {
             Some(to) => self.fill_to(to),
-            None => self.set_message("Nothing beside the selection to fill along".to_owned()),
+            None => self.set_message(tr!("Nothing beside the selection to fill along").to_owned()),
         }
     }
 
@@ -2233,8 +2251,9 @@ impl Ui {
             }
         };
         self.set_message(match done {
-            Ok(outcome) => format!(
-                "Pasted into {} cell(s) \u{2014} Ctrl+Z takes it back",
+            Ok(outcome) => tr_n!(
+                "Pasted into {count} cell — Ctrl+Z takes it back",
+                "Pasted into {count} cells — Ctrl+Z takes it back",
                 outcome.cells
             ),
             Err(error) => error.to_string(),
@@ -2276,11 +2295,9 @@ impl Ui {
                     anchor: last,
                     active: anchor,
                 });
-                self.set_message(
-                    outcome
-                        .note(self.app.locale().as_ref())
-                        .unwrap_or_else(|| format!("Pasted {} cell(s)", outcome.cells)),
-                );
+                self.set_message(outcome.note(self.app.locale().as_ref()).unwrap_or_else(|| {
+                    tr_n!("Pasted {count} cell", "Pasted {count} cells", outcome.cells)
+                }));
             }
             Err(error) => self.set_message(error.to_string()),
         }
@@ -2313,14 +2330,19 @@ impl Ui {
         let Some(window) = web_sys::window() else {
             return;
         };
-        let Ok(Some(name)) = window.prompt_with_message_and_default("Sheet name", &current) else {
+        let Ok(Some(name)) = window.prompt_with_message_and_default(tr!("Sheet name"), &current)
+        else {
             return;
         };
         // A rename carries every formula, named expression and chart range that named the sheet,
         // in one undo step; saying how many makes the edit visible.
         match self.app.rename_sheet(sheet, name.trim()) {
             Ok(0) => {}
-            Ok(rewritten) => self.set_message(format!("{rewritten} reference(s) rewritten")),
+            Ok(rewritten) => self.set_message(tr_n!(
+                "{count} reference rewritten",
+                "{count} references rewritten",
+                rewritten
+            )),
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -2331,7 +2353,7 @@ impl Ui {
         match self.app.remove_sheet(sheet) {
             Ok(()) => {
                 let _ = self.switch_to(sheet.saturating_sub(1));
-                self.set_message(format!("Deleted “{name}” — Ctrl+Z brings it back"));
+                self.set_message(tr!("Deleted “{name}” — Ctrl+Z brings it back", name = name));
             }
             Err(error) => self.set_message(error.to_string()),
         }
@@ -2349,7 +2371,7 @@ impl Ui {
                     .or_else(|| (0..sheet).rev().find(shown))
                     .unwrap_or(0);
                 let _ = self.switch_to(next);
-                self.set_message(format!("Hid “{name}” — Ctrl+Z brings it back"));
+                self.set_message(tr!("Hid “{name}” — Ctrl+Z brings it back", name = name));
             }
             Err(error) => self.set_message(error.to_string()),
         }
@@ -2362,12 +2384,15 @@ impl Ui {
             .filter_map(|i| self.app.sheet_name(i).ok())
             .collect();
         let Some(first) = hidden.first() else {
-            return self.set_message("No sheet is hidden".to_owned());
+            return self.set_message(tr!("No sheet is hidden").to_owned());
         };
         let Some(window) = web_sys::window() else {
             return;
         };
-        let question = format!("Show which sheet? Hidden: {}", hidden.join(", "));
+        let question = tr!(
+            "Show which sheet? Hidden: {sheets}",
+            sheets = hidden.join(", ")
+        );
         let Ok(Some(name)) = window.prompt_with_message_and_default(&question, first) else {
             return;
         };
@@ -2412,7 +2437,7 @@ impl Ui {
     /// The selection to the cell that made the selected cell's error.
     fn go_to_cause(&self) {
         let Some((_, sheet, pos)) = self.error_cause() else {
-            return self.set_message("No traced cause for this cell".to_owned());
+            return self.set_message(tr!("No traced cause for this cell").to_owned());
         };
         if sheet != self.sheet.get() {
             let _ = self.switch_to(sheet);
@@ -2447,9 +2472,9 @@ impl Ui {
         let lines = grind_sheet::nav::fill_lines(start, end, down);
         if lines.is_empty() {
             return self.set_message(if down {
-                "Select the cells to fill into as well — more than one row".to_owned()
+                tr!("Select the cells to fill into as well — more than one row").to_owned()
             } else {
-                "Select the cells to fill into as well — more than one column".to_owned()
+                tr!("Select the cells to fill into as well — more than one column").to_owned()
             });
         }
         let mut cells = 0;
@@ -2462,7 +2487,7 @@ impl Ui {
                 Err(error) => return self.set_message(error.to_string()),
             }
         }
-        self.set_message(format!("Filled {cells} cell(s)"));
+        self.set_message(tr_n!("Filled {count} cell", "Filled {count} cells", cells));
     }
 
     /// The summary, clicked: its number on the clipboard.
@@ -2470,13 +2495,14 @@ impl Ui {
         let (start, end) = self.selection.get().rect();
         let Some(number) = grind_sheet::inspect::copied(&self.app, self.sheet.get(), start, end)
         else {
-            return self.set_message("Nothing in the selection to add up".to_owned());
+            return self.set_message(tr!("Nothing in the selection to add up").to_owned());
         };
         let Some(clipboard) = crate::clipboard() else {
-            return self.set_message("The browser's clipboard is not available here".to_owned());
+            return self
+                .set_message(tr!("The browser's clipboard is not available here").to_owned());
         };
         let _ = clipboard.write_text(&number);
-        self.set_message(format!("Copied {number}"));
+        self.set_message(tr!("Copied {number}", number = number));
     }
 
     /// Each selected column's total in the row under the selection, which is then selected.
@@ -2484,7 +2510,7 @@ impl Ui {
         let (start, end) = self.selection.get().rect();
         match grind_sheet::inspect::insert_below(&self.app, self.sheet.get(), start, end, total) {
             Ok(Some(at)) => self.set_selection(Selection::at(at)),
-            Ok(None) => self.set_message("Nothing in the selection to add up".to_owned()),
+            Ok(None) => self.set_message(tr!("Nothing in the selection to add up").to_owned()),
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -2521,12 +2547,18 @@ impl Ui {
             Ok(inserted) => {
                 self.set_selection(inserted);
                 let (start, end) = inserted.rect();
-                let (count, what) = match side {
-                    nav::Dir::Up | nav::Dir::Down => (end.row - start.row + 1, "row"),
-                    nav::Dir::Left | nav::Dir::Right => (end.col - start.col + 1, "column"),
-                };
-                let s = if count == 1 { "" } else { "s" };
-                self.set_message(format!("Inserted {count} {what}{s}"));
+                self.set_message(match side {
+                    nav::Dir::Up | nav::Dir::Down => tr_n!(
+                        "Inserted {count} row",
+                        "Inserted {count} rows",
+                        (end.row - start.row + 1) as usize
+                    ),
+                    nav::Dir::Left | nav::Dir::Right => tr_n!(
+                        "Inserted {count} column",
+                        "Inserted {count} columns",
+                        (end.col - start.col + 1) as usize
+                    ),
+                });
             }
             Err(error) => self.set_message(error.to_string()),
         }
@@ -2563,14 +2595,14 @@ impl Ui {
             match self.app.merge(sheet, start, end) {
                 Ok(_) => {
                     self.set_selection(Selection::at(start));
-                    "Merged — what the other cells held is kept, out of sight".to_owned()
+                    tr!("Merged — what the other cells held is kept, out of sight").to_owned()
                 }
                 Err(error) => error.to_string(),
             }
         } else {
             match self.app.unmerge(sheet, start, end) {
-                Ok(0) => "Nothing here is merged".to_owned(),
-                Ok(n) => format!("Unmerged {n} range(s)"),
+                Ok(0) => tr!("Nothing here is merged").to_owned(),
+                Ok(n) => tr_n!("Unmerged {count} range", "Unmerged {count} ranges", n),
                 Err(error) => error.to_string(),
             }
         };
@@ -2631,9 +2663,9 @@ impl Ui {
     fn track_size(&self, rows: bool) {
         let Some(answer) = Self::ask(
             if rows {
-                "Row height — 2.5cm, 1in or 64pt; empty for the default"
+                tr!("Row height — 2.5cm, 1in or 64pt; empty for the default")
             } else {
-                "Column width — 2.5cm, 1in or 64pt; empty for the default"
+                tr!("Column width — 2.5cm, 1in or 64pt; empty for the default")
             },
             "",
         ) else {
@@ -2649,10 +2681,16 @@ impl Ui {
                 .set_col_width(self.sheet.get(), grind_sheet::verbs::cols(selection), size)
         };
         self.set_message(match result {
-            Ok(0) => "That was the size already".to_owned(),
-            Ok(n) => format!(
-                "Resized {n} {} — Ctrl+Z takes it back",
-                if rows { "row(s)" } else { "column(s)" }
+            Ok(0) => tr!("That was the size already").to_owned(),
+            Ok(n) if rows => tr_n!(
+                "Resized {count} row — Ctrl+Z takes it back",
+                "Resized {count} rows — Ctrl+Z takes it back",
+                n
+            ),
+            Ok(n) => tr_n!(
+                "Resized {count} column — Ctrl+Z takes it back",
+                "Resized {count} columns — Ctrl+Z takes it back",
+                n
             ),
             Err(error) => error.to_string(),
         });
@@ -2688,7 +2726,7 @@ impl Ui {
             }
         };
         match self.app.fit(sheet, plan) {
-            Ok(0) => self.set_message("Already fitted".to_owned()),
+            Ok(0) => self.set_message(tr!("Already fitted").to_owned()),
             Ok(_) => {}
             Err(error) => self.set_message(error.to_string()),
         }
@@ -2698,9 +2736,9 @@ impl Ui {
     fn edit_link(&self) {
         let (sheet, at) = (self.sheet.get(), self.selection.get().active);
         let was = grind_sheet::verbs::link_at(&self.app, sheet, at).unwrap_or_default();
-        let ask = format!(
-            "Link {}: a web or mail address, or #Sheet1.A1 for a cell",
-            a1::format(None, at)
+        let ask = tr!(
+            "Link {cell}: a web or mail address, or #Sheet1.A1 for a cell",
+            cell = a1::format(None, at)
         );
         let Some(address) = Self::ask(&ask, &was) else {
             return;
@@ -2748,7 +2786,7 @@ impl Ui {
         let was = grind_sheet::verbs::comment_at(&self.app, sheet, at);
         let address = a1::format(None, at);
         let was = was.map_or_default(|comment| comment.text);
-        let Some(text) = Self::ask(&format!("Comment on {address}"), &was) else {
+        let Some(text) = Self::ask(&tr!("Comment on {address}", address = address), &was) else {
             return;
         };
         let said = grind_sheet::verbs::comment_on(&self.app, sheet, at, &text);
@@ -2761,7 +2799,7 @@ impl Ui {
     fn define_name(&self) {
         let sheet = self.app.sheet_name(self.sheet.get()).unwrap_or_default();
         let target = grind_sheet::verbs::name_target(&sheet, self.selection.get());
-        let Some(name) = Self::ask(&format!("A name for {target}"), "") else {
+        let Some(name) = Self::ask(&tr!("A name for {target}", target = target), "") else {
             return;
         };
         let name = name.trim();
@@ -2771,7 +2809,7 @@ impl Ui {
         let result = grind_sheet::a1::definition(&self.app, &target)
             .and_then(|expression| self.app.set_name(name, &expression));
         self.set_message(match result {
-            Ok(()) => format!("“{name}” now means {target}"),
+            Ok(()) => tr!("“{name}” now means {target}", name = name, target = target),
             Err(error) => error.to_string(),
         });
     }
@@ -2779,14 +2817,19 @@ impl Ui {
     /// *Rename a name…* — every formula and every other name that uses it comes with it, in one
     /// undo step (`App::rename_name`, §6.5).
     fn rename_name(&self) {
-        let Some(from) = Self::ask("Rename which name?", "") else {
+        let Some(from) = Self::ask(tr!("Rename which name?"), "") else {
             return;
         };
-        let Some(to) = Self::ask(&format!("Rename “{}” to", from.trim()), from.trim()) else {
+        let Some(to) = Self::ask(&tr!("Rename “{name}” to", name = from.trim()), from.trim())
+        else {
             return;
         };
         self.set_message(match self.app.rename_name(from.trim(), to.trim()) {
-            Ok(n) => format!("Renamed — {n} use(s) rewritten"),
+            Ok(n) => tr_n!(
+                "Renamed — {count} use rewritten",
+                "Renamed — {count} uses rewritten",
+                n
+            ),
             Err(error) => error.to_string(),
         });
     }
@@ -2794,24 +2837,28 @@ impl Ui {
     /// *Inline a name into its uses…* — the name's definition written where it is used, and the
     /// name deleted, in one undo step (`App::inline_name`, §6.5).
     fn inline_name(&self) {
-        let Some(name) = Self::ask("Inline which name?", "") else {
+        let Some(name) = Self::ask(tr!("Inline which name?"), "") else {
             return;
         };
         self.set_message(match self.app.inline_name(name.trim()) {
-            Ok(n) => format!("Inlined — {n} use(s) rewritten, the name is gone"),
+            Ok(n) => tr_n!(
+                "Inlined — {count} use rewritten, the name is gone",
+                "Inlined — {count} uses rewritten, the name is gone",
+                n
+            ),
             Err(error) => error.to_string(),
         });
     }
 
     /// *Delete a name…* — the definition only; formulas that used it will say `#NAME?`.
     fn delete_name(&self) {
-        let Some(name) = Self::ask("Delete which name?", "") else {
+        let Some(name) = Self::ask(tr!("Delete which name?"), "") else {
             return;
         };
         self.set_message(if self.app.clear_name(name.trim()) {
-            format!("“{}” deleted", name.trim())
+            tr!("“{name}” deleted", name = name.trim())
         } else {
-            format!("There is no name “{}”", name.trim())
+            tr!("There is no name “{name}”", name = name.trim())
         });
     }
 
@@ -2822,31 +2869,34 @@ impl Ui {
         let (start, end) = self.rect();
         let range = rule::range_hint(start, end);
         let Some(condition) = Self::ask(
-            &format!("Draw {range} differently where this is true (written for its first cell)"),
+            &tr!(
+                "Draw {range} differently where this is true (written for its first cell)",
+                range = range
+            ),
             &rule::condition_hint(start),
         ) else {
             return;
         };
         let words: Vec<&str> = Look::ALL.iter().map(|look| look.word()).collect();
         let Some(word) = Self::ask(
-            &format!("Draw it how? {}", words.join(", ")),
+            &tr!("Draw it how? {looks}", looks = words.join(", ")),
             Look::RedFill.word(),
         ) else {
             return;
         };
         let Some(look) = Look::from_word(&word) else {
-            return self.set_message(format!(
-                "“{}” is not a look — one of {}",
-                word.trim(),
-                words.join(", ")
+            return self.set_message(tr!(
+                "“{look}” is not a look — one of {looks}",
+                look = word.trim(),
+                looks = words.join(", ")
             ));
         };
         self.set_message(
             match rule::add_from_input(&self.app, self.sheet.get(), &range, &condition, look) {
-                Ok((_, index)) => format!(
-                    "Rule {} added: {} — Ctrl+Z takes it back",
-                    index + 1,
-                    look.label()
+                Ok((_, index)) => tr!(
+                    "Rule {n} added: {rule} — Ctrl+Z takes it back",
+                    n = index + 1,
+                    rule = look.label()
                 ),
                 Err(error) => error,
             },
@@ -2860,7 +2910,7 @@ impl Ui {
         let sheet = self.sheet.get();
         let rules = self.app.rules(sheet).unwrap_or_default();
         if rules.is_empty() {
-            return self.set_message("This sheet has no conditional formats".to_owned());
+            return self.set_message(tr!("This sheet has no conditional formats").to_owned());
         }
         let (start, end) = self.rect();
         let listed: Vec<String> = rules
@@ -2873,17 +2923,17 @@ impl Ui {
             .position(|r| r.touches(start, end))
             .map_or(String::new(), |index| (index + 1).to_string());
         let Some(answer) = Self::ask(
-            &format!("Remove which rule?\n{}", listed.join("\n")),
+            &tr!("Remove which rule?\n{rules}", rules = listed.join("\n")),
             &offered,
         ) else {
             return;
         };
         self.set_message(match answer.trim().parse::<usize>() {
             Ok(n) if (1..=rules.len()).contains(&n) => match self.app.remove_rule(sheet, n - 1) {
-                Ok(_) => format!("Rule {n} removed — Ctrl+Z brings it back"),
+                Ok(_) => tr!("Rule {n} removed — Ctrl+Z brings it back", n = n),
                 Err(error) => error.to_string(),
             },
-            _ => format!("There is no rule “{}”", answer.trim()),
+            _ => tr!("There is no rule “{rule}”", rule = answer.trim()),
         });
     }
 
@@ -2899,9 +2949,13 @@ impl Ui {
             .collect();
         let dropped = rules.len() - kept.len();
         self.set_message(match dropped {
-            0 => "No conditional format touches the selection".to_owned(),
+            0 => tr!("No conditional format touches the selection").to_owned(),
             n => match self.app.set_rules(sheet, kept) {
-                Ok(()) => format!("{n} rule(s) removed — Ctrl+Z brings them back"),
+                Ok(()) => tr_n!(
+                    "{count} rule removed — Ctrl+Z brings it back",
+                    "{count} rules removed — Ctrl+Z brings them back",
+                    n
+                ),
                 Err(error) => error.to_string(),
             },
         });
@@ -2926,7 +2980,9 @@ impl Ui {
                 )
             },
         ) {
-            Ok(_) => self.set_message("A chart beside the table — Ctrl+Z takes it back".to_owned()),
+            Ok(_) => {
+                self.set_message(tr!("A chart beside the table — Ctrl+Z takes it back").to_owned());
+            }
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -2954,7 +3010,10 @@ impl Ui {
             }
         }
         if let Err(error) = self.show_chart_preview(pictures, guessed) {
-            self.set_message(format!("The preview would not open: {error:?}"));
+            self.set_message(tr!(
+                "The preview would not open: {why}",
+                why = crate::said_by(&error)
+            ));
         }
     }
 
@@ -2970,7 +3029,7 @@ impl Ui {
         let sheet = document.create_element("div")?;
         sheet.set_class_name("palette-sheet");
         sheet.set_attribute("role", "dialog")?;
-        sheet.set_attribute("aria-label", "Chart preview")?;
+        sheet.set_attribute("aria-label", tr!("Chart preview"))?;
         let picture = document.create_element("div")?;
         picture.set_class_name("chart");
         picture.set_attribute(
@@ -2985,7 +3044,7 @@ impl Ui {
         // The kinds, as GNOME's dialog stands them: one pressed, the picture following it.
         let kinds = document.create_element("div")?;
         kinds.set_attribute("role", "group")?;
-        kinds.set_attribute("aria-label", "Kind of chart")?;
+        kinds.set_attribute("aria-label", tr!("Kind of chart"))?;
         kinds.set_attribute(
             "style",
             "display:flex;gap:.25rem;justify-content:center;padding:1rem 1rem 0",
@@ -3001,7 +3060,7 @@ impl Ui {
                 "aria-pressed",
                 if *kind == guessed { "true" } else { "false" },
             )?;
-            button.set_text_content(Some(kind.name()));
+            button.set_text_content(Some(grind_core::said(kind.name())));
             kinds.append_child(&button)?;
             buttons.push(button);
         }
@@ -3025,10 +3084,10 @@ impl Ui {
             "display:flex;gap:.5rem;justify-content:flex-end;padding:0 1rem 1rem",
         )?;
         let cancel = document.create_element("button")?;
-        cancel.set_text_content(Some("Cancel"));
+        cancel.set_text_content(Some(tr!("Cancel")));
         cancel.set_attribute("type", "button")?;
         let insert = document.create_element("button")?;
-        insert.set_text_content(Some("Insert"));
+        insert.set_text_content(Some(tr!("Insert")));
         insert.set_attribute("type", "button")?;
         row.append_child(&cancel)?;
         row.append_child(&insert)?;
@@ -3068,11 +3127,11 @@ impl Ui {
     fn set_chart_kind(&self, kind: ChartKind) {
         let sheet = self.sheet.get();
         let Some(index) = self.chart_target() else {
-            return self.set_message("This sheet has no chart".to_owned());
+            return self.set_message(tr!("This sheet has no chart").to_owned());
         };
         self.set_message(
             match grind_sheet::verbs::set_chart_kind(&self.app, sheet, index, kind) {
-                Ok(said) => format!("{said} Ctrl+Z takes it back"),
+                Ok(said) => tr!("{what} Ctrl+Z takes it back", what = said),
                 Err(why) => why,
             },
         );
@@ -3087,17 +3146,20 @@ impl Ui {
     fn restyle_chart(&self) {
         let sheet = self.sheet.get();
         let Some(index) = self.chart_target() else {
-            return self.set_message("This sheet has no chart".to_owned());
+            return self.set_message(tr!("This sheet has no chart").to_owned());
         };
         let Some(words) = Self::ask(
-            &format!("Change the chart. {}", grind_sheet::verbs::CHART_HINT),
+            &tr!(
+                "Change the chart. {hint}",
+                hint = grind_sheet::verbs::CHART_HINT
+            ),
             "",
         ) else {
             return;
         };
         self.set_message(
             match grind_sheet::verbs::restyle_chart(&self.app, sheet, index, &words) {
-                Ok(said) => format!("{said} Ctrl+Z takes it back"),
+                Ok(said) => tr!("{what} Ctrl+Z takes it back", what = said),
                 Err(why) => why,
             },
         );
@@ -3108,7 +3170,7 @@ impl Ui {
     fn move_chart(&self) {
         let sheet = self.sheet.get();
         let Some(index) = self.chart_target() else {
-            return self.set_message("This sheet has no chart".to_owned());
+            return self.set_message(tr!("This sheet has no chart").to_owned());
         };
         let (widths, heights) = (self.widths(), self.heights());
         let at = self.selection.get().active;
@@ -3119,7 +3181,7 @@ impl Ui {
                     heights.span(0, row) / PX_PER_MM,
                 )
             }) {
-                Ok(said) => format!("{said} Ctrl+Z takes it back"),
+                Ok(said) => tr!("{what} Ctrl+Z takes it back", what = said),
                 Err(why) => why,
             },
         );
@@ -3128,7 +3190,7 @@ impl Ui {
     /// *Delete the chart* — the selected one (Delete, or its menu), else the last.
     fn delete_chart(&self) {
         let Some(index) = self.chart_target() else {
-            return self.set_message("This sheet has no chart".to_owned());
+            return self.set_message(tr!("This sheet has no chart").to_owned());
         };
         self.chart_selected.set(None);
         match self.app.remove_chart(self.sheet.get(), index) {
@@ -3142,15 +3204,18 @@ impl Ui {
     /// (`App::set_locale`, `grind sheet locale`'s call).
     fn document_locale(&self) {
         let now = self.app.locale().map_or_default(|l| l.tag());
-        let Some(typed) = Self::ask("A locale tag such as de-DE; empty for none", &now) else {
+        let Some(typed) = Self::ask(tr!("A locale tag such as de-DE; empty for none"), &now) else {
             return;
         };
         match grind_sheet::verbs::locale(&typed) {
             Ok(locale) => self.set_message(match self.app.set_locale(locale) {
-                Ok(()) => "The document's locale is set — Ctrl+Z takes it back".to_owned(),
+                Ok(()) => tr!("The document's locale is set — Ctrl+Z takes it back").to_owned(),
                 Err(error) => error.to_string(),
             }),
-            Err(_) => self.set_message(format!("“{}” is not a locale — try de-DE", typed.trim())),
+            Err(_) => self.set_message(tr!(
+                "“{locale}” is not a locale — try de-DE",
+                locale = typed.trim()
+            )),
         }
     }
 
@@ -3158,7 +3223,7 @@ impl Ui {
     fn copy_format(&self) {
         let (start, end) = self.rect();
         self.format_source.set(Some((self.sheet.get(), start, end)));
-        self.set_message("Now select where it goes and Paste formatting".to_owned());
+        self.set_message(tr!("Now select where it goes and Paste formatting").to_owned());
     }
 
     /// *Paste formatting* — the copied cell styles and number formats over the selection,
@@ -3166,7 +3231,7 @@ impl Ui {
     fn paste_format(&self) {
         let Some(source) = self.format_source.get() else {
             self.set_message(
-                "Copy formatting first, from the cells whose look you want".to_owned(),
+                tr!("Copy formatting first, from the cells whose look you want").to_owned(),
             );
             return;
         };
@@ -3207,7 +3272,12 @@ impl Ui {
         let address = grind_sheet::a1::format(None, at);
         let words = match grind_sheet::formula::friendly::explain(&text) {
             Ok(words) if text.starts_with('=') => words,
-            _ => return self.set_message(format!("{address} holds no formula to explain")),
+            _ => {
+                return self.set_message(tr!(
+                    "{address} holds no formula to explain",
+                    address = address
+                ));
+            }
         };
         let Some(dialog) = self
             .dom
@@ -3219,10 +3289,10 @@ impl Ui {
         };
         let escape = crate::about::escape;
         dialog.set_inner_html(&format!(
-            "<h2>{} explained</h2><pre class=\"explain\">{}</pre>\
-             <form method=\"dialog\"><button class=\"about-close\" type=\"submit\">Close</button></form>",
-            escape(&address),
-            escape(&words)
+            "<h2>{}</h2><pre class=\"explain\">{}</pre>{}",
+            tr!("{cell} explained", cell = address),
+            escape(&words),
+            crate::about::closing()
         ));
         let _ = dialog.show_modal();
     }
@@ -3243,9 +3313,9 @@ impl Ui {
         self.refresh();
         let name = self.app.sheet_name(sheet).ok()?;
         Some((
-            format!(
-                "{} \u{2014} what it reads and what reads it",
-                a1::format(Some(&name), at)
+            tr!(
+                "{cell} — what it reads and what reads it",
+                cell = a1::format(Some(&name), at)
             ),
             lines,
         ))
@@ -3259,14 +3329,18 @@ impl Ui {
     /// *Evaluate a formula…* — worked out at the active cell and said, never stored
     /// (`grind_sheet::verbs::evaluated`).
     fn evaluate(&self) {
-        let Some(typed) = Self::ask("A formula, worked out at the active cell", "=") else {
+        let Some(typed) = Self::ask(tr!("A formula, worked out at the active cell"), "=") else {
             return;
         };
         let at = self.selection.get().active;
         self.set_message(
             match grind_sheet::verbs::evaluated(&self.app, self.sheet.get(), at, &typed) {
-                Ok(value) => format!("{} = {value} (nothing was stored)", typed.trim()),
-                Err(why) => format!("That cannot be worked out: {why}"),
+                Ok(value) => tr!(
+                    "{formula} = {value} (nothing was stored)",
+                    formula = typed.trim(),
+                    value = value
+                ),
+                Err(why) => tr!("That cannot be worked out: {why}", why = why),
             },
         );
     }
@@ -3281,9 +3355,9 @@ impl Ui {
             .set_row_hidden(self.sheet.get(), start.row..end.row + 1, hidden)
         {
             Ok(n) => self.set_message(if hidden {
-                format!("Hid {n} row(s)")
+                tr_n!("Hid {count} row", "Hid {count} rows", n)
             } else {
-                format!("Unhid {n} row(s)")
+                tr_n!("Unhid {count} row", "Unhid {count} rows", n)
             }),
             Err(error) => self.set_message(error.to_string()),
         }
@@ -3297,9 +3371,9 @@ impl Ui {
             .set_col_hidden(self.sheet.get(), start.col..end.col + 1, hidden)
         {
             Ok(n) => self.set_message(if hidden {
-                format!("Hid {n} column(s)")
+                tr_n!("Hid {count} column", "Hid {count} columns", n)
             } else {
-                format!("Unhid {n} column(s)")
+                tr_n!("Unhid {count} column", "Unhid {count} columns", n)
             }),
             Err(error) => self.set_message(error.to_string()),
         }
@@ -3364,8 +3438,9 @@ impl Ui {
             end = Pos::new(rows.saturating_sub(1), cols.saturating_sub(1));
         }
         if end.row <= start.row {
-            return self
-                .set_message("Select the rows to format, including their headings".to_owned());
+            return self.set_message(
+                tr!("Select the rows to format, including their headings").to_owned(),
+            );
         }
         let options = grind_sheet::TableOptions {
             header: true,
@@ -3373,7 +3448,7 @@ impl Ui {
             name: None,
         };
         match self.app.format_table(sheet, start, end, options) {
-            Ok(name) => self.set_message(format!("Formatted as table \u{201c}{name}\u{201d}")),
+            Ok(name) => self.set_message(tr!("Formatted as table “{name}”", name = name)),
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -3385,7 +3460,10 @@ impl Ui {
         let Some(window) = web_sys::window() else {
             return;
         };
-        let ask = format!("Totals row: {}", grind_sheet::TotalsFunction::ids());
+        let ask = tr!(
+            "Totals row: {hint}",
+            hint = grind_sheet::TotalsFunction::ids()
+        );
         let Ok(Some(answer)) = window.prompt_with_message_and_default(&ask, "sum") else {
             return;
         };
@@ -3411,10 +3489,12 @@ impl Ui {
             .app
             .import_csv(sheet, at, text, &options, RecalcMode::Document)
         {
-            Ok(outcome) => self.set_message(match outcome.cells {
-                1 => format!("1 cell imported at {}", a1::format(None, at)),
-                cells => format!("{cells} cells imported at {}", a1::format(None, at)),
-            }),
+            Ok(outcome) => self.set_message(tr_n!(
+                "{count} cell imported at {place}",
+                "{count} cells imported at {place}",
+                outcome.cells,
+                place = a1::format(None, at)
+            )),
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -3428,7 +3508,7 @@ impl Ui {
         if start == end {
             let (rows, cols) = self.app.used_extent(sheet).ok()?;
             if rows == 0 || cols == 0 {
-                self.set_message("There is nothing in this sheet to export".to_owned());
+                self.set_message(tr!("There is nothing in this sheet to export").to_owned());
                 return None;
             }
             (start, end) = (Pos::new(0, 0), Pos::new(rows - 1, cols - 1));
@@ -3550,8 +3630,9 @@ impl Ui {
             // Applying nothing would hide every row — a document that has apparently
             // emptied itself. Refused rather than accepted, with the popover left open.
             filter_ui::Chosen::Keep(values) if values.is_empty() => {
-                return self
-                    .set_message("Keep at least one value, or Clear to show every row".to_owned());
+                return self.set_message(
+                    tr!("Keep at least one value, or Clear to show every row").to_owned(),
+                );
             }
             filter_ui::Chosen::Keep(values) => {
                 filter.keep.insert(field, values);
@@ -3728,7 +3809,11 @@ impl Ui {
         if let Some(completion) = self.text_completion.borrow().as_ref() {
             self.dom.assist.set_text_content(None);
             self.dom.assist.set_hidden(false);
-            for (class, text) in [("strong", completion.as_str()), ("muted", "   Tab accepts")] {
+            for (class, text) in [
+                ("strong", completion.as_str()),
+                ("muted", "   "),
+                ("muted", tr!("Tab accepts")),
+            ] {
                 let span = self.dom.document.create_element("span")?;
                 span.set_class_name(class);
                 span.set_text_content(Some(text));
@@ -3789,7 +3874,11 @@ impl Ui {
                 Ok(input) => input,
                 Err(error) => {
                     // The edit stays open, with the caret on the problem.
-                    self.set_message(format!("{} (at {})", error.message, error.at));
+                    self.set_message(tr!(
+                        "{problem} (at {place})",
+                        problem = error.message,
+                        place = error.at
+                    ));
                     let at = utf16::units_before(&text, error.at) as u32;
                     self.dom.formula.focus()?;
                     self.dom.formula.set_selection_range(at, at)?;
@@ -3798,8 +3887,9 @@ impl Ui {
             };
             match self.app.enter(sheet, active, &input, RecalcMode::Document) {
                 Ok(outcome) => self.set_message(match outcome.recalc.filter(|r| r.spoiled > 0) {
-                    Some(recalc) => format!(
-                        "{} cell(s) skipped recalculating — press Recalc",
+                    Some(recalc) => tr_n!(
+                        "{count} cell skipped recalculating — press Recalc",
+                        "{count} cells skipped recalculating — press Recalc",
                         recalc.spoiled
                     ),
                     // `1.5` in a German document was read as one and a half: say so.
@@ -3861,7 +3951,7 @@ impl Ui {
         let (start, end) = self.selection.get().rect();
         match self.app.clear_range(self.sheet.get(), start, end) {
             Ok(0) => self.set_message(String::new()),
-            Ok(n) => self.set_message(format!("Cleared {n} cell(s)")),
+            Ok(n) => self.set_message(tr_n!("Cleared {count} cell", "Cleared {count} cells", n)),
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -3880,7 +3970,10 @@ impl Ui {
         let on = *on;
         self.overlays.set(overlays);
         self.set_message(if on {
-            format!("{what} — nothing was written; run it again to stop")
+            tr!(
+                "{what} — nothing was written; run it again to stop",
+                what = what
+            )
         } else {
             off.to_owned()
         });
@@ -3888,14 +3981,21 @@ impl Ui {
 
     fn recalc(&self) {
         match self.app.recalc() {
-            Ok(recalc) => self.set_message(match recalc.spoiled {
-                0 => format!("Recalculated {} cell(s)", recalc.changed),
-                spoiled => format!(
-                    "Recalculated {} cell(s); {spoiled} left alone — this build cannot \
-                     reproduce their functions",
+            Ok(recalc) => {
+                let done = tr_n!(
+                    "Recalculated {count} cell",
+                    "Recalculated {count} cells",
                     recalc.changed
-                ),
-            }),
+                );
+                self.set_message(match recalc.spoiled {
+                    0 => done,
+                    spoiled => tr!(
+                        "{done}; {spoiled} left alone, since grind does not have their functions",
+                        done = done,
+                        spoiled = spoiled
+                    ),
+                });
+            }
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -4210,27 +4310,34 @@ pub enum Special {
 /// What a replace says in the message line — pure, so it is tested on the host.
 fn replaced(what: &str, done: &find::Replaced) -> String {
     let mut said = match done.cells {
-        0 if done.refused.is_empty() => format!("No cell holds “{what}”"),
-        0 => "Nothing replaced".to_owned(),
-        1 => "Replaced in 1 cell — Ctrl+Z takes it back".to_owned(),
-        n => format!("Replaced in {n} cells — Ctrl+Z takes them back"),
+        0 if done.refused.is_empty() => tr!("No cell holds “{needle}”", needle = what),
+        0 => tr!("Nothing replaced").to_owned(),
+        n => tr_n!(
+            "Replaced in {count} cell — Ctrl+Z takes it back",
+            "Replaced in {count} cells — Ctrl+Z takes them back",
+            n
+        ),
     };
     if let Some((hit, _)) = done.refused.first() {
-        let _ = match done.refused.len() {
-            1 => write!(
-                said,
-                "; {} was left alone, since its formula would not parse",
-                hit.address()
+        said = match done.refused.len() {
+            1 => tr!(
+                "{replaced}; {place} was left alone, since its formula would not parse",
+                replaced = said,
+                place = hit.address()
             ),
-            n => write!(
-                said,
-                "; {n} formulas were left alone, since they would not parse (first {})",
-                hit.address()
+            n => tr!(
+                "{replaced}; {n} formulas were left alone, since they would not parse (first {place})",
+                replaced = said,
+                n = n,
+                place = hit.address()
             ),
         };
     }
     if done.recalc.is_some_and(|recalc| recalc.spoiled > 0) {
-        said.push_str(" — not recalculated, since that would spoil a saved value");
+        said = tr!(
+            "{replaced} — not recalculated, since that would spoil a saved value",
+            replaced = said
+        );
     }
     said
 }
@@ -4510,7 +4617,10 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
         if drag.filling.get().is_some() {
             if let Some(pos) = cell_at(&event) {
                 drag.filling.set(Some(pos));
-                drag.set_message(format!("Fill to {}", grind_sheet::a1::format(None, pos)));
+                drag.set_message(tr!(
+                    "Fill to {cell}",
+                    cell = grind_sheet::a1::format(None, pos)
+                ));
             }
             return;
         }

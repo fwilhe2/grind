@@ -7,6 +7,7 @@
 //! (`doc/merge.md`). What both changed is asked about here, and until that is answered the page
 //! keeps its own version as it is.
 
+use grind_core::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -72,7 +73,7 @@ impl Meeting {
     fn who(&self, etag: &str) -> String {
         match &*self.last.borrow() {
             Some((tag, who)) if tag == etag => who.clone(),
-            _ => "somebody".to_owned(),
+            _ => tr!("somebody").to_owned(),
         }
     }
 
@@ -173,7 +174,7 @@ fn settled(answers: &Answers, clash: &Clash) -> Option<Side> {
 /// kind would read as a document somebody emptied.
 fn unreadable(kind: DocumentKind, bytes: &[u8]) -> Option<String> {
     if grind_core::kind(bytes) != Some(kind) {
-        return Some("it is not the document it was".to_owned());
+        return Some(tr!("it is not the document it was").to_owned());
     }
     match kind {
         DocumentKind::Spreadsheet => grind_sheet::App::new()
@@ -199,7 +200,7 @@ fn merge(
         let clash = Clash {
             at: "document".to_owned(),
             what: what.to_owned(),
-            mine: vec!["the document as it is on this page".to_owned()],
+            mine: vec![tr!("the document as it is on this page").to_owned()],
             theirs: vec![theirs_says],
         };
         let side = settled(answers, &clash);
@@ -219,9 +220,9 @@ fn merge(
         }
     };
     if let Some(why) = unreadable(kind, theirs) {
-        return whole(UNREADABLE, format!("cannot be read: {why}"));
+        return whole(UNREADABLE, tr!("cannot be read: {why}", why = why));
     }
-    let on_server = || "the document as it is on the server".to_owned();
+    let on_server = || tr!("the document as it is on the server").to_owned();
     let Some(base) = base else {
         return whole(NO_BASE, on_server());
     };
@@ -233,22 +234,30 @@ fn merge(
 }
 
 /// What a clash about all of the document is about, where it is not the core's to say.
-const UNREADABLE: &str = "the version on the server cannot be read";
-const NO_BASE: &str = "the version both were made from is gone";
+const UNREADABLE: &str = grind_core::tr_later!("the version on the server cannot be read");
+const NO_BASE: &str = grind_core::tr_later!("the version both were made from is gone");
 
 /// Where a clash is, as its heading says it.
 fn heading(clash: &Clash) -> String {
     match clash.at.as_str() {
-        "document" => format!("The whole document — {}", clash.what),
+        "document" => tr!(
+            "The whole document — {what}",
+            what = grind_core::said(&clash.what)
+        ),
         at => format!("{at} — {}", clash.what),
     }
 }
 
 /// `trip/budget.fods` as `trip/budget copy.fods`.
 pub(crate) fn copy_name(name: &str) -> String {
-    match name.rsplit_once('.') {
-        Some((stem, extension)) => format!("{stem} copy.{extension}"),
-        None => format!("{name} copy"),
+    if let Some((stem, extension)) = name.rsplit_once('.') {
+        tr!(
+            "{stem} copy.{extension}",
+            stem = stem,
+            extension = extension
+        )
+    } else {
+        tr!("{name} copy", name = name)
     }
 }
 
@@ -281,7 +290,7 @@ impl Shell {
     pub(crate) fn save_after(&self) {
         if self.meeting.asking.borrow().is_none() {
             self.meeting.again.set(true);
-            self.set_message("Still busy with the server; this is saved next".to_owned());
+            self.set_message(tr!("Still busy with the server; this is saved next").to_owned());
         }
     }
 
@@ -330,7 +339,7 @@ impl Shell {
         if happened.id != id {
             return;
         }
-        let who = (happened.by.clone()).unwrap_or_else(|| "somebody".to_owned());
+        let who = (happened.by.clone()).unwrap_or_else(|| tr!("somebody").to_owned());
         if let Some(now) = &happened.now {
             *self.meeting.last.borrow_mut() = Some((now.etag.clone(), who.clone()));
         }
@@ -342,7 +351,11 @@ impl Shell {
             return self.gone(&who);
         };
         if now.name != self.document_name() {
-            self.set_message(format!("{who} renamed this document to {}", now.name));
+            self.set_message(tr!(
+                "{who} renamed this document to {name}",
+                who = who,
+                name = now.name
+            ));
             *self.name.borrow_mut() = now.name;
             self.refresh_saving();
         }
@@ -364,13 +377,18 @@ impl Shell {
         let name = self.document_name();
         let (text, go) = if self.unsaved(self.mode.get()) {
             (
-                format!(
-                    "{who} saved {name} on the server. What you changed is here and not saved yet."
+                tr!(
+                    "{who} saved {name} on the server. What you changed is here and not saved yet.",
+                    who = who,
+                    name = name
                 ),
-                "Merge now",
+                tr!("Merge now"),
             )
         } else {
-            (format!("{who} saved {name} on the server."), "Show it")
+            (
+                tr!("{who} saved {name} on the server.", who = who, name = name),
+                tr!("Show it"),
+            )
         };
         let text = sentence(&text);
         let meeting = &self.meeting;
@@ -398,8 +416,10 @@ impl Shell {
         self.lives_in(Backend::Local);
         self.nowhere_saved();
         self.versions.borrow_mut().clear();
-        self.set_message(sentence(&format!(
-            "{who} deleted {name} from the server. It is still open here; Save puts it back."
+        self.set_message(sentence(&tr!(
+            "{who} deleted {name} from the server. It is still open here; Save puts it back.",
+            who = who,
+            name = name
         )));
         self.refresh_saving();
         // The draft said it was the server's.
@@ -441,11 +461,14 @@ impl Shell {
             };
             let name = self.document_name();
             let who = brought.who;
-            let mut says = match (was_unsaved, self.unsaved(self.mode.get())) {
-                (true, true) => {
-                    format!("What {who} saved is in {name} now, with your changes. Save keeps both")
-                }
-                _ => format!("{name} is now as {who} saved it"),
+            let mut says = if let (true, true) = (was_unsaved, self.unsaved(self.mode.get())) {
+                tr!(
+                    "What {who} saved is in {name} now, with your changes. Save keeps both",
+                    who = who,
+                    name = name
+                )
+            } else {
+                tr!("{name} is now as {who} saved it", name = name, who = who)
             };
             for line in brought.stale {
                 says = format!("{says}. {line}");
@@ -453,7 +476,7 @@ impl Shell {
             self.set_message(sentence(&says));
         };
         if self.undisturbed(work).await.is_none() {
-            self.set_message("Still busy with the server".to_owned());
+            self.set_message(tr!("Still busy with the server").to_owned());
         }
     }
 
@@ -470,15 +493,16 @@ impl Shell {
         let (theirs, etag) = match got {
             Ok(got) => got,
             Err(server::Refused::Gone) => {
-                self.gone("somebody");
+                self.gone(tr!("somebody"));
                 return None;
             }
             Err(refused) => {
                 let name = self.document_name();
-                self.set_message(format!(
-                    "{name} changed on the server, and could not be fetched: {}. What is here is \
-                     as you left it",
-                    refused.why()
+                self.set_message(tr!(
+                    "{name} changed on the server, and could not be fetched: {why}. What is here \
+                     is as you left it",
+                    name = name,
+                    why = refused.why()
                 ));
                 return None;
             }
@@ -494,9 +518,7 @@ impl Shell {
             // Half a cell is neither to be stored nor to be thrown away.
             if self.sheet.is_editing() {
                 self.show_notice(&who);
-                self.set_message(sentence(&format!(
-                    "{who} saved another version. Finish the cell you are typing in, then save again"
-                )));
+                self.set_message(sentence(&tr!("{who} saved another version. Finish the cell you are typing in, then save again", who = who)));
                 return None;
             }
             let Backend::Remote {
@@ -515,9 +537,12 @@ impl Shell {
             let base_here = base.as_deref();
             if !self.unsaved(mode) {
                 if let Some(why) = unreadable(kind, &theirs) {
-                    self.set_message(format!(
+                    self.set_message(tr!(
                         "{who} saved a version of {name} that cannot be read ({why}). This is the \
-                         one before"
+                         one before",
+                        who = who,
+                        name = name,
+                        why = why
                     ));
                     return None;
                 }
@@ -547,15 +572,17 @@ impl Shell {
             match self.ask(&open, &who, why == For::Save).await {
                 Answer::Settled(sides) => answers.extend(open.into_iter().zip(sides)),
                 Answer::Copy => {
-                    self.set_message(format!("{name} on the server is as {who} saved it"));
+                    self.set_message(tr!(
+                        "{name} on the server is as {who} saved it",
+                        name = name,
+                        who = who
+                    ));
                     self.ask_for_copy();
                     return None;
                 }
                 Answer::Cancel => {
-                    self.set_message(format!(
-                        "{name} is not saved. Your changes are still here, and {who}'s version is \
-                         on the server"
-                    ));
+                    self.set_message(tr!(
+"{name} is not saved. Your changes are still here, and the version of {who} is on the server", name = name, who = who));
                     return None;
                 }
             }
@@ -600,23 +627,31 @@ impl Shell {
         let whole = clashes.iter().any(|clash| clash.at == "document");
         let only_mine = clashes.iter().any(|clash| clash.what == UNREADABLE);
         meeting.heading.set_text_content(Some(if whole {
-            "These two versions cannot be merged by themselves"
+            tr!("These two versions cannot be merged by themselves")
         } else {
-            "You both changed the same thing"
+            tr!("You both changed the same thing")
         }));
-        let saved = sentence(&format!("{who} saved {} meanwhile.", self.document_name()));
+        let saved = sentence(&tr!(
+            "{who} saved {name} meanwhile.",
+            who = who,
+            name = self.document_name()
+        ));
         let what = if whole {
-            "What the whole document is chosen from drops what the other side did there. To keep \
-             both, save yours as a copy."
+            tr!(
+                "What the whole document is chosen from drops what the other side did there. To \
+                 keep both, save yours as a copy."
+            )
         } else {
-            "Everything else goes together; for these, choose which one stays."
+            tr!("Everything else goes together; for these, choose which one stays.")
         };
         (meeting.intro).set_text_content(Some(&format!("{saved} {what}")));
         meeting.all.set_hidden(clashes.len() < 2 || only_mine);
         meeting.problem.set_text_content(None);
-        meeting
-            .agree
-            .set_text_content(Some(if saving { "Merge and save" } else { "Merge" }));
+        meeting.agree.set_text_content(Some(if saving {
+            tr!("Merge and save")
+        } else {
+            tr!("Merge")
+        }));
         meeting.clashes.set_inner_html("");
         for (n, clash) in clashes.iter().enumerate() {
             let row = self.clash_row(n, clash, who, only_mine);
@@ -655,11 +690,11 @@ impl Shell {
         legend.set_text_content(Some(&heading(clash)));
         row.append_child(&legend)?;
         let theirs = match who {
-            "somebody" => "Theirs".to_owned(),
-            who => format!("Theirs ({who})"),
+            who if who == tr!("somebody") => tr!("Theirs").to_owned(),
+            who => tr!("Theirs ({who})", who = who),
         };
         for (value, title, lines) in [
-            ("mine", "Yours", &clash.mine),
+            ("mine", tr!("Yours"), &clash.mine),
             ("theirs", theirs.as_str(), &clash.theirs),
         ] {
             let label = document.create_element("label")?;
@@ -677,8 +712,8 @@ impl Shell {
             let said = document.create_element("span")?;
             said.set_class_name("merge-text");
             said.set_text_content(Some(&match lines.as_slice() {
-                [] if clash.at == "document" => "nothing of the kind".to_owned(),
-                [] => "taken out".to_owned(),
+                [] if clash.at == "document" => tr!("nothing of the kind").to_owned(),
+                [] => tr!("taken out").to_owned(),
                 lines => lines.join("\n"),
             }));
             label.append_child(&said)?;
@@ -690,8 +725,8 @@ impl Shell {
 
 /// `text` with a capital, for a name that may stand first or a "somebody" that does.
 fn sentence(text: &str) -> String {
-    match text.strip_prefix("somebody") {
-        Some(rest) => format!("Somebody{rest}"),
+    match text.strip_prefix(tr!("somebody")) {
+        Some(rest) => format!("{}{rest}", tr!("Somebody")),
         None => text.to_owned(),
     }
 }
@@ -710,8 +745,11 @@ pub(crate) fn wire(shell: &Rc<Shell>) -> Result<(), JsValue> {
             .count()
         {
             0 => meeting.answer("merge"),
-            1 => (meeting.problem).set_text_content(Some("One is still to be chosen.")),
-            n => (meeting.problem).set_text_content(Some(&format!("{n} are still to be chosen."))),
+            1 => (meeting.problem).set_text_content(Some(tr!("One is still to be chosen."))),
+            n => {
+                (meeting.problem)
+                    .set_text_content(Some(&tr!("{n} are still to be chosen.", n = n)));
+            }
         }
     })?;
     for (id, answer) in [("merge-cancel", "cancel"), ("merge-copy", "copy")] {

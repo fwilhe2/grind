@@ -43,6 +43,9 @@ node "$root/ui_web/smoke.js"
 # The page in a frame with `?doc=`, as an embedding page opens it: once arriving, once not.
 node "$root/ui_web/smoke-embed.js" opens
 node "$root/ui_web/smoke-embed.js" fails
+# In the browser's language, and in the one the settings name.
+node "$root/ui_web/smoke-german.js" browser
+node "$root/ui_web/smoke-german.js" setting
 
 # What is shipped, over HTTP from a server that has nothing but the files: the page must never
 # need the one below. container.yml runs the same check against the grind-web-static image.

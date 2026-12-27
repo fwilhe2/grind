@@ -8,58 +8,96 @@
 
 use crate::about::escape;
 use crate::command::Command;
+use grind_core::{said, tr, tr_later};
 use std::fmt::Write as _;
 
 /// The keys the palette itself answers, over either pane.
 const CHROME: &[(&str, &str)] = &[
-    ("Ctrl+K", "Commands, cells and places — type to search"),
-    ("Ctrl+F", "The same list, to find text"),
-    ("F1", "These shortcuts"),
+    (
+        "Ctrl+K",
+        tr_later!("Commands, cells and places — type to search"),
+    ),
+    ("Ctrl+F", tr_later!("The same list, to find text")),
+    ("F1", tr_later!("These shortcuts")),
 ];
 
 const GRID: &[(&str, &str)] = &[
-    ("Arrows", "Move one cell; with Shift, extend the selection"),
-    ("Ctrl+Arrows", "Jump to the edge of the data"),
-    ("Home, End", "Start or end of the row"),
-    ("Ctrl+Home, Ctrl+End", "Start or end of the sheet"),
-    ("Page Up, Page Down", "Move a screen"),
+    (
+        "Arrows",
+        tr_later!("Move one cell; with Shift, extend the selection"),
+    ),
+    ("Ctrl+Arrows", tr_later!("Jump to the edge of the data")),
+    ("Home, End", tr_later!("Start or end of the row")),
+    (
+        "Ctrl+Home, Ctrl+End",
+        tr_later!("Start or end of the sheet"),
+    ),
+    ("Page Up, Page Down", tr_later!("Move a screen")),
     (
         "Enter, Tab",
-        "Commit and move down or right; with Shift, up or left",
+        tr_later!("Commit and move down or right; with Shift, up or left"),
     ),
-    ("F2", "Edit the cell"),
-    ("Escape", "Cancel the edit"),
-    ("Delete", "Clear the selection"),
-    ("F3, Shift+F3", "Next or previous match"),
-    ("F9", "Recalculate"),
-    ("Ctrl+D, Ctrl+R", "Fill down, fill right"),
-    ("Ctrl+Shift+L", "Filter rows"),
+    ("F2", tr_later!("Edit the cell")),
+    ("Escape", tr_later!("Cancel the edit")),
+    ("Del", tr_later!("Clear the selection")),
+    ("F3, Shift+F3", tr_later!("Next or previous match")),
+    ("F9", tr_later!("Recalculate")),
+    ("Ctrl+D, Ctrl+R", tr_later!("Fill down, fill right")),
+    ("Ctrl+Shift+L", tr_later!("Filter rows")),
     (
         "Ctrl+Plus, Ctrl+Minus, Ctrl+0",
-        "Zoom in, out, back to 100%",
+        tr_later!("Zoom in, out, back to 100%"),
     ),
 ];
 
 const PAGE: &[(&str, &str)] = &[
     (
         "Arrows",
-        "Move by character or line; with Shift, extend the selection",
+        tr_later!("Move by character or line; with Shift, extend the selection"),
     ),
-    ("Home, End", "Start or end of the line"),
-    ("Ctrl+Home, Ctrl+End", "Start or end of the document"),
-    ("Page Up, Page Down", "Move a screen"),
+    ("Home, End", tr_later!("Start or end of the line")),
+    (
+        "Ctrl+Home, Ctrl+End",
+        tr_later!("Start or end of the document"),
+    ),
+    ("Page Up, Page Down", tr_later!("Move a screen")),
     (
         "Tab, Shift+Tab",
-        "A list item one level deeper or shallower; elsewhere Tab is a tab",
+        tr_later!("A list item one level deeper or shallower; elsewhere Tab is a tab"),
     ),
-    ("F3, Shift+F3", "Next or previous match"),
-    ("Ctrl+0 … Ctrl+3", "Paragraph, Heading 1 to 3"),
+    ("F3, Shift+F3", tr_later!("Next or previous match")),
+    ("Ctrl+0 … Ctrl+3", tr_later!("Paragraph, Heading 1 to 3")),
 ];
+
+/// The keys that are called something else on another keyboard.
+const NAMED: [&str; 11] = [
+    tr_later!("Ctrl"),
+    tr_later!("Shift"),
+    tr_later!("Page Up"),
+    tr_later!("Page Down"),
+    tr_later!("Home"),
+    tr_later!("End"),
+    tr_later!("Enter"),
+    tr_later!("Escape"),
+    tr_later!("Arrows"),
+    tr_later!("Del"),
+    tr_later!("Plus"),
+];
+
+/// A shortcut as the person's keyboard spells it: `Ctrl+Shift+Z`, `Strg+Umschalt+Z`.
+pub fn spelled(keys: &str) -> String {
+    NAMED
+        .iter()
+        .fold(keys.to_owned(), |keys, name| keys.replace(name, said(name)))
+}
 
 /// The dialog's content for a pane: its moves (`grid`), then the table's rows that have a key.
 pub fn html(table: &[Command], grid: bool) -> String {
     let moves = if grid { GRID } else { PAGE };
-    let mut out = String::from("<h2>Keyboard shortcuts</h2><table class=\"keys\">");
+    let mut out = format!(
+        "<h2>{}</h2><table class=\"keys\">",
+        tr!("Keyboard shortcuts")
+    );
     let rows = CHROME.iter().chain(moves).copied().chain(
         table
             .iter()
@@ -75,14 +113,12 @@ pub fn html(table: &[Command], grid: bool) -> String {
         let _ = write!(
             out,
             "<tr><th><kbd>{}</kbd></th><td>{}</td></tr>",
-            escape(keys),
-            escape(what)
+            escape(&spelled(keys)),
+            escape(said(what))
         );
     }
     out.push_str("</table>");
-    out.push_str(
-        "<form method=\"dialog\"><button class=\"about-close\" type=\"submit\">Close</button></form>",
-    );
+    out.push_str(&crate::about::closing());
     out
 }
 

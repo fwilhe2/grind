@@ -8,6 +8,7 @@
 //! [`crate::code`].
 
 use grind_core::lint::{Report, Severity};
+use grind_core::{tr, tr_n};
 use grind_sheet::Calculation;
 use std::fmt::Write as _;
 
@@ -42,9 +43,9 @@ pub fn trace_html(title: &str, lines: &[grind_sheet::graph::Line]) -> String {
     use grind_sheet::graph::{Listed, Section};
     let mut out = format!("<div class=\"problems-summary\">{}</div>", escape(title));
     for (section, heading) in [
-        (Section::Reads, "Reads"),
-        (Section::ReadBy, "Read by"),
-        (Section::Incomplete, "Possibly incomplete"),
+        (Section::Reads, tr!("Reads")),
+        (Section::ReadBy, tr!("Read by")),
+        (Section::Incomplete, tr!("Possibly incomplete")),
     ] {
         let listed: Vec<_> = lines
             .iter()
@@ -55,26 +56,28 @@ pub fn trace_html(title: &str, lines: &[grind_sheet::graph::Line]) -> String {
         }
         let _ = write!(out, "<div class=\"trace-heading\">{heading}</div>");
         if listed.is_empty() {
-            out.push_str(
+            let _ = write!(
+                out,
                 "<div class=\"problem problem-hint\"><span class=\"problem-mark\"></span>\
-                 <span class=\"problem-at\"></span><span class=\"problem-message\">Nothing</span></div>",
+                 <span class=\"problem-at\"></span><span class=\"problem-message\">{}</span></div>",
+                tr!("Nothing")
             );
         }
         for line in listed {
             let place = escape(&line.place);
             let (at, says) = match &line.listed {
                 Listed::Cell(shown) => (place.clone(), escape(shown)),
-                Listed::Range => (place.clone(), "a range".to_owned()),
-                Listed::Cycle => (place.clone(), "closes a cycle".to_owned()),
-                Listed::Broken => (place.clone(), "refers to nothing".to_owned()),
+                Listed::Range => (place.clone(), tr!("a range").to_owned()),
+                Listed::Cycle => (place.clone(), tr!("closes a cycle").to_owned()),
+                Listed::Broken => (place.clone(), tr!("refers to nothing").to_owned()),
                 Listed::Rule(rule) => (
-                    format!("Conditional format {}", rule.number + 1),
+                    tr!("Conditional format {n}", n = rule.number + 1),
                     place.clone(),
                 ),
                 Listed::Validation(rule) => {
-                    (format!("Validation {}", rule.number + 1), place.clone())
+                    (tr!("Validation {n}", n = rule.number + 1), place.clone())
                 }
-                Listed::Chart(chart) => (format!("Chart {}", chart.number + 1), place.clone()),
+                Listed::Chart(chart) => (tr!("Chart {n}", n = chart.number + 1), place.clone()),
                 Listed::Reason => (String::new(), place.clone()),
             };
             let jump = match (&line.listed, line.go) {
@@ -109,11 +112,12 @@ pub fn calculations_html(found: &[Calculation]) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     let header = match (found.len(), tally.is_empty()) {
-        (0, _) => "No calculation matches".to_owned(),
-        (1, true) => "1 calculation".to_owned(),
-        (n, true) => format!("{n} calculations"),
-        (1, false) => format!("1 calculation — {tally}"),
-        (n, false) => format!("{n} calculations — {tally}"),
+        (0, _) => tr!("No calculation matches").to_owned(),
+        (n, true) => tr_n!("{count} calculation", "{count} calculations", n),
+        (n, false) => {
+            let count = tr_n!("{count} calculation", "{count} calculations", n);
+            format!("{count} — {tally}")
+        }
     };
     let mut out = format!("<div class=\"problems-summary\">{}</div>", escape(&header));
     for calc in found {
@@ -167,7 +171,7 @@ pub fn html(report: &Report) -> String {
 #[must_use]
 pub fn summary(report: &Report) -> String {
     if report.is_empty() {
-        return "No problems found".to_owned();
+        return tr!("No problems found").to_owned();
     }
     let count = |severity| {
         report
@@ -177,20 +181,19 @@ pub fn summary(report: &Report) -> String {
             .count()
     };
     let mut parts = Vec::new();
-    for (severity, one, many) in [
-        (Severity::Error, "error", "errors"),
-        (Severity::Warning, "warning", "warnings"),
-        (Severity::Hint, "hint", "hints"),
-    ] {
-        match count(severity) {
-            0 => {}
-            1 => parts.push(format!("1 {one}")),
-            n => parts.push(format!("{n} {many}")),
+    for severity in [Severity::Error, Severity::Warning, Severity::Hint] {
+        let n = count(severity);
+        if n > 0 {
+            parts.push(match severity {
+                Severity::Error => tr_n!("{count} error", "{count} errors", n),
+                Severity::Warning => tr_n!("{count} warning", "{count} warnings", n),
+                Severity::Hint => tr_n!("{count} hint", "{count} hints", n),
+            });
         }
     }
     let mut summary = parts.join(", ");
     if report.truncated {
-        summary.push_str(" (stopped counting)");
+        summary = tr!("{findings} (stopped counting)", findings = summary);
     }
     summary
 }

@@ -18,7 +18,7 @@ pub struct Setting {
 
 impl Default for Setting {
     fn default() -> Self {
-        Setting::of(&Settings::of_text("", |_| true))
+        Setting::of(&Settings::of_text("", None, |_| true))
     }
 }
 
@@ -84,7 +84,10 @@ mod tests {
         let changes = before.changes(&after);
         assert_eq!(changes.len(), 2);
         let text = Settings::changed("locale de-DE\n", &changes, |_| true).expect("values");
-        assert_eq!(Setting::of(&Settings::of_text(&text, |_| true)), after);
+        assert_eq!(
+            Setting::of(&Settings::of_text(&text, None, |_| true)),
+            after
+        );
         assert_eq!(after.changes(&after).len(), 0);
     }
 }

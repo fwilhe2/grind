@@ -29,18 +29,19 @@ pub use grind_text::commonmark::{Resolve, beside, nowhere};
 
 /// Say everything in `language` from now on, as the setting `language` names it. `false` for
 /// English, which is what the code says already.
-#[expect(
-    clippy::must_use_candidate,
-    reason = "a window says the same thing either way"
-)]
 pub fn speak(language: Option<&str>) -> bool {
-    let catalogue = match language {
-        Some("de") => include_str!("../../po/de.po"),
-        _ => return false,
+    let Some(catalogue) = language.and_then(catalogue) else {
+        return false;
     };
     // A test reads each catalogue, so one that is built in can be read.
     grind_core::speak(grind_core::Catalogue::read(catalogue).unwrap_or_default());
     true
+}
+
+/// The catalogue of `language`, a `.po` file; none for English.
+#[must_use]
+pub fn catalogue(language: &str) -> Option<&'static str> {
+    (language == "de").then_some(include_str!("../../po/de.po"))
 }
 
 /// A file imported to flat ODF, for `App::open_bytes`.
@@ -341,32 +342,32 @@ pub struct Starter {
 pub const STARTERS: [Starter; 4] = [
     Starter {
         id: "budget",
-        title: "Monthly Budget",
-        detail: "Planned against spent",
+        title: grind_core::tr_later!("Monthly Budget"),
+        detail: grind_core::tr_later!("Planned against spent"),
         kind: DocumentKind::Spreadsheet,
         name: "Budget.fods",
         source: include_str!("../starters/budget.grind"),
     },
     Starter {
         id: "shared-expenses",
-        title: "Shared Expenses",
-        detail: "Who paid and who owes",
+        title: grind_core::tr_later!("Shared Expenses"),
+        detail: grind_core::tr_later!("Who paid and who owes"),
         kind: DocumentKind::Spreadsheet,
         name: "Shared expenses.fods",
         source: include_str!("../starters/shared-expenses.grind"),
     },
     Starter {
         id: "letter",
-        title: "Letter",
-        detail: "Addresses and a sign-off",
+        title: grind_core::tr_later!("Letter"),
+        detail: grind_core::tr_later!("Addresses and a sign-off"),
         kind: DocumentKind::Text,
         name: "Letter.fodt",
         source: include_str!("../starters/letter.grind"),
     },
     Starter {
         id: "meeting-notes",
-        title: "Meeting Notes",
-        detail: "Agenda, decisions, actions",
+        title: grind_core::tr_later!("Meeting Notes"),
+        detail: grind_core::tr_later!("Agenda, decisions, actions"),
         kind: DocumentKind::Text,
         name: "Meeting notes.fodt",
         source: include_str!("../starters/meeting-notes.grind"),

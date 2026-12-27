@@ -7,6 +7,7 @@
 //! or let go of. Nothing here is ever an error on screen: the page asks before it closes with
 //! unsaved work either way.
 
+use grind_core::tr;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -254,8 +255,8 @@ impl Shell {
                 let discard: HtmlButtonElement = document.create_element("button")?.dyn_into()?;
                 discard.set_type("button");
                 discard.set_class_name("draft-discard");
-                discard.set_text_content(Some("Discard"));
-                discard.set_attribute("aria-label", &format!("Discard {}", draft.name))?;
+                discard.set_text_content(Some(tr!("Discard")));
+                discard.set_attribute("aria-label", &tr!("Discard {name}", name = draft.name))?;
                 discard.dataset().set("discard", key)?;
                 row.append_child(&open)?;
                 row.append_child(&discard)?;
@@ -277,7 +278,7 @@ impl Shell {
             Some((draft, bytes))
         };
         let Some((draft, bytes)) = read() else {
-            return self.set_message("That draft is no longer kept".to_owned());
+            return self.set_message(tr!("That draft is no longer kept").to_owned());
         };
         let backend = match draft.remote {
             Some((id, etag)) if self.offers.borrow().is_some() => Backend::Remote {
@@ -316,7 +317,7 @@ pub(crate) fn wire(shell: &Rc<Shell>) -> Result<(), JsValue> {
         if let Some(key) = button.get_attribute("data-draft") {
             rows.open_draft(&key);
         } else if let Some(key) = button.get_attribute("data-discard")
-            && confirm("Discard this work? It is kept nowhere else.")
+            && confirm(tr!("Discard this work? It is kept nowhere else."))
         {
             if let Some(storage) = storage() {
                 let _ = storage.remove_item(&key);

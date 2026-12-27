@@ -20,7 +20,7 @@ pub const MAX_VALUES: usize = 500;
 
 /// What the empty cell is labelled in the list. A blank row would read as a rendering bug, and
 /// the value behind it really is the empty string (`grind_sheet::filter`).
-pub const EMPTY_LABEL: &str = "(empty)";
+pub const EMPTY_LABEL: &str = grind_core::tr_later!("(empty)");
 
 /// The distinct values a field's column holds, in the order the list shows them.
 ///
