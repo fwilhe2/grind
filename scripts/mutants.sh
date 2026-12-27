@@ -13,6 +13,9 @@
 #   scripts/mutants.sh all             # every library crate whole: about 30,000 changes
 #   scripts/mutants.sh all grind-ooxml grind-spell --shard 0/4    # these crates, a quarter of them
 #
+#   scripts/mutants.sh main --list     # which changes that would be, one a line
+#
+# MUTANTS_MINUTES ends the run after that long, and what was tried until then is reported.
 # The diff's new side is the tree checked out, so an older commit wants a worktree of its own.
 # Each job copies the tree and builds in it, about 2 GB: TMPDIR, if unset, is target/mutants.tmp,
 # not a /tmp that may live in memory. The results are in target/mutants.out. A commit of 37
@@ -64,7 +67,7 @@ else
     # `--default-prefix`, since a person's `diff.noprefix` writes paths the tool does not match.
     git diff --default-prefix "$base" -- "${crates[@]/%//src/*.rs}" >"$diff"
     if [ ! -s "$diff" ]; then
-        echo "mutants: no change to the library crates since $base"
+        echo "mutants: no change to the library crates since $base" >&2
         exit 0
     fi
     others=()
@@ -89,26 +92,47 @@ if systemd-run --user --scope --quiet --collect true >/dev/null 2>&1; then
         -p OOMPolicy=continue)
 fi
 
-# Each pass reports into a directory of its own; target/mutants.out is all of them together.
+# Each pass reports into a directory of its own; target/mutants.out is all of them together, also
+# of a run that is stopped, and `untried` in it counts the changes that run did not get to.
+gather() {
+    local pass list planned=0 tried
+    rm -rf target/mutants.out
+    mkdir -p target/mutants.out
+    for pass in target/mutants.pass-*/mutants.out; do
+        [ -d "$pass" ] || continue
+        for list in missed caught timeout unviable; do
+            cat "$pass/$list.txt" >>"target/mutants.out/$list.txt" 2>/dev/null || true
+        done
+        planned=$((planned + $(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))))' \
+            "$pass/mutants.json" 2>/dev/null || echo 0)))
+    done
+    tried=$(cat target/mutants.out/*.txt 2>/dev/null | wc -l)
+    echo $((planned - tried)) >target/mutants.out/untried
+}
 rm -rf target/mutants.out target/mutants.pass-*
-mkdir -p target/mutants.out
+trap gather EXIT
+
+stop_at=()
+ends=$((SECONDS + ${MUTANTS_MINUTES:-0} * 60))
 for i in "${!passes[@]}"; do
+    if [ -n "${MUTANTS_MINUTES:-}" ]; then
+        # Interrupted, cargo mutants ends the test it is at and closes its lists.
+        stop_at=(timeout --signal=INT --kill-after=60 "$((ends > SECONDS ? ends - SECONDS : 1))")
+    fi
     status=0
     # Word splitting on purpose: a pass is its arguments, none with a space, and `**` reaches
     # cargo mutants as a glob of its own.
     set -f
     # shellcheck disable=SC2086
-    "${limit[@]}" cargo mutants ${passes[$i]} --output "target/mutants.pass-$i" "$@" || status=$?
+    "${stop_at[@]}" "${limit[@]}" cargo mutants ${passes[$i]} --output "target/mutants.pass-$i" "$@" || status=$?
     set +f
-    # 2: some changes were missed; 3: some timed out. Both are the report.
+    # 2: some changes were missed; 3: some timed out; 124: out of time. All are the report.
     case "$status" in
-        0 | 2 | 3) ;;
+        0 | 2 | 3 | 124) ;;
         *) exit "$status" ;;
     esac
-    for list in missed caught timeout unviable; do
-        cat "target/mutants.pass-$i/mutants.out/$list.txt" >>"target/mutants.out/$list.txt" 2>/dev/null || true
-    done
 done
+gather
 
 missed=target/mutants.out/missed.txt
 if [ -s "$missed" ]; then

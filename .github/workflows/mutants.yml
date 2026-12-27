@@ -25,7 +25,7 @@ on:
         description: "all: only these packages, space-separated (default: every library crate)"
         required: false
       shards:
-        description: "How many runners share the work (default: 8 for week, 128 for all)"
+        description: "How many runners share the work (default: one for every 450 changes)"
         required: false
 
 permissions:
@@ -41,33 +41,8 @@ jobs:
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
       count: ${{ steps.plan.outputs.count }}
-    steps:
-      - id: plan
-        env:
-          SCOPE: ${{ inputs.scope }}
-          SHARDS: ${{ inputs.shards }}
-        run: |
-          if [ -n "$SHARDS" ]; then
-            count="$SHARDS"
-          elif [ "$SCOPE" = all ]; then
-            count=128
-          else
-            count=8
-          fi
-          echo "count=$count" >>"$GITHUB_OUTPUT"
-          echo "shards=[$(seq -s, 0 $((count - 1)))]" >>"$GITHUB_OUTPUT"
-
-  mutants:
-    needs: plan
-    # A week of changes was 1,649 mutants, and one runner trying them all was lost after four and a
-    # half hours with nothing to show: each shard reports on its own, and a lost one loses only its
-    # share. A GitHub job ends at six hours, which is what the shard count is sized by.
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 300
+      what: ${{ steps.what.outputs.what }}
+      title: ${{ steps.what.outputs.title }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,6 +52,8 @@ jobs:
         with:
           tool: cargo-mutants@27.1.0
 
+      # Said once, for every shard and any rerun of one: `7 days ago` moves on, and a shard of
+      # another diff is another share.
       - name: What to try
         id: what
         env:
@@ -93,11 +70,48 @@ jobs:
             echo "title=changes since \`$base\`" >>"$GITHUB_OUTPUT"
           fi
 
-      - name: Try the changes
-        timeout-minutes: 270
-        continue-on-error: true
+      # 1,350 changes took one runner between an hour and a half and more than four and a half. A
+      # matrix holds 256 jobs.
+      - name: How many runners
+        id: plan
         env:
           WHAT: ${{ steps.what.outputs.what }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          # Word splitting on purpose: `all` and the crates are separate arguments.
+          # shellcheck disable=SC2086
+          changes=$(scripts/mutants.sh $WHAT --list | wc -l)
+          count="${SHARDS:-$(((changes + 449) / 450))}"
+          count=$((count < 1 ? 1 : count > 256 ? 256 : count))
+          echo "$changes changes on $count runners" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "count=$count" >>"$GITHUB_OUTPUT"
+          echo "shards=[$(seq -s, 0 $((count - 1)))]" >>"$GITHUB_OUTPUT"
+
+  mutants:
+    needs: plan
+    # Each shard reports on its own, so a runner that is lost loses only its share.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: rustup toolchain install --no-self-update
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-mutants@27.1.0
+
+      - name: Try the changes
+        timeout-minutes: 280
+        continue-on-error: true
+        env:
+          # Ahead of the step's own end, which would take the lists with it.
+          MUTANTS_MINUTES: 265
+          WHAT: ${{ needs.plan.outputs.what }}
           SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
         run: |
           ulimit -v $((6 * 1024 * 1024))
@@ -110,7 +124,7 @@ jobs:
         run: |
           out=target/mutants.out
           {
-            echo "## Shard ${{ matrix.shard }} of ${{ needs.plan.outputs.count }}: no test noticed, ${{ steps.what.outputs.title }}"
+            echo "## Shard ${{ matrix.shard }} of ${{ needs.plan.outputs.count }}: no test noticed, ${{ needs.plan.outputs.title }}"
             echo
             if [ -s "$out/missed.txt" ]; then
               echo "Each wants a test, or a line in \`.cargo/mutants.toml\` saying why none can see it."
@@ -122,6 +136,11 @@ jobs:
               echo "None."
             else
               echo "Nothing to try."
+            fi
+            untried=$(cat "$out/untried" 2>/dev/null || echo 0)
+            if [ "$untried" -gt 0 ]; then
+              echo
+              echo "**Out of time**: $untried changes were not tried."
             fi
             if [ -s "$out/timeout.txt" ]; then
               echo
@@ -190,6 +209,11 @@ jobs:
             if [ "$lost" -gt 0 ]; then
               echo
               echo "**$lost shard(s) reported nothing**: their changes were not tried."
+            fi
+            untried=$(cat shards/*/untried 2>/dev/null | awk '{ sum += $1 } END { print sum + 0 }')
+            if [ "$untried" -gt 0 ]; then
+              echo
+              echo "**$untried changes were not tried**: their shards ran out of time."
             fi
           } >>"$GITHUB_STEP_SUMMARY"
       - name: Every miss, in one file
