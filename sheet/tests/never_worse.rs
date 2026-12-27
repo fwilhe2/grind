@@ -439,8 +439,8 @@ fn restyling_a_cell_keeps_what_the_model_does_not_read() {
     assert!(style.contains("fo:font-weight=\"bold\""), "{style}");
 }
 
-/// **An automatic style is nobody's parent**: ODF allows only a common style there. A file that
-/// binds no `fo:`, or binds it to another prefix, once had its automatic style named as one.
+/// **An automatic style is nobody's parent**: ODF allows only a common style there. Whatever the
+/// file calls `style:` and `fo:`, or with no `fo:` at all, the new style keeps what the old said.
 #[test]
 fn a_restyled_cell_never_has_an_automatic_style_as_its_parent() {
     let fo = "xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\"";
@@ -456,7 +456,19 @@ fn a_restyled_cell_never_has_an_automatic_style_as_its_parent() {
     let other = STYLED
         .replace("xmlns:fo=", "xmlns:look=")
         .replace(" fo:", " look:");
-    for (file, patched) in [(&unbound, true), (&other, false)] {
+    let both = other
+        .replace("xmlns:style=", "xmlns:s=")
+        .replace(" style:", " s:")
+        .replace("<style:", "<s:")
+        .replace("</style:", "</s:");
+    // `fo` for something else: the new style is one of the writer's own.
+    let taken = other.replace("xmlns:look=", "xmlns:fo=\"urn:x\" xmlns:look=");
+    for (file, patched) in [
+        (&unbound, true),
+        (&other, true),
+        (&both, true),
+        (&taken, false),
+    ] {
         let app = App::new();
         app.open_bytes("styled.fods", file.as_bytes()).unwrap();
         let pos = Pos::new(0, 0);
@@ -464,7 +476,7 @@ fn a_restyled_cell_never_has_an_automatic_style_as_its_parent() {
         style.background = Some("#ffff00".into());
         app.set_style(0, pos, pos, Some(style)).unwrap();
         let out = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
-        let style = style_of(&out, 0);
+        let style = style_of(&without_declarations(&out), 0);
         assert!(!style.contains("parent-style-name=\"ce"), "{style}");
         for kept in [
             "style:parent-style-name=\"Accent\"",
@@ -477,6 +489,31 @@ fn a_restyled_cell_never_has_an_automatic_style_as_its_parent() {
         let look = again.style_at(0, pos).unwrap().unwrap();
         assert_eq!(look.background.as_deref(), Some("#ffff00"));
     }
+}
+
+/// Hiding a sheet gives its table a new style; one from a file with its own prefixes keeps what
+/// the old one said, under names a reader can resolve.
+#[test]
+fn a_hidden_sheet_keeps_its_style_whatever_the_file_calls_the_namespaces() {
+    let file = r#"<?xml version="1.0"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:t="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:s="urn:oasis:names:tc:opendocument:xmlns:style:1.0" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:automatic-styles><s:style s:name="ta1" s:family="table" s:master-page-name="Wide"><s:table-properties t:display="true" s:writing-mode="rl-tb"/></s:style></office:automatic-styles><office:body><office:spreadsheet><t:table t:name="One" t:style-name="ta1"><t:table-row><t:table-cell/></t:table-row></t:table><t:table t:name="Two"><t:table-row><t:table-cell/></t:table-row></t:table></office:spreadsheet></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("own.fods", file.as_bytes()).unwrap();
+    app.set_sheet_hidden(0, true).unwrap();
+    let out = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let new = out.split("style:style ").nth(1).expect("a new style");
+    let new = &new[..new.find("</style:style>").unwrap()];
+    for said in [
+        "style:master-page-name=\"Wide\"",
+        "style:writing-mode=\"rl-tb\"",
+        "table:display=\"false\"",
+    ] {
+        assert!(new.contains(said), "{said} in {new}");
+    }
+    assert_eq!(new.matches(":display=").count(), 1, "{new}");
+    let again = App::new();
+    again.open_bytes("again.fods", out.as_bytes()).unwrap();
+    assert!(again.sheet_hidden(0).unwrap());
 }
 
 /// **A byte-order mark does not shift the file under a save.** `quick-xml` measures positions

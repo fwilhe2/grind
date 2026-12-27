@@ -89,9 +89,9 @@ What can lose data:
 
 - [x] Found by the merge tests and fixed: a cell formatted twice in a file binding no `fo:` got its automatic style
       as a parent, and `grind diff` did not see frozen lines, a hidden sheet or what is printed.
-- [ ] A file binding `style:` or `fo:` to another prefix loses what the model does not read of a cell's style when the
-      cell is formatted (`adopt_bases` in `sheet/src/odf/write.rs`): patch with the file's own prefixes, or
-      refuse with `Error::WouldLose`.
+- [x] A file binding `style:` or `fo:` to another prefix lost what the model does not read of a cell's style when
+      the cell was formatted, and got two `display` attributes when a sheet was hidden: the old style is respelled
+      before it is patched (`envelope::respelled`).
 - [x] What a sheet prints was asked about as something a merge cannot carry, though the model reads it: print
       ranges, repeated lines and page breaks arrive like any other change. A page style's name stays the file's.
 

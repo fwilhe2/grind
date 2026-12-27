@@ -1039,6 +1039,59 @@ pub fn prefix_for(document: &[u8], uri: &str) -> Option<String> {
         .map(|(prefix, _)| prefix)
 }
 
+/// `element` out of `document` with every name in the namespaces of `spelling` (each a URI and
+/// the prefix wanted for it) under that prefix, whichever the document binds; the rest as it is.
+///
+/// `None` where the document binds a wanted prefix to something else, or the element declares
+/// namespaces of its own.
+#[must_use]
+pub fn respelled(document: &[u8], element: &str, spelling: &[(&str, &str)]) -> Option<String> {
+    use quick_xml::Reader;
+    let bound = declarations(document)?;
+    let wanted = |prefix: &str| {
+        let (_, uri) = bound.iter().find(|(name, _)| name == prefix)?;
+        let (_, wanted) = spelling.iter().find(|(wanted, _)| wanted == uri)?;
+        (*wanted != prefix).then_some(*wanted)
+    };
+    if bound.iter().any(|(prefix, uri)| {
+        (spelling.iter()).any(|(wanted, name)| name == prefix && wanted != uri)
+    }) {
+        return None;
+    }
+    let mut out = String::with_capacity(element.len());
+    let mut copied = 0;
+    let mut reader = Reader::from_str(element);
+    loop {
+        let from = reader.buffer_position() as usize;
+        let event = reader.read_event().ok()?;
+        let tag = &element[from..reader.buffer_position() as usize];
+        // Where each name of the tag starts.
+        let names: Vec<(usize, &str)> = match event {
+            Event::Eof => break,
+            Event::End(_) => vec![(2, &tag[2..])],
+            Event::Start(_) | Event::Empty(_) => std::iter::once((1, &tag[1..]))
+                .chain(super::xml::attributes(tag).map(|a| (a.range.start, a.name)))
+                .collect(),
+            _ => continue,
+        };
+        for (at, name) in names {
+            let end = name.find(|c: char| c.is_ascii_whitespace() || matches!(c, '>' | '/'));
+            let name = &name[..end.unwrap_or(name.len())];
+            if name == "xmlns" || name.starts_with("xmlns:") {
+                return None;
+            }
+            let prefix = name.split_once(':').map_or("", |(prefix, _)| prefix);
+            if let Some(wanted) = wanted(prefix) {
+                out.push_str(&element[copied..from + at]);
+                out.push_str(wanted);
+                copied = from + at + prefix.len();
+            }
+        }
+    }
+    out.push_str(&element[copied..]);
+    Some(out)
+}
+
 /// Every attribute of a start tag except those named in `drop`, each with a leading space and
 /// spelled as the file spelled it — what a regenerated element carries over from the one it
 /// replaces.
@@ -1306,6 +1359,39 @@ mod tests {
     // A made-up body vocabulary (`x:`), as everywhere in this crate: R8 keeps document types out.
     const O: &str = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
     const S: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
+
+    #[test]
+    fn a_name_is_respelled_where_it_is_one_and_nowhere_else() {
+        let document =
+            format!("<office:d xmlns:office=\"{O}\" xmlns:s=\"{S}\" xmlns:f=\"urn:f\"/>");
+        let respelled = |document: &str, element| {
+            respelled(
+                document.as_bytes(),
+                element,
+                &[(S, "style"), ("urn:f", "fo")],
+            )
+        };
+        assert_eq!(
+            respelled(
+                &document,
+                "<s:a s:n=\"s:x\" f:b='1' v:s=\"2\"><!-- <s:c/> --><s:c/>s:d<f:e >&lt;</f:e ></s:a>"
+            )
+            .as_deref(),
+            Some(
+                "<style:a style:n=\"s:x\" fo:b='1' v:s=\"2\"><!-- <s:c/> --><style:c/>s:d\
+                 <fo:e >&lt;</fo:e ></style:a>"
+            )
+        );
+        let own = "<s:a xmlns:s=\"urn:other\"/>";
+        assert_eq!(respelled(&document, own), None);
+        let taken = document.replace("/>", " xmlns:style=\"urn:other\"/>");
+        assert_eq!(respelled(&taken, "<s:a/>"), None);
+        let usual = document.replace("xmlns:s=", "xmlns:style=");
+        assert_eq!(
+            respelled(&usual, "<style:a f:b=\"\"/>").as_deref(),
+            Some("<style:a fo:b=\"\"/>")
+        );
+    }
 
     fn original() -> String {
         format!(

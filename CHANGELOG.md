@@ -136,6 +136,8 @@ lands, and the release workflow publishes the section as it stands.
   programs understand.
 - `grind merge` brings over the print ranges, the repeated rows and columns and the page breaks that one
   version changed. It asked which version to keep.
+- Formatting a cell, or hiding a sheet, in a spreadsheet whose file calls the standard namespaces something else
+  keeps what else the style says, such as cell protection. No office suite writes such files; a script may.
 
 ## 0.10.0 — 2026-12-25
 

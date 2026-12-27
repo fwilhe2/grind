@@ -2721,8 +2721,12 @@ impl<'a> Pool<'a> {
                 })
                 .and_then(|range| std::str::from_utf8(&source.bytes[range]).ok())
                 .and_then(|element| {
+                    let spelling = [(STYLE, "style"), (TABLE, "table")];
+                    envelope::respelled(&source.bytes, element, &spelling)
+                })
+                .and_then(|element| {
                     envelope::patch_style(
-                        element,
+                        &element,
                         &[("style:name", Some(name.as_str()))],
                         &[(
                             "style:table-properties",
@@ -2766,11 +2770,6 @@ impl<'a> Pool<'a> {
 
     /// Read each base's element out of the file this document came from.
     fn adopt_bases(&mut self, source: &[u8]) {
-        // The patch spells attributes as LibreOffice and this writer both do; a file binding
-        // `style:` or `fo:` to other prefixes gets styles of this writer's own instead. One that
-        // binds no `fo:` has it declared by the save that needs it.
-        let standard = envelope::prefix_for(source, STYLE).as_deref() == Some("style")
-            && envelope::prefix_for(source, FO).is_none_or(|prefix| prefix == "fo");
         self.base_elements = self
             .bases
             .iter()
@@ -2778,9 +2777,10 @@ impl<'a> Pool<'a> {
                 |(base, _)| match envelope::automatic_style_range(source, "table-cell", base) {
                     None => Base::Named,
                     Some(range) => Base::Automatic(
-                        (std::str::from_utf8(&source[range]).ok())
-                            .filter(|_| standard)
-                            .map(str::to_owned),
+                        // The patch spells `style:` and `fo:`, whatever the file calls them.
+                        (std::str::from_utf8(&source[range]).ok()).and_then(|element| {
+                            envelope::respelled(source, element, &[(STYLE, "style"), (FO, "fo")])
+                        }),
                     ),
                 },
             )
@@ -4113,10 +4113,10 @@ fn keeps_base(sheet: &Sheet, pos: Pos, base: &str, t: &super::source::Table, byt
     let bare = || {
         let range = envelope::automatic_style_range(bytes, "table-cell", base)?;
         let element = std::str::from_utf8(&bytes[range]).ok()?;
-        let parent = xml::attribute(element, "style:parent-style-name");
+        let parent = xml::attribute_ending(element, ":parent-style-name");
         Some(
             parent.is_none_or(|parent| parent == "Default")
-                && xml::attribute(element, "style:data-style-name").is_none()
+                && xml::attribute_ending(element, ":data-style-name").is_none()
                 && !element.contains("-properties"),
         )
     };
