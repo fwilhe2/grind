@@ -104,7 +104,7 @@ What comes out wrong on paper:
 
 What an import may drop:
 
-- [ ] `xlsx/src/comments.rs`, `links.rs` and `validations.rs` (23), with threaded comments and their persons
+- [x] `xlsx/src/comments.rs`, `links.rs` and `validations.rs` (23), with threaded comments and their persons
       (`persons` is hardly run).
 - [ ] `xlsx/src/styles.rs`: `dxf` and `dxf_look`, the looks of conditional formats, 20 lines not run.
 

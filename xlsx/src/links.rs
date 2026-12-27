@@ -74,12 +74,11 @@ pub(crate) fn place(
         for row in start.row..start.row + rows {
             for col in start.col..start.col + cols {
                 let at = Pos::new(row, col);
-                let length = match sheet.get(at) {
-                    CellValue::Text(text) if sheet.formula(at).is_none() => text.chars().count(),
-                    _ => continue,
+                let CellValue::Text(text) = sheet.get(at) else {
+                    continue;
                 };
                 let whole = Hyperlink {
-                    chars: 0..length,
+                    chars: 0..text.chars().count(),
                     href: href.clone(),
                 };
                 sheet.set_links(at, &[whole]);
