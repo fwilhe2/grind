@@ -642,12 +642,8 @@ impl<V: Vocabulary + 'static> Context<Sink<V>> for Subtree {
     }
 
     fn end(&mut self, sink: &mut Sink<V>) {
-        match &mut self.goal {
-            Goal::Styles => return,
-            Goal::Document => {
-                sink.scopes.pop();
-            }
-            _ => {}
+        if matches!(self.goal, Goal::Document) {
+            sink.scopes.pop();
         }
         match &mut self.goal {
             Goal::Within | Goal::Document => {
@@ -816,5 +812,308 @@ mod tests {
         };
         assert!(of("T1").unwrap().contains("#ff0000"));
         assert_eq!(of("T1"), of("T2"));
+    }
+
+    /// Says where it is by what is open, how many by `text:times`, and reads a `text:maybe` whose
+    /// kind is known.
+    #[derive(Default)]
+    struct Paths {
+        open: Vec<String>,
+        count: i64,
+    }
+
+    impl Vocabulary for Paths {
+        fn open(&mut self, element: &str, attribute: &dyn Fn(&str) -> Option<String>) -> Read {
+            let times = attribute("text:times").and_then(|n| n.parse().ok());
+            self.count = times.unwrap_or(1);
+            if element == "text:maybe" && attribute("text:kind").as_deref() == Some("known") {
+                return Read::Whole;
+            }
+            let read = Blocks.open(element, attribute);
+            if matches!(read, Read::Itself | Read::Inside) {
+                self.open.push(element.to_owned());
+            }
+            read
+        }
+        fn close(&mut self, element: &str) {
+            assert_eq!(self.open.pop().as_deref(), Some(element));
+        }
+        fn attribute(&self, element: &str, attribute: &str) -> Read {
+            match attribute {
+                "text:times" => Read::Whole,
+                _ => Blocks.attribute(element, attribute),
+            }
+        }
+        fn property(&self, path: &str, value: &str) -> bool {
+            Blocks.property(path, value)
+        }
+        fn part(&self, name: &str) -> bool {
+            name == "Pictures/known.png"
+        }
+        fn place(&self) -> String {
+            self.open.join(" ")
+        }
+        fn count(&self) -> i64 {
+            self.count
+        }
+    }
+
+    fn names(unread: &Unread) -> Vec<String> {
+        unread.named().into_iter().collect()
+    }
+
+    fn walked(styles: &str, body: &str) -> Unread {
+        Unread::of(file(styles, body).as_bytes(), Paths::default()).unwrap()
+    }
+
+    #[test]
+    fn a_thing_is_named_by_where_it_is_and_counted() {
+        let two = "<text:block><text:odd/></text:block><text:block text:times=\"3\" text:a=\"b\"/>";
+        let found = walked("", two);
+        assert_eq!(
+            names(&found),
+            [
+                "office:text text:block: text:a=\"b\"",
+                "office:text text:block: text:odd"
+            ]
+        );
+        assert_eq!(found.0.values().copied().collect::<Vec<_>>(), [3, 1]);
+        let more = walked("", "<text:odd/><text:odd/>").beyond(&walked("", "<text:odd/>"));
+        assert_eq!(more.0.values().copied().collect::<Vec<_>>(), [1]);
+
+        let kind = |kind: &str| {
+            walked(
+                "",
+                &format!("<text:maybe text:a=\"x\" text:kind=\"{kind}\"/>"),
+            )
+        };
+        assert_eq!(kind("known"), Unread::default());
+        assert_eq!(names(&kind("new")), ["office:text: text:maybe"]);
+    }
+
+    #[test]
+    fn a_long_value_is_named_by_its_start() {
+        let named = |value: &str| names(&walked("", &format!("<text:block text:a=\"{value}\"/>")));
+        let whole = "ä".repeat(40);
+        assert_eq!(
+            named(&whole),
+            [format!("office:text text:block: text:a=\"{whole}\"")]
+        );
+        assert_eq!(
+            named(&format!("{whole}b")),
+            [format!("office:text text:block: text:a=\"{whole}…\"")]
+        );
+        assert_ne!(
+            walked("", &format!("<text:block text:a=\"{whole}b\"/>")),
+            walked("", &format!("<text:block text:a=\"{whole}c\"/>"))
+        );
+    }
+
+    #[test]
+    fn what_every_save_makes_anew_is_no_difference() {
+        let with = |id: &str| {
+            let xml = "xml:id";
+            walked(
+                "",
+                &format!("<text:block {xml}=\"{id}\"/><text:odd {xml}=\"{id}\"/>"),
+            )
+        };
+        assert_eq!(with("a"), with("b"));
+        assert_eq!(names(&with("a")), ["office:text: text:odd"]);
+        let skipped = "<office:meta><text:odd/></office:meta><office:settings><text:odd/>\
+                       </office:settings><office:font-face-decls><text:odd/></office:font-face-decls>";
+        let top = file("", "").replace("<office:body>", &format!("{skipped}<office:body>"));
+        assert_eq!(
+            Unread::of(top.as_bytes(), Blocks).unwrap(),
+            Unread::default()
+        );
+        assert_eq!(
+            walked("", &format!("<text:odd>{skipped}</text:odd>")),
+            walked("", "<text:odd/>")
+        );
+    }
+
+    #[test]
+    fn a_style_named_is_what_it_says_and_nothing_else_is() {
+        let block = |name: &str| format!("<text:block text:style-name=\"{name}\"/>");
+        assert_eq!(walked("", &block("Default")), Unread::default());
+        assert_eq!(
+            names(&walked("", &block("Quote"))),
+            ["office:text text:block: the style Quote"]
+        );
+        let child = |parent: &str| {
+            let style = format!(
+                "<style:style style:name=\"T1\" style:family=\"text\" \
+                 style:parent-style-name=\"{parent}\"/>"
+            );
+            walked(&style, &block("T1"))
+        };
+        assert_eq!(child("Default"), Unread::default());
+        assert_eq!(
+            names(&child("Quote")),
+            ["office:text text:block: style:parent-style-name=\"Quote\""]
+        );
+
+        // Only a reference stands for the style: a label that happens to be its name does not.
+        let odd = |attribute: &str, name: &str| {
+            let style = style(name, "fo:color=\"#ff0000\"");
+            walked(&style, &format!("<text:odd text:{attribute}=\"{name}\"/>"))
+        };
+        assert_eq!(odd("style-name", "T1"), odd("style-name", "T2"));
+        assert_ne!(odd("label", "T1"), odd("label", "T2"));
+    }
+
+    #[test]
+    fn a_style_a_style_names_is_spelled_out_as_well() {
+        let data = |outer: &str, inner: &str, color: &str| {
+            let styles = format!(
+                "<style:style style:name=\"{outer}\" style:family=\"text\" \
+                 style:data-style-name=\"{inner}\"/>{}",
+                style(inner, &format!("fo:color=\"{color}\""))
+            );
+            walked(&styles, &format!("<text:odd text:style-name=\"{outer}\"/>"))
+        };
+        assert_eq!(data("a", "b", "#000000"), data("c", "d", "#000000"));
+        assert_ne!(data("a", "b", "#000000"), data("a", "b", "#ffffff"));
+
+        // Two that name each other come to an end.
+        let round = "<style:style style:name=\"a\" style:parent-style-name=\"b\"/>\
+                     <style:style style:name=\"b\" style:parent-style-name=\"a\"/>";
+        assert_eq!(
+            names(&walked(round, "<text:odd text:style-name=\"a\"/>")),
+            ["office:text: text:odd"]
+        );
+    }
+
+    #[test]
+    fn a_document_inside_has_styles_of_its_own() {
+        let inside = |name: &str, color: &str| {
+            let inner = file(&style(name, &format!("fo:color=\"{color}\"")), "");
+            let body = format!("<text:odd text:style-name=\"{name}\"/>");
+            let inner = inner.replace("<office:text>", &format!("<office:text>{body}"));
+            let after = "<text:odd text:style-name=\"T1\"/>";
+            walked(
+                &style("T1", "fo:color=\"#00ff00\""),
+                &format!("<text:odd>{inner}</text:odd>{after}"),
+            )
+        };
+        assert_eq!(inside("T1", "#000000"), inside("T9", "#000000"));
+        assert_ne!(inside("T1", "#000000"), inside("T1", "#ffffff"));
+        // What follows it is back among the styles of the one around it.
+        let said = format!("{:?}", inside("T1", "#000000"));
+        assert_eq!(said.matches("#00ff00").count(), 1, "{said}");
+        assert_eq!(said.matches("#000000").count(), 1, "{said}");
+    }
+
+    #[test]
+    fn long_text_is_told_apart_and_not_kept() {
+        let odd = |text: &str| walked("", &format!("<text:odd>{text}</text:odd>"));
+        let said = |text: &str| format!("{:?}", odd(text));
+        let kept = "a".repeat(400);
+        assert!(said(&kept).contains(&kept));
+        let long = "a".repeat(401);
+        assert!(!said(&long).contains(&kept));
+        assert_ne!(odd(&long), odd(&format!("{}b", "a".repeat(400))));
+        assert_eq!(odd(&long), odd(&format!("\n  {long}\n")));
+        assert_eq!(odd(" "), odd(""));
+    }
+
+    #[test]
+    fn a_comment_starts_outside_a_string() {
+        assert_eq!(comment("cell 1 // why  "), Some("// why"));
+        for none in ["cell 1", "\"http://a\"", r#""a \" // b""#, "1 / 2"] {
+            assert_eq!(comment(none), None, "{none}");
+        }
+        assert_eq!(comment(r#""a \" b" // c"#), Some("// c"));
+        assert_eq!(comment(r#""a \\" // c"#), Some("// c"));
+        assert_eq!(comment(r#"a \" // b"#), None, "no escape outside a string");
+    }
+
+    fn package(entries: &[(&str, &str)]) -> Vec<u8> {
+        use std::io::Write as _;
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let plain = zip::write::SimpleFileOptions::default();
+        let mimetype = [("mimetype", "application/vnd.oasis.opendocument.text")];
+        for (name, says) in mimetype.iter().chain(entries) {
+            zip.start_file(*name, plain).unwrap();
+            zip.write_all(says.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn a_packages_entries_are_unread_but_for_what_is_kept_elsewhere() {
+        let of = |entries: &[(&str, &str)]| {
+            let content = file("", "<text:odd/>");
+            let mut all = vec![("content.xml", content.as_str())];
+            all.extend(entries);
+            Unread::of(&package(&all), Paths::default()).unwrap()
+        };
+        let plain = of(&[]);
+        assert_eq!(names(&plain), ["office:text: text:odd"]);
+        for carried in [
+            "meta.xml",
+            "settings.xml",
+            "manifest.rdf",
+            "layout-cache",
+            "Object 1/styles.xml",
+            "Object 1/meta.xml",
+            "Object 1/settings.xml",
+            "META-INF/manifest.xml",
+            "Thumbnails/thumbnail.png",
+            "Configurations2/menubar/menu.xml",
+            "ObjectReplacements/Object 1",
+            "Pictures/known.png",
+        ] {
+            assert_eq!(of(&[(carried, "anything")]), plain, "{carried}");
+        }
+        let picture = |says: &str| of(&[("Pictures/a.png", says)]);
+        assert_eq!(
+            names(&picture("one")),
+            ["office:text: text:odd", "the file Pictures/a.png"]
+        );
+        assert_ne!(picture("one"), picture("two"));
+
+        let styles = file("", "").replace(
+            "<office:automatic-styles>",
+            "<office:styles><style:style style:name=\"Quote\" style:family=\"text\"/></office:styles>\
+             <office:automatic-styles>",
+        );
+        assert_eq!(
+            names(&of(&[("styles.xml", &styles)])),
+            ["office:text: text:odd", "the style Quote"]
+        );
+    }
+
+    #[test]
+    fn an_embedded_document_is_unread_whole_and_wherever_it_is_kept() {
+        let with = |folder: &str, body: &str| {
+            let content = file("", &format!("<text:odd xlink:href=\"./{folder}\"/>")).replacen(
+                "<office:document ",
+                "<office:document xmlns:xlink=\"http://www.w3.org/1999/xlink\" ",
+                1,
+            );
+            let inner = file("", body);
+            let place = format!("{folder}/content.xml");
+            let entries = [("content.xml", content.as_str()), (&place, &inner)];
+            Unread::of(&package(&entries), Paths::default()).unwrap()
+        };
+        let one = with("Object 1", "<text:block/>");
+        assert_eq!(
+            names(&one),
+            ["an embedded document", "office:text: text:odd"]
+        );
+        assert_eq!(one, with("Object 2", "<text:block/>"));
+        assert_ne!(one, with("Object 1", "<text:block>b</text:block>"));
+        // Any other address is what it says.
+        assert_ne!(with("Annex 1", ""), with("Annex 2", ""));
+    }
+
+    #[test]
+    fn a_byte_order_mark_makes_no_projection_of_a_flat_file() {
+        let plain = file("", "<text:odd/>");
+        let marked = format!("\u{feff}{plain}");
+        let of = |file: &str| Unread::of(file.as_bytes(), Paths::default()).unwrap();
+        assert_eq!(of(&marked), of(&plain));
     }
 }

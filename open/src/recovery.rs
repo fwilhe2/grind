@@ -642,9 +642,12 @@ mod tests {
     #[test]
     fn the_last_edits_are_kept_on_the_way_out() {
         let folder = place("last");
-        let keeper = Keeper::new(folder.clone(), counting().1);
+        let slow = |_| Duration::from_mins(5);
+        let keeper = Keeper::start(folder.clone(), None, counting().1, slow);
         keeper.edited();
+        let began = Instant::now();
         drop(keeper);
+        assert!(began.elapsed() < Duration::from_mins(1), "nobody waits");
         assert_eq!(left_behind(&folder).len(), 1);
     }
 
@@ -670,10 +673,12 @@ mod tests {
         let folder = place("few");
         let (taken, copier) = counting();
         let keeper = Keeper::start(folder.clone(), None, copier, |_| Duration::from_millis(200));
+        let began = Instant::now();
         for _ in 0..500 {
             keeper.edited();
         }
         until("a copy", || copies(&folder) == 1);
+        assert!(began.elapsed() >= Duration::from_millis(200));
         drop(keeper);
         assert!(taken.load(Ordering::SeqCst) <= 2);
         left_behind(&folder)[0].discard();
@@ -698,7 +703,9 @@ mod tests {
             keeper.belongs("it", path);
             keeper.edited();
         }
-        for left in left_behind(&folder) {
+        let all = left_behind(&folder);
+        assert_eq!(all.len(), 2);
+        for left in all {
             match left.open().unwrap_or_else(|why| panic!("{why}")).0 {
                 Document::Sheet(document) => {
                     let app = grind_sheet::App::new();
@@ -730,7 +737,8 @@ mod tests {
             .unwrap();
         app.set_text(3, "edited").unwrap();
         let keeper = quick(&folder, copy_text(app));
-        keeper.belongs("notes.md", None);
+        // A name that does not say it is Markdown: the copy has to.
+        keeper.belongs("Untitled", None);
         keeper.edited();
         drop(keeper);
         let left = left_behind(&folder).remove(0);
@@ -752,6 +760,70 @@ mod tests {
         fs::write(folder.join("2.new"), "just begun").unwrap();
         assert_eq!(left_behind(&folder), []);
         assert!(folder.join("2.new").exists(), "somebody may be writing it");
+    }
+
+    /// What a process that died left without a copy goes after a day, unless somebody holds it; a
+    /// copy stays however old it is.
+    #[test]
+    fn only_old_leftovers_are_cleared_away() {
+        let folder = place("leftovers");
+        fs::create_dir_all(&folder).unwrap();
+        let aged = |name: &str, says: &str, hours: u64| {
+            let path = folder.join(name);
+            fs::write(&path, says).unwrap();
+            let file = File::options().write(true).open(&path).unwrap();
+            let then = SystemTime::now() - Duration::from_hours(hours);
+            file.set_modified(then).unwrap();
+            path
+        };
+        let gone = [aged("1.lock", "", 25), aged("1.new", "", 25)];
+        let held = aged("2.lock", "", 25);
+        let lock = File::open(&held).unwrap();
+        lock.try_lock().unwrap();
+        let copy = format!("{FIRST_LINE}\ntext\nOld\n\n{FLAT}");
+        let kept = [
+            held,
+            aged("3.lock", "", 23),
+            aged("4.lock", "", 25),
+            aged("4.copy", &copy, 24 * 365),
+        ];
+        let left = left_behind(&folder);
+        assert_eq!(left.iter().map(Left::name).collect::<Vec<_>>(), ["Old"]);
+        for path in gone {
+            assert!(!path.exists(), "{}", path.display());
+        }
+        for path in kept {
+            assert!(path.exists(), "{}", path.display());
+        }
+    }
+
+    #[test]
+    fn a_copy_says_whose_it_is_and_how_old() {
+        let file = std::env::temp_dir().join("grind-recovery-whose.fods");
+        fs::write(&file, "as it was").unwrap();
+        let now = SystemTime::now();
+        let left = |path: Option<&Path>, at| Left {
+            kind: DocumentKind::Spreadsheet,
+            about: About {
+                name: "Plan.fods".to_owned(),
+                path: path.map(Path::to_path_buf),
+                markdown: false,
+            },
+            at,
+            copy: PathBuf::new(),
+        };
+        let later = left(Some(&file), now + Duration::from_mins(1));
+        assert!(later.is_of(&file));
+        assert!(!later.is_of(&file.with_extension("ods")));
+        assert_eq!(later.title(), "Plan.fods");
+        let earlier = left(Some(&file), now - Duration::from_mins(125));
+        assert_eq!(earlier.title(), "Recovered Plan.fods");
+        assert_eq!(earlier.ago(now), "2 hours ago");
+        assert_eq!(later.ago(now), "just now", "a clock that was set back");
+        let untitled = left(None, now);
+        assert!(!untitled.is_of(&file) && !untitled.is_of(Path::new("")));
+        assert_eq!(untitled.title(), "Plan.fods");
+        fs::remove_file(file).unwrap();
     }
 
     #[cfg(unix)]

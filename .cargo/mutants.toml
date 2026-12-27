@@ -147,6 +147,9 @@ exclude_re = [
     # read and write is held through the path they are given.
     "replace Lately::(recall|remember) -> ",
     "replace (recall|remember)_window -> ",
+    "replace recovery_folder -> ",
+    # A reader of everything is asked about nothing it has read whole.
+    "replace <impl Vocabulary for Everything>::",
     # This machine's own settings and environment; `from_environment_or` is held with others.
     "replace from_environment -> Option<Locale> with None$",
     # Looking back for the space before a word from the word's own first letter stops at the

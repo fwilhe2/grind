@@ -81,8 +81,8 @@ What can lose data:
 - [x] `sheet/tests/merged.rs`: merged ranges and arrays that overlap between the two sides.
 - [x] `text/tests/merged.rs`: a block both moved, page setup, properties, and a paragraph brought into a section
       the other side does not have.
-- [ ] `core/src/odf/unread.rs`: its misses answered, `carried_elsewhere` with an entry of each kind.
-- [ ] `open/src/recovery.rs`: `is_stale`, `is_of`, `left_behind` and the wait in `keep`; `recovery_folder` in
+- [x] `core/src/odf/unread.rs`: its misses answered, `carried_elsewhere` with an entry of each kind.
+- [x] `open/src/recovery.rs`: `is_stale`, `is_of`, `left_behind` and the wait in `keep`; `recovery_folder` in
       `.cargo/mutants.toml`.
 - [ ] `text/src/app/table_lines.rs` (14) and `text/src/app/structure.rs` (7): widths and spans after rows and
       columns go in and come out.
