@@ -85,7 +85,7 @@ fn excused(formula: &str, message: &str) -> Option<&'static str> {
     if formula.contains('~') {
         return Some("reference union `~` (excluded by §2.3.2 G)");
     }
-    if message.contains("unexpected character '\\''") {
+    if message.contains("unexpected character '''") {
         return Some("quoted label (§5.10, optional and unimplemented)");
     }
     if juxtaposed(formula) {
