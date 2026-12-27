@@ -93,6 +93,19 @@ impl Shown {
         Some(self.client([x - width / 2.0, top, width, bottom - top]))
     }
 
+    /// The line at the top of the body in a document without paper, for [`Shown::top_with`].
+    pub fn top_line(&self) -> Option<(Caret, f64)> {
+        if !self.set().continuous {
+            return None;
+        }
+        grind_print::view::line_at(self.set(), self.strip(), self.scroll.1)
+    }
+
+    /// The scroll that has a line where it was when it was the [`Shown::top_line`].
+    pub fn top_with(&self, held: (Caret, f64)) -> Option<f64> {
+        grind_print::view::top_with(self.set(), self.strip(), held)
+    }
+
     /// The caret's stroke in the strip's pixels: x, top and height.
     pub fn spot_in_strip(&self, at: Caret) -> Option<(f64, f64, f64)> {
         let stroke = self.view.stroke(at)?;
@@ -173,6 +186,33 @@ mod tests {
         let spot = shown.spot(at, 2.0).unwrap();
         assert!(spot.y >= shown.body.y, "below the bands: {spot:?}");
         assert_eq!(shown.caret_at(spot.x, spot.y + spot.h / 2.0), Some(at));
+    }
+
+    /// A Markdown document wrapped at another width still has the line it had at the top.
+    #[test]
+    fn a_column_keeps_its_top_line_when_the_window_narrows() {
+        let app = App::new();
+        let text = "All work and no play makes a dull document. ".repeat(9);
+        app.open_bytes("a.md", format!("{text}\n\n").repeat(20).as_bytes())
+            .unwrap();
+        let session = grind_print::session::Session::new(true);
+        let at = |w: f64, down: f64| {
+            session.set_room(Strip::room(1.0, w));
+            let (x, y, h) = (0.0, 0.0, 400.0);
+            Shown::new(
+                session.document(&app),
+                1.0,
+                Rect { x, y, w, h },
+                (0.0, down),
+            )
+        };
+        let wide = at(900.0, 700.0);
+        assert!(wide.set().continuous);
+        let held = wide.top_line().unwrap();
+        let narrow = at(300.0, 0.0).top_with(held).unwrap();
+        assert!(narrow > 700.0, "the lines above wrapped too: {narrow}");
+        assert_eq!(at(300.0, narrow).top_line().unwrap().0.block, held.0.block);
+        assert_eq!(at(300.0, narrow).limits().0, 0.0);
     }
 
     /// Held where it is drawn, scrolled or not, and drawn where the pointer took it.

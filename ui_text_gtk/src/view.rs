@@ -171,10 +171,12 @@ impl Doc {
         self.imp().caret_rect()
     }
 
-    /// The caret's page and how many there are, counted from one for a reader.
+    /// The caret's page and how many there are, counted from one for a reader; `None` in a
+    /// document without paper.
     pub fn page_of_caret(&self) -> Option<(usize, usize)> {
         let shown = self.imp().shown()?;
-        let spot = grind_print::place::locate(&shown.set, self.caret())?;
+        let spot = grind_print::place::locate(&shown.set, self.caret())
+            .filter(|_| !shown.set.continuous)?;
         Some((spot.page + 1, shown.set.pages.len()))
     }
 
@@ -199,6 +201,10 @@ impl Doc {
         let (width, height) = (self.width(), self.height());
         let (ax, ay) = anchor.unwrap_or((f64::from(width) / 2.0, f64::from(height) / 2.0));
         let (left, top) = imp.scrolled();
+        let line = imp
+            .shown()
+            .filter(|shown| shown.set.continuous)
+            .and_then(|shown| grind_print::view::line_at(&shown.set, &shown.strip, ay + top));
         let held = imp.shown().and_then(|shown| {
             let page = shown.strip.page_at(ay + top)?;
             Some((page, shown.strip.on_page(page, ax + left, ay + top)?))
@@ -217,6 +223,12 @@ impl Doc {
             if let Some(adjustment) = imp.vadjustment.borrow().as_ref() {
                 adjustment.set_value(y - ay);
             }
+        }
+        if let (Some(line), Some(shown), Some(down)) =
+            (line, imp.shown(), imp.vadjustment.borrow().clone())
+            && let Some(y) = grind_print::view::top_with(&shown.set, &shown.strip, line)
+        {
+            down.set_value(y - ay);
         }
         self.queue_draw();
         for hook in imp.on_zoomed.borrow().iter() {
@@ -1070,7 +1082,19 @@ mod imp {
         }
 
         fn size_allocate(&self, width: i32, height: i32, _baseline: i32) {
+            // A column wraps anew at another width; the line at the top stays there.
+            let old = self.shown.borrow().clone();
+            let top = self.scrolled().1;
+            let held = old
+                .filter(|shown| shown.set.continuous)
+                .and_then(|shown| grind_print::view::line_at(&shown.set, &shown.strip, top));
             self.size_scrollbars(width, height);
+            if let (Some(held), Some(shown), Some(down)) =
+                (held, self.shown(), self.vadjustment.borrow().clone())
+                && let Some(top) = grind_print::view::top_with(&shown.set, &shown.strip, held)
+            {
+                down.set_value(top);
+            }
             if let Some(page) = self.pending_page.take() {
                 self.obj().show_page(page);
             }
@@ -1104,6 +1128,9 @@ mod imp {
             let (Some(app), Some(shown)) = (self.app(), self.shown()) else {
                 return;
             };
+            if shown.set.continuous {
+                snapshot.append_color(&gdk::RGBA::WHITE, &all);
+            }
             let (left, top) = self.scrolled();
             snapshot.save();
             // Whole pixels, or every page would be resampled between two.
@@ -1157,9 +1184,10 @@ mod imp {
         /// a click and the paint before it read one layout.
         pub fn shown(&self) -> Option<Rc<Shown>> {
             let app = self.app()?;
-            let set = self.session.document(&app);
             let window = f64::from(self.obj().width());
             let scale = f64::from(crate::print::pixels_per_point(self.zoom.get(), 1.0));
+            self.session.set_room(Strip::room(scale, window));
+            let set = self.session.document(&app);
             let key = (window.to_bits(), scale.to_bits());
             if let Some(shown) = self.shown.borrow().as_ref()
                 && Rc::ptr_eq(&shown.set, &set)
@@ -1167,14 +1195,13 @@ mod imp {
             {
                 return Some(shown.clone());
             }
-            let sizes = set.pages.iter().map(|page| (page.width, page.height));
-            let strip = Strip::new(sizes, scale, window);
+            let strip = Strip::of(&set, scale, window);
             let shown = Rc::new(Shown { set, strip, key });
             self.shown.replace(Some(shown.clone()));
             Some(shown)
         }
 
-        /// Each page in `pages` on its shadow, from its kept raster or a new one. While the
+        /// Each page in `pages`, paper on its shadow, from its kept raster or a new one. While the
         /// zoom is moving, or once this frame has spent [`FRAME_BUDGET`] drawing, a page with a
         /// raster at another zoom is that raster stretched, and one with none is blank paper;
         /// either is drawn properly a moment later ([`Doc::owe`]).
@@ -1205,14 +1232,16 @@ mod imp {
                     continue;
                 };
                 let area = rect(sheet.x, sheet.y, sheet.width, sheet.height);
-                snapshot.append_outset_shadow(
-                    &gsk::RoundedRect::from_rect(area, 0.0),
-                    &palette.shadow,
-                    0.0,
-                    1.0,
-                    0.0,
-                    4.0,
-                );
+                if !shown.set.continuous {
+                    snapshot.append_outset_shadow(
+                        &gsk::RoundedRect::from_rect(area, 0.0),
+                        &palette.shadow,
+                        0.0,
+                        1.0,
+                        0.0,
+                        4.0,
+                    );
+                }
                 let held = self
                     .tiles
                     .borrow()
@@ -2637,6 +2666,10 @@ mod tests {
             the_pages_are_drawn_on_the_desk,
         ),
         (
+            "a Markdown document is one column, as wide as the window lets it be",
+            a_markdown_document_is_one_column,
+        ),
+        (
             "a composition is set in the line, and is no edit",
             a_composition_is_set_in_the_line,
         ),
@@ -3450,6 +3483,31 @@ mod tests {
         gtk::subclass::prelude::WidgetImpl::snapshot(imp, &snapshot);
         assert!(snapshot.to_node().is_some(), "something was drawn");
         assert!(!imp.tiles.borrow().is_empty(), "and the page kept");
+    }
+
+    /// A Markdown document has no paper: its bands touch, a point low in one is the text there,
+    /// and a narrow window wraps it sooner.
+    fn a_markdown_document_is_one_column() {
+        let app = Arc::new(App::new());
+        let text = "All work and no play makes a dull document. ".repeat(40);
+        app.open_bytes("a.md", format!("{text}\n\n").repeat(9).as_bytes())
+            .expect("opens");
+        let doc = Doc::new(app);
+        doc.allocate(900, 600, -1, None);
+        let imp = doc.imp();
+        let shown = imp.shown().expect("set");
+        assert!(shown.set.continuous && shown.set.pages.len() > 1);
+        assert_eq!(doc.page_of_caret(), None);
+        let sheet = |page| shown.strip.sheet(page).expect("a band");
+        assert_eq!(sheet(1).y, sheet(0).y + sheet(0).height);
+        let snapshot = gtk::Snapshot::new();
+        gtk::subclass::prelude::WidgetImpl::snapshot(imp, &snapshot);
+        assert!(snapshot.to_node().is_some(), "something was drawn");
+
+        doc.allocate(360, 600, -1, None);
+        let narrow = imp.shown().expect("set");
+        assert!(narrow.strip.size().1 > shown.strip.size().1);
+        assert!(narrow.strip.size().0 <= 360.0, "nothing to scroll across");
     }
 
     /// Text an input method is composing is set in the line, pushing what follows along, and is

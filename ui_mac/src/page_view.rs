@@ -27,7 +27,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use grind_core::color;
-use grind_print::strip::ColumnGrip;
+use grind_print::strip::{ColumnGrip, Strip};
 use grind_print::view::Shown;
 use grind_text::{App, Caret};
 use objc2::rc::{Retained, Weak};
@@ -223,6 +223,7 @@ impl TextPane {
     /// The pages as they are now, placed across the view: a view point is a page's point, and
     /// the scroll view's magnification is the zoom.
     pub fn shown(&self) -> Shown {
+        self.session.set_room(Strip::room(1.0, self.width.get()));
         Shown::new(self.session.document(&self.app), 1.0, self.width.get())
     }
 
@@ -235,14 +236,25 @@ impl TextPane {
         // SAFETY: `superview` is an ordinary read of the view hierarchy.
         let visible =
             unsafe { view.superview() }.map_or(view.frame().size, |clip| clip.bounds().size);
+        // A column wraps anew at another width; the line at the top stays there.
+        let top = view.visibleRect().origin.y;
+        let held = Some(self.shown())
+            .filter(|old| old.set.continuous && self.width.get() != visible.width)
+            .and_then(|old| grind_print::view::line_at(&old.set, &old.strip, top));
         self.width.set(visible.width);
-        let (width, height) = self.shown().strip.size();
+        let shown = self.shown();
+        let (width, height) = shown.strip.size();
         let size = NSSize::new(
             width.max(visible.width),
             geom::page_height(height, visible.height),
         );
         if view.frame().size != size {
             view.setFrameSize(size);
+        }
+        if let Some(top) =
+            held.and_then(|held| grind_print::view::top_with(&shown.set, &shown.strip, held))
+        {
+            view.scrollPoint(NSPoint::new(0.0, top));
         }
     }
 

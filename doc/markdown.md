@@ -91,4 +91,5 @@ Markdown one, as Markdown reads it.
 - A table and a fence are one unit: editing one cell rewrites the table.
 - An ordered list's numbers after an inserted item are not renumbered in kept lines; Markdown
   renders them in sequence regardless.
-- Markdown has no pages: the document is still laid out on A4 pages (`issues/markdown-view.md`).
+- Markdown has no pages, so the windows show it in one column (`doc/page-model.md` §2.5). PDF export
+  and printing set it on A4 pages.

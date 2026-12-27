@@ -1455,6 +1455,7 @@ mod tests {
         assert_eq!(raster.pixel(5, 5), [255, 255, 255, 255]);
 
         let doc = crate::ops::Document {
+            continuous: false,
             pages: vec![page.into()],
             outline: vec![],
             structure: vec![],
@@ -1530,6 +1531,7 @@ mod tests {
         );
 
         let doc = crate::ops::Document {
+            continuous: false,
             pages: vec![page.into()],
             outline: vec![],
             structure: vec![],

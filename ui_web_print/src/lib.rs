@@ -16,7 +16,7 @@
 use std::rc::Rc;
 
 use grind_print::raster::Rasteriser;
-use grind_print::strip::ColumnGrip;
+use grind_print::strip::{ColumnGrip, Strip};
 use grind_print::view::Shown;
 use grind_print::{Fonts, Options, Typesetter, place};
 use grind_text::{App, Caret};
@@ -288,6 +288,10 @@ pub struct PageView {
     rasteriser: Rasteriser,
     /// The document as it was last set.
     app: App,
+    /// Whether the document has no paper, and is set in one column as wide as the view.
+    paperless: bool,
+    /// What the pages were set for: [`Self::paperless`], and the view's width and scale as bits.
+    set_for: (bool, u64, u64),
     /// The table column's edge the pointer holds.
     column: Option<ColumnGrip>,
 }
@@ -303,16 +307,36 @@ impl PageView {
             shown: Shown::new(Rc::new(set), 1.0, 0.0),
             rasteriser: Rasteriser::default(),
             app,
+            paperless: false,
+            set_for: (false, 0, 0),
             column: None,
         }
+    }
+
+    /// Whether the document [`PageView::set`] is given next has no paper — which its bytes, ODF
+    /// whatever the document is, do not say.
+    pub fn paperless(&mut self, on: bool) {
+        self.paperless = on;
     }
 
     /// Set the document again from its bytes. Answers the pages that differ from before, new
     /// ones included — what has to be drawn again.
     pub fn set(&mut self, document: &[u8]) -> Result<Vec<u32>, String> {
-        let app = open(document)?;
-        let set =
-            grind_print::text::typeset(&app, &self.setter, &grind_print::text::Options::default());
+        self.app = open(document)?;
+        self.column = None;
+        Ok(self.typeset(self.shown.strip.scale(), self.shown.strip.size().0))
+    }
+
+    /// Set the document for a view `width` pixels wide at `scale` pixels per point, answering
+    /// the pages that differ from before.
+    fn typeset(&mut self, scale: f64, width: f64) -> Vec<u32> {
+        self.set_for = (self.paperless, width.to_bits(), scale.to_bits());
+        let options = if self.paperless {
+            grind_print::text::Options::in_room(Strip::room(scale, width))
+        } else {
+            grind_print::text::Options::default()
+        };
+        let set = grind_print::text::typeset(&self.app, &self.setter, &options);
         let damaged = set
             .pages
             .iter()
@@ -320,24 +344,45 @@ impl PageView {
             .filter(|(at, page)| self.shown.set.pages.get(*at) != Some(page))
             .map(|(at, _)| at as u32)
             .collect();
-        self.shown = Shown::new(
-            Rc::new(set),
-            self.shown.strip.scale(),
-            self.shown.strip.size().0,
-        );
-        self.app = app;
-        self.column = None;
-        Ok(damaged)
+        self.shown = Shown::new(Rc::new(set), scale, width);
+        damaged
     }
 
-    /// Place the pages at `scale` pixels per point in a view `width` pixels wide.
-    pub fn place(&mut self, scale: f64, width: f64) {
+    /// Place the pages at `scale` pixels per point in a view `width` pixels wide. Answers the
+    /// ones to draw again: a column wraps anew at another width.
+    pub fn place(&mut self, scale: f64, width: f64) -> Vec<u32> {
+        if self.paperless && self.set_for != (true, width.to_bits(), scale.to_bits()) {
+            return self.typeset(scale, width);
+        }
         self.shown = Shown::new(self.shown.set.clone(), scale, width);
+        Vec::new()
+    }
+
+    /// Whether the pages are the bands of one column rather than paper.
+    #[must_use]
+    pub fn continuous(&self) -> bool {
+        self.shown.set.continuous
+    }
+
+    /// The line at height `y` of the strip: its block, its offset, and how far under its top `y`
+    /// is.
+    #[must_use]
+    pub fn line_at(&self, y: f64) -> Option<(Caret, f64)> {
+        grind_print::view::line_at(&self.shown.set, &self.shown.strip, y)
+    }
+
+    /// Where in the strip a line [`PageView::line_at`] answered is now.
+    #[must_use]
+    pub fn top_with(&self, held: (Caret, f64)) -> Option<f64> {
+        grind_print::view::top_with(&self.shown.set, &self.shown.strip, held)
     }
 
     /// `scale`, or less where the widest page would not fit a view `width` pixels wide.
     #[must_use]
     pub fn fitting(&self, scale: f64, width: f64) -> f64 {
+        if self.paperless {
+            return scale;
+        }
         let widest = self
             .shown
             .set
@@ -487,8 +532,28 @@ impl Pages {
             .map_err(|error| JsValue::from_str(&error))
     }
 
-    pub fn place(&mut self, scale: f64, width: f64) {
-        self.0.place(scale, width);
+    pub fn paperless(&mut self, on: bool) {
+        self.0.paperless(on);
+    }
+
+    pub fn place(&mut self, scale: f64, width: f64) -> Vec<u32> {
+        self.0.place(scale, width)
+    }
+
+    #[must_use]
+    pub fn continuous(&self) -> bool {
+        self.0.continuous()
+    }
+
+    #[must_use]
+    pub fn line_at(&self, y: f64) -> Option<Vec<f64>> {
+        let (at, under) = self.0.line_at(y)?;
+        Some(vec![at.block as f64, at.offset as f64, under])
+    }
+
+    #[must_use]
+    pub fn top_with(&self, block: u32, offset: u32, under: f64) -> Option<f64> {
+        self.0.top_with((caret(block, offset), under))
     }
 
     #[must_use]
@@ -602,6 +667,33 @@ mod tests {
                 .unwrap();
         }
         app.save_bytes(grind_text::Form::Flat).unwrap()
+    }
+
+    /// Without paper the pages touch, wrap at the view's width, and keep a line where it was.
+    #[test]
+    fn a_document_without_paper_is_one_column() {
+        let mut view = PageView::new(bundled());
+        let long = "All work and no play makes a dull document. ".repeat(40);
+        view.paperless(true);
+        view.set(&document(&[long.as_str(); 12])).unwrap();
+        view.place(1.0, 900.0);
+        assert!(view.continuous() && view.count() > 1);
+        let ([_, y, _, h], [_, next, ..]) = (view.sheet(0).unwrap(), view.sheet(1).unwrap());
+        assert_eq!(y + h, next);
+        let held = view.line_at(700.0).unwrap();
+        assert!(
+            !view.place(1.0, 300.0).is_empty(),
+            "the bands are drawn again"
+        );
+        assert!(view.place(1.0, 300.0).is_empty(), "but once");
+        assert_eq!(view.fitting(1.0, 300.0), 1.0);
+        assert!(view.size()[0] <= 300.0);
+        let top = view.top_with(held).unwrap();
+        assert!(top > 700.0);
+        assert_eq!(view.line_at(top).unwrap().0.block, held.0.block);
+        view.paperless(false);
+        view.set(&document(&[&long])).unwrap();
+        assert!(!view.continuous());
     }
 
     #[test]

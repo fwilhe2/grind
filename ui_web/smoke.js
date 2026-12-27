@@ -1784,6 +1784,23 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("an HTML table pastes into text as a table", blocks(), ["hi", "Region", "Units"]);
 
+  // --- a document without paper (doc/page-model.md §2.5) -----------------------------------
+  const column = () => byId("flow").classList.contains("column");
+  const offered = (query) => {
+    palette("k", { ctrlKey: true });
+    paletteType(query);
+    const rows = paletteRows();
+    byId("palette-input").dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    return rows.some((row) => row.includes("Page setup"));
+  };
+  check("an OpenDocument text is pages", [column(), offered("page setup")], [false, true]);
+  check("and says which one the caret is on", byId("summary").textContent.startsWith("Page 1 of"), true);
+  await openFile("notes.md", "# Title\n\nOne paragraph.\n");
+  check("a Markdown document is one column", [blocks(), column()], [["Title", "One paragraph."], true]);
+  check("on no page", byId("summary").textContent.includes("Page 1"), false);
+  check("and offers no page setup", offered("page setup"), false);
+
   // --- spelling (doc/spelling.md) --------------------------------------------------------
   //
   // The dictionary is fetched when a document arrives with spelling on, so the underline comes

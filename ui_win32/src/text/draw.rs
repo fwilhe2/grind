@@ -46,6 +46,9 @@ mod windows_impl {
         pub theme: Theme,
         /// The pages in view, in order.
         pub sheets: &'a [Sheet<'a>],
+        /// Whether they are paper, with an edge and the backdrop round it, rather than one column
+        /// on white.
+        pub paper: bool,
         /// What is selected, one rectangle per line, in client pixels.
         pub selected: &'a [Rect],
         /// What the last undo or redo wrote, washed at `flash` (1 just after, fading to 0).
@@ -117,9 +120,22 @@ mod windows_impl {
         let chrome = Font::new(frame.face, frame.font_px, false);
         // White paper in either theme (`doc/page-model.md` decision 5), on the window's backdrop
         // with a hairline round it: the raster is the page, and the page is what prints.
+        if !frame.paper {
+            let (left, top, right, bottom) = page.body().edges();
+            gdi::fill(
+                dc,
+                left,
+                top,
+                right,
+                bottom,
+                crate::theme::Rgb(255, 255, 255),
+            );
+        }
         for sheet in frame.sheets {
             let (left, top, right, bottom) = sheet.rect.edges();
-            gdi::fill(dc, left - 1, top - 1, right + 1, bottom + 1, theme.stroke);
+            if frame.paper {
+                gdi::fill(dc, left - 1, top - 1, right + 1, bottom + 1, theme.stroke);
+            }
             gdi::fill(
                 dc,
                 left,

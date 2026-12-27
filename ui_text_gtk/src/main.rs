@@ -1115,6 +1115,15 @@ impl Ui {
         {
             action.set_enabled(self.picture_here().is_some() && !self.app.is_read_only());
         }
+        for name in PAGE_ONLY {
+            if let Some(action) = self
+                .window
+                .lookup_action(name)
+                .and_downcast::<gio::SimpleAction>()
+            {
+                action.set_enabled(!self.app.is_markdown());
+            }
+        }
         let table = self.app.table(self.doc.caret().block).is_some();
         for name in [
             "header-row",
@@ -2599,6 +2608,20 @@ fn accelerate(application: &adw::Application, name: &str) {
     }
 }
 
+/// What a document without paper has no use for: its menus and palette leave these out.
+const PAGE_ONLY: [&str; 3] = ["page-setup", "print-preview", "zoom-page"];
+
+/// [`palette_rows`] less [`PAGE_ONLY`].
+fn paperless_rows() -> &'static [palette::Row] {
+    static ROWS: std::sync::OnceLock<Vec<palette::Row>> = std::sync::OnceLock::new();
+    ROWS.get_or_init(|| {
+        let rows = palette_rows().iter();
+        rows.filter(|row| !PAGE_ONLY.contains(&row.name))
+            .copied()
+            .collect()
+    })
+}
+
 /// Every verb as the palette takes them, the plain ones and the readings. `OnceLock` because
 /// [`palette::present`] holds the rows for the dialog's life, and `actions()` builds from function
 /// pointers, which a `const` cannot hold.
@@ -3180,7 +3203,12 @@ fn actions() -> Vec<Verb> {
         // Ctrl+Shift+P, since Ctrl+K is Insert Link here as in every word processor. The
         // palette cannot list itself: a row that opens the box it is read in does nothing.
         verb("palette", &["<Control><Shift>p"], "", tr!("Window"), |ui| {
-            palette::present(&ui.window, palette_rows(), "text");
+            let rows = if ui.app.is_markdown() {
+                paperless_rows()
+            } else {
+                palette_rows()
+            };
+            palette::present(&ui.window, rows, "text");
         }),
         verb(
             "user-guide",

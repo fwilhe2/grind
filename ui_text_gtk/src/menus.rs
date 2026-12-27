@@ -48,7 +48,7 @@ fn primary_menu_with(view: Option<gio::Menu>) -> gio::Menu {
     exchange.append(Some(tr!("Export PDF…")), Some("win.export-pdf"));
     document.append_submenu(Some(tr!("Import and Export")), &exchange);
     document.append(Some(tr!("Print…")), Some("win.print"));
-    document.append(Some(tr!("Page Setup…")), Some("win.page-setup"));
+    document.append_item(&for_paper(tr!("Page Setup…"), "win.page-setup"));
     document.append(Some(tr!("Document Properties…")), Some("win.properties"));
     menu.append_section(None, &document);
 
@@ -177,7 +177,7 @@ fn view_items(zoom_row: bool) -> gio::Menu {
         sizing.append(Some(tr!("Actual Size")), Some("win.zoom-reset"));
     }
     sizing.append(Some(tr!("Fit Width")), Some("win.zoom-fit"));
-    sizing.append(Some(tr!("Fit Page")), Some("win.zoom-page"));
+    sizing.append_item(&for_paper(tr!("Fit Page"), "win.zoom-page"));
     model.append_section(None, &sizing);
 
     let panes = gio::Menu::new();
@@ -193,6 +193,13 @@ fn view_items(zoom_row: bool) -> gio::Menu {
     model
 }
 
+/// A row that is not there while its action is off: one for a document on paper alone.
+fn for_paper(label: &str, action: &str) -> gio::MenuItem {
+    let item = gio::MenuItem::new(Some(label), Some(action));
+    item.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
+    item
+}
+
 /// The status bar's zoom menu, under the button that says how large the pages are drawn.
 pub fn zoom_menu() -> gio::Menu {
     let menu = gio::Menu::new();
@@ -202,7 +209,7 @@ pub fn zoom_menu() -> gio::Menu {
     menu.append_section(None, &steps);
     let sizes = gio::Menu::new();
     sizes.append(Some(tr!("Fit Width")), Some("win.zoom-fit"));
-    sizes.append(Some(tr!("Fit Page")), Some("win.zoom-page"));
+    sizes.append_item(&for_paper(tr!("Fit Page"), "win.zoom-page"));
     sizes.append(Some(tr!("Actual Size")), Some("win.zoom-reset"));
     menu.append_section(None, &sizes);
     menu

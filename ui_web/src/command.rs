@@ -928,6 +928,9 @@ pub const SHEET: &[Command] = &[
     ),
 ];
 
+/// The verbs about paper, which a Markdown document has none of.
+pub const FOR_PAPER: [&str; 2] = ["doc.page-setup", "doc.print-preview"];
+
 /// The word processor's verbs.
 pub const TEXT: &[Command] = &[
     cmd("doc.open", "Open document…", "Document", "Ctrl+O", true),

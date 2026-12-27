@@ -80,6 +80,7 @@ ones.
 | A file dropped on the window opens; a picture dropped into text goes in (`grind_open::dropped`) | — | ● | ● | — | ● | ● | ● |
 | A table pasted from another program: an HTML table lands as cells or as a text table, and copied cells carry one (`grind_core::table_from_html`, `clip::pasted`, `Editor::paste_rich`) | ● | ● | ● | — | ● | ● | ● ⁹ |
 | A `.md` opens as itself and Save writes Markdown back, only what was edited re-spelled (`doc/markdown.md`) | ● ᵐᵏ | — ᶠ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ |
+| A `.md` is one column without paper, and page setup and print preview are absent from it (`doc/page-model.md` §2.5) | — | — | ● | — ᵐᵖ | ● | ● | ● |
 | A library on `grind serve` — open, save back, history (`doc/server.md`) | ● ˢᵛ | — ˢᵛ | — ˢᵛ | — ˢᵛ | ● ʷˢ | — ˢᵛ | — ˢᵛ |
 | Search every document of a library | ● `grind search` | — ˢᵛ | — ˢᵛ | — ˢᵛ | ● ʷˢ | — ˢᵛ | — ˢᵛ |
 | A document open in the browser is not written over by a command (`grind_server::open_in_a_page`) | ● | ○ | ○ | ○ | ● ʷˢ | ○ | ○ |
@@ -91,6 +92,7 @@ ones.
 | Accessibility floor | — ᵍ | announce | announce | terminal | ARIA labels | system caret | text area, announce |
 
 ᵐᵏ Formatting Markdown cannot say — underline, colour, highlight, size, font, page setup, bookmarks — is refused by the core (`Error::Unsayable`), so the CLI and the terminal report it; the Linux word processor hides those buttons, the browser hides its underline, colour and highlight tools, Windows greys the menu items and the Mac disables them (type-checked, not yet run). Saving under a `.md` name writes Markdown, any other name ODF; the windows' Save As dialogs list both.
+ᵐᵖ The terminal's column is continuous for every document; a `.md` still has the rules between the printed pages and the page number.
 ʷˢⁱ As a WASI component, under Wasmtime, without `serve` and `lsp`. The Flatpaks of the two GTK windows have a sandbox of their own (`doc/flatpak.md`), and the browser page is always in one.
 ᵗⁿ `:new [sheet|text]` and `:open <file>` (`!` to discard unsaved work) replace the pane in the same terminal; the event loop swaps it (`app::Switch`) — checked in a pty.
 ᵃ `grind-tui --sheet` / `--text` starts an empty document; there is no in-session "new".

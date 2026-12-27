@@ -577,6 +577,15 @@ input[type="text"] {
   background: color-mix(in srgb, CanvasText 8%, Canvas);
 }
 
+/* A Markdown document has no paper: its sheets are the bands of one column on white. */
+.page:has(.flow.column) {
+  background: white;
+}
+
+.flow.column .sheet {
+  box-shadow: none;
+}
+
 .sheet {
   position: absolute;
   background: white;

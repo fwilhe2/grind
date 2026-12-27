@@ -66,6 +66,9 @@ lands, and the release workflow publishes the section as it stands.
 - Every window offers 39 currencies by name, the euro, dollar and pound first, and the terminal's
   `:format currency` takes any currency code, such as `chf`. A currency brings its own decimals: an
   amount in yen has none.
+- A Markdown document is shown in one continuous column, as wide as the window up to a comfortable
+  line length. It was laid out on A4 pages. Page setup and print preview are gone from it; exporting
+  it as a PDF and printing it still make pages.
 - grind speaks German: every window, the browser, the terminal and the command line. They
   follow the system's language, or the browser's; Preferences, or `grind settings set language de` or `en`,
   chooses one. The names and descriptions of functions are still in English.

@@ -93,10 +93,34 @@ pub struct Strip {
 }
 
 impl Strip {
+    /// The room, in points, a window `window` pixels wide has for a page at `scale` pixels per
+    /// point — what [`crate::session::Session::set_room`] is told.
+    #[must_use]
+    pub fn room(scale: f64, window: f64) -> f64 {
+        (window - 2.0 * PAD) / scale
+    }
+
     /// Stack pages of these sizes, in points, at `scale` pixels per point in a window `window`
     /// pixels wide. A sheet is whole pixels, rounded down as a raster of it is.
     #[must_use]
     pub fn new(sizes: impl IntoIterator<Item = (f32, f32)>, scale: f64, window: f64) -> Self {
+        Self::stack(sizes, GAP, scale, window)
+    }
+
+    /// `doc`'s pages with the desk between them — or, set without paper, one right under the
+    /// other.
+    #[must_use]
+    pub fn of(doc: &Document, scale: f64, window: f64) -> Self {
+        let sizes = doc.pages.iter().map(|page| (page.width, page.height));
+        Self::stack(sizes, if doc.continuous { 0.0 } else { GAP }, scale, window)
+    }
+
+    fn stack(
+        sizes: impl IntoIterator<Item = (f32, f32)>,
+        gap: f64,
+        scale: f64,
+        window: f64,
+    ) -> Self {
         let sizes: Vec<(f64, f64)> = sizes
             .into_iter()
             .map(|(w, h)| {
@@ -118,7 +142,7 @@ impl Strip {
                     width: w,
                     height: h,
                 };
-                y += h + GAP;
+                y += h + gap;
                 sheet
             })
             .collect::<Vec<_>>();

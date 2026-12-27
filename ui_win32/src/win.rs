@@ -266,6 +266,9 @@ impl Pane {
     /// What the menu bar is being built for.
     fn surface(&self) -> menu::Surface {
         match self.kind() {
+            Some(_) if matches!(self, Pane::Text(text) if text.app.is_markdown()) => {
+                menu::Surface::Markdown
+            }
             Some(kind) => menu::Surface::Document(kind),
             None => menu::Surface::Welcome,
         }
@@ -1183,6 +1186,7 @@ impl Text {
     /// Rebuild the bands for a window this size on a monitor of `dpi`, and keep the scroll inside
     /// the pages.
     fn relayout(&mut self, width: f64, height: f64, dpi: u32) {
+        let held = self.shown().top_line();
         self.page = Page {
             width,
             height,
@@ -1206,6 +1210,10 @@ impl Text {
             dpi,
             scroll: self.page.scroll,
         };
+        // A column wraps anew at another width; the line at the top stays there.
+        if let Some(top) = held.and_then(|held| self.shown().top_with(held)) {
+            self.page.scroll = top;
+        }
         self.clamp_scroll();
     }
 
@@ -1217,10 +1225,13 @@ impl Text {
             self.session.changed();
             self.seen.set(edits);
         }
+        let scale = text::pages::pixels_per_point(self.zoom, self.page.dpi);
+        let body = self.page.body();
+        (self.session).set_room(grind_print::strip::Strip::room(scale, body.w));
         text::pages::Shown::new(
             self.session.document(&self.app),
-            text::pages::pixels_per_point(self.zoom, self.page.dpi),
-            self.page.body(),
+            scale,
+            body,
             (self.scroll_x, self.page.scroll),
         )
     }
@@ -10065,6 +10076,8 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::ImportMarkdown => text_import_markdown(hwnd),
         Command::ExportMarkdown => text_export_markdown(hwnd),
         Command::ExportPdf => export_pdf(hwnd),
+        // A shortcut asks without the menu, which leaves these out of a document without paper.
+        command if command.for_paper() && paperless(hwnd) => {}
         Command::PrintPreview => print_preview(hwnd),
         Command::PageSetup => text_page_setup(hwnd),
         Command::NextMisspelling => text_next_misspelling(hwnd),
@@ -10196,6 +10209,11 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::ZoomOut => text_zoom(hwnd, |zoom| grind_print::strip::zoom_step(zoom, false)),
         Command::ZoomReset => text_zoom(hwnd, |_| 1.0),
     }
+}
+
+/// Whether the document on show is a Markdown one, which has no paper.
+fn paperless(hwnd: HWND) -> bool {
+    with_text(hwnd, |text| text.app.is_markdown()).unwrap_or(false)
 }
 
 /// `doc/view-modes.md`'s name overlay, flipped — `:names`' equivalent for this pane. Menu-only,
@@ -11520,12 +11538,15 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
         state.app.counts_between(state.range().0, state.range().1),
         state.app.counts(),
     );
-    if let Some(spot) = grind_print::place::locate(shown.set(), state.editor.caret) {
+    let percent = (state.zoom * 100.0).round();
+    if shown.set().continuous {
+        status = format!("{percent}% · {status}");
+    } else if let Some(spot) = grind_print::place::locate(shown.set(), state.editor.caret) {
         status = tr!(
             "Page {page} of {count} · {percent}% · {line}",
             page = spot.page + 1,
             count = shown.set().pages.len(),
-            percent = (state.zoom * 100.0).round(),
+            percent = percent,
             line = status
         );
     }
@@ -11542,6 +11563,7 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
             page: &state.page,
             theme: state.theme,
             sheets: &sheets,
+            paper: !shown.set().continuous,
             selected: &selected,
             touched: &touched,
             flash,

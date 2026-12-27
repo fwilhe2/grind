@@ -105,6 +105,30 @@ boxes. Both read the same `Layout`, which is why alignment has to move into the 
   set in them or their metric-compatible twins.
 * **The spreadsheet.** Out of scope; its cells keep the shell's metrics.
 
+### 2.5 A document without paper
+
+A Markdown file has no paper, margins, headers or page breaks, so a graphical window shows it in
+one column: as wide as the window lets it be up to the measure of a printed A4 page, on white, with
+no edges. The view follows the kind of document (`App::is_markdown`); there is no setting. It is the
+same engine and the same raster (§2.1), laid out as one page without an end.
+
+* **The page is cut into bands.** A single page of a long file would be one raster of a hundred
+  thousand pixels, drawn again after every letter. `grind_print::text::column` cuts it between
+  blocks into bands of at least 600 points, each an `ops::Page` as tall as what it holds, and
+  `Strip` stacks them without a gap. Everything that draws, finds and keeps pages does the same
+  with bands, so a letter typed draws one of them.
+* **The window says how much room it has** (`Session::set_room`). A session that is never told
+  keeps the paper: the terminal rules its column by the printed pages, and PDF export and printing
+  set pages, since those are paper.
+* **Another width wraps the text anew**, so a window holds on to the line at its top while it is
+  resized (`view::line_at`, `view::top_with`).
+* **Zoom reaches the layout here**, unlike on paper: larger text in the same window has less room.
+* **What is about paper is absent**: page setup, print preview, fitting a page into the window, and
+  "Page n of N". A document with footnotes keeps its pages; a Markdown file has none that the
+  model holds.
+* **Every edit lays the whole document out again**, where paper is set from the change (§3). Copied
+  bands make the drawing cheap; the layout is what a very long file would feel.
+
 ---
 
 ## 3. What is not built
@@ -156,7 +180,7 @@ All seven taken as recommended, 2026-11-14.
 1. **Shells blit the shared raster**, rather than drawing glyphs natively. Recommended.
 2. **The page view replaces the continuous view** in the four graphical shells; the terminal
    keeps its column. Recommended: two views are two layouts, and one of them would not be what
-   prints.
+   prints. A Markdown document, which has no pages to show, is the exception (§2.5).
 3. **The browser loads the print module and fonts when a text document opens.** Recommended;
    there is no WYSIWYG there otherwise.
 4. **Greedy line breaking with hyphenation**, matching Writer's breaks, rather than

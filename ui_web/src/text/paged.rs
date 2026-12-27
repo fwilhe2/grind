@@ -68,12 +68,14 @@ impl Paged {
         }
     }
 
-    /// Set the pages again from the document's bytes when it changed since they were.
-    pub fn sync(&mut self, changes: u64, bytes: impl FnOnce() -> Option<Vec<u8>>) {
+    /// Set the pages again from the document's bytes when it changed since they were, on paper
+    /// or, `paperless`, in one column.
+    pub fn sync(&mut self, changes: u64, paperless: bool, bytes: impl FnOnce() -> Option<Vec<u8>>) {
         if self.seen == Some(changes) {
             return;
         }
         let Some(bytes) = bytes() else { return };
+        let _ = call(&self.pages, "paperless", &[paperless.into()]);
         let bytes: JsValue = js_sys::Uint8Array::from(bytes.as_slice()).into();
         match call(&self.pages, "set", &[bytes]).as_ref().map(numbers) {
             Ok(Some(damaged)) => {
@@ -94,8 +96,25 @@ impl Paged {
     }
 
     /// Place the pages at `scale` CSS pixels per point in a view `width` wide.
-    pub fn place(&self, scale: f64, width: f64) {
-        let _ = call(&self.pages, "place", &[scale.into(), width.into()]);
+    pub fn place(&mut self, scale: f64, width: f64) {
+        let damaged = self.ask("place", &[scale.into(), width.into()]);
+        (self.stale).extend(damaged.into_iter().flatten().map(|at| at as usize));
+    }
+
+    /// Whether the document is one column rather than pages.
+    pub fn continuous(&self) -> bool {
+        call(&self.pages, "continuous", &[]).is_ok_and(|on| on.is_truthy())
+    }
+
+    /// The line at height `y` of the strip, for [`Self::top_with`] to find again.
+    pub fn line_at(&self, y: f64) -> Option<[f64; 3]> {
+        self.ask("line_at", &[y.into()])?.try_into().ok()
+    }
+
+    pub fn top_with(&self, held: [f64; 3]) -> Option<f64> {
+        call(&self.pages, "top_with", &held.map(JsValue::from))
+            .ok()?
+            .as_f64()
     }
 
     fn ask(&self, name: &str, args: &[JsValue]) -> Option<Vec<f64>> {

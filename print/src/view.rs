@@ -30,6 +30,25 @@ pub struct Stroke {
     pub page_x: f32,
 }
 
+/// The line at height `y` of the strip, as the caret it starts with and how far under its top
+/// `y` is — what [`top_with`] finds again once a column has wrapped at another width.
+#[must_use]
+pub fn line_at(set: &Document, strip: &Strip, y: f64) -> Option<(Caret, f64)> {
+    let page = strip.page_at(y)?;
+    let (_, down) = strip.on_page(page, 0.0, y)?;
+    let at = place::hit(set, page, 0.0, down)?;
+    let (_, top) = strip.in_strip(page, 0.0, place::locate(set, at)?.top)?;
+    Some((at, y - top))
+}
+
+/// Where in the strip a [`line_at`] of it, or of the strip it was, is now.
+#[must_use]
+pub fn top_with(set: &Document, strip: &Strip, (at, under): (Caret, f64)) -> Option<f64> {
+    let spot = place::locate(set, at)?;
+    let (_, top) = strip.in_strip(spot.page, 0.0, spot.top)?;
+    Some(top + under)
+}
+
 /// A typeset document's pages, placed.
 pub struct Shown {
     pub set: Rc<Document>,
@@ -40,8 +59,7 @@ impl Shown {
     /// `set`'s pages at `scale` pixels per point in a view `width` pixels wide.
     #[must_use]
     pub fn new(set: Rc<Document>, scale: f64, width: f64) -> Self {
-        let sizes = set.pages.iter().map(|page| (page.width, page.height));
-        let strip = Strip::new(sizes, scale, width);
+        let strip = Strip::of(&set, scale, width);
         Shown { set, strip }
     }
 

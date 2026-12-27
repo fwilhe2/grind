@@ -237,6 +237,7 @@ pub fn pages(
         &setter,
         &text::Options {
             paper: options.paper,
+            column: None,
         },
     );
     doc.pages
@@ -254,6 +255,7 @@ pub fn typeset(app: &App, fonts: Fonts, options: &Options) -> (ops::Document, Ty
         &setter,
         &text::Options {
             paper: options.paper,
+            column: None,
         },
     );
     (doc, setter)
@@ -326,6 +328,7 @@ pub fn update_contents(app: &App, fonts: Fonts, options: &Options) -> Result<boo
             &setter,
             &text::Options {
                 paper: options.paper,
+                column: None,
             },
         );
         let pages: std::collections::HashMap<_, String> = doc
@@ -355,6 +358,7 @@ pub fn export(app: &App, fonts: Fonts, options: &Options) -> Result<(Vec<u8>, Re
         &setter,
         &text::Options {
             paper: options.paper,
+            column: None,
         },
     );
     let metadata = pdf::Metadata {

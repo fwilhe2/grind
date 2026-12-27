@@ -172,6 +172,14 @@ impl Delegate {
         };
         let document = self.front_document();
         let applies = self.applies(command);
+        // What needs paper is not in the menu of a document without any.
+        if command == Command::PageSetup {
+            item.setHidden(
+                document
+                    .as_ref()
+                    .is_some_and(|document| document.is_markdown()),
+            );
+        }
         // A number format's item says what the active cell would look like in it.
         if matches!(command, Command::Number(_)) {
             let sample = document

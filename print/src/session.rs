@@ -6,7 +6,7 @@
 //! (`doc/page-model.md`). The pages are set when first asked for after a change and held
 //! until the next; nothing is stored in the document.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use grind_text::App;
@@ -28,6 +28,10 @@ pub struct Session {
     /// paragraph, and a window asks on every paint.
     named: RefCell<Option<Rc<[String]>>>,
     set: RefCell<Option<Rc<Document>>>,
+    /// The room a window has for a document without paper ([`Session::set_room`]).
+    room: Cell<Option<f64>>,
+    /// The column `set`'s pages were set in, if in one.
+    column: Cell<Option<f64>>,
     /// The pages as they were before the last change, whose unchanged pages the next setting
     /// copies rather than draws ([`crate::text::typeset_after`]).
     previous: RefCell<Option<Rc<Document>>>,
@@ -73,6 +77,8 @@ impl Session {
             setter: RefCell::new(None),
             named: RefCell::new(None),
             set: RefCell::new(None),
+            room: Cell::new(None),
+            column: Cell::new(None),
             previous: RefCell::new(None),
             sought: RefCell::default(),
         }
@@ -81,6 +87,7 @@ impl Session {
     /// Show the document `prepared` was set from, which the window's `App` has taken over
     /// ([`App::take_over`]).
     pub fn adopt(&self, prepared: Prepared) {
+        self.column.set(None);
         self.named.replace(None);
         self.previous.replace(None);
         self.sought.replace(prepared.sought);
@@ -138,15 +145,31 @@ impl Session {
         look(app, &used)
     }
 
+    /// The window has `points` across for text. From then on a Markdown document is set without
+    /// paper, in one column that wide up to a reading measure; a session that is never told keeps
+    /// the pages it would print on.
+    pub fn set_room(&self, points: f64) {
+        self.room.set(Some(points));
+    }
+
     /// The document's pages as they are now.
     pub fn document(&self, app: &App) -> Rc<Document> {
         let setter = self.typesetter(app);
+        let column = (self.room.get())
+            .filter(|_| app.is_markdown())
+            .map(text::column::measure);
+        if column != self.column.replace(column) {
+            self.changed();
+        }
+        let options = text::Options {
+            column,
+            ..text::Options::default()
+        };
         if let Some(set) = self.set.borrow().as_ref() {
             return set.clone();
         }
         let previous = self.previous.take();
-        let mut set =
-            text::typeset_after(app, &setter, &text::Options::default(), previous.as_deref());
+        let mut set = text::typeset_after(app, &setter, &options, previous.as_deref());
         // A character no face had, not looked for since the fonts were: look again, once. A page
         // copied from the setting before was looked at when it was drawn.
         let copied: std::collections::HashSet<u64> = previous
@@ -169,7 +192,7 @@ impl Session {
             let setter = Rc::new(Typesetter::new(self.looked_up(app, look)));
             self.setter
                 .replace(Some((self.named(app).to_vec(), setter.clone())));
-            set = text::typeset(app, &setter, &text::Options::default());
+            set = text::typeset(app, &setter, &options);
         }
         let set = Rc::new(set);
         self.set.replace(Some(set.clone()));

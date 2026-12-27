@@ -15,15 +15,19 @@ use std::fmt::Write;
 /// Set `app` again after each edit, both ways, and say where they differ.
 /// Answers how many pages were copied rather than drawn.
 fn equivalent(name: &str, app: &App, setter: &Typesetter) -> usize {
-    let options = Options::default();
-    let mut before = typeset(app, setter, &options);
+    equivalent_in(name, app, setter, &Options::default())
+}
+
+/// [`equivalent`], set with `options`.
+fn equivalent_in(name: &str, app: &App, setter: &Typesetter, options: &Options) -> usize {
+    let mut before = typeset(app, setter, options);
     let mut copied = 0;
     for (number, step) in steps().iter().enumerate() {
         if !(step.edit)(app) {
             continue;
         }
-        let incremental = typeset_after(app, setter, &options, Some(&before));
-        let fresh = typeset(app, setter, &options);
+        let incremental = typeset_after(app, setter, options, Some(&before));
+        let fresh = typeset(app, setter, options);
         assert_eq!(
             incremental.pages.len(),
             fresh.pages.len(),
@@ -44,13 +48,15 @@ fn equivalent(name: &str, app: &App, setter: &Typesetter) -> usize {
             incremental.keys, fresh.keys,
             "{name}: keys after edit {number}"
         );
-        // A save that is refused has nothing to compare; that is the refusal working.
+        // A save that is refused has nothing to compare; that is the refusal working. Nor has a
+        // column: what it shows is Markdown, and the save is ODF, which names its styles otherwise.
         if step.saved
+            && options.column.is_none()
             && let Ok(bytes) = app.save_bytes(grind_text::Form::Package)
         {
             let again = App::new();
             again.open_bytes("again.odt", &bytes).unwrap();
-            let reopened = typeset(&again, setter, &options);
+            let reopened = typeset(&again, setter, options);
             assert_eq!(
                 reopened.pages.len(),
                 fresh.pages.len(),
@@ -276,6 +282,26 @@ fn copied_pages_equal_drawn_ones_with_footnotes() {
         copied > 5,
         "only {copied} pages copied: the test proves nothing"
     );
+}
+
+/// A Markdown document has no pages; its column is cut into bands, and those are copied too.
+#[test]
+fn copied_bands_equal_drawn_ones_in_a_column() {
+    let setter = setter();
+    for measure in [482.0, 200.0] {
+        let app = App::new();
+        let guide = concat!(env!("CARGO_MANIFEST_DIR"), "/../doc/user-guide.md");
+        app.open_file(std::path::Path::new(guide)).unwrap();
+        let options = Options {
+            column: Some(measure),
+            ..Options::default()
+        };
+        let copied = equivalent_in("column", &app, &setter, &options);
+        assert!(
+            copied > 100,
+            "only {copied} bands copied: the test proves nothing"
+        );
+    }
 }
 
 /// A cell that goes on over the page's end, edited on the page after.

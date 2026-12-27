@@ -81,6 +81,8 @@ pub struct Ui {
     changes: Arc<AtomicU64>,
     /// The printed pages, once the print module has loaded (`doc/page-model.md` decision 3).
     paged: RefCell<Option<paged::Paged>>,
+    /// The pane's width when the pages were last placed.
+    placed: Cell<i32>,
     // Everything below is *presentation*. None of it is the document, which is why the core
     // neither knows nor keeps it.
     /// The caret, the selection, the goal column and the style pending for the next character,
@@ -127,6 +129,7 @@ impl Ui {
             pending,
             changes,
             paged: RefCell::new(None),
+            placed: Cell::new(0),
             editor: RefCell::default(),
             touched: RefCell::default(),
             dragging: Cell::new(false),
@@ -265,10 +268,17 @@ impl Ui {
         let Some(paged) = slot.as_mut() else {
             return Ok(());
         };
-        paged.sync(self.changes.load(Ordering::SeqCst), || {
-            self.app.save_bytes(Form::Flat).ok()
-        });
         let pane = &self.dom.pane;
+        // A column wraps anew at another width; the line at the top stays there.
+        let held = (paged.continuous() && self.placed.get() != pane.client_width())
+            .then(|| paged.line_at(f64::from(pane.scroll_top())))
+            .flatten();
+        self.placed.set(pane.client_width());
+        paged.sync(
+            self.changes.load(Ordering::SeqCst),
+            self.app.is_markdown(),
+            || self.app.save_bytes(Form::Flat).ok(),
+        );
         let width = match pane.client_width() {
             0 => UNMEASURED,
             width => f64::from(width),
@@ -281,6 +291,10 @@ impl Ui {
         let style = flow.style();
         style.set_property("width", &format!("{strip_width}px"))?;
         style.set_property("height", &format!("{strip_height}px"))?;
+        (flow.class_list()).toggle_with_force("column", paged.continuous())?;
+        if let Some(top) = held.and_then(|held| paged.top_with(held)) {
+            pane.set_scroll_top(top.round() as i32);
+        }
         let top = f64::from(pane.scroll_top());
         let bottom = top
             + match pane.client_height() {
@@ -570,11 +584,16 @@ impl Ui {
             .set_text_content(Some(&self.message.borrow()));
     }
 
+    /// Whether the document has no paper, and so no use for what sets or shows it.
+    pub fn paperless(&self) -> bool {
+        self.app.is_markdown()
+    }
+
     /// The printed page the caret is on, from 1, and how many there are — when the document
     /// is shown as its pages.
     fn page_here(&self) -> Option<(usize, usize)> {
         let paged = self.paged.borrow();
-        let paged = paged.as_ref()?;
+        let paged = paged.as_ref().filter(|paged| !paged.continuous())?;
         let [_, y, h, _] = paged.spot(self.caret())?;
         let page = paged.visible(y + h / 2.0, y + h / 2.0).start;
         Some((page + 1, paged.count()))

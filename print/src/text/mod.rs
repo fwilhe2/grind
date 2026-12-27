@@ -28,6 +28,7 @@ use grind_core::layout::Align;
 use crate::place::LineBox;
 
 mod cells;
+pub(crate) mod column;
 #[cfg(test)]
 mod golden;
 mod marginal;
@@ -49,6 +50,20 @@ pub struct Options {
     /// The paper to print on, overriding the document's own. `None` prints on the page the
     /// document states, and on A4 when it states none.
     pub paper: Option<PageGeometry>,
+    /// Set the text without paper, in one column this many points wide — for a
+    /// document with nothing that needs a page.
+    pub column: Option<f64>,
+}
+
+impl Options {
+    /// Without paper, in the column a window with `room` points for it shows.
+    #[must_use]
+    pub fn in_room(room: f64) -> Self {
+        Options {
+            column: Some(column::measure(room)),
+            ..Options::default()
+        }
+    }
 }
 
 /// Typeset `app`'s document with `setter`'s fonts.
@@ -69,6 +84,11 @@ pub fn typeset_after(
     previous: Option<&Document>,
 ) -> Document {
     setter.hint(app.font_generics());
+    if let Some(set) =
+        (options.column).and_then(|measure| column::typeset(app, setter, measure, previous))
+    {
+        return set;
+    }
     // Endnote pages follow the cut ones, which setting again in part does not know of; nor of
     // the endnotes a page before the edit holds when the edit took the last mark out.
     let endnotes: Vec<grind_text::marginal::Note> = app
@@ -185,6 +205,7 @@ pub fn typeset_after(
         outline,
         structure: structure(&viewport),
         keys,
+        continuous: false,
         cut: Some(Arc::new(Cut {
             revision,
             seed: paper.seed,
@@ -1011,6 +1032,23 @@ impl<'a> Maps<'a> {
         })
     }
 
+    /// How far block `index`'s box stands out over its first line: all the room above it for one
+    /// joined to the block before.
+    fn above(&self, index: usize) -> f64 {
+        self.frames.get(&index).map_or(0.0, |frame| {
+            if frame.open_above {
+                (self.spacing.get(&index)).map_or(0.0, |room| room.space.above)
+            } else {
+                frame.inset(grind_text::table_look::TOP)
+            }
+        })
+    }
+
+    /// How far block `index`'s box reaches under its last line.
+    fn below(&self, index: usize) -> f64 {
+        (self.frames.get(&index)).map_or(0.0, |frame| frame.inset(grind_text::table_look::BOTTOM))
+    }
+
     /// The headings starting on `page`, for the outline.
     fn headings(
         &self,
@@ -1219,8 +1257,10 @@ impl<'a> Maps<'a> {
             if let (Some(frame), Some(drawn)) = (self.frames.get(&view.index), &drawn) {
                 let room = self.spacing.get(&view.index).copied().unwrap_or_default();
                 let open = (
-                    frame.open_above && piece.lines.start == 0 && at > 0,
-                    frame.open_below && drawn.last && at + 1 < page.pieces.len(),
+                    frame.open_above && piece.lines.start == 0 && (at > 0 || sheet.continuous),
+                    frame.open_below
+                        && drawn.last
+                        && (at + 1 < page.pieces.len() || sheet.continuous),
                 );
                 let mut boxed = Vec::new();
                 frame.draw(&mut boxed, origin, (piece.width, drawn.height), room, open);
@@ -1573,6 +1613,22 @@ struct Kind {
     hand: Option<grind_text::page::Hand>,
 }
 
+impl Kind {
+    /// The document's own page, followed by itself.
+    fn plain() -> Self {
+        Kind {
+            name: None,
+            first: false,
+            left: false,
+            next: 0,
+            master: 0,
+            plain: 0,
+            left_twin: 0,
+            hand: None,
+        }
+    }
+}
+
 /// A kind of page, laid out: its geometry, its header and footer, and what is left for the body.
 struct Sheet<'a> {
     geometry: PageGeometry,
@@ -1587,6 +1643,8 @@ struct Sheet<'a> {
     /// Where the body starts down the page, and how tall it is — in points.
     top: f64,
     height: f64,
+    /// Whether what follows is right under it, as in a [`column`]: a box runs on into it.
+    continuous: bool,
 }
 
 impl<'a> Sheet<'a> {
@@ -1659,6 +1717,7 @@ impl<'a> Sheet<'a> {
                 .unwrap_or_else(|| "1".to_owned()),
             top,
             height,
+            continuous: false,
         }
     }
 }
@@ -1681,11 +1740,7 @@ fn page_kinds(app: &App, viewport: &grind_text::Viewport) -> (Vec<Kind>, grind_t
                 name: name.map(str::to_owned),
                 first,
                 left,
-                next: 0,
-                master: 0,
-                plain: 0,
-                left_twin: 0,
-                hand: None,
+                ..Kind::plain()
             });
             kinds.len() - 1
         }
@@ -3193,6 +3248,7 @@ mod tests {
         let app = doc(&[(BlockKind::Paragraph, "x")]);
         let options = Options {
             paper: PageGeometry::paper("a5-landscape"),
+            column: None,
         };
         let page = &typeset(&app, &setter(), &options).pages[0];
         assert!((page.width - pt(210.0) as f32).abs() < 1e-3);

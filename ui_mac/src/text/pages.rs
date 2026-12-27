@@ -132,7 +132,11 @@ pub fn frame(frame: &Frame) -> Vec<Op> {
         palette,
         ..
     } = *frame;
-    let (ground, hairline) = desk(palette);
+    let paper = !shown.set.continuous;
+    let (ground, hairline) = match desk(palette) {
+        desk if paper => desk,
+        (_, hairline) => ((0xff, 0xff, 0xff), hairline),
+    };
     let mut ops = vec![Op::Fill {
         rect: view,
         color: ground,
@@ -142,10 +146,12 @@ pub fn frame(frame: &Frame) -> Vec<Op> {
         let Some([x, y, w, h]) = shown.sheet(page) else {
             continue;
         };
-        ops.push(Op::Fill {
-            rect: Rect::new(x - 1.0, y - 1.0, w + 2.0, h + 2.0),
-            color: hairline,
-        });
+        if paper {
+            ops.push(Op::Fill {
+                rect: Rect::new(x - 1.0, y - 1.0, w + 2.0, h + 2.0),
+                color: hairline,
+            });
+        }
         ops.push(Op::Fill {
             rect: Rect::new(x, y, w, h),
             color: (0xff, 0xff, 0xff),

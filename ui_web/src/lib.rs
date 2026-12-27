@@ -682,6 +682,9 @@ impl Shell {
         };
         let verbs_from = entries.len();
         entries.extend(command::filter_lately(table, query, &self.lately.borrow()));
+        if self.mode.get() == Mode::Text && self.text.paperless() {
+            entries.retain(|entry| !command::FOR_PAPER.contains(&entry.id.as_str()));
+        }
         self.fit_saving_rows(&mut entries);
         // A number-format row says what the active cell would show under it, in the slot a
         // shortcut would take: nothing to press, and a sample is what picking it is for.

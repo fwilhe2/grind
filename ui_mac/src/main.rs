@@ -256,6 +256,7 @@ fn render_to(opening: &Opening) -> Result<(), String> {
             let fonts = metrics::CoreText::new(metrics::BASE_PT);
             // The pages placed across the frame's width, as a window that size places them.
             let session = grind_print::session::Session::new(false);
+            session.set_room(grind_print::strip::Strip::room(1.0, FRAME.0));
             let shown = grind_print::view::Shown::new(session.document(&app), 1.0, FRAME.0);
             let setter = session.typesetter(&app);
             let rasteriser = std::cell::RefCell::new(grind_print::raster::Rasteriser::default());

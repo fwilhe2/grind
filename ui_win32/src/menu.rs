@@ -734,6 +734,11 @@ impl Command {
             .map(|i| grind_sheet::ChartKind::ALL[i])
     }
 
+    /// Whether the verb is about paper, which a Markdown document has none of.
+    pub fn for_paper(self) -> bool {
+        matches!(self, Command::PageSetup | Command::PrintPreview)
+    }
+
     /// Which of `numfmt::CURRENCIES` this verb writes, by index — `None` for every other verb.
     pub fn currency(self) -> Option<usize> {
         Self::CURRENCIES.iter().position(|c| *c == self)
@@ -1897,6 +1902,8 @@ pub enum Surface {
     /// The welcome screen — no document, and so only the verbs that make or find one.
     Welcome,
     Document(grind_core::DocumentKind),
+    /// A text document without paper.
+    Markdown,
 }
 
 /// Whether this verb means anything on this surface. [`items_for`] and [`menu_has_items`] are
@@ -1905,6 +1912,9 @@ pub fn applies(command: Command, surface: Surface) -> bool {
     match surface {
         Surface::Welcome => on_welcome(command),
         Surface::Document(kind) => applies_to(command, kind),
+        Surface::Markdown => {
+            applies_to(command, grind_core::DocumentKind::Text) && !command.for_paper()
+        }
     }
 }
 
@@ -2756,6 +2766,10 @@ mod tests {
     #[test]
     fn sheet_and_data_vanish_on_the_text_pane() {
         use grind_core::DocumentKind::Text;
+        let file = |surface| flat(menu("&File").items, surface);
+        assert!(file(Surface::Document(Text)).contains(&Command::PageSetup));
+        assert!(!file(Surface::Markdown).iter().any(|c| c.for_paper()));
+        assert!(file(Surface::Markdown).contains(&Command::ExportPdf));
         assert!(!menu_has_items(menu("&Sheet"), Surface::Document(Text)));
         assert!(!menu_has_items(menu("&Data"), Surface::Document(Text)));
         assert!(
