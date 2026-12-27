@@ -1279,7 +1279,8 @@ pub(crate) struct Filter {
     /// The filtered range, header row included: A1:F12, or Data.A1:F12. With --clear,
     /// any address on the sheet whose filter is to go.
     pub(crate) range: Option<String>,
-    /// A column and one value it keeps: C=Desk. Repeat for more values or more columns.
+    /// A column and one value it keeps, C=Desk, or how its numbers compare: 'C>5000',
+    /// 'C>1000<5000', 'C<>0', 'B>=2026-01-01'. Repeat for more values or more columns.
     pub(crate) keep: Vec<String>,
     /// Remove the filter instead
     #[arg(long)]

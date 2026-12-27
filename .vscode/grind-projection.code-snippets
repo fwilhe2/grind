@@ -215,6 +215,14 @@
     ],
     "description": "Inside a filter: the values one field keeps, the field numbered from 0."
   },
+  "node: when": {
+    "scope": "kdl",
+    "prefix": "when",
+    "body": [
+      "when ${1:0} \"${2|>,>=,<,<=,=,<>|}\" ${3:5000}"
+    ],
+    "description": "Inside a filter: a comparison the numbers of one field are kept by, the field numbered from 0. Add another operator and number for a second bound."
+  },
   "node: map": {
     "scope": "kdl",
     "prefix": "map",

@@ -108,7 +108,7 @@ impl FilterList {
 
     /// Whether there is anything to say OK to: nothing ticked would hide every row.
     pub fn is_answer(&self) -> bool {
-        self.picker.ticked() != Ticked::None
+        self.picker.can_apply()
     }
 }
 
@@ -117,7 +117,7 @@ mod tests {
     use super::*;
     use grind_sheet::{App, CellValue, Filter, Pos};
 
-    fn list(keep: Option<&str>) -> (Filter, FilterList) {
+    fn list(keep: Option<&str>) -> FilterList {
         let app = App::new();
         for (row, text) in ["Shop", "Bakery", "Grocer", "Baker"].iter().enumerate() {
             let value = CellValue::Text((*text).to_owned());
@@ -127,14 +127,13 @@ mod tests {
         if let Some(keep) = keep {
             filter.keep.insert(0, [keep.to_owned()].into());
         }
-        let cells = app.get_viewport(0, 0..4, 0..1).unwrap();
-        let picker = Picker::new(&cells, &filter, 0, None);
-        (filter, FilterList::new(picker))
+        app.set_filter(0, Some(filter)).unwrap();
+        FilterList::new(app.filter_list(0, 0).unwrap().unwrap())
     }
 
     #[test]
     fn the_first_row_ticks_every_value() {
-        let (filter, mut list) = list(None);
+        let mut list = list(None);
         assert_eq!(list.labels(), ["Select all", "Baker", "Bakery", "Grocer"]);
         assert_eq!(list.ticks(), [Tick::On; 4]);
         list.toggle(1);
@@ -146,20 +145,20 @@ mod tests {
         assert!(!list.is_answer());
         list.toggle(3);
         list.toggle(99);
-        let next = list.picker.apply(&filter).unwrap();
+        let next = list.picker.apply().unwrap();
         assert_eq!(next.keep[&0], ["Grocer".to_owned()].into());
     }
 
     #[test]
     fn a_search_in_a_filtered_field_offers_to_add() {
-        let (filter, mut list) = list(Some("Grocer"));
+        let mut list = list(Some("Grocer"));
         list.search("bak");
         let labels = ["Select all", "Add to what is shown", "Baker", "Bakery"];
         assert_eq!(list.labels(), labels);
         assert_eq!(list.ticks(), [Tick::On, Tick::Off, Tick::On, Tick::On]);
-        assert_eq!(list.picker.apply(&filter).unwrap().keep[&0].len(), 2);
+        assert_eq!(list.picker.apply().unwrap().keep[&0].len(), 2);
         list.toggle(1);
         assert_eq!(list.ticks()[1], Tick::On);
-        assert!(list.picker.apply(&filter).unwrap().keep.is_empty());
+        assert!(list.picker.apply().unwrap().keep.is_empty());
     }
 }

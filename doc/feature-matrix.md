@@ -377,6 +377,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | **Honours** frozen rows and columns | ● ᶠᶻ | ● | ● | ● | ● | ● ᶠᵐ |
 | Create or clear a filter | ● | ● | ● ᵗᵘ | ● | ● | ● |
 | Search a filter's list by typing, accents ignored | — ᶠˢ | ● | ● ᵗᵘ | ● | ● | ● |
+| Filter a column of numbers by a condition, `> 5000` | ● | ● | ● ᵗᵘ | ● | ● | ● |
 | **Honours** a filter | ● | ● | ● | ● | ● | ● |
 | Leaves filtered rows out of copy, cut, delete, fill and formatting | — ᶠˡ | ● | ● | ● | ● | ● |
 | Merge / unmerge cells | ● | ● ᵐᵍ | ● ᵐᵍ | ● ᵐᵍ | ● ᵐᵍ | ● ᵐᵍ |
@@ -428,7 +429,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 ᵖᵇ Two more buttons on each row of the *Names…* dialog — rename (an alert with an entry) and inline — over `App::rename_name` / `inline_name`, each saying how many uses it rewrote; compile- and lint-checked only.
 ᶠˡ A command names its cells and gets all of them.
 ᶠˢ `grind sheet filter` names its values.
-ᵗᵘ Terminal verbs: `:filter` and `:filter <words>` (no dropdowns drawn), `:rename`, `:inline`, `:value`, `:yank-values`, `:across`.
+ᵗᵘ Terminal verbs: `:filter`, `:filter <words>` and `:filter > 5000` (no dropdowns drawn), `:rename`, `:inline`, `:value`, `:yank-values`, `:across`.
 ᵉˣ The terminal's formula line reads a formula at rest in plain words (`assist::friendly_line`, the GNOME and Windows bars' own reading; `:friendly` shows it as stored) and `:explain` unfolds it in a list pane, one call a row (`friendly::explain`). The browser reads it beside the bar — the bar is an `<input>` somebody may type in, so it keeps the stored text — with Ctrl+K ▸ *Read formulas in plain words* to turn that off, and *Explain this formula in words* unfolds it in a `<dialog>`. Both smoke- or `TestBackend`-checked.
 ʷᵈ Drag a column's or row's header boundary: the size follows the pointer, the two-headed cursor shows over the boundary, and release writes one `set_col_width`/`set_row_height`. The geometry (`GridGeom::edge_at`) is unit-tested; the mouse path is build-checked only — no Windows pointer was available to drive it.
 ᶠᶜ Sheet ▸ Fit Column Width, measured in the cell font by GDI; from the menu, and by double-clicking the column's edge (a row's edge goes back to its content's height). Sheet ▸ Fit Row Height and Fit Content to Cells beside it.

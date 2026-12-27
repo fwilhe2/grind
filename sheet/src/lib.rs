@@ -54,6 +54,7 @@ pub mod chart_frame;
 pub mod chart_paint;
 mod chart_svg;
 pub mod clip;
+mod condition;
 pub mod find;
 pub mod fit;
 pub mod format;

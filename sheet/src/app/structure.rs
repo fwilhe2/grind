@@ -5,6 +5,7 @@
 //! conditional formats, and tables.
 
 use crate::a1;
+use crate::filter::Picker;
 use crate::validation::{self, Accepts, Validation};
 use crate::{
     Action, App, CellValue, Checkbox, Comment, Error, Filter, Hyperlink, MAX_COLS, MAX_ROWS, Pos,
@@ -64,7 +65,8 @@ impl App {
     /// Set — or with `None`, remove — a sheet's autofilter (§9.4), one per sheet, replaced rather
     /// than merged. The hidden rows are derived, not stored ([`crate::filter`]), so a value edit
     /// changes them at once. A field that keeps no value is refused: it would hide every row, and
-    /// a file has no way to say it.
+    /// a file has no way to say it. So is changing one that holds a condition not read
+    /// ([`Filter::unread`]), which would be written without it.
     pub fn set_filter(&self, sheet: usize, filter: Option<Filter>) -> Result<()> {
         if filter
             .as_ref()
@@ -75,6 +77,13 @@ impl App {
             ));
         }
         self.mutate(|state| {
+            let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+            if let Some(filter) = &filter
+                && s.filter() != Some(filter)
+                && let Some(lost) = filter.unread_said()
+            {
+                return Err(grind_core::Error::WouldLose(vec![lost]).into());
+            }
             let inverse = state
                 .doc
                 .apply(Action::SetFilter {
@@ -479,6 +488,13 @@ impl App {
         let state = self.state.read().unwrap();
         let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
         Ok(s.filter().cloned())
+    }
+
+    /// The list one field of a sheet's filter opens, or `None` without a filter.
+    pub fn filter_list(&self, sheet: usize, field: u32) -> Result<Option<Picker>> {
+        let state = self.state.read().unwrap();
+        let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+        Ok((s.filter()).map(|filter| Picker::open(&state.doc, s, filter, field)))
     }
 
     /// The rows the filter hides, in order; empty without a filter.

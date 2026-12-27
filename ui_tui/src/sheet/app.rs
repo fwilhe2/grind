@@ -26,7 +26,6 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
-use grind_sheet::filter::Picker;
 use grind_sheet::find::Search;
 use grind_sheet::format::Toggle;
 use grind_sheet::formula::eval::{Address, Area};
@@ -2790,8 +2789,9 @@ impl App {
         self.leave_visual();
     }
 
-    /// `:filter <words>` — keep the values of the cursor's column that hold every word, as typing
-    /// in a filter's list and pressing Enter does (`grind_sheet::filter::Picker`).
+    /// `:filter <words>` — keep the values of the cursor's column that hold every word, or for
+    /// `:filter > 5000` its numbers above it, as typing in a filter's list and pressing Enter does
+    /// (`grind_sheet::filter::Picker`).
     fn cmd_keep(&mut self, words: &str) {
         if self.core.filter(self.sheet).ok().flatten().is_none() {
             self.cmd_filter();
@@ -2804,22 +2804,19 @@ impl App {
             tr!("the cursor is not in a filtered column").clone_into(&mut self.status);
             return;
         }
-        let rows = filter.start.row..filter.end.row.saturating_add(1);
-        let kept = self
-            .core
-            .get_viewport(self.sheet, rows, col..col.saturating_add(1))
-            .and_then(|cells| {
-                let locale = self.core.locale();
-                let field = col - filter.start.col;
-                let mut picker = Picker::new(&cells, &filter, field, locale.as_ref());
-                picker.search(words);
-                let Some(next) = picker.apply(&filter) else {
-                    return Ok(0);
-                };
-                let all = picker.rows().count() + picker.unlisted();
-                let kept = next.keep.get(&field).map_or(all, BTreeSet::len);
-                self.core.set_filter(self.sheet, Some(next)).map(|()| kept)
-            });
+        let field = col - filter.start.col;
+        let kept = (self.core.filter_list(self.sheet, field)).and_then(|list| {
+            let Some(mut picker) = list else {
+                return Ok(0);
+            };
+            picker.search(words);
+            let Some(next) = picker.apply() else {
+                return Ok(0);
+            };
+            let all = picker.rows().count() + picker.unlisted();
+            let kept = next.keep.get(&field).map_or(all, BTreeSet::len);
+            self.core.set_filter(self.sheet, Some(next)).map(|()| kept)
+        });
         self.status = match kept {
             Ok(0) => tr!("nothing in this column has “{words}”", words = words),
             Ok(n) => tr_n!("{count} value kept", "{count} values kept", n),

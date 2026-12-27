@@ -381,12 +381,9 @@ fn hidden() -> Document {
     let mut document = table();
     let sheet = &mut document.sheets[0];
     sheet.set_filter(Some(crate::filter::Filter {
-        name: crate::filter::ANONYMOUS.into(),
-        start: Pos::new(0, 0),
-        end: Pos::new(6, 5),
         contains_header: false,
-        buttons: true,
         keep: [(2, ["red", "Red", "yellow"].map(String::from).into())].into(),
+        ..crate::filter::Filter::new(crate::filter::ANONYMOUS, Pos::new(0, 0), Pos::new(6, 5))
     }));
     sheet.set_row_hidden(3, true);
     sheet.set_formula(Pos::new(0, 6), "=SUBTOTAL(9;[.B1:.B7])".into());

@@ -160,8 +160,16 @@ pub const MISSPELT: Rule = Rule {
     what: "a word the spelling dictionary does not know",
 };
 
+/// A filter keeping rows by something this build does not read ([`crate::Filter::unread`]): what
+/// shows is not what the program that saved the file showed.
+pub(crate) const UNAPPLIED_FILTER: Rule = Rule {
+    id: "unapplied-filter",
+    severity: Severity::Warning,
+    what: "a filter condition that is not applied, so its rows all show",
+};
+
 /// Every rule this application has, in the order `grind sheet lint --rules` prints them.
-pub const RULES: [Rule; 15] = [
+pub const RULES: [Rule; 16] = [
     STALE_VALUE,
     UNREADABLE_FORMULA,
     MISSING_SHEET,
@@ -177,6 +185,7 @@ pub const RULES: [Rule; 15] = [
     OFF_PALETTE,
     UNSPELLABLE,
     MISSPELT,
+    UNAPPLIED_FILTER,
 ];
 
 /// Check a document against every rule `options` wants — all but [`MISSPELT`], which needs a
@@ -243,6 +252,9 @@ fn run(out: &mut Sink<'_>, options: &Options, lexicon: Option<&dyn Lexicon>) {
     }
     if options.wants(&OFF_PALETTE) {
         off_palette(doc, out);
+    }
+    if options.wants(&UNAPPLIED_FILTER) {
+        unapplied_filters(doc, out);
     }
     if options.wants(&UNSPELLABLE) {
         unspellable(doc, out);
@@ -394,6 +406,28 @@ fn numbers_with_units(doc: &Document, out: &mut Sink<'_>) {
                 &NUMBER_WITH_UNIT,
                 Address::new(index, pos),
                 tr!("holds \"{text}\" as text, so arithmetic over the column skips it; write {number} and put {unit} in the heading or the number format", text = text, number = number, unit = unit),
+            ) {
+                return;
+            }
+        }
+    }
+}
+
+/// One diagnostic per column, at its heading.
+fn unapplied_filters(doc: &Document, out: &mut Sink<'_>) {
+    for (index, sheet) in doc.sheets.iter().enumerate() {
+        let Some(filter) = sheet.filter() else {
+            continue;
+        };
+        for field in &filter.unread {
+            let heading = Pos::new(filter.start.row, filter.column(*field));
+            let said = tr!(
+                "the file filters this column by something grind does not read, such as a colour or part of a text, so rows it hides may show"
+            );
+            if !out.push(
+                &UNAPPLIED_FILTER,
+                Address::new(index, heading),
+                said.to_owned(),
             ) {
                 return;
             }
@@ -1831,6 +1865,20 @@ mod tests {
 
     fn found_at(doc: &Document, rule: &Rule) -> Vec<String> {
         found(doc, rule).into_iter().map(|(at, _)| at).collect()
+    }
+
+    #[test]
+    fn a_filter_condition_not_read_is_found_at_its_heading() {
+        let mut doc = doc(&[("B2", "Who"), ("C2", "Amount"), ("C3", "5")]);
+        let mut filter = crate::Filter::new("f", pos("B2"), pos("C3"));
+        filter.when.extend(
+            crate::filter::Condition::read("> 1", None, doc.null_date).map(|when| (0, when)),
+        );
+        doc.sheets[0].set_filter(Some(filter.clone()));
+        assert_eq!(found_at(&doc, &UNAPPLIED_FILTER), [""; 0]);
+        filter.unread.insert(1);
+        doc.sheets[0].set_filter(Some(filter));
+        assert_eq!(found_at(&doc, &UNAPPLIED_FILTER), ["Sheet1.C2"]);
     }
 
     /// `500 USD` among numbers is flagged; a heading, a rank, a code and text among text are not.

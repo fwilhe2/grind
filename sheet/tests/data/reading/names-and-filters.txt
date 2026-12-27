@@ -88,6 +88,7 @@ sheet
   filter keep {}
   filter name "f-or-mixed"
   filter start {"col":0,"row":0}
+  filter unread [0,1]
   frozen 0, 1 0
   hidden  false
   name  "or-mixed"
@@ -114,6 +115,7 @@ sheet
   filter keep {}
   filter name "f-nested"
   filter start {"col":0,"row":0}
+  filter unread [1]
   frozen 0, 1 0
   hidden  false
   name  "nested"
@@ -127,6 +129,7 @@ sheet
   filter keep {}
   filter name "f-and-in-or"
   filter start {"col":0,"row":0}
+  filter unread [0,1]
   frozen 0, 1 0
   hidden  false
   name  "and-in-or"
@@ -140,6 +143,7 @@ sheet
   filter keep {}
   filter name "f-less"
   filter start {"col":0,"row":0}
+  filter when {"0":[{"op":"Lt","value":3.0}]}
   frozen 0, 1 0
   hidden  false
   name  "less"
@@ -153,6 +157,7 @@ sheet
   filter keep {}
   filter name "f-colour"
   filter start {"col":0,"row":0}
+  filter unread [0]
   frozen 0, 1 0
   hidden  false
   name  "colour"
@@ -163,9 +168,10 @@ sheet
   cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
   filter buttons, contains_header true
   filter end {"col":1,"row":1}
-  filter keep {"0":["3"]}
+  filter keep {}
   filter name "f-typed"
   filter start {"col":0,"row":0}
+  filter when {"0":[{"op":"Eq","value":3.0}]}
   frozen 0, 1 0
   hidden  false
   name  "typed"

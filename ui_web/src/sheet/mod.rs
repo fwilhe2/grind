@@ -241,7 +241,7 @@ pub struct Ui {
     /// through and *Replace in every cell…* offers.
     needle: RefCell<String>,
     /// The list the autofilter's popover shows, while it is open, and the filter it opened with.
-    filter_open: RefCell<Option<(Filter, Picker)>>,
+    filter_open: RefCell<Option<Picker>>,
     /// The chart that is selected — outlined and handled, and what the keys and the chart verbs
     /// mean (`grab.rs`). Presentation, like the cell selection.
     chart_selected: Cell<Option<usize>>,
@@ -785,7 +785,7 @@ impl Ui {
                     cell.class_list().add_1("has-filter")?;
                     let button = self.dom.document.create_element("button")?;
                     button.set_attribute("type", "button")?;
-                    button.set_class_name(if filter.keep.contains_key(&field) {
+                    button.set_class_name(if filter.is_filtered(field) {
                         "filter-btn on"
                     } else {
                         "filter-btn"
@@ -3536,23 +3536,13 @@ impl Ui {
 
     /// Open the popover for one field, under the button that asked for it.
     fn open_filter_menu(&self, field: u32, anchor: &Element) -> Result<(), JsValue> {
-        let Some(filter) = self.filter() else {
+        let list = self.app.filter_list(self.sheet.get(), field);
+        let Some(picker) = list.map_err(js)? else {
             return Ok(());
         };
-        // The whole filtered column, not the visible part: a value scrolled off screen is
-        // still one of the column's values.
-        let col = filter.column(field);
-        let cells = self
-            .app
-            .get_viewport(
-                self.sheet.get(),
-                filter.start.row..filter.end.row.saturating_add(1),
-                col..col.saturating_add(1),
-            )
-            .map_err(js)?;
-        let picker = Picker::new(&cells, &filter, field, self.app.locale().as_ref());
-        *self.filter_open.borrow_mut() = Some((filter, picker));
-        self.dom.filter_search.set_value("");
+        self.dom.filter_search.set_value(&picker.typed());
+        self.dom.filter_search.set_placeholder(&picker.hint());
+        *self.filter_open.borrow_mut() = Some(picker);
         self.dom.filter_add.set_checked(false);
         self.list_filter()?;
 
@@ -3561,12 +3551,14 @@ impl Ui {
         style.set_property("left", &format!("{}px", at.left()))?;
         style.set_property("top", &format!("{}px", at.bottom() + 4.0))?;
         self.dom.filter_menu.set_hidden(false);
-        self.dom.filter_search.focus()
+        self.dom.filter_search.focus()?;
+        self.dom.filter_search.select();
+        Ok(())
     }
 
     /// Change the open list.
     fn with_filter(&self, change: impl FnOnce(&mut Picker)) {
-        if let Some((_, picker)) = self.filter_open.borrow_mut().as_mut() {
+        if let Some(picker) = self.filter_open.borrow_mut().as_mut() {
             change(picker);
         }
     }
@@ -3575,7 +3567,7 @@ impl Ui {
     fn list_filter(&self) -> Result<(), JsValue> {
         let list = &self.dom.filter_list;
         list.set_text_content(None);
-        if let Some((_, picker)) = self.filter_open.borrow().as_ref() {
+        if let Some(picker) = self.filter_open.borrow().as_ref() {
             for value in picker.rows() {
                 let row = self.dom.document.create_element("label")?;
                 row.set_class_name("filter-row");
@@ -3613,7 +3605,7 @@ impl Ui {
     /// The "Select all" box reflects the rows rather than driving them: all, none, or the
     /// inconsistent state in between.
     fn sync_filter_all(&self) {
-        if let Some((_, picker)) = self.filter_open.borrow().as_ref() {
+        if let Some(picker) = self.filter_open.borrow().as_ref() {
             let ticked = picker.ticked();
             let all = &self.dom.filter_all;
             all.set_indeterminate(ticked == Ticked::Some);
@@ -3623,9 +3615,9 @@ impl Ui {
 
     /// The filter `make` makes of the open list, as an undoable change. It makes none with nothing
     /// ticked — a document that has apparently emptied itself — and the popover stays open.
-    fn apply_filter(&self, make: impl FnOnce(&Picker, &Filter) -> Option<Filter>) {
+    fn apply_filter(&self, make: impl FnOnce(&Picker) -> Option<Filter>) {
         let next = match self.filter_open.borrow().as_ref() {
-            Some((filter, picker)) => make(picker, filter),
+            Some(picker) => make(picker),
             None => return,
         };
         let Some(next) = next else {
@@ -4972,7 +4964,7 @@ fn wire_filter_menu(ui: &Rc<Ui>) -> Result<(), JsValue> {
 
     let clear = ui.clone();
     listen(&ui.dom.filter_clear, "click", move |_: Event| {
-        clear.apply_filter(|picker, filter| Some(picker.clear(filter)));
+        clear.apply_filter(|picker| Some(picker.clear()));
     })?;
 
     let apply = ui.clone();

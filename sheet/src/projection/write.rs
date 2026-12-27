@@ -844,7 +844,7 @@ fn filter(out: &mut Emitter, sheet: &Sheet) {
     if filter.buttons {
         out.prop("buttons", true);
     }
-    if filter.keep.is_empty() {
+    if filter.keep.is_empty() && filter.when.is_empty() {
         out.end();
         return;
     }
@@ -854,6 +854,15 @@ fn filter(out: &mut Emitter, sheet: &Sheet) {
         out.arg(i128::from(*field));
         for value in values {
             out.arg(value.as_str());
+        }
+        out.end();
+    }
+    for (field, when) in &filter.when {
+        out.begin("when");
+        out.arg(i128::from(*field));
+        for test in when.tests() {
+            out.arg(test.op.spelling());
+            out.arg(test.value);
         }
         out.end();
     }

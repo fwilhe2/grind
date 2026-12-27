@@ -19,8 +19,8 @@ fn sample() -> PathBuf {
 }
 
 /// What the first field's list offers.
-fn offered(cells: &grind_sheet::Viewport, filter: &Filter) -> Vec<String> {
-    let list = grind_sheet::filter::Picker::new(cells, filter, 0, None);
+fn offered(app: &App) -> Vec<String> {
+    let list = app.filter_list(0, 0).unwrap().unwrap();
     list.rows().map(|row| row.label.to_owned()).collect()
 }
 
@@ -108,17 +108,14 @@ fn a_dropdown_offers_numbers_by_value_and_text_in_the_models_order() {
             .expect("sets");
     }
     let filter = Filter::new("f", Pos::new(0, 0), Pos::new(7, 0));
-    let viewport = app.get_viewport(0, 0..8, 0..1).expect("reads");
-    assert_eq!(
-        offered(&viewport, &filter),
-        ["(empty)", "-3.5", "220", "2250", "B", "b"]
-    );
+    app.set_filter(0, Some(filter)).expect("filters");
+    assert_eq!(offered(&app), ["(empty)", "-3.5", "220", "2250", "B", "b"]);
     app.set_cell(0, Pos::new(8, 0), CellValue::Text("ä".into()))
         .expect("sets");
     let filter = Filter::new("f", Pos::new(0, 0), Pos::new(8, 0));
-    let viewport = app.get_viewport(0, 0..9, 0..1).expect("reads");
+    app.set_filter(0, Some(filter)).expect("filters");
     assert_eq!(
-        offered(&viewport, &filter),
+        offered(&app),
         ["(empty)", "-3.5", "220", "2250", "ä", "B", "b"]
     );
 }
@@ -250,4 +247,178 @@ fn a_filter_libreoffice_saved_as_an_or_can_be_changed() {
         vec![2, 4, 5, 7, 8],
         "only Market Hall's three receipts are left showing"
     );
+}
+
+/// A `.fods` with one sheet of a name and an amount, filtered by `conditions`.
+fn conditioned(conditions: &str) -> Vec<u8> {
+    let rows: String = [("Rent", 6000), ("Food", 200), ("Car", 1500)]
+        .map(|(name, amount)| {
+            format!(
+                "<table:table-row><table:table-cell office:value-type=\"string\"><text:p>{name}\
+                 </text:p></table:table-cell><table:table-cell office:value-type=\"float\" \
+                 office:value=\"{amount}\"><text:p>{amount}</text:p></table:table-cell>\
+                 </table:table-row>"
+            )
+        })
+        .concat();
+    let ns = "urn:oasis:names:tc:opendocument:xmlns";
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document \
+         xmlns:office=\"{ns}:office:1.0\" xmlns:table=\"{ns}:table:1.0\" \
+         xmlns:text=\"{ns}:text:1.0\" \
+         xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" \
+         office:version=\"1.4\" \
+         office:mimetype=\"application/vnd.oasis.opendocument.spreadsheet\"><office:body>\
+         <office:spreadsheet><table:table table:name=\"S\"><table:table-column \
+         table:number-columns-repeated=\"2\"/><table:table-row><table:table-cell \
+         office:value-type=\"string\"><text:p>Who</text:p></table:table-cell><table:table-cell \
+         office:value-type=\"string\"><text:p>Amount</text:p></table:table-cell>\
+         </table:table-row>{rows}</table:table><table:database-ranges><table:database-range \
+         table:name=\"f\" table:target-range-address=\"S.A1:S.B4\" \
+         table:display-filter-buttons=\"true\"><table:filter>{conditions}</table:filter>\
+         </table:database-range></table:database-ranges></office:spreadsheet></office:body>\
+         </office:document>"
+    )
+    .into_bytes()
+}
+
+fn opened(conditions: &str) -> App {
+    let app = App::new();
+    app.open_bytes("f.fods", &conditioned(conditions))
+        .expect("loads");
+    app
+}
+
+const ABOVE: &str = r#"<table:filter-condition table:field-number="1" table:operator="&gt;" table:value="1000" table:data-type="number"/>"#;
+const BELOW: &str = r#"<table:filter-condition table:field-number="1" table:operator="&lt;" table:value="5000" table:data-type="number"/>"#;
+const UNEQUAL: &str = r#"<table:filter-condition table:field-number="1" table:operator="!=" table:value="200" table:data-type="number"/>"#;
+const BEGINS: &str = r#"<table:filter-condition table:field-number="0" table:operator="begins-with" table:value="F"/>"#;
+
+/// Comparisons as LibreOffice writes them (`doc/ods-format.md` §5.5), and what a save says again.
+#[test]
+fn a_comparison_is_read_applied_and_written() {
+    let and = |of: &str| format!("<table:filter-and>{of}</table:filter-and>");
+    let or = |of: &str| format!("<table:filter-or>{of}</table:filter-or>");
+    let between = and(&[ABOVE, BELOW].concat());
+    for (conditions, hidden, typed) in [
+        (ABOVE, vec![2], "> 1000"),
+        (between.as_str(), vec![1, 2], "> 1000 < 5000"),
+        (or(UNEQUAL).as_str(), vec![2], "<> 200"),
+        (
+            &ABOVE.replace(" table:data-type=\"number\"", ""),
+            vec![2],
+            "> 1000",
+        ),
+        (&ABOVE.replace("&gt;", "="), vec![1, 2, 3], "= 1000"),
+    ] {
+        let app = opened(conditions);
+        assert_eq!(app.hidden_rows(0).unwrap(), hidden, "{conditions}");
+        assert_eq!(app.filter_list(0, 1).unwrap().unwrap().typed(), typed);
+        assert!(app.filter(0).unwrap().unwrap().unread.is_empty());
+
+        // Written anew once the filter changes, and read back as it is.
+        let mut filter = app.filter(0).unwrap().unwrap();
+        filter
+            .keep
+            .insert(0, ["Rent", "Food"].map(str::to_owned).into());
+        app.set_filter(0, Some(filter.clone())).unwrap();
+        for form in [grind_sheet::Form::Flat, grind_sheet::Form::Package] {
+            let again = App::new();
+            again
+                .open_bytes("f.fods", &app.save_bytes(form).unwrap())
+                .unwrap();
+            assert_eq!(again.filter(0).unwrap().unwrap(), filter);
+        }
+    }
+}
+
+/// What is not read hides nothing, stays in the file through other edits, and is not dropped by a
+/// change to the filter.
+#[test]
+fn a_condition_not_read_is_never_dropped_in_silence() {
+    let both = |a: &str, b: &str| format!("<table:filter-or>{a}{b}</table:filter-or>");
+    let nested = format!(
+        "<table:filter-or><table:filter-and>{ABOVE}{BEGINS}</table:filter-and></table:filter-or>"
+    );
+    for (conditions, unread) in [
+        (BEGINS.to_owned(), vec![0]),
+        (ABOVE.replace("&gt;", "top values"), vec![1]),
+        (both(ABOVE, BELOW), vec![1]),
+        (both(ABOVE, BEGINS), vec![0, 1]),
+        (nested, vec![0, 1]),
+        (
+            ABOVE.replace(
+                "table:data-type=\"number\"",
+                "loext:data-type=\"background-color\"",
+            ),
+            vec![1],
+        ),
+        (
+            UNEQUAL.replace("\"200\" table:data-type=\"number\"", "\"x\""),
+            vec![1],
+        ),
+    ] {
+        let app = opened(&conditions);
+        let filter = app.filter(0).unwrap().unwrap();
+        assert_eq!(
+            Vec::from_iter(filter.unread.clone()),
+            unread,
+            "{conditions}"
+        );
+        assert!(app.hidden_rows(0).unwrap().is_empty(), "{conditions}");
+        assert!(filter.is_filtered(unread[0]));
+
+        // An edit elsewhere keeps it, and so do rows inserted below it.
+        app.set_cell(0, Pos::new(1, 0), CellValue::Text("Rents".into()))
+            .unwrap();
+        app.insert_rows(0, 9, 1).unwrap();
+        let saved = app.save_bytes(grind_sheet::Form::Flat).unwrap();
+        assert!(String::from_utf8(saved).unwrap().contains(&conditions));
+
+        let refused = |result: grind_sheet::Result<()>| {
+            let why = result.unwrap_err().to_string();
+            let column = if unread[0] == 0 {
+                "column A"
+            } else {
+                "column B"
+            };
+            assert!(why.contains(column), "{why}");
+        };
+        let mut other = filter.clone();
+        other.keep.insert(0, ["Food".to_owned()].into());
+        refused(app.set_filter(0, Some(other)));
+        // The range moves, so the filter would be written again.
+        app.insert_rows(0, 0, 1).unwrap();
+        refused(app.save_bytes(grind_sheet::Form::Flat).map(drop));
+        assert!(app.undo());
+
+        // Said to go, it goes.
+        let mut cleared = filter.clone();
+        for field in unread {
+            cleared.clear(field);
+        }
+        app.set_filter(0, Some(cleared)).unwrap();
+        let saved = app.save_bytes(grind_sheet::Form::Flat).unwrap();
+        assert!(
+            !String::from_utf8(saved)
+                .unwrap()
+                .contains("filter-condition")
+        );
+    }
+}
+
+/// A comparison stays on the column it names, and goes with it.
+#[test]
+fn a_comparison_moves_with_its_column() {
+    let app = opened(ABOVE);
+    let on = |app: &App| {
+        let filter = app.filter(0).unwrap().unwrap();
+        filter.when.into_keys().collect::<Vec<_>>()
+    };
+    app.insert_cols(0, 1, 2).unwrap();
+    assert_eq!(on(&app), [3]);
+    app.delete_cols(0, 0, 1).unwrap();
+    assert_eq!(on(&app), [2]);
+    app.delete_cols(0, 2, 1).unwrap();
+    assert_eq!(on(&app), []);
 }

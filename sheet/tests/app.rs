@@ -2870,12 +2870,8 @@ fn a_title_a_result_and_a_filter_are_told_from_headings() {
         app.set_filter(
             0,
             Some(grind_sheet::Filter {
-                start: p(row, 0),
-                end: p(2, 0),
                 contains_header,
-                name: grind_sheet::filter::ANONYMOUS.to_owned(),
-                buttons: true,
-                keep: std::collections::BTreeMap::new(),
+                ..grind_sheet::Filter::new(grind_sheet::filter::ANONYMOUS, p(row, 0), p(2, 0))
             }),
         )
         .unwrap();

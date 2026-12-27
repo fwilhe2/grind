@@ -123,7 +123,6 @@ use crate::theme::{self, Mode, Theme};
 use crate::welcome;
 use grind_core::DocumentKind;
 use grind_sheet::clip;
-use grind_sheet::filter::Picker;
 use grind_sheet::{App, Filter, Pos, RecalcMode, TableOptions, a1, csv, find};
 use grind_text::caret::{Editor, Intent, Unit};
 use grind_text::table_look::Axis;
@@ -6789,23 +6788,23 @@ fn toggle_filter(hwnd: HWND) {
 /// Open the list of one field, whose button `button_down` caught. Two `with_sheet` calls, since
 /// `dialog::filter_values` runs a nested loop (decision 7).
 fn open_filter_menu(hwnd: HWND, col: u32) {
-    let Some((title, filter, picker)) = (with_sheet(hwnd, |state| {
+    let Some((title, picker)) = (with_sheet(hwnd, |state| {
         let filter = state.app.filter(state.current).ok()??;
         let field = col - filter.start.col;
-        let rows = filter.start.row..filter.end.row.saturating_add(1);
-        let cells = (state.app)
-            .get_viewport(state.current, rows, col..col.saturating_add(1))
-            .ok()?;
-        let title = (cells.text(filter.start.row, col).map(str::to_owned))
+        let row = filter.start.row;
+        let heading = state
+            .app
+            .get_viewport(state.current, row..row + 1, col..col + 1);
+        let title = (heading.ok()?.text(row, col).map(str::to_owned))
             .filter(|title| !title.is_empty())
             .unwrap_or_else(|| tr!("Column {column}", column = field + 1));
-        let picker = Picker::new(&cells, &filter, field, state.app.locale().as_ref());
-        Some((title, filter, picker))
+        let picker = state.app.filter_list(state.current, field).ok()??;
+        Some((title, picker))
     }))
     .flatten() else {
         return;
     };
-    let Some(next) = dialog::filter_values(hwnd, &title, &filter, picker) else {
+    let Some(next) = dialog::filter_values(hwnd, &title, picker) else {
         return;
     };
     with_sheet(hwnd, |state| {

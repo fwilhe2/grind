@@ -191,13 +191,8 @@ pub(crate) fn plan(
     actions.push(Action::SetFilter {
         sheet: sheet_index,
         filter: Some(Box::new(Filter {
-            // LibreOffice's name for an unnamed autofilter, as `grind sheet filter` uses.
-            name: "__Anonymous_Sheet_DB__0".to_owned(),
-            start,
-            end,
             contains_header: options.header,
-            buttons: true,
-            keep: BTreeMap::new(),
+            ..Filter::new("__Anonymous_Sheet_DB__0", start, end)
         })),
     });
 

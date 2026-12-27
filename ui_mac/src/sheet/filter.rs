@@ -68,7 +68,7 @@ pub fn ops(filter: &Filter, grid: &Grid, view: &Rect, palette: &Palette) -> Vec<
         if rect.intersection(view).is_empty() {
             continue;
         }
-        let filtered = filter.keep.contains_key(&field);
+        let filtered = filter.is_filtered(field);
         let (ground, ink): (Rgb, Rgb) = if filtered {
             (palette.accent, palette.page)
         } else {

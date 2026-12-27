@@ -45,11 +45,10 @@ struct Parts {
     apply: Retained<NSButton>,
 }
 
-/// One field's list while it is open: the pane, the filter it opened with, and its controls.
+/// One field's list while it is open: the pane and its controls.
 pub struct Held {
     pane: Weak<Pane>,
     sheet: Cell<usize>,
-    filter: Filter,
     picker: RefCell<Picker>,
     parts: RefCell<Option<Parts>>,
 }
@@ -120,7 +119,7 @@ define_class!(
 
         #[unsafe(method(filterClear:))]
         fn clear(&self, _sender: Option<&AnyObject>) {
-            self.finish(|picker, filter| Some(picker.clear(filter)));
+            self.finish(|picker| Some(picker.clear()));
         }
 
         #[unsafe(method(filterApply:))]
@@ -151,9 +150,9 @@ impl FilterPopover {
     }
 
     /// Close with the filter `make` makes, one undo step, or stay open when it makes none.
-    fn finish(&self, make: impl FnOnce(&Picker, &Filter) -> Option<Filter>) {
+    fn finish(&self, make: impl FnOnce(&Picker) -> Option<Filter>) {
         let held = self.ivars();
-        let next = make(&held.picker.borrow(), &held.filter);
+        let next = make(&held.picker.borrow());
         let Some(next) = next else { return };
         self.close();
         if let Some(pane) = held.pane.upgrade()
@@ -201,7 +200,8 @@ impl FilterPopover {
 
     /// Select All as the rows are, and no Apply with nothing ticked, which would hide every row.
     fn settle(&self) {
-        let ticked = self.ivars().picker.borrow().ticked();
+        let picker = self.ivars().picker.borrow();
+        let ticked = picker.ticked();
         self.with(|parts| {
             parts.all.setAllowsMixedState(ticked == Ticked::Some);
             parts.all.setState(match ticked {
@@ -209,7 +209,7 @@ impl FilterPopover {
                 Ticked::Some => NSControlStateValueMixed,
                 Ticked::None => NSControlStateValueOff,
             });
-            parts.apply.setEnabled(ticked != Ticked::None);
+            parts.apply.setEnabled(picker.can_apply());
         });
     }
 }
@@ -238,17 +238,16 @@ fn check(
 pub fn open(
     pane: Weak<Pane>,
     sheet: usize,
-    filter: Filter,
     picker: Picker,
     view: &NSView,
     button: NSRect,
 ) -> Retained<FilterPopover> {
     let mtm = view.mtm();
+    let (typed, hint) = (picker.typed(), picker.hint());
     let target: Retained<FilterPopover> = {
         let this = FilterPopover::alloc(mtm).set_ivars(Held {
             pane,
             sheet: Cell::new(sheet),
-            filter,
             picker: RefCell::new(picker),
             parts: RefCell::new(None),
         });
@@ -291,7 +290,8 @@ pub fn open(
     all.setFrame(rect(PAD + 4.0, y, inner - 4.0, ROW_H));
     y += ROW_H + GAP;
     let search = NSSearchField::initWithFrame(NSSearchField::alloc(mtm), rect(PAD, y, inner, 24.0));
-    search.setPlaceholderString(Some(&NSString::from_str(tr!("Search"))));
+    search.setPlaceholderString(Some(&NSString::from_str(&hint)));
+    search.setStringValue(&NSString::from_str(&typed));
     y += 24.0 + PAD;
 
     let content = NSView::initWithFrame(NSView::alloc(mtm), rect(0.0, 0.0, WIDTH, y));

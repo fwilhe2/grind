@@ -66,6 +66,7 @@ body — one or more document-level nodes — and it is executable, not illustra
 | `error` | under `validation`: what is said to anything else, refused unless `kind=warning` or `kind=information`; without the node it is refused in grind's words, and with `shown=#false` nothing is refused | `sheet S { validation A2 { one-of red; error "Only red" title=Colour kind=warning }; validation B2 { one-of red; error shown=#false } }` |
 | `filter` | `Sheet::filter` — §9.4's `table:database-range` | `sheet S { filter "__Anonymous_Sheet_DB__0" A1:C4 header=#true buttons=#true }` |
 | `keep` | one field of `Filter::keep`: the values that field keeps | `sheet S { filter "f" A1:C4 { keep 0 North South } }` |
+| `when` | one field of `Filter::when`: an operator and a number, once or more, all of which hold; a date is its serial number | `sheet S { filter "f" A1:C4 { when 1 ">" 1000 "<" 5000 } }` |
 | `map` | one `numfmt::Map` — a `style:map` branch, its comparison, its operand and its own format, with `color=` the colour that branch draws in (a red negative's red) | `sheet S { format A1 number { text "-"; number decimals=2; map ">=" "0" number color="#0000ff" { number decimals=2 } } }` |
 
 ### What a line may cover
@@ -175,7 +176,7 @@ thing that grows.
 | `Sheet::measured_rows` | `row` (its measured property) |
 | `Sheet::hidden_cols` | `col` |
 | `Sheet::manually_hidden_rows` | `row` |
-| `Sheet::filter` | `filter` |
+| `Sheet::filter` | `filter` (all but a condition grind does not read, which has nothing to spell) |
 | `Sheet::merges` | `merge` |
 | `Sheet::matrices` | `array` |
 | `Sheet::checkboxes` | `checkbox` |

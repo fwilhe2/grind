@@ -674,8 +674,9 @@ and counted.
   `FormControl`.
 - **Autofilters.** `<autoFilter ref="A1:C9"/>` → `Filter::new`, carried. A
   `<filterColumn>` holding `<filters>` — the dropdown's checkboxes — is the model's own
-  vocabulary, a set of displayed values, and is carried too. Every other criterion (a custom
-  comparison, top ten, a date band, a colour) is counted as `Appearance::FilterCriterion` and left
+  vocabulary, a set of displayed values, and is carried too, and so is a `<customFilters>` of one
+  comparison with a number, or of two that both have to hold. Every other criterion (text with
+  wildcards, two comparisons of which one is enough, top ten, a date band, a colour) is counted as `Appearance::FilterCriterion` and left
   out. Excel marks each filtered row `hidden="1"`; a row the carried filter hides is left to the
   filter, and a row it does not account for stays hidden by hand, so the sheet shows what Excel
   showed.

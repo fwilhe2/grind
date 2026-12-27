@@ -67,7 +67,8 @@ Spreadsheet:
                             and the grid marks them, < reads and > read by, until :dependencies!
   :friendly               — the formula line in plain words at rest, or as stored
   :filter                 — an autofilter over the selection (or the table around one cell); again to drop
-  :filter <words>         — keep the rows with these words in the cursor's column
+  :filter <words>         — keep the rows with these words in the cursor's column, or for
+                            :filter > 5000 those with a number above 5000
   :eval <formula>         — what it would come to, storing nothing
   :charts   — the sheet's charts: j/k choose one, drawn in characters below the list;
               d delete · m move here · HJKL nudge · +/- size · Enter change · Esc let go

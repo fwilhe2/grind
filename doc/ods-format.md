@@ -1400,6 +1400,36 @@ text is 79.4pt wide and its line 13.4pt tall in Carlito, Calibri's metric twin, 
 
 ---
 
+### 5.5 A filter that compares numbers
+
+`MEASURED` 2026-12-27 (LibreOffice 26.8.4.1; filters set through its API and saved as `.fods`, and
+hand-made `.fods` files loaded, refreshed and saved).
+
+**What it writes.** One `table:filter-condition` per comparison: `table:operator` is `>`, `>=`, `<`, `<=`,
+`=` or `!=`, `table:value` the plain number and `table:data-type="number"`. A date is its serial number.
+Several comparisons of one column stand side by side in a `table:filter-and`. A lone `=` or `!=` comes back in a
+`table:filter-or` of its own.
+
+**What it reads.** `<>` is `!=`. Without `table:data-type`, or with `text`, an order operator whose value is a
+number compares numbers all the same.
+
+**Which rows stay.**
+
+| Condition | A number | Text, an empty cell, an error |
+|---|---|---|
+| `>` `>=` `<` `<=` | compared; `TRUE` is 1 | hidden, whatever the text spells |
+| `=` | compared | hidden, but for text spelling exactly the number (`5000`; not `5,000`, not ` 5000`) |
+| `!=` | compared | stays, but for that same text |
+
+**A number is compared as its format shows it**, not as it is stored: 0.124 under `0%` is 0.12, 1.005 shown
+as `1.01` is more than 1, 1234567 under `#,##0,` is 1235000, 12345 under `0.00E+00` is 12300. A fraction
+(`# ?/?`) is compared as stored, and so are dates and times: 46023.5 is not 46023, though only the day shows.
+0.1+0.2 with no format equals 0.3.
+
+**On loading**, the conditions are not applied: which rows show is what the file's `table:visibility` says until
+the filter is refreshed. An *or* over one column beside a condition on another column is dropped; alone it is
+kept.
+
 ## 6. LibreOffice-only extensions **[ODS]**
 
 These are outside the OASIS schema (not in `OpenDocument-v1.4-schema.rng`); only declare

@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use grind_core::projection::kdl::{KdlDocument, KdlNode, KdlValue};
+use grind_core::projection::kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use grind_core::projection::{Shape, Source, entry_span, node_span};
 
 use crate::model::{CellValue, Comment, Document, Hyperlink, NumberKind, Pos, Sheet};
@@ -603,19 +603,39 @@ fn autofilter(node: &KdlNode) -> Result<filter::Filter> {
     out.contains_header = bool_prop(node, "header").unwrap_or(false);
     out.buttons = bool_prop(node, "buttons").unwrap_or(false);
     for child in children(node) {
-        if child.name().value() != "keep" {
-            return Err(unknown(child, child.name().value(), "a filter"));
+        let by = child.name().value();
+        if !matches!(by, "keep" | "when") {
+            return Err(unknown(child, by, "a filter"));
         }
         let field = u32::try_from(integer(child, 0)?)
             .map_err(|_| at(child, "a filter field is a column number".to_owned()))?;
-        let values = child
-            .entries()
-            .iter()
+        let args = (child.entries().iter())
             .filter(|entry| entry.name().is_none())
             .skip(1)
-            .map(|entry| text_of(entry.value()))
-            .collect();
-        out.keep.insert(field, values);
+            .map(KdlEntry::value);
+        if by == "keep" {
+            out.keep.insert(field, args.map(text_of).collect());
+            continue;
+        }
+        let args: Vec<&KdlValue> = args.collect();
+        let tests = args.chunks(2).map(|test| {
+            let [op, by] = test else { return None };
+            let op = numfmt::Op::of(op.as_string()?)?;
+            let CellValue::Number(value) = value(by) else {
+                return None;
+            };
+            Some(filter::Test { op, value })
+        });
+        let when = tests
+            .collect::<Option<Vec<_>>>()
+            .and_then(filter::Condition::new);
+        let when = when.ok_or_else(|| {
+            at(
+                child,
+                "a condition is an operator and a number, as `\">\" 5000`".to_owned(),
+            )
+        })?;
+        out.when.insert(field, when);
     }
     Ok(out)
 }

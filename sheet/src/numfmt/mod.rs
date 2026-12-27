@@ -215,6 +215,16 @@ impl Op {
             .expect("every operator has a spelling")
     }
 
+    /// The operator a file or a projection spells so; `!=` and `<>` are one.
+    #[must_use]
+    pub fn of(spelling: &str) -> Option<Self> {
+        let spelling = if spelling == "!=" { "<>" } else { spelling };
+        Op::SPELLINGS
+            .iter()
+            .find(|(text, _)| *text == spelling)
+            .map(|(_, op)| *op)
+    }
+
     /// The spelling in `style:condition` (§16.3).
     pub(crate) fn in_odf(self) -> &'static str {
         match self {
@@ -390,6 +400,39 @@ impl Format {
     /// deep, as LibreOffice writes them.
     fn branch(&self, n: f64) -> Option<&Map> {
         self.maps.iter().find(|map| map.holds(n))
+    }
+
+    /// The number `n` is shown as: rounded to the decimals this format draws. A date, a time and a
+    /// fraction are `n` itself.
+    #[must_use]
+    pub(crate) fn as_shown(&self, n: f64) -> f64 {
+        if let Some(map) = self.branch(n) {
+            return map.format.as_shown(n);
+        }
+        let unit = match self.kind {
+            Kind::Date | Kind::Time => return n,
+            Kind::Percentage => 100.0,
+            _ => 1.0,
+        };
+        let shown = self.parts.iter().find_map(|part| match part {
+            Part::Number {
+                decimals,
+                display_factor,
+                ..
+            } => {
+                let factor = f64::from(display_factor.unwrap_or(1));
+                let shown: f64 = fixed(n.abs() * unit / factor, usize::from(*decimals))
+                    .parse()
+                    .ok()?;
+                Some(shown * factor / unit)
+            }
+            Part::Scientific { decimals, .. } => {
+                let shown = format!("{:.*e}", usize::from(*decimals), n.abs());
+                shown.parse().ok()
+            }
+            _ => None,
+        });
+        shown.map_or(n, |shown| shown.copysign(n))
     }
 
     /// The display text for `value`. Never fails: a format that does not fit its value falls back

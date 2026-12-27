@@ -5,6 +5,8 @@
 //! Inserting and deleting rows and columns (`doc/insert-rows.md`): one structural action that only
 //! moves, the clearing a deletion needs before it, and every reference rewritten after it.
 
+use std::collections::BTreeMap;
+
 use crate::filter::Filter;
 use crate::formula::rows::{Edit, Line, moved_in_formula, range, single};
 use crate::model::Span;
@@ -291,23 +293,29 @@ fn moved_filter(filter: &Filter, edit: Edit) -> Option<Filter> {
     let line = edit.line();
     let (first, last) = range(along(filter.start, line), along(filter.end, line), edit)?;
     let start = moved_to(filter.start, line, first);
-    let keep = match line {
-        Line::Row => filter.keep.clone(),
-        Line::Col => filter
-            .keep
-            .iter()
-            .filter_map(|(field, values)| {
-                let col = single(filter.start.col + field, edit)?;
-                Some((col.checked_sub(start.col)?, values.clone()))
-            })
-            .collect(),
+    let to = |field: u32| match line {
+        Line::Row => Some(field),
+        Line::Col => single(filter.start.col + field, edit)?.checked_sub(start.col),
     };
+    let unread = filter.unread.iter();
     Some(Filter {
         start,
         end: moved_to(filter.end, line, last),
-        keep,
+        keep: moved_fields(&filter.keep, to),
+        when: moved_fields(&filter.when, to),
+        unread: unread.filter_map(|field| to(*field)).collect(),
         ..filter.clone()
     })
+}
+
+fn moved_fields<T: Clone>(
+    held: &BTreeMap<u32, T>,
+    to: impl Fn(u32) -> Option<u32>,
+) -> BTreeMap<u32, T> {
+    let moved = held
+        .iter()
+        .filter_map(|(field, by)| Some((to(*field)?, by.clone())));
+    moved.collect()
 }
 
 /// Apply `structural`, then rewrite every reference to `sheet` for `edit`, then recalculate: one
@@ -424,10 +432,13 @@ fn moved(state: &mut State, sheet: usize, mut structural: Vec<Action>, edit: Edi
         });
     }
     if let Some(filter) = doc.sheets[sheet].filter() {
-        rewrites.push(Action::SetFilter {
-            sheet,
-            filter: moved_filter(filter, edit).map(Box::new),
-        });
+        let moved = moved_filter(filter, edit);
+        if moved.as_ref() != Some(filter) {
+            rewrites.push(Action::SetFilter {
+                sheet,
+                filter: moved.map(Box::new),
+            });
+        }
     }
     for (index, s) in doc.sheets.iter().enumerate() {
         let rewrite = |condition: &str| moved_in_formula(condition, Some(&s.name), &edited, edit);

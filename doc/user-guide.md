@@ -449,7 +449,7 @@ The last command lists every rule. A list can also come from cells, with `--from
 
 ## **3.20 Filters and tables**
 
-**Filtering rows.** Select a table, including its headings, and choose **Filter Rows** from its context menu. Each heading gets a small button; click one and choose which values to show. In a long list, type part of a value: the values that contain it are listed and ticked, and Enter shows their rows. Capital letters and accents make no difference. To keep the values you chose before as well, tick Add to what is shown. Rows that do not match are hidden, not deleted, and formulas still use them. What you do to a selection, such as copying, deleting, filling or formatting it, leaves the hidden rows out, and so does the sum in the status bar. Choose **Filter Rows** again to remove the filter.
+**Filtering rows.** Select a table, including its headings, and choose **Filter Rows** from its context menu. Each heading gets a small button; click one and choose which values to show. In a long list, type part of a value: the values that contain it are listed and ticked, and Enter shows their rows. Capital letters and accents make no difference. To keep the values you chose before as well, tick Add to what is shown. In a column of numbers, amounts or dates you can type a condition instead: > 5000 keeps what is more than 5000, > 1000 < 5000 what lies between, <> 0 all but zero, and > 2026-01-01 what comes after that day. A new row that fits the condition shows by itself. To take a condition away, empty the field and press Enter, or choose Clear. Rows that do not match are hidden, not deleted, and formulas still use them. What you do to a selection, such as copying, deleting, filling or formatting it, leaves the hidden rows out, and so does the sum in the status bar. Choose **Filter Rows** again to remove the filter.
 
 **Sorting rows.** Put the cursor in the column to sort by and choose **Sort Ascending** or **Sort Descending** from the context menu or **Find a Command** (the palette in the browser, the Data menu on Windows, the Edit menu on a Mac, `:sort` and `:sort desc` in the terminal). With one cell selected, the whole table around it is sorted; with a range selected, only that range. A first row of headings above rows of numbers stays where it is. Numbers come before text, and empty cells always come last. Text is sorted the way the document's language sorts it, so in a Swedish document *å*, *ä* and *ö* come after *z*. Each row moves as a whole, with its formatting and its formulas, and one **Ctrl+Z** puts everything back. To sort by more than one column, or with capital letters after small ones, use `grind sheet sort` (section 8).
 
@@ -794,7 +794,7 @@ Type `:` and a command, then **Enter**.
 | `:insert-rows`, `:delete-rows` | Put rows into a sheet, or a table of a document, and take them out; also `:insert-rows-below`, `:insert-cols`, `:insert-cols-right` and `:delete-cols` |
 | `:hide`, `:show` | Hide or show the selected columns; `:hide rows` and `:show rows` for rows |
 | `:rotate up` | Turn the text: `45`, `up`, `down` or `none` |
-| `:filter` | Filter buttons over the table; again to remove them. With words after it, as in :filter rewe, only the rows with those words in the cursor's column stay |
+| `:filter` | Filter buttons over the table; again to remove them. With words after it, as in :filter rewe, only the rows with those words in the cursor's column stay, and :filter > 5000 keeps the numbers above 5000 |
 | `:format-table --totals` | Format the table, with a totals row |
 | `:rule yellow =B3>10` | A conditional format; `:rules` lists them, `:rule!` removes them |
 | Space | Tick or untick a checkbox |
@@ -1050,7 +1050,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind sheet comment` | Put a comment on a cell, read it, or take it away |
 | `grind sheet link` | Make a cell’s text a link, see where it goes, or make it plain text again |
 | `grind sheet validate` | Say what may be typed into cells, list the rules, or take them away |
-| `grind sheet filter` | Filter rows by their values |
+| `grind sheet filter` | Filter rows by their values, or by a condition such as 'C>5000' |
 | `grind sheet format-table` | Format a range as a table, with an optional totals row |
 | `grind sheet rule` | Add, list or remove conditional formats |
 | `grind sheet print-range`, `print-repeat` | Print only some ranges, and repeat rows or columns on every page |

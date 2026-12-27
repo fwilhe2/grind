@@ -428,6 +428,14 @@ run filter "$book" --clear
 # Put it back, so the document this script leaves behind actually has one to look at: the
 # GTK shell draws a dropdown button in every heading cell of the range.
 run filter "$book" A1:H7 A=Groceries A=Transport
+
+say "filter: numbers above one bound and below another, whatever they turn out to be"
+amounts="$out/amounts.fods"
+run new "$amounts" --force
+printf '%s\n' 'Who,Amount' 'Rent,6000' 'Food,200' 'Car,1500' | sheet import-csv "$amounts" -
+run filter "$amounts" A1:B4 'B>1000<5000'
+sheet filter "$amounts"
+
 # A subtotal steps over the rows the filter hides, where a SUM counts them all.
 run set "$book" L12 'Spend shown'
 run set "$book" M12 '=SUBTOTAL(109;[.C2:.C7])'

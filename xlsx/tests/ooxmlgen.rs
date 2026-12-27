@@ -1544,12 +1544,14 @@ fn the_document_fixtures_carry_what_their_notes_say() {
     );
     assert!(
         !criteria.keep.contains_key(&1),
-        "a custom comparison is not"
+        "a custom comparison is a condition"
     );
+    let when = criteria.when[&1].typed(|n| n.to_string());
+    assert_eq!(when, "> 100 < 500");
     assert_eq!(
         report.appearance_lost[&Appearance::FilterCriterion],
-        2,
-        "B's range, the top ten"
+        1,
+        "the top ten"
     );
     // The rows the carried filter hides are its to hide, not hidden by hand as well.
     let sheet = &document.sheets[1];

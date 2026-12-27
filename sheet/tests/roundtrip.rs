@@ -1371,6 +1371,24 @@ fn filtered() -> (String, Document) {
         .keep
         .insert(0, ["Chair".to_owned(), "Desk".to_owned()].into());
     sheet.set_filter(Some(filter));
+
+    // One comparison, two of them, and one between days.
+    let mut compared = Sheet::new("Compared");
+    for (row, n) in [900.0, 1500.0, 6000.0].into_iter().enumerate() {
+        for col in 0..3 {
+            compared.set(Pos::new(row as u32 + 1, col), CellValue::Number(n));
+        }
+    }
+    let mut filter = Filter::new("compared", Pos::new(0, 0), Pos::new(3, 2));
+    for (field, typed) in ["<> 1000.5", "> 1000 <= 5000", ">= 1901-01-01"]
+        .into_iter()
+        .enumerate()
+    {
+        let when = grind_sheet::filter::Condition::read(typed, None, doc.null_date).unwrap();
+        filter.when.insert(field as u32, when);
+    }
+    compared.set_filter(Some(filter));
+    doc.sheets.push(compared);
     ("filtered".to_owned(), doc)
 }
 

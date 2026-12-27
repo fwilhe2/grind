@@ -1654,15 +1654,9 @@ impl GridView {
         let Some(field) = crate::sheet::filter::button_at(&filter, &grid, x, y) else {
             return false;
         };
-        let col = filter.column(field);
-        let Ok(cells) = pane
-            .app
-            .get_viewport(sheet, 0..filter.end.row + 1, col..col + 1)
-        else {
+        let Ok(Some(picker)) = pane.app.filter_list(sheet, field) else {
             return true;
         };
-        let picker =
-            grind_sheet::filter::Picker::new(&cells, &filter, field, pane.app.locale().as_ref());
         let under = crate::sheet::filter::buttons(&filter, &grid)
             .into_iter()
             .find(|(at, _)| *at == field)
@@ -1674,8 +1668,7 @@ impl GridView {
                     NSSize::new(button.w, button.h),
                 )
             });
-        let opened =
-            crate::filter_popover::open(pane.me.clone(), sheet, filter, picker, self, under);
+        let opened = crate::filter_popover::open(pane.me.clone(), sheet, picker, self, under);
         *pane.filter_popover.borrow_mut() = Some(opened);
         true
     }

@@ -32,6 +32,14 @@ lands, and the release workflow publishes the section as it stands.
   rows. Capitals and accents make no difference, and values that only come close follow unticked. *Add to
   what is shown* keeps the values you picked before. In the terminal, `:filter rewe` does the same for the
   cursor's column. On a Mac the list stays open while you tick, until you choose Apply.
+- A filter takes a condition on numbers, amounts and dates: type `> 5000` in a filter's list, `> 1000 < 5000`
+  for what lies between, or `> 2026-01-01` in a column of dates. A new row that fits shows by itself.
+  In the terminal it is `:filter > 5000`, and on the command line `grind sheet filter book.ods A1:F90 'C>5000'`.
+  Such conditions in OpenDocument files and Excel workbooks are read, where they were ignored or dropped.
+- On Windows, the button of a filtered column is drawn in the accent colour.
+- A filter condition that grind does not read, such as a colour or part of a text, is no longer dropped from
+  the file when you change the filter in another column. The change is refused and names the column;
+  clear that column's filter to go on. `grind lint` lists such conditions.
 - The command palette ignores accents: `loschen` finds *Löschen*.
 - Comments on spreadsheet cells are shown, written and changed. A cell with one has a small purple
   triangle in its top right corner, and selecting it shows the comment. **Comment on This Cell…** in

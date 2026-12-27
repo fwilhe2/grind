@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use crate::filter::Filter;
+use crate::filter::{Condition, Filter, Test};
 use crate::formula::date;
 use crate::locale::Locale;
 use crate::model::{CellValue, Comment, Document, Hyperlink, NumberKind, Pos, Sheet};
@@ -134,11 +134,11 @@ pub(super) struct Builder {
     /// The `table:database-range` being read and the sheet it covers, until its element
     /// ends. Here rather than in the context because its conditions are two levels down.
     filter: Option<(usize, Filter)>,
-    /// The `table:filter-condition` being read: its field number and the values so far.
-    filter_values: (u32, BTreeSet<String>),
+    /// The `table:filter-condition` being read.
+    judging: Judging,
     /// The conditions of a `table:filter-or` being read, held until it ends: kept only when
     /// every one names the same column. `None` outside one.
-    filter_or: Option<Vec<(u32, BTreeSet<String>)>>,
+    filter_or: Option<Vec<Judging>>,
 
     // --- charts (`doc/chart-format.md`) ---
     /// The chart being assembled out of the `draw:frame`/`draw:object` currently open, if any.
@@ -322,7 +322,7 @@ impl Builder {
             row_size: None,
             row_hidden: false,
             filter: None,
-            filter_values: Default::default(),
+            judging: Judging::default(),
             filter_or: None,
             pending_chart: None,
             controls: HashMap::new(),
@@ -1748,6 +1748,36 @@ impl Context<Builder> for DatabaseRange {
     }
 }
 
+/// What a `table:filter-condition` keeps its field by.
+#[derive(Default)]
+struct Judging {
+    field: u32,
+    values: BTreeSet<String>,
+    /// Its comparison with a number, where it has no set of values.
+    test: Option<Test>,
+    /// Whether it says something that is neither.
+    unread: bool,
+}
+
+impl Judging {
+    fn into(self, filter: &mut Filter) {
+        match self.test {
+            _ if self.unread => {
+                filter.unread.insert(self.field);
+            }
+            Some(test) => match filter.when.get_mut(&self.field) {
+                Some(when) => when.and(test),
+                None => {
+                    (filter.when).extend(Condition::new(vec![test]).map(|when| (self.field, when)));
+                }
+            },
+            None => {
+                filter.keep.insert(self.field, self.values);
+            }
+        }
+    }
+}
+
 struct FilterAnd;
 
 impl Context<Builder> for FilterAnd {
@@ -1759,26 +1789,30 @@ impl Context<Builder> for FilterAnd {
                 Some(Box::new(FilterOr { readable: true }))
             }
             (Ns::Table, "filter-condition") => {
-                // Only a set of values. Anything else — `<`, `begins-with`, top-10 — is
-                // dropped rather than half-applied (see [`crate::filter`]).
-                if attrs.get(Ns::Table, "operator") != Some("=") {
-                    return None;
-                }
+                let value = attrs.get(Ns::Table, "value").unwrap_or_default();
+                let operator = attrs.get(Ns::Table, "operator").unwrap_or_default();
+                let op = numfmt::Op::of(operator);
                 // A `data-type` outside ODF's namespace is LibreOffice's filter by colour
                 // (`doc/ods-format.md` §6): read as a value set, `#e8f2a1` would hide every row.
-                if attrs
+                let foreign = attrs
                     .names()
-                    .any(|n| n.ns != Ns::Table && n.local == "data-type")
-                {
-                    return None;
-                }
-                let field = attrs.get(Ns::Table, "field-number")?.parse().ok()?;
-                b.filter_values = (
-                    field,
+                    .any(|n| n.ns != Ns::Table && n.local == "data-type");
+                // An order is one of numbers whatever the type says (`doc/ods-format.md` §5.5).
+                let numeric = attrs.get(Ns::Table, "data-type") == Some("number")
+                    || !matches!(op, Some(numfmt::Op::Eq | numfmt::Op::Ne));
+                let number = value.trim().parse().ok().filter(|n: &f64| n.is_finite());
+                let test = op
+                    .zip(number)
+                    .filter(|_| numeric)
+                    .map(|(op, value)| Test { op, value });
+                b.judging = Judging {
+                    field: attrs.get(Ns::Table, "field-number")?.parse().ok()?,
                     // A condition with no `filter-set-item` children is a single value,
                     // and that is what `table:value` holds.
-                    [attrs.get(Ns::Table, "value").unwrap_or_default().to_owned()].into(),
-                );
+                    values: [value.to_owned()].into(),
+                    test,
+                    unread: foreign || test.is_none() && op != Some(numfmt::Op::Eq),
+                };
                 Some(Box::new(FilterCondition { items: false }))
             }
             _ => None,
@@ -1796,58 +1830,78 @@ impl Context<Builder> for FilterCondition {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         if name.is(Ns::Table, "filter-set-item") {
             if !std::mem::replace(&mut self.items, true) {
-                b.filter_values.1.clear();
+                b.judging.values.clear();
+                b.judging.unread |= (b.judging.test).is_some_and(|t| t.op != numfmt::Op::Eq);
+                b.judging.test = None;
             }
-            b.filter_values
-                .1
-                .insert(attrs.get(Ns::Table, "value").unwrap_or_default().to_owned());
+            let value = attrs.get(Ns::Table, "value").unwrap_or_default();
+            b.judging.values.insert(value.to_owned());
         }
         Some(Box::new(super::context::Ignore))
     }
 
     fn end(&mut self, b: &mut Builder) {
-        let (field, values) = std::mem::take(&mut b.filter_values);
+        let judging = std::mem::take(&mut b.judging);
         if let Some(or) = b.filter_or.as_mut() {
-            or.push((field, values));
+            or.push(judging);
         } else if let Some((_, filter)) = b.filter.as_mut() {
-            filter.keep.insert(field, values);
+            judging.into(filter);
         }
     }
 }
 
 /// `table:filter-or`. LibreOffice saves a one-column autofilter as an `or` of one condition, and
 /// an `or` of values in one column is a set of values. One across columns, or holding anything
-/// else (another operator, a nested `and`), is dropped whole: dropping one branch would hide rows
-/// the file shows.
+/// else (a comparison beside another condition, a nested `and`), is unread whole: dropping one
+/// branch would hide rows the file shows.
 struct FilterOr {
     readable: bool,
 }
 
 impl Context<Builder> for FilterOr {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
-        let child = name
-            .is(Ns::Table, "filter-condition")
-            .then(|| FilterAnd.start_child(name, attrs, b))
-            .flatten();
-        if child.is_none() {
-            self.readable = false;
+        if name.is(Ns::Table, "filter-condition") {
+            let child = FilterAnd.start_child(name, attrs, b);
+            self.readable &= child.is_some();
+            return child;
         }
-        child
+        self.readable = false;
+        // Its conditions join this one's, so their columns are known to be unread.
+        (name.is(Ns::Table, "filter-and") || name.is(Ns::Table, "filter-or"))
+            .then(|| Box::new(FilterOrNested) as Ctx)
     }
 
     fn end(&mut self, b: &mut Builder) {
-        let conditions = b.filter_or.take().unwrap_or_default();
-        let Some((field, _)) = conditions.first() else {
+        let mut conditions = b.filter_or.take().unwrap_or_default();
+        let Some((_, filter)) = b.filter.as_mut() else {
             return;
         };
-        let field = *field;
-        if !self.readable || conditions.iter().any(|(f, _)| *f != field) {
+        if self.readable && conditions.len() == 1 {
+            conditions.remove(0).into(filter);
             return;
         }
-        let values = conditions.into_iter().flat_map(|(_, v)| v).collect();
-        if let Some((_, filter)) = b.filter.as_mut() {
+        let field = conditions.first().map(|c| c.field);
+        let value = |c: &Judging| {
+            Some(c.field) == field && !c.unread && c.test.is_none_or(|t| t.op == numfmt::Op::Eq)
+        };
+        if let Some(field) = field
+            && self.readable
+            && conditions.iter().all(value)
+        {
+            let values = conditions.into_iter().flat_map(|c| c.values).collect();
             filter.keep.insert(field, values);
+        } else {
+            (filter.unread).extend(conditions.into_iter().map(|c| c.field));
         }
+    }
+}
+
+/// An `and` or an `or` inside a `table:filter-or`.
+struct FilterOrNested;
+
+impl Context<Builder> for FilterOrNested {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+        FilterOr { readable: false }.start_child(name, attrs, b)
     }
 }
 

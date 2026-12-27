@@ -3713,3 +3713,53 @@ fn a_search_lists_every_document_that_says_it() {
     let out = grind(&["search", dir.path("nowhere").to_str().unwrap(), "ferry"]);
     assert_eq!(out.status.code(), Some(3), "{out:?}");
 }
+
+/// `grind sheet filter` by a comparison, and what it refuses to lose.
+#[test]
+fn a_filter_compares_numbers() {
+    let dir = Sandbox::new("filter-condition");
+    let file = dir.path("book.fods");
+    let f = s(&file);
+    ok(&["new", &f]);
+    let rows = [
+        ("Who", "Amount"),
+        ("Rent", "6000"),
+        ("Food", "200"),
+        ("Car", "1500"),
+    ];
+    for (row, (who, amount)) in rows.iter().enumerate() {
+        ok(&["set", &f, &format!("A{}", row + 1), who]);
+        ok(&["set", &f, &format!("B{}", row + 1), amount]);
+    }
+    ok(&["filter", &f, "A1:B4", "B>1000<5000"]);
+    let shown = ok(&["filter", &f]);
+    assert!(
+        shown.contains("hides 2,3, where B > 1000 < 5000"),
+        "{shown}"
+    );
+    ok(&["filter", &f, "A1:B4", "B<>1500", "A=Rent", "A=Car"]);
+    let shown = ok(&["filter", &f]);
+    assert!(shown.contains("hides 3,4, where B <> 1500"), "{shown}");
+    // `=` first is the displayed text, whatever follows.
+    ok(&["filter", &f, "A1:B4", "B=>1500"]);
+    assert!(ok(&["filter", &f]).contains("hides 2,3,4"));
+    for wrong in ["B>much", "B>", "B"] {
+        let output = sheet(&["filter", &f, "A1:B4", wrong]);
+        assert!(!output.status.success(), "{wrong}");
+    }
+
+    // A condition that is not read is said by the linter, and stays until it is cleared.
+    ok(&["filter", &f, "A1:B4", "A=Food"]);
+    let text = std::fs::read_to_string(&file).unwrap();
+    let patterned = text.replacen("table:operator=\"=\"", "table:operator=\"begins-with\"", 1);
+    assert_ne!(text, patterned);
+    std::fs::write(&file, &patterned).unwrap();
+    assert!(ok(&["lint", &f]).contains("unapplied-filter"));
+    let output = sheet(&["filter", &f, "A1:B4", "B>1000"]);
+    assert!(!output.status.success());
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(said.contains("column A"), "{said}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), patterned);
+    ok(&["filter", &f, "A1:B4", "A=Food", "B<1000"]);
+    assert!(ok(&["filter", &f]).contains("hides 2,4"));
+}

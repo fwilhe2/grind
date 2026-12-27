@@ -479,14 +479,7 @@ fn accepting(app: &App, entries: [&str; 2]) {
 }
 
 fn filtered(app: &App, end: &str) {
-    let filter = Filter {
-        name: "list".to_owned(),
-        start: at("A1"),
-        end: at(end),
-        contains_header: true,
-        buttons: true,
-        keep: std::collections::BTreeMap::default(),
-    };
+    let filter = Filter::new("list", at("A1"), at(end));
     app.set_filter(0, Some(filter)).unwrap();
 }
 

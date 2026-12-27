@@ -1374,6 +1374,36 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await goTo("A3");
   check("and the Banana row shows again", shown(), "Banana");
 
+  // Numbers are kept by a comparison, typed into the same field.
+  const numbered = FILTER.replace(/"string"><text:p>Apple/g, '"float" office:value="5"><text:p>5').replace(
+    '"string"><text:p>Banana',
+    '"float" office:value="20"><text:p>20'
+  );
+  await openFile("numbers.fods", numbered);
+  await goTo("A1:A4");
+  press("l", { ctrlKey: true, shiftKey: true });
+  await frame();
+  const openList = async () => {
+    document
+      .querySelector("button.filter-btn")
+      .dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true }));
+    await frame();
+  };
+  await openList();
+  check("a column of numbers says a comparison can be typed", byId("filter-search").placeholder, "Search, or > 5000");
+  searchFor("> 5");
+  check("which lists what it keeps", filterLabels(), ["20"]);
+  press_button("filter-apply");
+  await frame();
+  await goTo("A2");
+  check("and hides the rest", rowStyle().includes("display:none"), true);
+  await goTo("A1");
+  await openList();
+  check("and stands there the next time", byId("filter-search").value, "> 5");
+  press_button("filter-clear");
+  await goTo("A2");
+  check("until it is cleared", rowStyle().includes("display:none"), false);
+
   // --- the document pane, again ---------------------------------------------
   await openFile("rich.fodt", RICH);
   check("a bold run is drawn bold", document.querySelectorAll("#flow .run.b").length > 0, true);

@@ -3863,26 +3863,13 @@ mod imp {
 
         /// Open the dropdown for one field, under its button.
         fn open_filter_menu(&self, field: u32, at: Rect) {
-            let (Some(app), Some(menu), Some(filter)) = (
-                self.app.borrow().clone(),
-                self.filter_menu.get(),
-                self.filter(),
-            ) else {
+            let (Some(app), Some(menu)) = (self.app.borrow().clone(), self.filter_menu.get())
+            else {
                 return;
             };
-            // The whole filtered column, not the visible part: a value scrolled off screen is
-            // still one of the column's values.
-            let col = filter.column(field);
-            let Ok(cells) = app.get_viewport(
-                self.sheet.get(),
-                filter.start.row..filter.end.row.saturating_add(1),
-                col..col.saturating_add(1),
-            ) else {
-                return;
-            };
-            let picker =
-                grind_sheet::filter::Picker::new(&cells, &filter, field, app.locale().as_ref());
-            menu.open(at, filter, picker);
+            if let Ok(Some(picker)) = app.filter_list(self.sheet.get(), field) {
+                menu.open(at, picker);
+            }
         }
 
         /// The filter the dropdown made, as an undoable change.
@@ -5763,7 +5750,7 @@ mod imp {
                 else {
                     continue;
                 };
-                let on = filter.keep.contains_key(&field);
+                let on = filter.is_filtered(field);
                 Self::draw_button(f, &layout, &button, on);
             }
             layout.set_attributes(None);

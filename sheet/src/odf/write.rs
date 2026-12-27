@@ -536,6 +536,13 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
                 return refuse(format!("the links in {at}"));
             }
         }
+        if let Some(filter) = mine.filter()
+            && !filter.unread.is_empty()
+            && theirs.filter().map(|filter| &filter.unread) != Some(&filter.unread)
+        {
+            let lost = filter.unread_said().into_iter().collect();
+            return Err(grind_core::Error::WouldLose(lost).into());
+        }
         if !crate::validation::same(mine.validations(), theirs.validations()) {
             return refuse(format!("what the cells of {} accept", mine.name));
         }
@@ -2333,7 +2340,7 @@ fn common_styles_part(doc: &Document, maps: &str) -> Option<String> {
 }
 
 /// `table:database-ranges` (§9.4): every sheet's autofilter, as a range plus one set-of-values
-/// condition per filtered field. `table:filter-condition` needs a `table:value` even with
+/// condition per filtered field, and a comparison each for [`Filter::when`](crate::Filter). `table:filter-condition` needs a `table:value` even with
 /// set-items, so it gets the first, as LibreOffice writes.
 fn database_ranges(out: &mut String, doc: &Document) {
     let filters: Vec<_> = doc
@@ -2361,7 +2368,7 @@ fn database_ranges(out: &mut String, doc: &Document) {
             filter.contains_header,
             filter.buttons
         );
-        if !filter.keep.is_empty() {
+        if !filter.keep.is_empty() || !filter.when.is_empty() {
             out.push_str("     <table:filter>\n      <table:filter-and>\n");
             for (field, values) in &filter.keep {
                 let first = values.iter().next().map_or_default(String::as_str);
@@ -2379,6 +2386,17 @@ fn database_ranges(out: &mut String, doc: &Document) {
                     );
                 }
                 out.push_str("       </table:filter-condition>\n");
+            }
+            for (field, when) in &filter.when {
+                for test in when.tests() {
+                    let _ = writeln!(
+                        out,
+                        "       <table:filter-condition table:field-number=\"{field}\" \
+                         table:operator=\"{}\" table:value=\"{}\" table:data-type=\"number\"/>",
+                        esc(test.op.in_odf()),
+                        test.value
+                    );
+                }
             }
             out.push_str("      </table:filter-and>\n     </table:filter>\n");
         }

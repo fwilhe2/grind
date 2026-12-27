@@ -2794,8 +2794,11 @@ msgstr "{to} liegt auf einem anderen Blatt als {cell}"
 msgid "no such name: {name}"
 msgstr "diesen Namen gibt es nicht: {name}"
 
-msgid "{item}: expected COLUMN=VALUE"
-msgstr "{item}: erwartet wird COLUMN=VALUE"
+msgid "{item}: expected COLUMN=VALUE or COLUMN>NUMBER"
+msgstr "{item}: erwartet wird COLUMN=VALUE oder COLUMN>NUMBER"
+
+msgid "{item}: expected a number after the comparison"
+msgstr "{item}: nach dem Vergleich wird eine Zahl erwartet"
 
 msgid "{column} is outside {range}"
 msgstr "{column} liegt außerhalb von {range}"
@@ -3696,6 +3699,12 @@ msgstr "nur ein Wort auf einmal"
 
 msgid "a word cannot begin with #, which marks a comment"
 msgstr "ein Wort kann nicht mit # beginnen, das kennzeichnet einen Kommentar"
+
+msgid "the file filters this column by something grind does not read, such as a colour or part of a text, so rows it hides may show"
+msgstr "die Datei filtert diese Spalte nach etwas, das grind nicht liest, etwa einer Farbe oder einem Textteil; daher sind womöglich Zeilen zu sehen, die sie ausblendet"
+
+msgid "the filter's condition on column {columns}, which grind does not read"
+msgstr "die Bedingung des Filters in Spalte {columns}, die grind nicht liest"
 
 msgid "the {language} dictionary has not been loaded yet"
 msgstr "das Wörterbuch {language} ist noch nicht geladen"
@@ -5534,7 +5543,7 @@ msgid ""
 "  :dependencies [n]       — what the cell reads and what reads it, n levels (3); Enter jumps,\n"
 "                            and the grid marks them, < reads and > read by, until :dependencies!\n"
 "  :friendly               — the formula line in plain words at rest, or as stored\n"
-"  :filter                 — an autofilter over the selection (or the table around one cell); again to drop\n  :filter <words>         — keep the rows with these words in the cursor's column\n"
+"  :filter                 — an autofilter over the selection (or the table around one cell); again to drop\n  :filter <words>         — keep the rows with these words in the cursor's column, or for\n                            :filter > 5000 those with a number above 5000\n"
 "  :eval <formula>         — what it would come to, storing nothing\n"
 "  :charts   — the sheet's charts: j/k choose one, drawn in characters below the list;\n"
 "              d delete · m move here · HJKL nudge · +/- size · Enter change · Esc let go\n"
@@ -5642,7 +5651,7 @@ msgstr ""
 "                            das Raster markiert < gelesen und > liest sie, bis :dependencies!\n"
 "  :friendly               – die Formelzeile in einfachen Worten oder wie gespeichert\n"
 "  :filter                 – ein Filter über die Auswahl (oder die Tabelle um eine Zelle);\n"
-"                            noch einmal entfernt ihn\n  :filter <Wörter>        – nur Zeilen mit diesen Wörtern in der Spalte des Cursors behalten\n"
+"                            noch einmal entfernt ihn\n  :filter <Wörter>        – nur Zeilen mit diesen Wörtern in der Spalte des Cursors behalten,\n                            bei :filter > 5000 die mit einer Zahl über 5000\n"
 "  :eval <Formel>          – was herauskäme, ohne etwas zu speichern\n"
 "  :charts   – die Diagramme des Blatts: j/k wählt eines, in Zeichen unter der Liste gezeichnet;\n"
 "              d löschen · m hierher · HJKL schieben · +/- Größe · Enter ändern · Esc loslassen\n"
@@ -10717,8 +10726,8 @@ msgstr "Das, wofür er steht, in jede Formel und jeden Namen schreiben, die ihn 
 msgid "Filter rows by a set of values per column"
 msgstr "Zeilen nach Werten je Spalte filtern"
 
-msgid "A column and one value it keeps: C=Desk. Repeat for more values or more columns"
-msgstr "Eine Spalte und ein Wert, der bleibt: C=Desk. Für weitere Werte oder Spalten wiederholen"
+msgid "A column and one value it keeps, C=Desk, or how its numbers compare: 'C>5000', 'C>1000<5000', 'C<>0', 'B>=2026-01-01'. Repeat for more values or more columns"
+msgstr "Eine Spalte und ein Wert, der bleibt, C=Desk, oder ein Vergleich ihrer Zahlen: 'C>5000', 'C>1000<5000', 'C<>0', 'B>=2026-01-01'. Für weitere Werte oder Spalten wiederholen"
 
 msgid "Remove the filter instead"
 msgstr "Stattdessen den Filter entfernen"
@@ -12125,6 +12134,9 @@ msgstr "Ein Skript schreiben:\n  Ein Skript ist Rhai, und sein letzter Ausdruck 
 
 msgid "Search"
 msgstr "Suchen"
+
+msgid "Search, or {example}"
+msgstr "Suchen oder {example}"
 
 msgid "Add to what is shown"
 msgstr "Zu den angezeigten hinzufügen"

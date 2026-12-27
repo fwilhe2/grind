@@ -640,7 +640,15 @@ fn sheet_differences(a: &Sheet, b: &Sheet, out: &mut Vec<String>) {
     if hidden_rows(a) != hidden_rows(b) {
         out.push(format!("{name}: hidden rows"));
     }
-    if a.filter() != b.filter() {
+    // What a file filters by and grind does not read is a gap as well (`Sheet::filter`).
+    let filter = |sheet: &Sheet| {
+        let mut filter = sheet.filter().cloned();
+        if let Some(filter) = &mut filter {
+            filter.unread.clear();
+        }
+        filter
+    };
+    if filter(a) != filter(b) {
         out.push(format!(
             "{name}: filter {:?} vs {:?}",
             a.filter(),

@@ -31,8 +31,8 @@ pub struct FilterMenu {
     /// How many values there was no room for.
     more: gtk::Label,
     apply: gtk::Button,
-    /// The filter as it was when the list opened, and the list of one of its fields.
-    open: RefCell<Option<(Filter, Picker)>>,
+    /// The list of one field, while it is open.
+    open: RefCell<Option<Picker>>,
     #[expect(
         clippy::type_complexity,
         reason = "one field holds it, and a name for it would say no more"
@@ -60,9 +60,7 @@ impl FilterMenu {
             .vexpand(true)
             .build();
 
-        let search = gtk::SearchEntry::builder()
-            .placeholder_text(tr!("Search"))
-            .build();
+        let search = gtk::SearchEntry::new();
         let all = gtk::CheckButton::with_label(tr!("Select all"));
         let add = gtk::CheckButton::with_label(tr!("Add to what is shown"));
         add.set_tooltip_text(Some(tr!("Keep the values shown now as well")));
@@ -168,7 +166,7 @@ impl FilterMenu {
         clear.connect_clicked(glib::clone!(
             #[weak(rename_to = menu)]
             self,
-            move |_| menu.finish(|picker, filter| Some(picker.clear(filter)))
+            move |_| menu.finish(|picker| Some(picker.clear()))
         ));
         self.apply.connect_clicked(glib::clone!(
             #[weak(rename_to = menu)]
@@ -191,11 +189,13 @@ impl FilterMenu {
         self.popover.is_visible()
     }
 
-    /// Show the list of one field of `filter` under its button, the keyboard in its search.
-    pub fn open(self: &Rc<Self>, at: Rect, filter: Filter, picker: Picker) {
-        *self.open.borrow_mut() = Some((filter, picker));
+    /// Show the list of one field under its button, the keyboard in its search.
+    pub fn open(self: &Rc<Self>, at: Rect, picker: Picker) {
+        let (typed, hint) = (picker.typed(), picker.hint());
+        *self.open.borrow_mut() = Some(picker);
         self.add.set_active(false);
-        self.search.set_text("");
+        self.search.set_placeholder_text(Some(&hint));
+        self.search.set_text(&typed);
         self.list_rows();
         self.popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(
             at.x as i32,
@@ -208,7 +208,7 @@ impl FilterMenu {
     }
 
     fn with(&self, f: impl FnOnce(&mut Picker)) {
-        if let Some((_, picker)) = self.open.borrow_mut().as_mut() {
+        if let Some(picker) = self.open.borrow_mut().as_mut() {
             f(picker);
         }
     }
@@ -216,7 +216,7 @@ impl FilterMenu {
     /// Draw the rows the picker lists.
     fn list_rows(self: &Rc<Self>) {
         self.list.remove_all();
-        if let Some((_, picker)) = self.open.borrow().as_ref() {
+        if let Some(picker) = self.open.borrow().as_ref() {
             for row in picker.rows() {
                 let check = gtk::CheckButton::with_label(row.label);
                 check.set_active(row.ticked);
@@ -256,7 +256,7 @@ impl FilterMenu {
     /// emptied itself.
     fn settle(&self) {
         let open = self.open.borrow();
-        let Some((_, picker)) = open.as_ref() else {
+        let Some(picker) = open.as_ref() else {
             return;
         };
         let ticked = picker.ticked();
@@ -264,7 +264,7 @@ impl FilterMenu {
         self.all.set_inconsistent(ticked == Ticked::Some);
         self.all.set_active(ticked == Ticked::All);
         self.settling.set(false);
-        let any = ticked != Ticked::None;
+        let any = picker.can_apply();
         self.apply.set_sensitive(any);
         self.apply.set_tooltip_text(if any {
             None
@@ -274,8 +274,8 @@ impl FilterMenu {
     }
 
     /// Close with the filter `make` makes, or stay open when it makes none.
-    fn finish(&self, make: impl FnOnce(&Picker, &Filter) -> Option<Filter>) {
-        let next = (self.open.borrow().as_ref()).and_then(|(filter, picker)| make(picker, filter));
+    fn finish(&self, make: impl FnOnce(&Picker) -> Option<Filter>) {
+        let next = self.open.borrow().as_ref().and_then(make);
         let Some(next) = next else { return };
         self.popover.popdown();
         if let Some(f) = self.on_apply.borrow().as_ref() {

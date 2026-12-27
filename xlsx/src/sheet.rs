@@ -36,6 +36,7 @@
 
 use std::collections::HashMap;
 
+use grind_sheet::filter::{Condition, Op, Test};
 use grind_sheet::formula::parse::Expr;
 use grind_sheet::formula::{date, funcs, shift};
 use grind_sheet::model::{CellValue, NumberKind, Pos, Sheet};
@@ -344,7 +345,8 @@ const BOTTOM: usize = 3;
 
 /// `<autoFilter ref="A1:C9">` and its `<filterColumn>`s, as the model's filter. The model's
 /// vocabulary is a set of values per column, exactly `<filters><filter val="…"/>` matched on
-/// displayed text; `blank="1"` is the empty string. Any other criterion is left out and counted as
+/// displayed text; `blank="1"` is the empty string. `<customFilters>` comparing with numbers are
+/// its condition ([`custom_filter`]). Any other criterion is left out and counted as
 /// `Appearance::FilterCriterion` per column — a filter quietly keeping the wrong rows would be
 /// worse than a visible gap.
 fn autofilter(
@@ -357,6 +359,7 @@ fn autofilter(
         Some((address::cell(a)?, address::cell(b)?))
     });
     let mut keep = std::collections::BTreeMap::new();
+    let mut when = std::collections::BTreeMap::new();
     let mut lost = 0;
     reader.children(|reader, name, attrs| {
         if !name.is("filterColumn") {
@@ -371,7 +374,23 @@ fn autofilter(
         let mut values = std::collections::BTreeSet::new();
         let mut carried = false;
         let mut other = false;
+        let mut tests = Vec::new();
         reader.children(|reader, name, attrs| {
+            if name.is("customFilters") {
+                let both = attrs.flag("and");
+                reader.children(|_, name, attrs| {
+                    if name.is("customFilter") {
+                        // Of two that need not both hold, neither is read.
+                        other |= !tests.is_empty() && !both;
+                        match custom_filter(attrs) {
+                            Some(test) => tests.push(test),
+                            None => other = true,
+                        }
+                    }
+                    Ok(Handled::No)
+                })?;
+                return Ok(Handled::Yes);
+            }
             if !name.is("filters") {
                 other |= name.ns == crate::names::Ns::Spreadsheet;
                 return Ok(Handled::No);
@@ -392,6 +411,11 @@ fn autofilter(
         })?;
         if carried && !other && !values.is_empty() {
             keep.insert(field, values);
+        } else if !carried
+            && !other
+            && let Some(condition) = Condition::new(tests)
+        {
+            when.insert(field, condition);
         } else if carried || other {
             lost += 1;
         }
@@ -406,7 +430,24 @@ fn autofilter(
     // The name LibreOffice gives an autofilter nobody named, as `grind sheet filter` does.
     let mut filter = grind_sheet::Filter::new("__Anonymous_Sheet_DB__0", start, end);
     filter.keep = keep;
+    filter.when = when;
     Ok(Some(filter))
+}
+
+/// One `<customFilter>` as a comparison with a number. `equal` is what no operator means
+/// (ECMA-376 Part 1, §18.3.2.2); text, which may hold wildcards, is `None`.
+fn custom_filter(attrs: &crate::xml::Attrs) -> Option<Test> {
+    let op = match attrs.plain("operator").unwrap_or("equal") {
+        "equal" => Op::Eq,
+        "notEqual" => Op::Ne,
+        "lessThan" => Op::Lt,
+        "lessThanOrEqual" => Op::Le,
+        "greaterThan" => Op::Gt,
+        "greaterThanOrEqual" => Op::Ge,
+        _ => return None,
+    };
+    let value = attrs.plain("val")?.trim().parse().ok()?;
+    Some(Test { op, value })
 }
 
 /// Put the filter on the sheet, and un-hide the rows **it** hides. Excel writes `hidden="1"` on
@@ -1961,6 +2002,70 @@ mod tests {
                 &Styles::default(),
             );
             assert_eq!(lost(&report, Appearance::Pane), counted, "{pane}");
+        }
+    }
+
+    #[test]
+    fn a_custom_filter_comparing_numbers_is_a_condition() {
+        let of = |criteria: &str| {
+            let (sheet, report) = worksheet(
+                &format!(
+                    r#"<sheetData/><autoFilter ref="A1:B4"><filterColumn colId="1">{criteria}</filterColumn></autoFilter>"#
+                ),
+                &Styles::default(),
+            );
+            let filter = sheet.filter().expect("a filter").clone();
+            assert!(filter.keep.is_empty());
+            let when = filter
+                .when
+                .get(&1)
+                .map(|when| when.typed(|n| n.to_string()));
+            (when, lost(&report, Appearance::FilterCriterion))
+        };
+        let above = r#"<customFilter operator="greaterThan" val="1000"/>"#;
+        let below = r#"<customFilter operator="lessThanOrEqual" val="5e3"/>"#;
+        for (criteria, when, lost) in [
+            (
+                format!("<customFilters>{above}</customFilters>"),
+                Some("> 1000"),
+                0,
+            ),
+            (
+                format!(r#"<customFilters and="1">{above}{below}</customFilters>"#),
+                Some("> 1000 <= 5000"),
+                0,
+            ),
+            (
+                r#"<customFilters><customFilter val="7"/></customFilters>"#.to_owned(),
+                Some("= 7"),
+                0,
+            ),
+            // Either of two, text with a wildcard, and "not blank".
+            (
+                format!("<customFilters>{above}{below}</customFilters>"),
+                None,
+                1,
+            ),
+            (
+                r#"<customFilters><customFilter val="F*"/></customFilters>"#.to_owned(),
+                None,
+                1,
+            ),
+            (
+                format!(
+                    r#"<customFilters and="1">{above}<customFilter val="F*"/></customFilters>"#
+                ),
+                None,
+                1,
+            ),
+            (
+                r#"<customFilters><customFilter operator="notEqual" val=" "/></customFilters>"#
+                    .to_owned(),
+                None,
+                1,
+            ),
+        ] {
+            assert_eq!(of(&criteria), (when.map(str::to_owned), lost), "{criteria}");
         }
     }
 

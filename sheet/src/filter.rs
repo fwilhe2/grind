@@ -20,50 +20,63 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Pos, Sheet};
+pub use crate::condition::{Condition, Test};
+use crate::model::{CellValue, Document, Pos, Sheet};
+pub use crate::numfmt::Op;
 pub use crate::pick::{Picker, Row, Ticked};
 
-/// The distinct values a field's column holds, in the order a dropdown lists them: each cell's
-/// display text (what [`Filter::keep`] matches), including the ones currently hidden, the heading
-/// excluded. The empty cell first, then numbers (dates and times among them) by value, then
-/// everything else as a sort orders it in `locale` (`doc/sort.md`), so `ä` lists with `a` — numbers
-/// by their text would put `2,250.00 €` before `220.00 €`.
-pub(crate) fn offered(
-    cells: &crate::Viewport,
-    filter: &Filter,
-    field: u32,
-    locale: Option<&grind_core::locale::Locale>,
-) -> Vec<String> {
+/// A value a field's column holds.
+pub(crate) struct Offered {
+    /// What it shows, which [`Filter::keep`] matches.
+    pub(crate) text: String,
+    /// The number it shows, which [`Filter::when`] compares.
+    pub(crate) number: Option<f64>,
+}
+
+/// The distinct values a field's column holds, in the order a dropdown lists them, including the
+/// ones currently hidden, the heading excluded. The empty cell first, then numbers (dates and
+/// times among them) by value, then everything else as a sort orders it in the document's locale
+/// (`doc/sort.md`), so `ä` lists with `a` — numbers by their text would put `2,250.00 €` before
+/// `220.00 €`.
+pub(crate) fn offered(doc: &Document, sheet: &Sheet, filter: &Filter, field: u32) -> Vec<Offered> {
+    let locale = doc.locale.as_ref();
     let collator = crate::sort::collator(locale, false);
     let col = filter.column(field);
     // Near the order wanted, which spares the collator most of its comparisons.
-    let mut distinct: BTreeMap<&str, (u8, f64)> = BTreeMap::new();
+    let mut distinct: BTreeMap<String, (u8, f64, Option<f64>)> = BTreeMap::new();
     for row in filter.first_data_row()..=filter.end.row {
-        let Some(text) = cells.text(row, col) else {
-            continue;
-        };
-        distinct
-            .entry(text)
-            .or_insert_with(|| match cells.get(row, col) {
-                _ if text.is_empty() => (0, 0.0),
-                Some(crate::CellValue::Number(n)) => (1, *n),
-                _ => (2, 0.0),
-            });
+        let pos = Pos::new(row, col);
+        let text = crate::render_in(sheet, pos, doc.null_date, locale);
+        let empty = text.is_empty();
+        distinct.entry(text).or_insert_with(|| {
+            let value = sheet.get(pos);
+            let number = number_shown(sheet, pos, &value);
+            match value {
+                _ if empty => (0, 0.0, number),
+                CellValue::Number(n) => (1, n, number),
+                _ => (2, 0.0, number),
+            }
+        });
     }
-    let mut values: Vec<(u8, f64, &str)> = distinct
-        .into_iter()
-        .map(|(text, (class, number))| (class, number, text))
-        .collect();
-    values.sort_by(|a, b| {
-        a.0.cmp(&b.0)
-            .then(a.1.total_cmp(&b.1))
-            .then_with(|| collator.compare(a.2, b.2))
-            .then_with(|| a.2.cmp(b.2))
+    let mut values: Vec<_> = distinct.into_iter().collect();
+    values.sort_by(|(a, x), (b, y)| {
+        x.0.cmp(&y.0)
+            .then(x.1.total_cmp(&y.1))
+            .then_with(|| collator.compare(a, b))
+            .then_with(|| a.cmp(b))
     });
-    values
-        .into_iter()
-        .map(|(_, _, text)| text.to_owned())
+    (values.into_iter())
+        .map(|(text, (_, _, number))| Offered { text, number })
         .collect()
+}
+
+/// The number a cell shows, for a comparison.
+fn number_shown(sheet: &Sheet, pos: Pos, value: &CellValue) -> Option<f64> {
+    match value {
+        CellValue::Number(n) => Some(sheet.format(pos).map_or(*n, |format| format.as_shown(*n))),
+        CellValue::Bool(b) => Some(f64::from(u8::from(*b))),
+        _ => None,
+    }
 }
 
 /// An autofilter over a rectangle of one sheet.
@@ -84,6 +97,14 @@ pub struct Filter {
     /// `table:field-number`). A field with no entry is unfiltered; the empty string keeps empty
     /// cells.
     pub keep: BTreeMap<u32, BTreeSet<String>>,
+    /// The comparison each field keeps by, the same way. A field with values as well keeps what
+    /// both allow.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub when: BTreeMap<u32, Condition>,
+    /// The fields the file keeps by something not read — a colour, a pattern, the top ten — which
+    /// hides nothing here and which writing this filter would lose.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub unread: BTreeSet<u32>,
 }
 
 /// LibreOffice's name for an unnamed autofilter, which `grind sheet filter` writes too.
@@ -120,7 +141,39 @@ impl Filter {
             contains_header: true,
             buttons: true,
             keep: BTreeMap::new(),
+            when: BTreeMap::new(),
+            unread: BTreeSet::new(),
         }
+    }
+
+    /// Every row of this field shows again.
+    pub fn clear(&mut self, field: u32) {
+        self.keep.remove(&field);
+        self.when.remove(&field);
+        self.unread.remove(&field);
+    }
+
+    /// Whether the file keeps some rows by this field, read or not: what a filled button says.
+    #[must_use]
+    pub fn is_filtered(&self, field: u32) -> bool {
+        self.judges(field) || self.unread.contains(&field)
+    }
+
+    fn judges(&self, field: u32) -> bool {
+        self.keep.contains_key(&field) || self.when.contains_key(&field)
+    }
+
+    /// What of this filter is not read, for a refusal to say; `None` when all of it is.
+    pub(crate) fn unread_said(&self) -> Option<String> {
+        let columns: Vec<String> = (self.unread.iter())
+            .map(|field| crate::formula::lex::column_name(self.column(*field)))
+            .collect();
+        (!columns.is_empty()).then(|| {
+            tr!(
+                "the filter's condition on column {columns}, which grind does not read",
+                columns = columns.join(", ")
+            )
+        })
     }
 
     /// The sheet column a field number names.
@@ -153,16 +206,20 @@ impl Filter {
         if row < self.first_data_row() || row > self.end.row {
             return false;
         }
-        self.keep.iter().any(|(field, keep)| {
-            let col = self.column(*field);
-            col <= self.end.col
-                && !keep.contains(&crate::render_in(
-                    sheet,
-                    Pos::new(row, col),
-                    null_date,
-                    locale,
-                ))
-        })
+        let judged = |field: &u32| {
+            let pos = Pos::new(row, self.column(*field));
+            (pos.col <= self.end.col).then_some(pos)
+        };
+        let shown = |pos| crate::render_in(sheet, pos, null_date, locale);
+        self.keep
+            .iter()
+            .any(|(field, keep)| judged(field).is_some_and(|pos| !keep.contains(&shown(pos))))
+            || self.when.iter().any(|(field, when)| {
+                judged(field).is_some_and(|pos| {
+                    let number = number_shown(sheet, pos, &sheet.get(pos));
+                    !when.keeps(number, &shown(pos), locale)
+                })
+            })
     }
 
     /// Whether writing to this cell could change which rows are hidden. The splicing writer asks,
@@ -172,7 +229,7 @@ impl Filter {
         pos.row >= self.first_data_row()
             && pos.row <= self.end.row
             && pos.col >= self.start.col
-            && self.keep.contains_key(&(pos.col - self.start.col))
+            && self.judges(pos.col - self.start.col)
     }
 
     /// Every row this filter hides, in order.
@@ -183,7 +240,7 @@ impl Filter {
         null_date: i64,
         locale: Option<&crate::locale::Locale>,
     ) -> Vec<u32> {
-        if self.keep.is_empty() {
+        if self.keep.is_empty() && self.when.is_empty() {
             return Vec::new();
         }
         (self.first_data_row()..=self.end.row)
@@ -328,11 +385,47 @@ mod tests {
         for (row, value) in column.into_iter().enumerate() {
             app.set_cell(0, Pos::new(row as u32, 1), value).unwrap();
         }
-        let cells = app.get_viewport(0, 0..10, 0..3).unwrap();
         let mut filter = Filter::new("f", Pos::new(0, 1), Pos::new(8, 1));
-        let offer = |filter: &Filter| offered(&cells, filter, 0, None);
+        let offer = |filter: &Filter| {
+            let doc = &app.state.read().unwrap().doc;
+            let values = offered(doc, &doc.sheets[0], filter, 0);
+            values.into_iter().map(|v| v.text).collect::<Vec<_>>()
+        };
         assert_eq!(offer(&filter), ["", "-1", "9", "10", "a", "ä", "b"]);
         filter.contains_header = false;
         assert_eq!(offer(&filter).last().unwrap(), "Heading");
+    }
+
+    /// `doc/ods-format.md` §5.5: a number is compared as its format rounds it.
+    #[test]
+    fn a_number_is_compared_as_it_is_shown() {
+        use crate::numfmt::{Kind, preset};
+        let null_date = crate::formula::date::DEFAULT_NULL_DATE;
+        let (percent, date) = (Kind::Percentage, Kind::Date);
+        for (n, format, shown) in [
+            (0.124, preset(percent, 0, false, ""), 0.12),
+            (-1.005_1, preset(Kind::Number, 2, false, ""), -1.01),
+            (1_234.4, preset(Kind::Number, 0, true, ""), 1_234.0),
+            (46_023.5, preset(date, 0, false, ""), 46_023.5),
+        ] {
+            assert!((format.as_shown(n) - shown).abs() < 1e-12, "{n} as {shown}");
+        }
+        let app = crate::App::new();
+        for (row, n) in [4_999.6, 5_000.4, 5_001.0].into_iter().enumerate() {
+            let pos = Pos::new(row as u32 + 1, 0);
+            app.set_cell(0, pos, CellValue::Number(n)).unwrap();
+            let format = preset(Kind::Number, 0, true, "");
+            app.set_format(0, pos, pos, Some(format)).unwrap();
+        }
+        let mut filter = Filter::new("f", Pos::new(0, 0), Pos::new(3, 0));
+        let mut hidden = |typed: &str| {
+            let when = Condition::read(typed, None, null_date).unwrap();
+            filter.when.insert(0, when);
+            app.set_filter(0, Some(filter.clone())).unwrap();
+            app.hidden_rows(0).unwrap()
+        };
+        assert_eq!(hidden("> 5000"), [1, 2]);
+        assert_eq!(hidden("= 5000"), [3]);
+        assert_eq!(hidden("< 5000"), [1, 2, 3]);
     }
 }

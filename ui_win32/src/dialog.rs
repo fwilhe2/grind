@@ -1292,12 +1292,17 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
                 } else {
                     (body, body)
                 };
+                let (typed, hint) = with_modal(popup, |modal| match &modal.body {
+                    Body::Filter(list) => (list.picker.typed(), list.picker.hint()),
+                    _ => Default::default(),
+                })
+                .unwrap_or_default();
                 let search = multi.then(|| {
                     let line = px(crate::theme::text::BODY * 1.4);
                     let top = field.y as i32 + (field.h as i32 - line) / 2;
                     let edit = make(
                         "EDIT",
-                        "",
+                        &typed,
                         WINDOW_STYLE(ES_AUTOHSCROLL as u32) | WS_TABSTOP,
                         ID_EDIT,
                         RECT {
@@ -1308,7 +1313,8 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
                         },
                     );
                     set_font(edit);
-                    let hint = gdi::wide(tr!("Search"));
+                    SendMessageW(edit, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
+                    let hint = gdi::wide(&hint);
                     SendMessageW(
                         edit,
                         EM_SETCUEBANNER,
@@ -2937,11 +2943,10 @@ pub fn show_list(owner: HWND, title: &str, items: &[String]) {
 }
 
 /// What a filter button opens: `picker`'s values under a field to search them by. The filter
-/// chosen, out of `filter`; `None` when cancelled.
+/// chosen; `None` when cancelled.
 pub fn filter_values(
     owner: HWND,
     title: &str,
-    filter: &grind_sheet::Filter,
     picker: grind_sheet::filter::Picker,
 ) -> Option<grind_sheet::Filter> {
     run(
@@ -2962,8 +2967,8 @@ pub fn filter_values(
                 return None;
             };
             match modal.answer? {
-                ID_CLEAR => Some(list.picker.clear(filter)),
-                id if id == IDOK.0 => list.picker.apply(filter),
+                ID_CLEAR => Some(list.picker.clear()),
+                id if id == IDOK.0 => list.picker.apply(),
                 _ => None,
             }
         },

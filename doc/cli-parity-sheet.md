@@ -98,8 +98,11 @@ stops ratcheting.
 - `keep_fit` — Keep These Sizes, which writes the fit shown: `grind sheet fit`
 - `set_col_hidden` — `grind sheet hide <columns>` (and `--unhide` to show it again)
 - `set_row_hidden` — `grind sheet hide <rows>` (and `--unhide` to show it again)
-- `set_filter` — `grind sheet filter <range> COLUMN=VALUE…` (and `grind sheet filter --clear`)
-- `filter` — `grind sheet filter` with no range, which prints each sheet's filtered range
+- `set_filter` — `grind sheet filter <range> COLUMN=VALUE… 'COLUMN>NUMBER'…` (and
+  `grind sheet filter --clear`)
+- `filter` — `grind sheet filter` with no range, which prints each sheet's filtered range and what it
+  compares
+- `filter_list` — a filter button's list, with its search: `grind sheet filter` names its values
 - `set_checkbox` — `grind sheet checkbox <cell> [--link <cell>] [--label <text>]`, and
   `--remove`
 - `checkboxes` — `grind sheet checkbox` with no cell, which prints every checkbox on every sheet

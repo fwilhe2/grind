@@ -17,6 +17,7 @@ use std::fmt::Write as _;
 use crate::args::sheet as verb;
 use crate::args::{ScaleEnd, ValidateAccepts};
 use grind_sheet::clip::Operation;
+use grind_sheet::filter::Condition;
 use grind_sheet::validation::{self, Accepts, Measure, Test};
 
 /// What a rename did besides the renaming, for a name and for a sheet.
@@ -1305,6 +1306,20 @@ fn run_name(args: &verb::Name, cli: &Cli) -> Result<Report, Failure> {
     finish(&app, cli, file, true)
 }
 
+/// What a sheet's filter compares, as `, where C > 5000`; the values it keeps are not listed.
+fn conditions(app: &App, sheet: usize, filter: &grind_sheet::Filter) -> String {
+    let shown = filter.when.keys().filter_map(|field| {
+        let list = app.filter_list(sheet, *field).ok()??;
+        let column = column_name(filter.column(*field));
+        Some(format!("{column} {}", list.typed()))
+    });
+    let shown: Vec<String> = shown.collect();
+    if shown.is_empty() {
+        return String::new();
+    }
+    format!(", where {}", shown.join(", "))
+}
+
 fn run_filter(args: &verb::Filter, cli: &Cli) -> Result<Report, Failure> {
     let verb::Filter {
         file,
@@ -1332,7 +1347,7 @@ fn run_filter(args: &verb::Filter, cli: &Cli) -> Result<Report, Failure> {
                     a1::format(Some(&name), filter.start),
                     a1::format(None, filter.end)
                 ),
-                format!("hides {}", rows.join(",")),
+                format!("hides {}{}", rows.join(","), conditions(&app, i, &filter)),
             ))
         })));
     };
@@ -1349,9 +1364,15 @@ fn run_filter(args: &verb::Filter, cli: &Cli) -> Result<Report, Failure> {
     );
     filter.contains_header = !no_header;
     for item in keep {
-        let (column, value) = item
-            .split_once('=')
-            .ok_or_else(|| tr!("{item}: expected COLUMN=VALUE", item = item))?;
+        let operator = item.find(['=', '<', '>']);
+        let (column, value) = operator
+            .and_then(|at| item.split_at_checked(at))
+            .ok_or_else(|| {
+                tr!(
+                    "{item}: expected COLUMN=VALUE or COLUMN>NUMBER",
+                    item = item
+                )
+            })?;
         let (_, at, _) = single(&app, &format!("{column}1"))?;
         if at.col < start.col || at.col > end.col {
             return Err(tr!(
@@ -1361,11 +1382,35 @@ fn run_filter(args: &verb::Filter, cli: &Cli) -> Result<Report, Failure> {
             )
             .into());
         }
+        let field = at.col - start.col;
+        if let Some(text) = value.strip_prefix('=') {
+            filter
+                .keep
+                .entry(field)
+                .or_default()
+                .insert(text.to_owned());
+            continue;
+        }
+        let condition =
+            Condition::read(value, app.locale().as_ref(), app.null_date()).ok_or_else(|| {
+                tr!(
+                    "{item}: expected a number after the comparison",
+                    item = item
+                )
+            })?;
+        let mut tests = (filter.when.get(&field)).map_or_default(|when| when.tests().to_vec());
+        tests.extend(condition.tests());
         filter
-            .keep
-            .entry(at.col - start.col)
-            .or_default()
-            .insert(value.to_owned());
+            .when
+            .extend(Condition::new(tests).map(|when| (field, when)));
+    }
+    // What a column nobody named keeps by and grind does not read is not dropped in silence.
+    if let Some(held) = app.filter(sheet).say()? {
+        let columns = held.unread.iter().map(|field| held.column(*field));
+        let fields = columns.filter_map(|col| col.checked_sub(start.col));
+        let unnamed = fields.filter(|field| !filter.is_filtered(*field));
+        let unnamed: Vec<u32> = unnamed.collect();
+        filter.unread.extend(unnamed);
     }
     app.set_filter(sheet, Some(filter)).say()?;
     finish(&app, cli, file, true)

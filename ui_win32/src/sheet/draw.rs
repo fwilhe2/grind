@@ -531,16 +531,16 @@ mod windows_impl {
                             }
                         }
 
-                        // A filtered heading's text ends where its button begins, rather than running
-                        // under it (`Budgete▼`) — the same fix every other window in the suite made.
+                        // A heading's text ends where its filter button begins.
                         let mut text_right = right;
                         if let Some(filter) = &frame.filter
                             && filter.buttons
                             && row == filter.start.row
-                            && (filter.start.col..=filter.end.col).contains(&col)
+                            && let Some(field) = col.checked_sub(filter.start.col)
+                            && col <= filter.end.col
                             && let Some(button) = g.filter_button(row, col)
                         {
-                            draw_filter_button(dc, button, theme);
+                            draw_filter_button(dc, button, theme, filter.is_filtered(field));
                             text_right = (button.x.round() as i32).max(left + 1);
                         }
 
@@ -1529,8 +1529,14 @@ mod windows_impl {
     }
 
     /// One dropdown button — `GridGeom::filter_button`'s or `list_button`'s square with a downward
-    /// triangle, stacked fills like [`corner`]'s, so this shell draws a triangle one way.
-    fn draw_filter_button(dc: HDC, rect: crate::sheet::geom::Rect, theme: Theme) {
+    /// triangle, stacked fills like [`corner`]'s, so this shell draws a triangle one way. In the
+    /// accent where its column is filtered (`on`).
+    fn draw_filter_button(dc: HDC, rect: crate::sheet::geom::Rect, theme: Theme, on: bool) {
+        let ink = if on {
+            theme.accent
+        } else {
+            theme.text_tertiary
+        };
         let (left, top, right, bottom) = rect.edges();
         gdi::fill(dc, left, top, right, bottom, theme.card);
         let size = ((right - left) / 2).max(2);
@@ -1538,14 +1544,8 @@ mod windows_impl {
         let top2 = top + ((bottom - top) - size) / 2;
         for step in 0..size {
             let half = (size - step) / 2;
-            gdi::fill(
-                dc,
-                cx - half,
-                top2 + step,
-                cx + half + 1,
-                top2 + step + 1,
-                theme.text_tertiary,
-            );
+            let (y, right) = (top2 + step, cx + half + 1);
+            gdi::fill(dc, cx - half, y, right, y + 1, ink);
         }
     }
 
@@ -1695,7 +1695,7 @@ mod windows_impl {
             );
         }
         if let Some(button) = frame.offered.and_then(|at| g.list_button(at)) {
-            draw_filter_button(dc, button, frame.theme);
+            draw_filter_button(dc, button, frame.theme, false);
         }
     }
 

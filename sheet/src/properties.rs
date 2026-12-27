@@ -348,12 +348,8 @@ fn take(app: &App, sheet: usize, step: &Step) -> bool {
         Step::Filter(Some(((start, end), keep))) => {
             let keep = keep.iter().map(|text| (*text).to_owned()).collect();
             let filter = Filter {
-                name: filter::ANONYMOUS.to_owned(),
-                start,
-                end,
-                contains_header: true,
-                buttons: true,
                 keep: BTreeMap::from([(0, keep)]),
+                ..Filter::new(filter::ANONYMOUS, start, end)
             };
             app.set_filter(sheet, Some(filter)).is_ok()
         }
