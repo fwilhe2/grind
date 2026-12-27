@@ -105,3 +105,22 @@ fn place_in_odf(location: &str, renames: &[(String, String)]) -> String {
         None => format!("{sheet}.{cell}"),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_place_is_named_as_odf_names_it() {
+        let renames = [("Q1/Q2".to_owned(), "Q1's".to_owned())];
+        for (excel, odf) in [
+            ("B2", "B2"),
+            ("Total", "Total"),
+            ("Data!B2", "Data.B2"),
+            ("'My ''own'!B2", "'My ''own'.B2"),
+            ("'Q1/Q2'!B2:C3", "'Q1''s'.B2:C3"),
+        ] {
+            assert_eq!(place_in_odf(excel, &renames), odf);
+        }
+    }
+}

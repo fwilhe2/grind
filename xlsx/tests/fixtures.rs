@@ -23,6 +23,7 @@
 //! `DECIDED_OTHERWISE` table.
 
 use std::assert_matches;
+use std::fmt::Write as _;
 use std::io::{Cursor, Write};
 
 use grind_xlsx::{Dropped, Flavour};
@@ -577,4 +578,268 @@ fn what_a_cell_accepts_is_carried() {
         assert_eq!(odf(address).as_deref(), Some(condition), "{address}");
     }
     assert_eq!(at("D9"), None);
+}
+
+/// A workbook of one sheet, `One`, with these relationships of the workbook's and the sheet's own
+/// (id, type, target, further attributes), and these further parts.
+fn one_sheet(
+    sheet: &str,
+    [book, own]: [&[(&str, &str, &str, &str)]; 2],
+    parts: &[(&str, &str)],
+) -> Vec<u8> {
+    let rels = |all: &[(&str, &str, &str, &str)]| {
+        let mut out = format!(r#"<Relationships xmlns="{PKG}">"#);
+        for (id, kind, target, more) in all {
+            let _ = write!(
+                out,
+                r#"<Relationship Id="{id}" Type="{kind}" Target="{target}" {more}/>"#
+            );
+        }
+        out + "</Relationships>"
+    };
+    let kind = format!("{REL}/worksheet");
+    let mut book = book.to_vec();
+    book.push(("sheet", &kind, "worksheets/sheet1.xml", ""));
+    let mut all = vec![
+        ("_rels/.rels", root_rels("xl/workbook.xml")),
+        (
+            "xl/workbook.xml",
+            workbook(r#"<sheet name="One" sheetId="1" r:id="sheet"/>"#),
+        ),
+        ("xl/_rels/workbook.xml.rels", rels(&book)),
+        (
+            "xl/worksheets/sheet1.xml",
+            format!(r#"<worksheet xmlns="{MAIN}" xmlns:r="{REL}">{sheet}</worksheet>"#),
+        ),
+        ("xl/worksheets/_rels/sheet1.xml.rels", rels(own)),
+    ];
+    all.extend(parts.iter().map(|(name, says)| (*name, (*says).to_owned())));
+    package(&all)
+}
+
+/// A thread's first text takes the place of the stand-in Excel leaves for older versions, with who
+/// wrote it and when; its replies, and a second comment on a cell, are counted.
+#[test]
+fn comments_and_threads_come_from_all_their_parts() {
+    const THREADS: &str = "http://schemas.microsoft.com/office/2017/10/relationships";
+    let [comments, vml] = ["comments", "vmlDrawing"].map(|kind| format!("{REL}/{kind}"));
+    let [person, thread] = ["person", "threadedComment"].map(|kind| format!("{THREADS}/{kind}"));
+    let note = |at: &str, text: &str| {
+        format!(r#"<comment ref="{at}" authorId="0"><text><t>{text}</t></text></comment>"#)
+    };
+    let list = |notes: &str| {
+        format!(
+            r#"<comments xmlns="{MAIN}"><authors><author>Bo</author></authors><commentList>{notes}</commentList></comments>"#
+        )
+    };
+    let notes = [
+        note("A1", "[Threaded comment] of A1"),
+        note("B1", "a note"),
+        note("C1", "one"),
+        note("C1", "two"),
+        note("D1", ""),
+    ];
+    let bytes = one_sheet(
+        "<sheetData/>",
+        [
+            &[("rId9", &person, "persons/person.xml", "")],
+            &[
+                ("rId1", &comments, "../comments1.xml", ""),
+                ("rId2", &vml, "../drawings/notes.vml", ""),
+                ("rId3", &thread, "../threadedComments/one.xml", ""),
+                (
+                    "rId4",
+                    &comments,
+                    "xl/elsewhere.xml",
+                    r#"TargetMode="External""#,
+                ),
+            ],
+        ],
+        &[
+            ("xl/comments1.xml", &list(&notes.concat())),
+            ("xl/elsewhere.xml", &list(&note("E1", "another file's"))),
+            (
+                "xl/persons/person.xml",
+                r#"<personList xmlns="urn:x"><person displayName="Ana" id="{A}"/><other displayName="Nobody" id="{B}"/></personList>"#,
+            ),
+            (
+                "xl/threadedComments/one.xml",
+                r#"<ThreadedComments xmlns="urn:x">
+                  <threadedComment ref="A1" dT="2026-03-04T05:06:07" personId="{A}" id="{1}"><text>first</text></threadedComment>
+                  <threadedComment ref="A1" dT="2026-03-05T05:06:07" personId="{A}" id="{2}" parentId="{1}"><text>reply</text></threadedComment>
+                  <threadedComment ref="F1" personId="{B}" id="{3}"><text>whose?</text></threadedComment>
+                </ThreadedComments>"#,
+            ),
+            (
+                "xl/drawings/notes.vml",
+                r#"<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:x="urn:schemas-microsoft-com:office:excel">
+                  <v:shape style="visibility:hidden"><x:ClientData ObjectType="Note"><x:Row>0</x:Row><x:Column>0</x:Column></x:ClientData></v:shape>
+                </xml>"#,
+            ),
+        ],
+    );
+    let (document, report) = grind_xlsx::import_bytes(&bytes).expect("a workbook");
+    let sheet = &document.sheets[0];
+    let on = |col: u32| {
+        let comment = sheet.comment(grind_sheet::Pos::new(0, col))?;
+        let (author, date) = (comment.author.as_deref(), comment.date.as_deref());
+        Some((comment.text.as_str(), author, date, comment.shown))
+    };
+    let when = Some("2026-03-04T05:06:07");
+    assert_eq!(on(0), Some(("first", Some("Ana"), when, false)));
+    assert_eq!(on(1), Some(("a note", Some("Bo"), None, true)));
+    assert_eq!(on(2), Some(("two", Some("Bo"), None, true)));
+    assert_eq!(on(3), None, "it says nothing");
+    assert_eq!(on(4), None, "a part of another file");
+    assert_eq!(on(5), Some(("whose?", None, None, true)));
+    assert_eq!(report.dropped.get(&Dropped::Comment), Some(&2));
+}
+
+/// Only a link's own relationship is its address, and only a text somebody typed is linked.
+#[test]
+fn a_link_needs_an_address_and_a_text() {
+    let [link, image] = ["hyperlink", "image"].map(|kind| format!("{REL}/{kind}"));
+    let external = r#"TargetMode="External""#;
+    let text = |at: &str| format!(r#"<c r="{at}" t="inlineStr"><is><t>says</t></is></c>"#);
+    let sheet = format!(
+        r#"<sheetData><row r="1">{}{}{}<c r="D1" t="str"><f>"a"&amp;"b"</f><v>ab</v></c></row></sheetData><hyperlinks>
+             <hyperlink ref="A1" r:id="web"/><hyperlink ref="B1" r:id="inside"/>
+             <hyperlink ref="C1" r:id="picture"/><hyperlink ref="D1" r:id="web"/></hyperlinks>"#,
+        text("A1"),
+        text("B1"),
+        text("C1"),
+    );
+    let own: [(&str, &str, &str, &str); 3] = [
+        ("web", &link, "https://example.invalid/", external),
+        ("inside", &link, "sheet2.xml", ""),
+        ("picture", &image, "https://example.invalid/p.png", external),
+    ];
+    let bytes = one_sheet(&sheet, [&[], &own], &[]);
+    let (document, report) = grind_xlsx::import_bytes(&bytes).expect("a workbook");
+    let linked: Vec<_> = document.sheets[0].links().map(|(at, _)| at.col).collect();
+    assert_eq!(linked, [0]);
+    assert_eq!(report.dropped.get(&Dropped::Hyperlink), Some(&3));
+}
+
+/// The links of a sheet are looked for on four million cells, all of them together.
+#[test]
+fn links_over_too_many_cells_are_counted_and_not_followed() {
+    let text = |at: &str| format!(r#"<c r="{at}" t="inlineStr"><is><t>says</t></is></c>"#);
+    // 2000 rows of 2000 columns.
+    let sheet = format!(
+        r#"<sheetData><row r="1">{}</row><row r="2000">{}</row></sheetData><hyperlinks>
+             <hyperlink ref="A1:BXX2000" location="A9"/><hyperlink ref="A1" location="A5"/></hyperlinks>"#,
+        text("A1"),
+        text("BXX2000"),
+    );
+    let bytes = one_sheet(&sheet, [&[], &[]], &[]);
+    let (document, report) = grind_xlsx::import_bytes(&bytes).expect("a workbook");
+    let linked: Vec<_> = (document.sheets[0].links())
+        .map(|(at, links)| (at.row, at.col, links[0].href.as_str()))
+        .collect();
+    assert_eq!(linked, [(0, 0, "#A9"), (1999, 1999, "#A9")]);
+    assert_eq!(report.dropped.get(&Dropped::Hyperlink), Some(&1));
+}
+
+/// Every comparison and every kind of value, and what happens to an entry that is refused.
+#[test]
+fn each_validation_is_its_operator_its_type_and_its_severity() {
+    use grind_sheet::validation::Severity;
+    let rules = [
+        (
+            "whole",
+            "",
+            "",
+            "cell-content-is-whole-number() and cell-content-is-between(1,2)",
+            Severity::Stop,
+        ),
+        (
+            "decimal",
+            "notBetween",
+            "stop",
+            "cell-content-is-decimal-number() and cell-content-is-not-between(1,2)",
+            Severity::Stop,
+        ),
+        (
+            "time",
+            "equal",
+            "information",
+            "cell-content-is-time() and cell-content()=1",
+            Severity::Information,
+        ),
+        (
+            "time",
+            "notEqual",
+            "warning",
+            "cell-content-is-time() and cell-content()!=1",
+            Severity::Warning,
+        ),
+        (
+            "date",
+            "lessThan",
+            "",
+            "cell-content-is-date() and cell-content()<1",
+            Severity::Stop,
+        ),
+        (
+            "date",
+            "lessThanOrEqual",
+            "",
+            "cell-content-is-date() and cell-content()<=1",
+            Severity::Stop,
+        ),
+        (
+            "textLength",
+            "greaterThan",
+            "",
+            "cell-content-text-length()>1",
+            Severity::Stop,
+        ),
+        (
+            "textLength",
+            "greaterThanOrEqual",
+            "",
+            "cell-content-text-length()>=1",
+            Severity::Stop,
+        ),
+        (
+            "textLength",
+            "between",
+            "",
+            "cell-content-text-length-is-between(1,2)",
+            Severity::Stop,
+        ),
+    ];
+    let mut said = String::new();
+    for (row, (kind, operator, style, ..)) in (1..).zip(&rules) {
+        let given = |name: &str, value: &str| {
+            if value.is_empty() {
+                String::new()
+            } else {
+                format!(r#" {name}="{value}""#)
+            }
+        };
+        let _ = write!(
+            said,
+            r#"<dataValidation type="{kind}"{}{} showErrorMessage="1" sqref="A{row}"><formula1>1</formula1><formula2>2</formula2></dataValidation>"#,
+            given("operator", operator),
+            given("errorStyle", style),
+        );
+    }
+    for broken in [r#"type="colour""#, r#"type="whole" operator="almost""#] {
+        let _ = write!(
+            said,
+            r#"<dataValidation {broken} sqref="B1"><formula1>1</formula1><formula2>2</formula2></dataValidation>"#
+        );
+    }
+    let sheet = format!("<sheetData/><dataValidations>{said}</dataValidations>");
+    let bytes = one_sheet(&sheet, [&[], &[]], &[]);
+    let (document, report) = grind_xlsx::import_bytes(&bytes).expect("a workbook");
+    for (row, (kind, operator, _, condition, severity)) in (0..).zip(rules) {
+        let at = grind_sheet::Pos::new(row, 0);
+        let rule = document.sheets[0].validation_at(at).expect("a rule");
+        assert_eq!(rule.accepts.to_odf(), condition, "{kind} {operator}");
+        assert_eq!(rule.severity, severity, "{kind} {operator}");
+    }
+    assert_eq!(report.dropped.get(&Dropped::DataValidation), Some(&2));
 }

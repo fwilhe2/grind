@@ -325,13 +325,17 @@ mod tests {
             )
         };
         let xml = format!(
-            r#"<xml xmlns:v="{}" xmlns:x="{}">{}{}{}{}</xml>"#,
+            r#"<xml xmlns:v="{}" xmlns:x="{}">{}{}{}{}{}{}{}</xml>"#,
             crate::names::VML,
             crate::names::VML_EXCEL,
             shape("position:absolute; visibility: hidden", "Note", 0),
             shape("visibility:visible", "Note", 1),
             shape("position:absolute", "Note", 2),
             shape("visibility:hidden", "Checkbox", 3),
+            // Neither a shape of the drawing's own nor what a shape is for.
+            shape("visibility:hidden", "Note", 4).replace("v:shape", "v:group"),
+            shape("visibility:hidden", "Note", 5).replace("v:shape", "x:shape"),
+            shape("visibility:hidden", "Note", 6).replace("x:ClientData", "x:Other"),
         );
         assert_eq!(hidden_notes(xml.as_bytes()), [Pos::new(0, 2)]);
     }

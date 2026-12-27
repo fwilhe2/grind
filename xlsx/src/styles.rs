@@ -1369,6 +1369,90 @@ mod tests {
         }
     }
 
+    /// What a rule's look keeps, and what of it the model has no place for.
+    #[test]
+    fn a_rules_look_is_its_fill_its_borders_and_what_is_lost() {
+        let of = |dxf: &str| {
+            let xml =
+                format!(r#"<styleSheet xmlns="{MAIN}"><dxfs><dxf>{dxf}</dxf></dxfs></styleSheet>"#);
+            read(xml.as_bytes(), &[]).dxf(0).unwrap().clone()
+        };
+        let red = r#"<color rgb="FFFF0000"/>"#;
+        for (dxf, lost) in [
+            (
+                r#"<font><b/><u val="double"/></font>"#,
+                Appearance::Underline,
+            ),
+            (
+                r#"<font><b/></font><numFmt numFmtId="200" formatCode="0"/>"#,
+                Appearance::RuleFormat,
+            ),
+            (
+                "<font><b/></font><fill><gradientFill/></fill>",
+                Appearance::GradientFill,
+            ),
+            (
+                r#"<font><b/></font><fill><patternFill patternType="darkGrid"/></fill>"#,
+                Appearance::PatternFill,
+            ),
+            (
+                r#"<font><b/><color indexed="200"/></font>"#,
+                Appearance::UnknownColour,
+            ),
+            (
+                r#"<font><b/></font><border><top style="dashDot"/></border>"#,
+                Appearance::BorderPattern,
+            ),
+            (
+                r#"<font><b/></font><border diagonalUp="1"><diagonal style="thin"/></border>"#,
+                Appearance::Diagonal,
+            ),
+        ] {
+            let look = of(dxf);
+            assert_eq!(look.lost, [lost], "{dxf}");
+            assert_eq!(look.style.unwrap().font_weight.as_deref(), Some("bold"));
+            assert!(!look.unresolved_theme && !look.family);
+        }
+
+        let edges = format!(
+            r#"<border><left style="thin">{red}</left><right style="none"/><top style="medium"/><bottom style="wavy"/></border>"#
+        );
+        let look = of(&edges);
+        assert_eq!(
+            look.style.unwrap().borders,
+            [
+                Some("0.74pt solid #ff0000".to_owned()),
+                None,
+                Some("1.76pt solid #000000".to_owned()),
+                None,
+            ]
+        );
+        assert_eq!(look.lost, []);
+
+        // Its solid fill is the background colour, and the other only where there is none.
+        let fill = |inside: &str| {
+            let look = of(&format!("<fill><patternFill{inside}</patternFill></fill>"));
+            look.style.and_then(|style| style.background)
+        };
+        let (fg, bg) = (
+            r#"<fgColor rgb="FF00FF00"/>"#,
+            r#"<bgColor rgb="FF0000FF"/>"#,
+        );
+        assert_eq!(fill(&format!(">{fg}{bg}")).as_deref(), Some("#0000ff"));
+        let solid = format!(r#" patternType="solid">{fg}"#);
+        assert_eq!(fill(&solid).as_deref(), Some("#00ff00"));
+        assert_eq!(fill(&format!(r#" patternType="none">{bg}"#)), None);
+
+        let look = of(r#"<font><b val="0"/><i val="0"/><color theme="4"/></font>"#);
+        assert!(look.unresolved_theme && look.lost.is_empty());
+        let style = look.style.unwrap();
+        assert_eq!(
+            (style.font_weight.as_deref(), style.font_style.as_deref()),
+            (Some("normal"), Some("normal"))
+        );
+        assert_eq!(style.color, None);
+    }
+
     #[test]
     fn a_font_size_must_be_a_size_and_a_named_family_outranks_its_scheme() {
         let styles = part(
