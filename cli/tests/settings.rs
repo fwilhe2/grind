@@ -321,4 +321,39 @@ fn the_command_line_speaks_the_language_asked_for() {
     assert!(missing(&[], false).contains("kann nicht"));
     // Every verb and flag is the same in both.
     home.ok(&["sheet", "new", &home.path("book.fods")], &german);
+
+    let version = |name: &str, width: Option<&str>| {
+        let path = home.path(name);
+        match width {
+            None => {
+                home.ok(&["text", "new", &path], &[]);
+                home.ok(
+                    &["text", "table", &path, "--rows", "1", "--columns", "3"],
+                    &[],
+                );
+            }
+            Some(width) => {
+                std::fs::copy(home.path("base.fodt"), &path).unwrap();
+                home.ok(&["text", "table-width", &path, "p2", "1", width], &[]);
+            }
+        }
+        path
+    };
+    let [base, mine, theirs] = [
+        ("base", None),
+        ("mine", Some("3cm")),
+        ("theirs", Some("4cm")),
+    ]
+    .map(|(name, width)| version(&format!("{name}.fodt"), width));
+    // The clash leaves it unwritten.
+    let out = home.path("out.fodt");
+    let merged = |env: &[(&str, &str)]| {
+        let args = [
+            "--format", "json", "merge", &base, &mine, &theirs, "-o", &out,
+        ];
+        String::from_utf8(home.run(&args, env).stdout).unwrap()
+    };
+    let english = merged(&[("GRIND_LANGUAGE", "en")]);
+    assert!(english.contains("column widths"), "{english}");
+    assert_eq!(merged(&german), english);
 }

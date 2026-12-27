@@ -42,7 +42,10 @@ pub fn toggle_print_range(app: &App, sheet: usize, selection: Selection) -> crat
     if app.printing(sheet)?.print.ranges.is_empty() {
         let (start, end) = selection.rect();
         app.set_print_ranges(sheet, vec![(start, end)])?;
-        Ok(format!("Only {} prints", crate::a1::range(start, end)))
+        Ok(tr!(
+            "Only {cells} prints",
+            cells = crate::a1::range(start, end)
+        ))
     } else {
         app.set_print_ranges(sheet, Vec::new())?;
         Ok(tr!("The whole sheet prints").to_owned())

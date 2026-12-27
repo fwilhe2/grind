@@ -237,6 +237,9 @@ fn merge(
 const UNREADABLE: &str = grind_core::tr_later!("the version on the server cannot be read");
 const NO_BASE: &str = grind_core::tr_later!("the version both were made from is gone");
 
+/// Where a clash of titles, authors and the like is.
+const PROPERTIES: &str = grind_core::tr_later!("document properties");
+
 /// Where a clash is, as its heading says it.
 fn heading(clash: &Clash) -> String {
     match clash.at.as_str() {
@@ -244,7 +247,11 @@ fn heading(clash: &Clash) -> String {
             "The whole document — {what}",
             what = grind_core::said(&clash.what)
         ),
-        at => format!("{at} — {}", clash.what),
+        at if at == PROPERTIES => {
+            let [at, what] = [PROPERTIES, &clash.what].map(grind_core::said);
+            format!("{at} — {what}")
+        }
+        at => format!("{at} — {}", grind_core::said(&clash.what)),
     }
 }
 

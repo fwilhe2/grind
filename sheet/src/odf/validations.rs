@@ -12,6 +12,7 @@ use std::ops::Range;
 use grind_core::odf::context::{Attrs, Context};
 use grind_core::odf::names::{Name, Ns, OF};
 use grind_core::odf::{envelope, xml};
+use grind_core::tr;
 
 use super::read::{Builder, Lines};
 use super::source::{NamedValidation, PartKind, RowElement, Source, Table};
@@ -353,9 +354,9 @@ pub(super) fn written(
                         || qname(&tag).ends_with(":event-listeners")
                 });
             if lost {
-                return Err(grind_core::Error::WouldLose(vec![format!(
-                    "the macro that the validation rule {} runs",
-                    n.name
+                return Err(grind_core::Error::WouldLose(vec![tr!(
+                    "the macro that the validation rule {name} runs",
+                    name = n.name
                 )])
                 .into());
             }

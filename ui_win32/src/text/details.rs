@@ -31,7 +31,11 @@ pub fn rows(seen: &Inspection) -> Vec<Row> {
             Fact::Blocks(n) => facts.push(Row::Field(tr!("Paragraphs"), n.to_string())),
             Fact::InTable { row, column } => facts.push(Row::Field(
                 tr!("Table cell"),
-                format!("Row {}, column {}", row + 1, column + 1),
+                tr!(
+                    "Row {row}, column {column}",
+                    row = row + 1,
+                    column = column + 1
+                ),
             )),
             Fact::Link(href) => facts.push(Row::Field(tr!("Link"), href.clone())),
             Fact::Description(text) => facts.push(Row::Field(tr!("Description"), text.clone())),

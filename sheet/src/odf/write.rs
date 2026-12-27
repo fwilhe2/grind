@@ -30,6 +30,7 @@ use crate::style::{CellStyle, EDGES};
 use grind_core::odf::envelope;
 use grind_core::odf::package::{self, SubDocument, VERSION, write_package};
 use grind_core::odf::xml::{self, esc};
+use grind_core::tr;
 
 /// The media type, byte for byte; readers sniff it at a fixed offset in the package (§1.1).
 pub(crate) const MIMETYPE: &str = "application/vnd.oasis.opendocument.spreadsheet";
@@ -219,8 +220,7 @@ pub(crate) fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
 /// What a freeze that changed cannot be written into.
 fn freeze_refused() -> crate::Error {
     grind_core::Error::WouldLose(vec![
-        "the frozen rows and columns (this file's view settings have no place for them, or it \
-         means something else by `office`, `config` or `ooo`)"
+        tr!("the frozen rows and columns (this file's view settings have no place for them, or it means something else by `office`, `config` or `ooo`)")
             .to_owned(),
     ])
     .into()
@@ -524,9 +524,9 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
             || !print.row_breaks.is_subset(&back.row_breaks)
             || !print.col_breaks.is_subset(&back.col_breaks)
         {
-            return Err(grind_core::Error::WouldLose(vec![format!(
-                "what {} prints (its rows or columns are in groups the change goes across)",
-                mine.name
+            return Err(grind_core::Error::WouldLose(vec![tr!(
+                "what {sheet} prints (its rows or columns are in groups the change goes across)",
+                sheet = mine.name
             )])
             .into());
         }

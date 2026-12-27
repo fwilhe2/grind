@@ -6,6 +6,7 @@
 //! (`doc/merge.md`): the two sides, what both of them changed, and what came of it.
 
 use crate::odf::{Meta, MetaChanges};
+use crate::tr_later;
 
 /// One of the two versions being merged: `theirs` is the one the result is saved over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
@@ -108,13 +109,18 @@ pub fn merge_meta(
         (side == Side::Mine).then_some(m)
     };
     MetaChanges {
-        title: takes("title", &|m| m.title.clone().unwrap_or_default()),
-        subject: takes("subject", &|m| m.subject.clone().unwrap_or_default()),
-        description: takes("description", &|m| {
+        title: takes(tr_later!("title"), &|m| m.title.clone().unwrap_or_default()),
+        subject: takes(tr_later!("subject"), &|m| {
+            m.subject.clone().unwrap_or_default()
+        }),
+        description: takes(tr_later!("description"), &|m| {
             m.description.clone().unwrap_or_default()
         }),
-        keywords: takes("keywords", &|m| m.keywords.join(", ")).map(|_| mine.keywords.clone()),
-        author: takes("author", &|m| m.initial_creator.clone().unwrap_or_default()),
+        keywords: takes(tr_later!("keywords"), &|m| m.keywords.join(", "))
+            .map(|_| mine.keywords.clone()),
+        author: takes(tr_later!("author"), &|m| {
+            m.initial_creator.clone().unwrap_or_default()
+        }),
     }
 }
 

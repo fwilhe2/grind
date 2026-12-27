@@ -14,6 +14,7 @@
 //! **Two rows** is what the chrome costs, paid for by what nothing else carries: the sheet strip
 //! (`:sheet` needs a name to go to) and the heading path (where in a long document the caret is).
 
+use grind_core::tr;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
@@ -96,6 +97,15 @@ pub fn title_style() -> Style {
 /// message stays the most legible thing on screen.
 pub fn status_style() -> Style {
     Style::default().bg(Color::Gray).fg(Color::Black)
+}
+
+/// Which hit of a search the cursor is on, from one, and the keys to the others.
+pub fn found(at: usize, count: usize) -> String {
+    tr!(
+        "{at} of {count} · n next, N previous",
+        at = at,
+        count = count
+    )
 }
 
 /// Say what is being waited for, on the row where every pane has its status.

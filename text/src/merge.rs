@@ -16,7 +16,7 @@ use std::fmt::Write as _;
 use std::ops::Range;
 
 use grind_core::odf::{Meta, Read, Spelling, Unread, Vocabulary};
-use grind_core::{Clash, Outcome, Side, Taken, choose, merge_meta};
+use grind_core::{Clash, Outcome, Side, Taken, choose, merge_meta, tr_later};
 
 use crate::action::Action;
 use crate::diff::{ALIKE, common, kind, similarity, words};
@@ -101,7 +101,7 @@ pub(crate) fn merge(
         named.dedup();
         let clash = Clash {
             at: "document".to_owned(),
-            what: "what a merge cannot carry".to_owned(),
+            what: tr_later!("what a merge cannot carry").to_owned(),
             mine: named,
             theirs: theirs_left.named(),
         };
@@ -589,7 +589,12 @@ impl Planner<'_> {
             Taken::From(side) => side,
             Taken::Clash => {
                 let said = |page| Vec::from([format!("{page:?}")]);
-                self.clash("document".to_owned(), "page setup", said(m), said(t))
+                self.clash(
+                    "document".to_owned(),
+                    tr_later!("page setup"),
+                    said(m),
+                    said(t),
+                )
             }
         };
         if side == Side::Mine {
@@ -722,7 +727,7 @@ impl Planner<'_> {
         };
         let at = loc::format(self.theirs.units[theirs].blocks.start);
         let (mine, theirs) = (place(&self.mine, mine), place(&self.theirs, theirs));
-        self.clash(at, "place", mine, theirs) == Side::Mine
+        self.clash(at, tr_later!("place"), mine, theirs) == Side::Mine
     }
 
     /// What a unit both have says.
@@ -791,7 +796,7 @@ impl Planner<'_> {
                 Taken::Clash => {
                     let (mine, theirs) = (&self.mine.doc.blocks, &self.theirs.doc.blocks);
                     let (mine, theirs) = (&mine[m + n..=m + n], &theirs[t + n..=t + n]);
-                    let (what, mine, theirs) = compared("table cell", mine, theirs);
+                    let (what, mine, theirs) = compared(tr_later!("table cell"), mine, theirs);
                     self.clash(at.clone(), what, mine, theirs)
                 }
             };
@@ -813,7 +818,7 @@ impl Planner<'_> {
             Taken::From(side) => side,
             Taken::Clash => {
                 let said = |rows: &BTreeSet<u32>| Vec::from([format!("{} rows", rows.len())]);
-                self.clash(at.clone(), "heading rows", said(&m), said(&t))
+                self.clash(at.clone(), tr_later!("heading rows"), said(&m), said(&t))
             }
         };
         if side == Side::Mine {
@@ -826,7 +831,7 @@ impl Planner<'_> {
         let [b, m, t] = of.each_ref().map(|columns| shares(columns));
         let side = match choose(&b, &m, &t) {
             Taken::From(side) => side,
-            Taken::Clash => self.clash(at.clone(), tr!("column widths"), vec![m], vec![t]),
+            Taken::Clash => self.clash(at.clone(), tr_later!("column widths"), vec![m], vec![t]),
         };
         if side == Side::Mine {
             self.out.named.push(format!("{at}: column widths"));
@@ -926,7 +931,8 @@ impl Planner<'_> {
                         .unit
                         .map_or(0, |unit| self.theirs.units[unit].blocks.start);
                     let said = (texts(self, &run), texts(self, &list[from..to]));
-                    if self.clash(loc::format(place), "added text", said.0, said.1) == Side::Theirs
+                    if self.clash(loc::format(place), tr_later!("added text"), said.0, said.1)
+                        == Side::Theirs
                     {
                         return;
                     }
@@ -1035,9 +1041,9 @@ fn changes(was: &[Block], now: Vec<Block>) -> Vec<Action> {
 
 fn what(unit: &Unit) -> &'static str {
     match unit.what {
-        What::Block => "text",
-        What::Table(_) => "table",
-        What::Index => "index",
+        What::Block => tr_later!("text"),
+        What::Table(_) => tr_later!("table"),
+        What::Index => tr_later!("index"),
     }
 }
 
@@ -1074,7 +1080,7 @@ fn compared(
         };
         blocks.iter().map(one).collect()
     };
-    ("formatting", look(mine), look(theirs))
+    (tr_later!("formatting"), look(mine), look(theirs))
 }
 
 /// Brings blocks of one document into another, whose file calls its styles something else.

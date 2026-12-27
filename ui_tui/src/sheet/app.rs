@@ -879,11 +879,7 @@ impl App {
             self.status = tr!("no cell holds {text}", text = needle);
         } else {
             self.go_to_match();
-            self.status = format!(
-                "{} of {} \u{00b7} n next, N previous",
-                self.find.at + 1,
-                self.find.hits.len()
-            );
+            self.status = chrome::found(self.find.at + 1, self.find.hits.len());
         }
     }
 
@@ -4709,11 +4705,8 @@ impl App {
             // Visual-mode keys are in `:help` and in `--help`, written once (`crate::help`).
             Mode::Visual => {
                 let (start, end) = self.rect();
-                format!(
-                    "{}\u{00d7}{}  * bold  / italic  - plain",
-                    end.row - start.row + 1,
-                    end.col - start.col + 1
-                )
+                let size = format!("{}×{}", end.row - start.row + 1, end.col - start.col + 1);
+                format!("{size}  {}", tr!("* bold  / italic  - plain"))
             }
             _ if !self.status.is_empty() => self.status.clone(),
             Mode::Normal if let Some((why, ..)) = self.error_cause() => {

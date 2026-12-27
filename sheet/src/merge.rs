@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use grind_core::odf::{Meta, Read, Unread, Vocabulary};
-use grind_core::{Clash, Outcome, Side, Taken, choose, merge_meta};
+use grind_core::{Clash, Outcome, Side, Taken, choose, merge_meta, tr_later};
 
 use crate::action::Action;
 use crate::chart::Chart;
@@ -84,7 +84,7 @@ pub(crate) fn merge(
     if my_shape.is_some() || their_shape.is_some() {
         let clash = Clash {
             at: "document".to_owned(),
-            what: "structure".to_owned(),
+            what: tr_later!("structure").to_owned(),
             mine: my_shape.into_iter().collect(),
             theirs: their_shape.into_iter().collect(),
         };
@@ -100,7 +100,7 @@ pub(crate) fn merge(
     if !mine_left.within(&theirs_left) {
         let clash = Clash {
             at: "document".to_owned(),
-            what: "what a merge cannot carry".to_owned(),
+            what: tr_later!("what a merge cannot carry").to_owned(),
             mine: mine_left.named(),
             theirs: theirs_left.named(),
         };
@@ -503,7 +503,12 @@ fn plan(base: &Document, mine: &Document, theirs: &Document, settle: Settle) -> 
             let formula = held.as_ref().and_then(|held| held.formula.clone());
             formula.into_iter().collect()
         };
-        if let Some(taken) = p.take(&format!("name {}", spelled[1]), "name", of, shown) {
+        if let Some(taken) = p.take(
+            &format!("name {}", spelled[1]),
+            tr_later!("name"),
+            of,
+            shown,
+        ) {
             p.act(Action::SetName {
                 name: spelled[1].clone(),
                 expression: taken.and_then(|held| held.formula),
@@ -512,7 +517,7 @@ fn plan(base: &Document, mine: &Document, theirs: &Document, settle: Settle) -> 
     }
     let locale = p.take(
         "document",
-        "locale",
+        tr_later!("locale"),
         docs.map(|doc| doc.locale.clone()),
         |locale| locale.iter().map(crate::locale::Locale::tag).collect(),
     );
@@ -556,7 +561,7 @@ fn links(p: &mut Planner, index: usize, sheets: [&Sheet; 3], address: &impl Fn(P
             let shown = |links: &Vec<crate::Hyperlink>| {
                 links.iter().map(|link| link.href.clone()).collect()
             };
-            p.take(&address(pos), "link", of, shown)
+            p.take(&address(pos), tr_later!("link"), of, shown)
         } else {
             None
         };
@@ -598,7 +603,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
             continue;
         }
         let shown = |held: &Held| shown_cell(held);
-        if let Some(taken) = p.take(&address(pos), "value", of, shown) {
+        if let Some(taken) = p.take(&address(pos), tr_later!("value"), of, shown) {
             hold(p, index, theirs, mine, pos, taken);
         }
     }
@@ -616,7 +621,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
             let sample = CellValue::Number(1234.5);
             format.iter().map(|f| f.render(&sample, 0)).collect()
         };
-        if let Some(format) = p.take(&address(pos), "number format", formats, shown) {
+        if let Some(format) = p.take(&address(pos), tr_later!("number format"), formats, shown) {
             p.act(Action::SetFormat {
                 sheet: index,
                 pos,
@@ -625,7 +630,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
         }
         let styles = sheets.map(|s| s.style(pos).cloned());
         let shown = |style: &Option<CellStyle>| style.iter().map(look).collect();
-        if let Some(style) = p.take(&address(pos), "look", styles, shown) {
+        if let Some(style) = p.take(&address(pos), tr_later!("look"), styles, shown) {
             p.act(Action::SetStyle {
                 sheet: index,
                 pos,
@@ -644,7 +649,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
             let one = |checkbox: &crate::Checkbox| format!("{checkbox:?}");
             checkbox.iter().map(one).collect()
         };
-        if let Some(checkbox) = p.take(&address(pos), "checkbox", of, shown) {
+        if let Some(checkbox) = p.take(&address(pos), tr_later!("checkbox"), of, shown) {
             p.act(Action::SetCheckbox {
                 sheet: index,
                 pos,
@@ -662,7 +667,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
         let shown = |comment: &Option<crate::Comment>| {
             comment.iter().map(|comment| comment.text.clone()).collect()
         };
-        if let Some(comment) = p.take(&address(pos), "comment", of, shown) {
+        if let Some(comment) = p.take(&address(pos), tr_later!("comment"), of, shown) {
             p.act(Action::SetComment {
                 sheet: index,
                 pos,
@@ -680,7 +685,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
         let conditions = rules.0.iter().map(|rule| rule.condition.clone());
         conditions.collect()
     };
-    if let Some(Rules(rules)) = p.take(&name, "conditional formats", rules, shown) {
+    if let Some(Rules(rules)) = p.take(&name, tr_later!("conditional formats"), rules, shown) {
         p.act(Action::SetRules {
             sheet: index,
             rules,
@@ -692,7 +697,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
         let words = accepted.0.iter().map(|v| v.accepts.words(null_date));
         words.collect()
     };
-    if let Some(Accepted(validations)) = p.take(&name, "validation", accepted, shown) {
+    if let Some(Accepted(validations)) = p.take(&name, tr_later!("validation"), accepted, shown) {
         p.act(Action::SetValidations {
             sheet: index,
             validations,
@@ -705,7 +710,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
         };
         filter.iter().map(range).collect()
     };
-    if let Some(filter) = p.take(&name, "filter", filters, shown) {
+    if let Some(filter) = p.take(&name, tr_later!("filter"), filters, shown) {
         p.act(Action::SetFilter {
             sheet: index,
             filter: filter.map(Box::new),
@@ -713,7 +718,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
     }
     let frozen = sheets.map(Sheet::frozen);
     let shown = |(rows, cols): &(u32, u32)| vec![format!("{rows} rows, {cols} columns")];
-    if let Some((rows, cols)) = p.take(&name, "frozen rows and columns", frozen, shown) {
+    if let Some((rows, cols)) = p.take(&name, tr_later!("frozen rows and columns"), frozen, shown) {
         p.act(Action::SetFrozen {
             sheet: index,
             rows,
@@ -721,7 +726,7 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
         });
     }
     let hidden = sheets.map(Sheet::hidden);
-    if let Some(hidden) = p.take(&name, "sheet", hidden, |on| on_off(*on)) {
+    if let Some(hidden) = p.take(&name, tr_later!("sheet"), hidden, |on| on_off(*on)) {
         p.act(Action::SetSheetHidden { index, hidden });
     }
 }
@@ -873,7 +878,7 @@ fn area(p: &mut Planner, index: usize, sheets: [&Sheet; 3], area: Area, at: &str
     };
     let at = format!("{at}:{}", a1::format(None, end));
     let of = sheets.map(|sheet| content(sheet, area));
-    let Some(taken) = p.take(&at, "cells", of, shown) else {
+    let Some(taken) = p.take(&at, tr_later!("cells"), of, shown) else {
         return;
     };
     for (anchor, _) in theirs.merges_within(start, end) {
@@ -926,7 +931,7 @@ fn tracks(p: &mut Planner, index: usize, sheets: [&Sheet; 3], name: &str) {
 
     for col in every(&|s| s.col_widths().map(|(col, _)| col).collect()) {
         let of = sheets.map(|s| s.col_width(col).map(str::to_owned));
-        if let Some(width) = p.take(&column(col), "width", of, size) {
+        if let Some(width) = p.take(&column(col), tr_later!("width"), of, size) {
             p.act(Action::SetColWidth {
                 sheet: index,
                 col,
@@ -957,7 +962,7 @@ fn tracks(p: &mut Planner, index: usize, sheets: [&Sheet; 3], name: &str) {
         } else {
             let shown =
                 |s: &Option<(String, bool)>| s.iter().map(|(h, _)| h.clone()).collect::<Vec<_>>();
-            p.take(&row(at), "height", of, shown)
+            p.take(&row(at), tr_later!("height"), of, shown)
         };
         if let Some(height) = height {
             let (height, measured) = height.map_or((None, false), |(h, m)| (Some(h), m));
@@ -971,7 +976,7 @@ fn tracks(p: &mut Planner, index: usize, sheets: [&Sheet; 3], name: &str) {
     }
     for col in every(&|s| s.hidden_cols().collect()) {
         let of = sheets.map(|s| s.col_hidden(col));
-        if let Some(hidden) = p.take(&column(col), "hidden", of, |on| on_off(*on)) {
+        if let Some(hidden) = p.take(&column(col), tr_later!("hidden"), of, |on| on_off(*on)) {
             p.act(Action::SetColHidden {
                 sheet: index,
                 col,
@@ -981,7 +986,7 @@ fn tracks(p: &mut Planner, index: usize, sheets: [&Sheet; 3], name: &str) {
     }
     for at in every(&|s| s.manually_hidden_rows().collect()) {
         let of = sheets.map(|s| s.row_manually_hidden(at));
-        if let Some(hidden) = p.take(&row(at), "hidden", of, |on| on_off(*on)) {
+        if let Some(hidden) = p.take(&row(at), tr_later!("hidden"), of, |on| on_off(*on)) {
             p.act(Action::SetRowHidden {
                 sheet: index,
                 row: at,
@@ -1054,7 +1059,7 @@ fn charts(p: &mut Planner, index: usize, sheets: [&Sheet; 3], name: &str) {
             their_charts[i].map(|j| theirs[j].clone()),
         ];
         let at = format!("chart {} on {name}", i + 1);
-        match (p.take(&at, "chart", of, shown), their_charts[i]) {
+        match (p.take(&at, tr_later!("chart"), of, shown), their_charts[i]) {
             (Some(Some(chart)), Some(at)) => p.act(Action::ReplaceChart {
                 sheet: index,
                 index: at,

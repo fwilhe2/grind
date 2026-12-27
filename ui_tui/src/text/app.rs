@@ -2127,11 +2127,7 @@ impl App {
             self.status = tr!("no match for {text}", text = needle);
         } else {
             self.go_to_match();
-            self.status = format!(
-                "{} of {} \u{00b7} n next, N previous",
-                self.find.at + 1,
-                self.find.hits.len()
-            );
+            self.status = chrome::found(self.find.at + 1, self.find.hits.len());
         }
     }
 

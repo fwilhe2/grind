@@ -9959,6 +9959,114 @@ msgstr "Summen"
 msgid "usage: grind-mac [--sheet|--text] [file] [--render-to <png> [--dark]]\n                 [--drive <script> --out <dir>]\n\nOne application, both document types. Which one opens is read out of the file, not\nguessed from its name; with no file and no flag the welcome window is shown, where a\nspreadsheet, a text document or an existing file can be chosen.\n\n  --sheet          start an empty spreadsheet, skipping the welcome window\n  --text           start an empty text document, skipping the welcome window\n  --render-to <f>  draw one frame to a PNG and exit, with no window\n  --dark           draw that frame in the dark appearance\n  --drive <s>      open a window, replay the script's events, and exit\n  --out <dir>      where a drive's snapshots are written\n  --info-plist     print the bundle's Info.plist and exit\n  --handlers <f>   print which applications are offered for a file, and its default\n  -h, --help       this text\n  -V, --version    version and build stamp\n\nAppKit's own launch arguments (-Key value, such as -AppleLanguages '(de)') are\npassed through to it and are not files.\n"
 msgstr "Aufruf: grind-mac [--sheet|--text] [Datei] [--render-to <png> [--dark]]\n                  [--drive <Skript> --out <Verzeichnis>]\n\nEin Programm für beide Dokumentarten. Welche geöffnet wird, steht in der Datei und wird\nnicht aus ihrem Namen erraten; ohne Datei und ohne Option zeigt das Programm das\nWillkommensfenster, in dem eine Tabelle, ein Textdokument oder eine Datei gewählt werden\nkann.\n\n  --sheet          mit einer leeren Tabelle beginnen, ohne das Willkommensfenster\n  --text           mit einem leeren Textdokument beginnen, ohne das Willkommensfenster\n  --render-to <f>  ein Bild in eine PNG-Datei zeichnen und beenden, ohne Fenster\n  --dark           dieses Bild in den dunklen Farben zeichnen\n  --drive <s>      ein Fenster öffnen, die Ereignisse des Skripts abspielen und beenden\n  --out <dir>      wohin die Bilder einer solchen Wiedergabe geschrieben werden\n  --info-plist     die Info.plist des Programms ausgeben und beenden\n  --handlers <f>   ausgeben, welche Programme für eine Datei angeboten werden und welches\n                   sie öffnet\n  -h, --help       dieser Text\n  -V, --version    Version und Stand des Quelltexts\n\nDie Startargumente von AppKit selbst (-Schlüssel Wert, etwa -AppleLanguages '(de)')\nwerden durchgereicht und gelten nicht als Dateien.\n"
 
+msgid "{at} of {count} · n next, N previous"
+msgstr "{at} von {count} · n weiter, N zurück"
+
+msgid "* bold  / italic  - plain"
+msgstr "* fett  / kursiv  - normal"
+
+msgid "Only {cells} prints"
+msgstr "Nur {cells} wird gedruckt"
+
+msgid "the frozen rows and columns (this file's view settings have no place for them, or it means something else by `office`, `config` or `ooo`)"
+msgstr "die fixierten Zeilen und Spalten (die Ansichtseinstellungen dieser Datei haben keinen Platz dafür, oder sie meint mit `office`, `config` oder `ooo` etwas anderes)"
+
+msgid "what {sheet} prints (its rows or columns are in groups the change goes across)"
+msgstr "was {sheet} druckt (seine Zeilen oder Spalten sind in Gruppen, über die die Änderung hinausgeht)"
+
+msgid "the macro that the validation rule {name} runs"
+msgstr "das Makro, das die Gültigkeitsregel {name} ausführt"
+
+msgid "structure"
+msgstr "Aufbau"
+
+msgid "what a merge cannot carry"
+msgstr "was sich nicht zusammenführen lässt"
+
+msgid "name"
+msgstr "Name"
+
+msgid "locale"
+msgstr "Gebietsschema"
+
+msgid "link"
+msgstr "Link"
+
+msgid "value"
+msgstr "Wert"
+
+msgid "number format"
+msgstr "Zahlenformat"
+
+msgid "look"
+msgstr "Aussehen"
+
+msgid "checkbox"
+msgstr "Kontrollkästchen"
+
+msgid "conditional formats"
+msgstr "bedingte Formatierung"
+
+msgid "validation"
+msgstr "Gültigkeit"
+
+msgid "filter"
+msgstr "Filter"
+
+msgid "frozen rows and columns"
+msgstr "fixierte Zeilen und Spalten"
+
+msgid "cells"
+msgstr "Zellen"
+
+msgid "width"
+msgstr "Breite"
+
+msgid "height"
+msgstr "Höhe"
+
+msgid "hidden"
+msgstr "ausgeblendet"
+
+msgid "page setup"
+msgstr "Seiteneinrichtung"
+
+msgid "heading rows"
+msgstr "Kopfzeilen"
+
+msgid "place"
+msgstr "Stelle"
+
+msgid "added text"
+msgstr "hinzugefügter Text"
+
+msgid "table cell"
+msgstr "Tabellenzelle"
+
+msgid "table"
+msgstr "Tabelle"
+
+msgid "index"
+msgstr "Verzeichnis"
+
+msgid "formatting"
+msgstr "Formatierung"
+
+msgid "title"
+msgstr "Titel"
+
+msgid "subject"
+msgstr "Thema"
+
+msgid "description"
+msgstr "Beschreibung"
+
+msgid "keywords"
+msgstr "Schlagwörter"
+
+msgid "author"
+msgstr "Autor"
+
 # The help of the command line.
 
 msgid "Drive the ODF suite from the shell"

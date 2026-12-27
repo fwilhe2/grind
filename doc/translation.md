@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 # An interface in more than one language
 
 **Status:** the mechanism, the command line with its help, what the core crates say, the terminal, both GNOME
-windows, the Windows window and the browser are built, with German.
+windows, the Windows and Mac windows and the browser are built, with German.
 What is left is `issues/interface-language.md`.
 
 By 1.0 the interface can be translated, and German is the first translation. This is about what
