@@ -13,6 +13,7 @@ set -euo pipefail
 kind="${1:?usage: cli-image-check.sh <small|debian> <image>}"
 image="${2:?usage: cli-image-check.sh <small|debian> <image>}"
 
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
 
@@ -27,6 +28,17 @@ small() {
     grind text insert report.fodt --text 'Written in a container.'
     grind text export-pdf report.fodt report.pdf
     is_pdf "$dir/report.pdf"
+
+    echo "== the sample that converts a folder"
+    mkdir -p "$dir/documents/in a folder"
+    cp "$repo/docx/tests/data/sample.docx" "$dir/documents/letter.docx"
+    cp "$repo/xlsx/tests/data/sample.xlsx" "$dir/documents/in a folder/the book.xlsx"
+    CONTAINER=docker IMAGE=$image "$repo/examples/headless/convert.sh" "$dir/documents" "$dir/results"
+    is_pdf "$dir/results/letter.docx.pdf"
+    is_pdf "$dir/results/in a folder/the book.xlsx.pdf"
+    grep -qx 'North,120' "$dir/results/in a folder/the book.xlsx.csv"
+    # Written as the person who asked, not as root.
+    [ -O "$dir/results/letter.docx.pdf" ] || { echo "::error::the results belong to somebody else"; exit 1; }
 
     # `--builder default`: the one that sees the daemon's images.
     for base in debian:stable-slim fedora:latest alpine:latest; do
@@ -78,6 +90,15 @@ JOB
     ran "a shell reading its standard input" "$(
         run sh -c 'if [ -x /bin/bash ]; then exec /bin/bash; else exec /bin/sh; fi' < "$dir/job.sh"
     )"
+    echo "== the GitLab sample's own script"
+    cp "$repo/docx/tests/data/sample.docx" "$dir/a letter.docx"
+    git -C "$dir" add 'a letter.docx'
+    sed '1,/^    - |$/d; /^  artifacts:/,$d; s/^      //' "$repo/examples/headless/gitlab-ci.yml" > "$dir/convert.sh"
+    # As this user, so that what it writes can be deleted again.
+    docker run --rm -i -u "$(id -u):$(id -g)" -v "$dir":/job:z -w /job "$image" bash -e < "$dir/convert.sh"
+    is_pdf "$dir/results/a letter.docx.pdf"
+    is_pdf "$dir/results/book.fods.pdf"
+    grep -qx 42 "$dir/results/book.fods.csv"
     # GitHub's keeps the container alive with `tail` and runs each step in it.
     echo "== as GitHub starts a job"
     container="$(docker run -d -v "$dir":/job:z -w /job --entrypoint tail "$image" -f /dev/null)"

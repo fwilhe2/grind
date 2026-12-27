@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+#
+# Convert the documents of a repository on every push: each becomes a PDF, and a spreadsheet's first sheet
+# a CSV file as well. They are the run's artifact, `documents`. Copy this file to `.github/workflows/`.
+#
+# A document that cannot be converted fails the job, after the others are converted and kept. What an Excel
+# or a Word file loses on the way is a warning in the log; add `--strict` to the `grind` commands to make
+# it a failure. Those files need a grind newer than 0.10.0.
+#
+# This is for documents you trust. For a pull request from a stranger there is `pull-request.yml`.
+name: Convert documents
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The latest release. To stay on one, add `with:` and `version: vX.Y.Z`.
+      - uses: fwilhe2/grind@main
+
+      - name: Convert each document
+        run: |
+          shopt -s nocasematch
+          documents=$(mktemp)
+          git ls-files -z > "$documents"
+          failed=0
+          while IFS= read -r -d '' file; do
+            case $file in
+              *.odt | *.fodt | *.docx) kind=text ;;
+              *.ods | *.fods | *.xlsx) kind=sheet ;;
+              *) continue ;;
+            esac
+            echo "== $file"
+            mkdir -p "$(dirname "results/$file")"
+            grind "$kind" export-pdf "./$file" "results/$file.pdf" || failed=1
+            if [ "$kind" = sheet ]; then
+              grind sheet export-csv "./$file" --out "results/$file.csv" || failed=1
+            fi
+          done < "$documents"
+          [ "$failed" = 0 ]
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: documents
+          path: results/

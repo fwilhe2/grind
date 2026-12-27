@@ -1197,6 +1197,8 @@ pdf:
 
 A job that needs another program can install it with `apt-get`. On GitHub, `uses: fwilhe2/grind@main` installs grind in a job without a container.
 
+To convert a whole folder or repository there are samples to copy: a script, a GitHub workflow and a GitLab job. Each makes a PDF of every document, and a CSV file of every spreadsheet's first sheet. [Running grind unattended](https://github.com/fwilhe2/grind/blob/main/doc/headless.md) explains them.
+
 **With your settings.** A container has none of your settings. Give each as a variable (section 8.8 lists them):
 
 ```

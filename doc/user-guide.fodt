@@ -2446,6 +2446,7 @@
     <text:p text:style-name="Preformatted_20_Text"><text:s text:c="2"/>artifacts:</text:p>
     <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>paths: [report.pdf]</text:p>
     <text:p>A job that needs another program can install it with <text:span text:style-name="T2">apt-get</text:span>. On GitHub, <text:span text:style-name="T2">uses: fwilhe2/grind@main</text:span><text:s/>installs grind in a job without a container.</text:p>
+    <text:p>To convert a whole folder or repository there are samples to copy: a script, a GitHub workflow and a GitLab job. Each makes a PDF of every document, and a CSV file of every spreadsheet&apos;s first sheet. <text:a xlink:type="simple" xlink:href="https://github.com/fwilhe2/grind/blob/main/doc/headless.md">Running grind unattended</text:a><text:s/>explains them.</text:p>
     <text:p><text:span text:style-name="T1">With your settings.</text:span><text:s/>A container has none of your settings. Give each as a variable (section 8.8 lists them):</text:p>
     <text:p text:style-name="Preformatted_20_Text">docker run --rm --user &quot;$(id -u):$(id -g)&quot; -v &quot;$PWD&quot;:/work \</text:p>
     <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>--env GRIND_LOCALE=de-DE --env GRIND_IDENTITY_ANONYMOUS=on \</text:p>

@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+#
+# Convert the documents of a repository on every push: each becomes a PDF, and a spreadsheet's first sheet
+# a CSV file as well. They are the job's artifacts. Copy this file to `.gitlab-ci.yml`, or the job into
+# the one you have.
+#
+# A document that cannot be converted fails the job, after the others are converted and kept. What an Excel
+# or a Word file loses on the way is a warning in the log; add `--strict` to the `grind` commands to make
+# it a failure. Those files need a grind newer than 0.10.0.
+#
+# This is for documents you trust.
+
+convert-documents:
+  # The latest release. To stay on one, name it: `ghcr.io/fwilhe2/grind:X.Y.Z-debian`.
+  image: ghcr.io/fwilhe2/grind:debian
+  script:
+    - |
+      shopt -s nocasematch
+      documents=$(mktemp)
+      git ls-files -z > "$documents"
+      failed=0
+      while IFS= read -r -d '' file; do
+        case $file in
+          *.odt | *.fodt | *.docx) kind=text ;;
+          *.ods | *.fods | *.xlsx) kind=sheet ;;
+          *) continue ;;
+        esac
+        echo "== $file"
+        mkdir -p "$(dirname "results/$file")"
+        grind "$kind" export-pdf "./$file" "results/$file.pdf" || failed=1
+        if [ "$kind" = sheet ]; then
+          grind sheet export-csv "./$file" --out "results/$file.csv" || failed=1
+        fi
+      done < "$documents"
+      [ "$failed" = 0 ]
+  artifacts:
+    when: always
+    paths:
+      - results/

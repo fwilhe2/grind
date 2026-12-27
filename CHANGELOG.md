@@ -53,6 +53,8 @@ lands, and the release workflow publishes the section as it stands.
 - An Excel workbook is exported in one command, `grind sheet export-csv` or `export-pdf`, and a Word
   document with `grind text export-pdf` or `export-md`. It had to be imported into a file first. What
   did not come across is said as a warning, or with `--strict` fails the command.
+- Samples to copy convert all your documents to PDF and CSV: a script for a folder, with or without
+  Docker, a GitHub workflow and a GitLab job.
 - On Linux and in the terminal, a crash or a power cut no longer takes your unsaved work with it. The
   next start offers it, and you go on with it or discard it. It is kept readable by you alone, apart
   from the document, which is still written only when you save.

@@ -57,31 +57,11 @@ plain text to it, so a new grind release reaches the workflow only when you chan
 
 ## Examples
 
-### PDFs of every text document, on every push
+### Every document converted, on every push
 
-```yaml
-name: pdf
-on: [push]
-permissions:
-  contents: read
-jobs:
-  pdf:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: fwilhe2/grind@main
-      - run: |
-          mkdir -p pdf
-          for f in docs/*.odt docs/*.fodt; do
-            [ -e "$f" ] || continue
-            name="$(basename "${f%.*}")"
-            grind text export-pdf "$f" "pdf/$name.pdf" --paper a4
-          done
-      - uses: actions/upload-artifact@v7
-        with:
-          name: pdf
-          path: pdf/
-```
+[`examples/headless/github-convert.yml`](../examples/headless/github-convert.yml) is a whole workflow to copy.
+It makes a PDF of every document, and a CSV file of every spreadsheet's first sheet, and keeps them
+as the run's artifact.
 
 The same document always gives the same PDF, byte for byte, so the PDFs can be committed or
 compared without spurious changes.

@@ -11,9 +11,9 @@ job or a service as it does in a terminal. What to install depends on whose docu
 
 | Your documents | Use |
 |---|---|
-| Your own, on GitHub | the Action ([`github-action.md`](github-action.md), with recipes) |
-| Your own, on a CI system that runs jobs in an image | the `debian` container image (user guide, 9.6) |
-| Your own, anywhere else | the native binary |
+| Your own, on GitHub | the Action ([`github-action.md`](github-action.md), with recipes): [`github-convert.yml`](../examples/headless/github-convert.yml) |
+| Your own, on a CI system that runs jobs in an image | the `debian` container image (user guide, 9.6): [`gitlab-ci.yml`](../examples/headless/gitlab-ci.yml) |
+| Your own, anywhere else | the native binary, or the container image: [`convert.sh`](../examples/headless/convert.sh) |
 | From strangers: uploads, attachments, pull requests from forks | the WASI component ([`wasi.md`](wasi.md)) |
 
 The native binary is the fastest and does everything. The component is slower and its first run
@@ -32,6 +32,29 @@ compiles for several seconds, so it is worth it only for documents you do not tr
   job needs no settings file. `GRIND_LOCALE` decides how a document without a language of its own
   writes numbers.
 - **A document is written whole or not at all**, so a job that is stopped leaves the old file as it was.
+
+## Your own documents
+
+Three samples in [`examples/headless/`](../examples/headless/) do the same work in three places. Every text
+document becomes a PDF, every spreadsheet a PDF and a CSV file of its first sheet, and `letters/may.docx`
+becomes `letters/may.docx.pdf` in a folder of results. A document that cannot be converted is a failure
+at the end, after the others are converted.
+
+| Sample | Where |
+|---|---|
+| [`convert.sh`](../examples/headless/convert.sh) | a folder on any computer, with the `grind` on `PATH`, or with Docker or Podman and nothing to install |
+| [`github-convert.yml`](../examples/headless/github-convert.yml) | a GitHub repository, on every push; the results are the run's artifact |
+| [`gitlab-ci.yml`](../examples/headless/gitlab-ci.yml) | the same on GitLab. Another CI system that runs jobs in an image can take its script as it is |
+
+```sh
+examples/headless/convert.sh documents results
+CONTAINER=docker examples/headless/convert.sh documents results
+```
+
+They are MIT-licensed, to be copied and changed. They take the latest release, and say where to name
+one instead. CI runs all three with each change (`cli/tests/conversion_samples.rs`), and the
+script and the GitLab job in the container images too (`.github/scripts/cli-image-check.sh`). GitLab itself
+is not part of that.
 
 ## Documents from strangers
 
