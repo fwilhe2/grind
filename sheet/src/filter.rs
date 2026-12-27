@@ -21,48 +21,48 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::model::{Pos, Sheet};
+pub use crate::pick::{Picker, Row, Ticked};
 
 /// The distinct values a field's column holds, in the order a dropdown lists them: each cell's
 /// display text (what [`Filter::keep`] matches), including the ones currently hidden, the heading
 /// excluded. The empty cell first, then numbers (dates and times among them) by value, then
 /// everything else as a sort orders it in `locale` (`doc/sort.md`), so `ä` lists with `a` — numbers
-/// by their text would put `2,250.00 €` before `220.00 €`. At most `limit` values.
-#[must_use]
-pub fn offered(
+/// by their text would put `2,250.00 €` before `220.00 €`.
+pub(crate) fn offered(
     cells: &crate::Viewport,
     filter: &Filter,
     field: u32,
-    limit: usize,
     locale: Option<&grind_core::locale::Locale>,
 ) -> Vec<String> {
     let collator = crate::sort::collator(locale, false);
     let col = filter.column(field);
-    let mut seen = BTreeSet::new();
-    let mut values: Vec<(u8, f64, String)> = Vec::new();
+    // Near the order wanted, which spares the collator most of its comparisons.
+    let mut distinct: BTreeMap<&str, (u8, f64)> = BTreeMap::new();
     for row in filter.first_data_row()..=filter.end.row {
         let Some(text) = cells.text(row, col) else {
             continue;
         };
-        if !seen.insert(text.to_owned()) {
-            continue;
-        }
-        let (class, number) = match cells.get(row, col) {
-            _ if text.is_empty() => (0, 0.0),
-            Some(crate::CellValue::Number(n)) => (1, *n),
-            _ => (2, 0.0),
-        };
-        values.push((class, number, text.to_owned()));
+        distinct
+            .entry(text)
+            .or_insert_with(|| match cells.get(row, col) {
+                _ if text.is_empty() => (0, 0.0),
+                Some(crate::CellValue::Number(n)) => (1, *n),
+                _ => (2, 0.0),
+            });
     }
+    let mut values: Vec<(u8, f64, &str)> = distinct
+        .into_iter()
+        .map(|(text, (class, number))| (class, number, text))
+        .collect();
     values.sort_by(|a, b| {
         a.0.cmp(&b.0)
             .then(a.1.total_cmp(&b.1))
-            .then_with(|| collator.compare(&a.2, &b.2))
-            .then_with(|| a.2.cmp(&b.2))
+            .then_with(|| collator.compare(a.2, b.2))
+            .then_with(|| a.2.cmp(b.2))
     });
     values
         .into_iter()
-        .map(|(_, _, text)| text)
-        .take(limit)
+        .map(|(_, _, text)| text.to_owned())
         .collect()
 }
 
@@ -330,10 +330,9 @@ mod tests {
         }
         let cells = app.get_viewport(0, 0..10, 0..3).unwrap();
         let mut filter = Filter::new("f", Pos::new(0, 1), Pos::new(8, 1));
-        let offer = |filter: &Filter, limit| offered(&cells, filter, 0, limit, None);
-        assert_eq!(offer(&filter, 100), ["", "-1", "9", "10", "a", "ä", "b"]);
-        assert_eq!(offer(&filter, 2), ["", "-1"]);
+        let offer = |filter: &Filter| offered(&cells, filter, 0, None);
+        assert_eq!(offer(&filter), ["", "-1", "9", "10", "a", "ä", "b"]);
         filter.contains_header = false;
-        assert_eq!(offer(&filter, 100).last().unwrap(), "Heading");
+        assert_eq!(offer(&filter).last().unwrap(), "Heading");
     }
 }

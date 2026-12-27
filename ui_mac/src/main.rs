@@ -52,6 +52,8 @@ mod dropping;
 #[cfg(target_os = "macos")]
 mod editor;
 #[cfg(target_os = "macos")]
+mod filter_popover;
+#[cfg(target_os = "macos")]
 mod find_bar;
 #[cfg(target_os = "macos")]
 mod formatting;

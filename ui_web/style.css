@@ -320,7 +320,7 @@ input[type="text"] {
   font-size: 0.85em;
 }
 
-/* --- the autofilter's dropdown (§9.4, ui_web/src/sheet/filter_ui.rs) ----- */
+/* --- the autofilter's dropdown ----- */
 
 .filter-menu {
   position: fixed;
@@ -366,6 +366,11 @@ input[type="text"] {
 
 .filter-empty {
   font-style: italic;
+  opacity: 0.7;
+}
+
+.filter-more {
+  font-size: 0.9em;
   opacity: 0.7;
 }
 

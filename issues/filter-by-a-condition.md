@@ -29,7 +29,7 @@ A column keeps either a set of values, as now, or a comparison with a number: `>
 or two of them together, for amounts between two bounds. The number behind the cell is compared, not
 the text it shows, so `5,000.00 €` is not more than 5000 and a rounded display changes nothing.
 
-It is typed into the field that searches the list (`issues/search-a-filter-list.md`): `> 5000` is a condition,
+It is typed into the field that searches the list (`grind_sheet::filter::Picker`): `> 5000` is a condition,
 `rewe` a search. The list shows what the condition leaves, before it is applied.
 
 Decisions:

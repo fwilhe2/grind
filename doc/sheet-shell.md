@@ -741,10 +741,17 @@ a title, a legend, and every part of an axis are now built (`doc/chart-format.md
 of that row is keyboard-driven repositioning, which `chart-reshape` covers for a script.
 
 **Filtering is built** (§9.4): the dropdown button in each heading cell of the range, a
-value list behind it (`filter_ui.rs`), and `win.filter` / Ctrl+Shift+L — reached from the cell
+value list behind it (`filter_ui.rs`, drawing `grind_sheet::filter::Picker`), and `win.filter` / Ctrl+Shift+L — reached from the cell
 menu, since a filter is about a selection — to put a filter over the selection or clear it. Which rows that hides comes from the core and
 is never stored (`sheet/src/filter.rs`), so the grid asks `App::hidden_rows` per paint and
 draws those rows at zero height.
+
+**The filter's list** is one `grind_sheet::filter::Picker` in every window. Typing ticks the values that
+hold every word typed; values that only hold its letters in order follow unticked, since finding by a
+guess is useful and choosing by one is not. Apply after a search keeps what was found and ticked alone,
+unless *Add to what is shown* is. A window draws 500 rows and says how many more there are; the ones not
+drawn keep their state. A column of 50,000 different values opens in 0.15 s
+and narrows in under 0.1 s (`MEASURED` 2026-12-27, release build).
 
 **A selection in a filtered table** is the rows that show. Copy, Cut, Delete, the fills, the fill
 handle, every format and Formula to Value leave out what the filter hides, in every window and the

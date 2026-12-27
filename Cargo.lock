@@ -1290,6 +1290,7 @@ name = "grind-core"
 version = "0.10.1-dev"
 dependencies = [
  "base64 0.23.1",
+ "icu_normalizer",
  "kdl",
  "quick-xml",
  "serde",

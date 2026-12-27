@@ -6,12 +6,36 @@
 //! the browser and the GNOME window share it, so a query ranks the same in both — and what a
 //! palette ran lately, which it offers first.
 
-/// How well `needle` matches `haystack`, and where: a case-insensitive subsequence match that
-/// scores a letter starting a word above one inside a word, and adjacent letters above scattered
+use icu_normalizer::DecomposingNormalizerBorrowed;
+
+/// `text` in small letters without its accents, as a search reads it.
+#[must_use]
+pub fn fold(text: &str) -> String {
+    DecomposingNormalizerBorrowed::new_nfd()
+        .normalize(&text.to_lowercase())
+        .chars()
+        .filter(|c| !is_accent(*c))
+        .collect()
+}
+
+fn is_accent(c: char) -> bool {
+    ('\u{300}'..='\u{36f}').contains(&c)
+}
+
+/// How well `needle` matches `haystack`, and where: a subsequence match, capitals and
+/// accents ignored, that scores a letter starting a word above one inside a word, and adjacent letters above scattered
 /// ones. Positions are in `char`s. `None` when a letter of the needle is missing. Deliberately
 /// stable, so the first row does not jump as more is typed.
 pub fn score(haystack: &str, needle: &str) -> Option<(i32, Vec<usize>)> {
-    let hay: Vec<char> = haystack.chars().flat_map(char::to_lowercase).collect();
+    let nfd = DecomposingNormalizerBorrowed::new_nfd();
+    let hay: Vec<char> = (haystack.chars().flat_map(char::to_lowercase))
+        .map(|c| {
+            nfd.normalize(c.encode_utf8(&mut [0; 4]))
+                .chars()
+                .next()
+                .unwrap_or(c)
+        })
+        .collect();
     // Word starts, computed once: the beginning, and any letter after a space or a hyphen.
     let boundary = |at: usize| at == 0 || matches!(hay.get(at - 1), Some(' ' | '-' | ':' | '('));
 
@@ -19,7 +43,7 @@ pub fn score(haystack: &str, needle: &str) -> Option<(i32, Vec<usize>)> {
     let mut hits = Vec::new();
     let mut at = 0;
     let mut previous: Option<usize> = None;
-    for want in needle.chars().flat_map(char::to_lowercase) {
+    for want in fold(needle).chars() {
         if want == ' ' {
             continue;
         }
@@ -214,6 +238,9 @@ mod tests {
     fn positions_count_characters_rather_than_bytes() {
         let (_, hits) = score("Größe ändern", "än").unwrap();
         assert_eq!(hits, vec![6, 7]);
+        assert_eq!(score("Größe ändern", "an").unwrap().1, vec![6, 7]);
+        assert_eq!(score("Grosse", "grö").unwrap().1, vec![0, 1, 2]);
+        assert_eq!(fold("ÉTÉ Müller"), "ete muller");
     }
 
     /// An empty needle matches everything identically, so a palette must not use it to order rows.

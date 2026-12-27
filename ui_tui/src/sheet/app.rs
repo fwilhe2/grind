@@ -14,7 +14,7 @@
 //! formula line, the completion band (`super::assist`, only while it is up) and the status bar.
 
 use grind_core::{tr, tr_n};
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,6 +26,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
+use grind_sheet::filter::Picker;
 use grind_sheet::find::Search;
 use grind_sheet::format::Toggle;
 use grind_sheet::formula::eval::{Address, Area};
@@ -1953,6 +1954,7 @@ impl App {
             _ if let Some(rest) = cmd.strip_prefix("calc ") => self.cmd_calc(rest.trim()),
             _ if let Some(rest) = cmd.strip_prefix("functions ") => self.cmd_functions(rest.trim()),
             "filter" => self.cmd_filter(),
+            _ if let Some(rest) = cmd.strip_prefix("filter ") => self.cmd_keep(rest.trim()),
             // Conditional formatting (`doc/conditional-format.md` §4): what each look writes and
             // how the condition becomes ODF are `grind_sheet::rule`'s, shared with every shell.
             "rules" => self.cmd_rules(),
@@ -2767,8 +2769,7 @@ impl App {
     }
 
     /// `:filter` — an autofilter over the selection (or the table round one cell), or off again
-    /// (`grind_sheet::Filter::over_selection`). The dropdowns are not drawn here, so choosing
-    /// values is `grind sheet filter`'s.
+    /// (`grind_sheet::Filter::over_selection`).
     fn cmd_filter(&mut self) {
         if self.core.filter(self.sheet).ok().flatten().is_some() {
             self.status = match self.core.set_filter(self.sheet, None) {
@@ -2787,6 +2788,43 @@ impl App {
             Err(why) => why.to_owned(),
         };
         self.leave_visual();
+    }
+
+    /// `:filter <words>` — keep the values of the cursor's column that hold every word, as typing
+    /// in a filter's list and pressing Enter does (`grind_sheet::filter::Picker`).
+    fn cmd_keep(&mut self, words: &str) {
+        if self.core.filter(self.sheet).ok().flatten().is_none() {
+            self.cmd_filter();
+        }
+        let Some(filter) = self.core.filter(self.sheet).ok().flatten() else {
+            return;
+        };
+        let col = self.active.col;
+        if !(filter.start.col..=filter.end.col).contains(&col) {
+            tr!("the cursor is not in a filtered column").clone_into(&mut self.status);
+            return;
+        }
+        let rows = filter.start.row..filter.end.row.saturating_add(1);
+        let kept = self
+            .core
+            .get_viewport(self.sheet, rows, col..col.saturating_add(1))
+            .and_then(|cells| {
+                let locale = self.core.locale();
+                let field = col - filter.start.col;
+                let mut picker = Picker::new(&cells, &filter, field, locale.as_ref());
+                picker.search(words);
+                let Some(next) = picker.apply(&filter) else {
+                    return Ok(0);
+                };
+                let all = picker.rows().count() + picker.unlisted();
+                let kept = next.keep.get(&field).map_or(all, BTreeSet::len);
+                self.core.set_filter(self.sheet, Some(next)).map(|()| kept)
+            });
+        self.status = match kept {
+            Ok(0) => tr!("nothing in this column has “{words}”", words = words),
+            Ok(n) => tr_n!("{count} value kept", "{count} values kept", n),
+            Err(e) => e.to_string(),
+        };
     }
 
     /// `:rename <old> <new>` — a defined name renamed, every formula and name that uses it
@@ -7017,6 +7055,17 @@ mod tests {
         app.active = Pos::new(0, 0);
         app.run_command("filter");
         assert!(app.core.filter(0).unwrap().is_some(), "{}", app.status);
+        app.run_command("filter");
+        assert!(app.core.filter(0).unwrap().is_none());
+
+        // With words, it keeps what holds them in the cursor's column.
+        app.active = Pos::new(0, 1);
+        app.run_command("filter 20");
+        assert_eq!(app.status, "1 value kept");
+        assert!(app.core.hidden_rows(0).unwrap().contains(&2));
+        app.run_command("filter nowhere");
+        assert_eq!(app.status, "nothing in this column has “nowhere”");
+        assert!(app.core.hidden_rows(0).unwrap().contains(&2), "as it was");
         app.run_command("filter");
         assert!(app.core.filter(0).unwrap().is_none());
 

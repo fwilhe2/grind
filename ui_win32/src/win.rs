@@ -123,6 +123,7 @@ use crate::theme::{self, Mode, Theme};
 use crate::welcome;
 use grind_core::DocumentKind;
 use grind_sheet::clip;
+use grind_sheet::filter::Picker;
 use grind_sheet::{App, Filter, Pos, RecalcMode, TableOptions, a1, csv, find};
 use grind_text::caret::{Editor, Intent, Unit};
 use grind_text::table_look::Axis;
@@ -6785,74 +6786,30 @@ fn toggle_filter(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Open the dropdown for one field, under the button `button_down` caught. Values come from a
-/// fresh read of the column's cells from the filter's first data row to its last, deduplicated.
-/// Two `with_sheet` calls, since `dialog::choose_multi` runs a nested loop (decision 7).
+/// Open the list of one field, whose button `button_down` caught. Two `with_sheet` calls, since
+/// `dialog::filter_values` runs a nested loop (decision 7).
 fn open_filter_menu(hwnd: HWND, col: u32) {
-    let Some((field, title, values, checked)) = (with_sheet(hwnd, |state| {
+    let Some((title, filter, picker)) = (with_sheet(hwnd, |state| {
         let filter = state.app.filter(state.current).ok()??;
         let field = col - filter.start.col;
-        let first = filter.first_data_row();
-        let viewport = state
-            .app
-            .get_viewport(
-                state.current,
-                first..filter.end.row.saturating_add(1),
-                col..col.saturating_add(1),
-            )
+        let rows = filter.start.row..filter.end.row.saturating_add(1);
+        let cells = (state.app)
+            .get_viewport(state.current, rows, col..col.saturating_add(1))
             .ok()?;
-        let mut set = std::collections::BTreeSet::new();
-        for row in first..=filter.end.row {
-            if let Some(text) = viewport.text(row, col) {
-                set.insert(text.to_owned());
-            }
-        }
-        let values: Vec<String> = set.into_iter().collect();
-        let checked: Vec<bool> = match filter.keep.get(&field) {
-            Some(keep) => values.iter().map(|v| keep.contains(v)).collect(),
-            None => vec![true; values.len()],
-        };
-        let title = state
-            .app
-            .get_viewport(
-                state.current,
-                filter.start.row..filter.start.row.saturating_add(1),
-                col..col.saturating_add(1),
-            )
-            .ok()
-            .and_then(|v| v.text(filter.start.row, col).map(str::to_owned))
-            .filter(|t| !t.is_empty())
+        let title = (cells.text(filter.start.row, col).map(str::to_owned))
+            .filter(|title| !title.is_empty())
             .unwrap_or_else(|| tr!("Column {column}", column = field + 1));
-        Some((field, title, values, checked))
+        let picker = Picker::new(&cells, &filter, field, state.app.locale().as_ref());
+        Some((title, filter, picker))
     }))
     .flatten() else {
         return;
     };
-    if values.is_empty() {
-        return;
-    }
-    let Some(choice) = dialog::choose_multi(hwnd, &title, &values, &checked) else {
+    let Some(next) = dialog::filter_values(hwnd, &title, &filter, picker) else {
         return;
     };
     with_sheet(hwnd, |state| {
-        let Ok(Some(mut filter)) = state.app.filter(state.current) else {
-            return;
-        };
-        match choice {
-            dialog::FilterChoice::Clear => {
-                filter.keep.remove(&field);
-            }
-            dialog::FilterChoice::Keep(chosen) => {
-                let keep = values
-                    .iter()
-                    .zip(chosen)
-                    .filter(|(_, kept)| *kept)
-                    .map(|(v, _)| v.clone())
-                    .collect();
-                filter.keep.insert(field, keep);
-            }
-        }
-        if let Err(error) = state.app.set_filter(state.current, Some(filter)) {
+        if let Err(error) = state.app.set_filter(state.current, Some(next)) {
             state.say(Some(error.to_string()));
         }
     });

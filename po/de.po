@@ -5534,7 +5534,7 @@ msgid ""
 "  :dependencies [n]       — what the cell reads and what reads it, n levels (3); Enter jumps,\n"
 "                            and the grid marks them, < reads and > read by, until :dependencies!\n"
 "  :friendly               — the formula line in plain words at rest, or as stored\n"
-"  :filter                 — an autofilter over the selection (or the table around one cell); again to drop\n"
+"  :filter                 — an autofilter over the selection (or the table around one cell); again to drop\n  :filter <words>         — keep the rows with these words in the cursor's column\n"
 "  :eval <formula>         — what it would come to, storing nothing\n"
 "  :charts   — the sheet's charts: j/k choose one, drawn in characters below the list;\n"
 "              d delete · m move here · HJKL nudge · +/- size · Enter change · Esc let go\n"
@@ -5642,7 +5642,7 @@ msgstr ""
 "                            das Raster markiert < gelesen und > liest sie, bis :dependencies!\n"
 "  :friendly               – die Formelzeile in einfachen Worten oder wie gespeichert\n"
 "  :filter                 – ein Filter über die Auswahl (oder die Tabelle um eine Zelle);\n"
-"                            noch einmal entfernt ihn\n"
+"                            noch einmal entfernt ihn\n  :filter <Wörter>        – nur Zeilen mit diesen Wörtern in der Spalte des Cursors behalten\n"
 "  :eval <Formel>          – was herauskäme, ohne etwas zu speichern\n"
 "  :charts   – die Diagramme des Blatts: j/k wählt eines, in Zeichen unter der Liste gezeichnet;\n"
 "              d löschen · m hierher · HJKL schieben · +/- Größe · Enter ändern · Esc loslassen\n"
@@ -12122,3 +12122,31 @@ msgstr "Das Benutzerhandbuch in eine Datei schreiben\n\nDas Benutzerhandbuch, da
 
 msgid "Writing a script:\n  A script is Rhai, and its last expression is the document it built. A spreadsheet:\n\n    let s = sheet(\"Sales\");\n    s.push(row([\"Region\", \"Q1\", \"Q2\"]).bold());\n    s.push([\"North\", 4200, 4800]);\n    s.push([\"South\", 3100, 3300]);\n    s.push(row([\"Total\", sum_above(), sum_above()]).bold());\n    s\n\n  A text document:\n\n    let d = text();\n    d.heading(1, \"Quarterly report\");\n    d.para(\"Revenue rose **12%** on the year.\");\n    d\n\n  In a row, a number is a number, a string is text, and a string starting with = is a\n  formula in OpenFormula syntax (`grind sheet set --help` has it), checked as `set` checks\n  one: \"=[.B2]*2\". formula(\"B2*2\") takes the spelling a formula bar shows instead, and\n  () leaves a cell empty. A mistake fails the build with the script's line and column.\n\n  `grind definitions` prints every function a script can call, with its parameters and what\n  it does; calling one that does not exist names the nearest. `grind init` writes a starter\n  script with its tests, and `grind test` runs a script's test_ functions."
 msgstr "Ein Skript schreiben:\n  Ein Skript ist Rhai, und sein letzter Ausdruck ist das erzeugte Dokument. Ein Tabellendokument:\n\n    let s = sheet(\"Sales\");\n    s.push(row([\"Region\", \"Q1\", \"Q2\"]).bold());\n    s.push([\"North\", 4200, 4800]);\n    s.push([\"South\", 3100, 3300]);\n    s.push(row([\"Total\", sum_above(), sum_above()]).bold());\n    s\n\n  Ein Textdokument:\n\n    let d = text();\n    d.heading(1, \"Quarterly report\");\n    d.para(\"Revenue rose **12%** on the year.\");\n    d\n\n  In einer Zeile ist eine Zahl eine Zahl, eine Zeichenkette Text und eine Zeichenkette mit\n  führendem = eine Formel in OpenFormula-Syntax (siehe `grind sheet set --help`), geprüft, wie\n  `set` prüft: \"=[.B2]*2\". formula(\"B2*2\") nimmt stattdessen die Schreibweise einer Formelleiste,\n  und () lässt eine Zelle leer. Ein Fehler bricht mit Zeile und Spalte im Skript ab.\n\n  `grind definitions` gibt jede Funktion aus, die ein Skript aufrufen kann, mit Parametern und\n  Wirkung; wer eine aufruft, die es nicht gibt, bekommt die ähnlichste genannt. `grind init`\n  schreibt ein Skript zum Anfangen samt Tests, und `grind test` führt die test_-Funktionen aus."
+
+msgid "Search"
+msgstr "Suchen"
+
+msgid "Add to what is shown"
+msgstr "Zu den angezeigten hinzufügen"
+
+msgid "Add to What Is Shown"
+msgstr "Zu den angezeigten hinzufügen"
+
+msgid "Keep the values shown now as well"
+msgstr "Auch die jetzt angezeigten Werte behalten"
+
+msgid "the cursor is not in a filtered column"
+msgstr "der Cursor steht in keiner gefilterten Spalte"
+
+msgid "nothing in this column has “{words}”"
+msgstr "in dieser Spalte enthält nichts „{words}“"
+
+msgid "{count} more value, search to find it"
+msgid_plural "{count} more values, search to find them"
+msgstr[0] "{count} weiterer Wert, über die Suche zu finden"
+msgstr[1] "{count} weitere Werte, über die Suche zu finden"
+
+msgid "{count} value kept"
+msgid_plural "{count} values kept"
+msgstr[0] "{count} Wert behalten"
+msgstr[1] "{count} Werte behalten"

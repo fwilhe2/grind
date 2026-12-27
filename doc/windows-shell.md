@@ -947,9 +947,10 @@ argument the caret is in. **The autofilter is built**: Data ▸ *Autofilter* is 
 `sheet.filter` is in the web shell (`toggle_filter`, no dialog — the selection becomes the
 range), a dropdown button is drawn on every cell of the filter's heading row
 (`GridGeom::filter_button`, `ui_sheet_gtk`'s own mirrored), and clicking one opens
-`dialog::choose_multi` — a multi-select `LISTBOX` rather than an owner-drawn checkbox list, so a
-plain click toggles a row with no `WM_DRAWITEM` pair to get there — to pick which of the
-column's values stay, with *Clear* as a third button dropping the condition entirely. **CSV is built, both directions**, and it is where this shell's File menu stops being universal:
+`dialog::filter_values` — a field over a multi-select `LISTBOX` whose rows are `filter_list.rs`'s:
+*Select all*, *Add to what is shown* when a search has something to add to, and the column's
+values out of `grind_sheet::filter::Picker` — with *Clear* as a third button dropping the condition
+entirely. **CSV is built, both directions**, and it is where this shell's File menu stops being universal:
 *Import CSV…* and *Export CSV…* sit in their own section there, and `applies_to` leaves both out
 over a text document, so that pane's File menu is the four file verbs and Exit. An import is a
 file dialog and nothing else — `csv::Import::sniffed`, the fields landing at the **cursor**, one

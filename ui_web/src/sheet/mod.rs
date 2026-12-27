@@ -10,7 +10,6 @@
 
 mod assist;
 mod chart;
-mod filter_ui;
 mod grab;
 pub mod keymap;
 mod layout;
@@ -18,13 +17,14 @@ mod touch;
 
 use grind_core::{tr, tr_n};
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use grind_core::utf16;
+use grind_sheet::filter::{Picker, Ticked};
 use grind_sheet::find::{self, Search, Towards};
 use grind_sheet::format::{self, Preset, Toggle};
 use grind_sheet::formula::{display, lex};
@@ -116,12 +116,18 @@ struct Dom {
     summary: HtmlElement,
     /// `grind_sheet::locale::badge` — which sign is this document's decimal one.
     numbers: HtmlElement,
-    /// The autofilter's dropdown (§9.4, `filter_ui.rs`): one popover, reused for every field
+    /// The autofilter's dropdown: one popover, reused for every field
     /// and moved under whichever button opened it — the same technique `swatch.rs` uses.
     filter_menu: HtmlElement,
     /// What the active cell's list offers, a button an entry.
     list_menu: HtmlElement,
+    filter_search: HtmlInputElement,
     filter_list: Element,
+    /// How many values there was no room for.
+    filter_more: HtmlElement,
+    /// *Add to what is shown*, and the row it is in.
+    filter_add: HtmlInputElement,
+    filter_add_row: HtmlElement,
     filter_all: HtmlInputElement,
     filter_clear: HtmlButtonElement,
     filter_apply: HtmlButtonElement,
@@ -148,7 +154,11 @@ impl Dom {
             numbers: element(document, "numbers")?,
             filter_menu: element(document, "filter-menu")?,
             list_menu: element(document, "list-menu")?,
+            filter_search: element(document, "filter-search")?,
             filter_list: element(document, "filter-list")?,
+            filter_more: element(document, "filter-more")?,
+            filter_add: element(document, "filter-add")?,
+            filter_add_row: element(document, "filter-add-row")?,
             filter_all: element(document, "filter-select-all")?,
             filter_clear: element(document, "filter-clear")?,
             filter_apply: element(document, "filter-apply")?,
@@ -230,12 +240,8 @@ pub struct Ui {
     /// The word the last cell picked from the palette was found by — what F3 and Shift+F3 step
     /// through and *Replace in every cell…* offers.
     needle: RefCell<String>,
-    /// Which field the autofilter's popover is open for, when it is open (`filter_ui.rs`).
-    /// `None` *is* "closed" — one fact rather than two that can disagree.
-    filter_field: Cell<Option<u32>>,
-    /// The checkbox behind each value the popover lists, so `Ui::filter_ticked` reads them without
-    /// a DOM query.
-    filter_checks: RefCell<Vec<(String, HtmlInputElement)>>,
+    /// The list the autofilter's popover shows, while it is open, and the filter it opened with.
+    filter_open: RefCell<Option<(Filter, Picker)>>,
     /// The chart that is selected — outlined and handled, and what the keys and the chart verbs
     /// mean (`grab.rs`). Presentation, like the cell selection.
     chart_selected: Cell<Option<usize>>,
@@ -286,8 +292,7 @@ impl Ui {
             freeze_offered: RefCell::new(HashSet::new()),
             freeze_offering: Cell::new(false),
             needle: RefCell::new(String::new()),
-            filter_field: Cell::new(None),
-            filter_checks: RefCell::new(Vec::new()),
+            filter_open: RefCell::new(None),
             chart_selected: Cell::new(None),
             chart_grab: Cell::new(None),
         });
@@ -445,7 +450,7 @@ impl Ui {
         let hidden = self.app.hidden_rows(sheet).unwrap_or_default();
         let hidden_cols = self.app.hidden_cols(sheet).unwrap_or_default();
         // The autofilter, read once and reused for the heading row's dropdown buttons below
-        // (§9.4, `filter_ui.rs`).
+        //.
         let filter = self.filter();
 
         let selection = self.selection.get();
@@ -3390,7 +3395,7 @@ impl Ui {
     }
 
     pub fn is_filter_open(&self) -> bool {
-        self.filter_field.get().is_some() || !self.dom.list_menu.hidden()
+        self.filter_open.borrow().is_some() || !self.dom.list_menu.hidden()
     }
 
     /// Close the autofilter's dropdown and a cell's list, whichever is open.
@@ -3399,7 +3404,7 @@ impl Ui {
             self.dom.list_menu.set_hidden(true);
             let _ = self.dom.surface.focus();
         }
-        if self.filter_field.take().is_some() {
+        if self.filter_open.take().is_some() {
             self.dom.filter_menu.set_hidden(true);
         }
     }
@@ -3545,52 +3550,62 @@ impl Ui {
                 col..col.saturating_add(1),
             )
             .map_err(js)?;
-        let values = filter_ui::field_values(&cells, &filter, field, self.app.locale().as_ref());
-        self.filter_field.set(Some(field));
-        self.build_filter_list(&values, filter.keep.get(&field))?;
+        let picker = Picker::new(&cells, &filter, field, self.app.locale().as_ref());
+        *self.filter_open.borrow_mut() = Some((filter, picker));
+        self.dom.filter_search.set_value("");
+        self.dom.filter_add.set_checked(false);
+        self.list_filter()?;
 
         let at = anchor.get_bounding_client_rect();
         let style = self.dom.filter_menu.style();
         style.set_property("left", &format!("{}px", at.left()))?;
         style.set_property("top", &format!("{}px", at.bottom() + 4.0))?;
         self.dom.filter_menu.set_hidden(false);
-        Ok(())
+        self.dom.filter_search.focus()
     }
 
-    /// Rebuild the popover's checkbox list. `kept` is the field's current condition — `None`
-    /// when it has none, which ticks everything, because a field nobody has filtered keeps
-    /// every value it has.
-    fn build_filter_list(
-        &self,
-        values: &[String],
-        kept: Option<&BTreeSet<String>>,
-    ) -> Result<(), JsValue> {
-        self.dom.filter_list.set_text_content(None);
-        let mut checks = Vec::with_capacity(values.len());
-        for value in values {
-            let row = self.dom.document.create_element("label")?;
-            row.set_class_name("filter-row");
-            let check: HtmlInputElement = self
-                .dom
-                .document
-                .create_element("input")?
-                .dyn_into()
-                .map_err(|_| JsValue::from_str("an input is not an input"))?;
-            check.set_type("checkbox");
-            check.set_checked(kept.is_none_or(|k| k.contains(value)));
-            row.append_child(&check)?;
-            let label = self.dom.document.create_element("span")?;
-            if value.is_empty() {
-                label.set_class_name("filter-empty");
-                label.set_text_content(Some(filter_ui::EMPTY_LABEL));
-            } else {
-                label.set_text_content(Some(value));
-            }
-            row.append_child(&label)?;
-            self.dom.filter_list.append_child(&row)?;
-            checks.push((value.clone(), check));
+    /// Change the open list.
+    fn with_filter(&self, change: impl FnOnce(&mut Picker)) {
+        if let Some((_, picker)) = self.filter_open.borrow_mut().as_mut() {
+            change(picker);
         }
-        *self.filter_checks.borrow_mut() = checks;
+    }
+
+    /// Rebuild the popover's checkbox list out of the picker's rows.
+    fn list_filter(&self) -> Result<(), JsValue> {
+        let list = &self.dom.filter_list;
+        list.set_text_content(None);
+        if let Some((_, picker)) = self.filter_open.borrow().as_ref() {
+            for value in picker.rows() {
+                let row = self.dom.document.create_element("label")?;
+                row.set_class_name("filter-row");
+                let check: HtmlInputElement = self
+                    .dom
+                    .document
+                    .create_element("input")?
+                    .dyn_into()
+                    .map_err(|_| JsValue::from_str("an input is not an input"))?;
+                check.set_type("checkbox");
+                check.set_checked(value.ticked);
+                check.set_attribute("data-at", &value.at.to_string())?;
+                row.append_child(&check)?;
+                let label = self.dom.document.create_element("span")?;
+                if value.empty {
+                    label.set_class_name("filter-empty");
+                }
+                label.set_text_content(Some(value.label));
+                row.append_child(&label)?;
+                list.append_child(&row)?;
+            }
+            let more = picker.unlisted();
+            self.dom.filter_more.set_hidden(more == 0);
+            self.dom.filter_more.set_text_content(Some(&tr_n!(
+                "{count} more value, search to find it",
+                "{count} more values, search to find them",
+                more
+            )));
+            self.dom.filter_add_row.set_hidden(!picker.can_add());
+        }
         self.sync_filter_all();
         Ok(())
     }
@@ -3598,51 +3613,28 @@ impl Ui {
     /// The "Select all" box reflects the rows rather than driving them: all, none, or the
     /// inconsistent state in between.
     fn sync_filter_all(&self) {
-        let checks = self.filter_checks.borrow();
-        let ticked = checks.iter().filter(|(_, c)| c.checked()).count();
-        self.dom
-            .filter_all
-            .set_indeterminate(ticked > 0 && ticked < checks.len());
-        self.dom
-            .filter_all
-            .set_checked(ticked == checks.len() && ticked > 0);
-    }
-
-    fn filter_ticked(&self) -> BTreeSet<String> {
-        self.filter_checks
-            .borrow()
-            .iter()
-            .filter(|(_, c)| c.checked())
-            .map(|(value, _)| value.clone())
-            .collect()
-    }
-
-    /// What the popover decided, as an undoable change. The whole filter is replaced, since
-    /// `App::set_filter` takes one filter as one value.
-    fn apply_filter(&self, chosen: filter_ui::Chosen) {
-        let Some(field) = self.filter_field.get() else {
-            return;
-        };
-        let Some(mut filter) = self.filter() else {
-            return;
-        };
-        match chosen {
-            filter_ui::Chosen::Clear => {
-                filter.keep.remove(&field);
-            }
-            // Applying nothing would hide every row — a document that has apparently
-            // emptied itself. Refused rather than accepted, with the popover left open.
-            filter_ui::Chosen::Keep(values) if values.is_empty() => {
-                return self.set_message(
-                    tr!("Keep at least one value, or Clear to show every row").to_owned(),
-                );
-            }
-            filter_ui::Chosen::Keep(values) => {
-                filter.keep.insert(field, values);
-            }
+        if let Some((_, picker)) = self.filter_open.borrow().as_ref() {
+            let ticked = picker.ticked();
+            let all = &self.dom.filter_all;
+            all.set_indeterminate(ticked == Ticked::Some);
+            all.set_checked(ticked == Ticked::All);
         }
+    }
+
+    /// The filter `make` makes of the open list, as an undoable change. It makes none with nothing
+    /// ticked — a document that has apparently emptied itself — and the popover stays open.
+    fn apply_filter(&self, make: impl FnOnce(&Picker, &Filter) -> Option<Filter>) {
+        let next = match self.filter_open.borrow().as_ref() {
+            Some((filter, picker)) => make(picker, filter),
+            None => return,
+        };
+        let Some(next) = next else {
+            return self.set_message(
+                tr!("Keep at least one value, or Clear to show every row").to_owned(),
+            );
+        };
         self.close_filter_menu();
-        if let Err(error) = self.app.set_filter(self.sheet.get(), Some(filter)) {
+        if let Err(error) = self.app.set_filter(self.sheet.get(), Some(next)) {
             self.set_message(error.to_string());
         }
         let _ = self.dom.surface.focus();
@@ -4071,6 +4063,8 @@ impl Ui {
         if let Some(button) = target.closest("button.filter-btn")? {
             let field = attribute(&button, "data-field").unwrap_or(0);
             self.dragging.set(None);
+            // The press would take the focus from the search field.
+            event.prevent_default();
             return self.open_filter_menu(field, &button);
         }
         if target.closest("button.list-btn")?.is_some() {
@@ -4908,33 +4902,82 @@ fn wire_editor(ui: &Rc<Ui>) -> Result<(), JsValue> {
     })
 }
 
-/// The autofilter's popover (§9.4, `filter_ui.rs`): "Select all", a value ticked or
-/// unticked, and the two buttons that decide what sticks.
+/// The autofilter's popover: typing narrows the list, "Select all" and the values are ticked or
+/// unticked, and Clear, Apply or Enter answers.
 fn wire_filter_menu(ui: &Rc<Ui>) -> Result<(), JsValue> {
+    let typed = ui.clone();
+    listen(&ui.dom.filter_search, "input", move |_: Event| {
+        let text = typed.dom.filter_search.value();
+        typed.with_filter(|picker| picker.search(&text));
+        let _ = typed.list_filter();
+    })?;
+
+    let keys = ui.clone();
+    listen(
+        &ui.dom.filter_menu,
+        "keydown",
+        move |event: KeyboardEvent| {
+            event.stop_propagation();
+            let target = event.target();
+            let searching = target.as_ref() == Some(keys.dom.filter_search.as_ref());
+            match event.key().as_str() {
+                "Escape" => {
+                    event.prevent_default();
+                    keys.close_filter_menu();
+                    let _ = keys.dom.surface.focus();
+                }
+                "Enter" if searching => {
+                    event.prevent_default();
+                    keys.apply_filter(Picker::apply);
+                }
+                "ArrowDown" if searching => {
+                    event.prevent_default();
+                    let first = keys.dom.filter_list.query_selector("input").ok().flatten();
+                    if let Some(first) =
+                        first.and_then(|first| first.dyn_into::<HtmlElement>().ok())
+                    {
+                        let _ = first.focus();
+                    }
+                }
+                _ => {}
+            }
+        },
+    )?;
+
     let all = ui.clone();
     listen(&ui.dom.filter_all, "change", move |_: Event| {
         let checked = all.dom.filter_all.checked();
-        for (_, check) in all.filter_checks.borrow().iter() {
-            check.set_checked(checked);
-        }
+        all.with_filter(|picker| picker.tick_all(checked));
+        let _ = all.list_filter();
     })?;
 
     // One listener for the whole list rather than one per checkbox, since the list is
-    // rebuilt every time the popover opens.
+    // rebuilt with every letter typed.
     let list = ui.clone();
-    listen(&ui.dom.filter_list, "change", move |_: Event| {
-        list.sync_filter_all();
+    listen(&ui.dom.filter_list, "change", move |event: Event| {
+        let check = (event.target()).and_then(|at| at.dyn_into::<HtmlInputElement>().ok());
+        if let Some(check) = check
+            && let Some(at) = (check.get_attribute("data-at")).and_then(|at| at.parse().ok())
+        {
+            list.with_filter(|picker| picker.tick(at, check.checked()));
+            list.sync_filter_all();
+        }
+    })?;
+
+    let add = ui.clone();
+    listen(&ui.dom.filter_add, "change", move |_: Event| {
+        let adds = add.dom.filter_add.checked();
+        add.with_filter(|picker| picker.add(adds));
     })?;
 
     let clear = ui.clone();
     listen(&ui.dom.filter_clear, "click", move |_: Event| {
-        clear.apply_filter(filter_ui::Chosen::Clear);
+        clear.apply_filter(|picker, filter| Some(picker.clear(filter)));
     })?;
 
     let apply = ui.clone();
     listen(&ui.dom.filter_apply, "click", move |_: Event| {
-        let ticked = apply.filter_ticked();
-        apply.apply_filter(filter_ui::Chosen::Keep(ticked));
+        apply.apply_filter(Picker::apply);
     })
 }
 

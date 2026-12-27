@@ -28,6 +28,11 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Type in a filter's list to find a value: `rewe` lists every value with it, ticked, and Enter shows those
+  rows. Capitals and accents make no difference, and values that only come close follow unticked. *Add to
+  what is shown* keeps the values you picked before. In the terminal, `:filter rewe` does the same for the
+  cursor's column. On a Mac the list stays open while you tick, until you choose Apply.
+- The command palette ignores accents: `loschen` finds *Löschen*.
 - Comments on spreadsheet cells are shown, written and changed. A cell with one has a small purple
   triangle in its top right corner, and selecting it shows the comment. **Comment on This Cell…** in
   the windows and `:comment` in the terminal put one there, change it or take it away. On the command
@@ -85,6 +90,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Unticking one value in a filter's list hid other rows too when the column held more than 500 different
+  values: every value there was no room for went with it. The list now says how many more there are.
+- On Windows a filter's list is in the order a sort puts it, so 20 comes before 1,000.
 - In a filtered table, copying, cutting, deleting, filling and formatting a selection affect only the rows
   that show. Copy brought the hidden rows along, and Cut and Delete emptied them without a word. The sum,
   count and average of a selection leave them out as well, and the total they insert is a `SUBTOTAL`.

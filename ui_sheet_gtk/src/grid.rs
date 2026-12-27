@@ -1430,7 +1430,7 @@ mod imp {
             menu.connect_apply(glib::clone!(
                 #[weak(rename_to = grid)]
                 widget,
-                move |field, chosen| grid.imp().apply_filter(field, chosen)
+                move |filter| grid.imp().apply_filter(filter)
             ));
             let _ = self.filter_menu.set(menu);
 
@@ -3880,27 +3880,16 @@ mod imp {
             ) else {
                 return;
             };
-            let values =
-                crate::filter_ui::field_values(&cells, &filter, field, app.locale().as_ref());
-            menu.open(at, field, &values, filter.keep.get(&field));
+            let picker =
+                grind_sheet::filter::Picker::new(&cells, &filter, field, app.locale().as_ref());
+            menu.open(at, filter, picker);
         }
 
-        /// What the dropdown chose, as an undoable change. The whole filter is replaced, since
-        /// `App::set_filter` takes one filter as one value.
-        fn apply_filter(&self, field: u32, chosen: crate::filter_ui::Chosen) {
-            let (Some(app), Some(mut filter)) = (self.app.borrow().clone(), self.filter()) else {
+        /// The filter the dropdown made, as an undoable change.
+        fn apply_filter(&self, filter: grind_sheet::Filter) {
+            let Some(app) = self.app.borrow().clone() else {
                 return;
             };
-            match chosen {
-                // Every value kept is no condition at all, and storing it as one would write
-                // a set into the file that says nothing.
-                crate::filter_ui::Chosen::Clear => {
-                    filter.keep.remove(&field);
-                }
-                crate::filter_ui::Chosen::Keep(values) => {
-                    filter.keep.insert(field, values);
-                }
-            }
             if let Err(error) = app.set_filter(self.sheet.get(), Some(filter)) {
                 self.notice(Notice::Refused(error.to_string()));
             }

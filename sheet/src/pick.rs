@@ -1,0 +1,397 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! The list behind a filter's button: a column's values with a tick each, narrowed by what is
+//! typed over it, and the filter it makes. A window draws [`Picker::rows`] and forwards the ticks.
+
+use grind_core::locale::Locale;
+use grind_core::search::{fold, score};
+use grind_core::tr;
+use std::collections::BTreeSet;
+
+use crate::{Filter, Viewport, filter::offered};
+
+/// How many rows a window draws at once; the rest are said to be there ([`Picker::unlisted`]) and
+/// count like any other.
+const LISTED: usize = 500;
+
+/// How many letters a loose match takes: fewer are in almost everything.
+const LOOSE: usize = 3;
+
+/// One value of the list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Row<'a> {
+    /// What [`Picker::tick`] calls it.
+    pub at: usize,
+    /// The value, or `(empty)`; `empty` says which.
+    pub label: &'a str,
+    pub empty: bool,
+    pub ticked: bool,
+}
+
+/// How many of the values the list is about are ticked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ticked {
+    All,
+    Some,
+    None,
+}
+
+struct Value {
+    text: String,
+    /// What is searched.
+    folded: String,
+    ticked: bool,
+}
+
+/// One field's list while it is open.
+pub struct Picker {
+    field: u32,
+    values: Vec<Value>,
+    /// Whether the field had a condition when the list was opened.
+    filtered: bool,
+    /// What the field keeps that its column does not hold just now.
+    absent: BTreeSet<String>,
+    /// The rows a search finds, by their place in `values`, each with a tick of its own.
+    found: Option<Vec<(usize, bool)>>,
+    adds: bool,
+}
+
+impl Picker {
+    /// The list of `field`, out of `cells`, which cover its column. A field nobody has filtered
+    /// keeps every value it has, so all of them are ticked.
+    #[must_use]
+    pub fn new(cells: &Viewport, filter: &Filter, field: u32, locale: Option<&Locale>) -> Self {
+        let kept = filter.keep.get(&field);
+        let values: Vec<Value> = offered(cells, filter, field, locale)
+            .into_iter()
+            .map(|text| Value {
+                folded: fold(label(&text)),
+                ticked: kept.is_none_or(|kept| kept.contains(&text)),
+                text,
+            })
+            .collect();
+        let mut absent = kept.cloned().unwrap_or_default();
+        for value in &values {
+            absent.remove(&value.text);
+        }
+        Self {
+            field,
+            values,
+            filtered: kept.is_some(),
+            absent,
+            found: None,
+            adds: false,
+        }
+    }
+
+    #[must_use]
+    pub fn field(&self) -> u32 {
+        self.field
+    }
+
+    /// Narrow the list to what `typed` finds, or show all of it again for nothing. A value holding
+    /// every word typed is ticked; under those come the ones holding its letters in order, which
+    /// is a guess, so they are not. Capitals and accents make no difference.
+    pub fn search(&mut self, typed: &str) {
+        let typed = fold(typed);
+        let words: Vec<&str> = typed.split_whitespace().collect();
+        if words.is_empty() {
+            self.found = None;
+            return;
+        }
+        let mut rows = Vec::new();
+        let mut loose = Vec::new();
+        let letters: usize = words.iter().map(|word| word.chars().count()).sum();
+        for (at, value) in self.values.iter().enumerate() {
+            if words.iter().all(|word| value.folded.contains(word)) {
+                rows.push((at, true));
+            } else if letters >= LOOSE
+                && let Some((score, _)) = score(&value.folded, &typed)
+            {
+                loose.push((score, at));
+            }
+        }
+        // The better guess first, and equal ones in the list's order.
+        loose.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
+        rows.extend(loose.into_iter().map(|(_, at)| (at, false)));
+        self.found = Some(rows);
+    }
+
+    /// Every row the list is about: its value's place and its tick.
+    fn all(&self) -> Box<dyn Iterator<Item = (usize, bool)> + '_> {
+        match &self.found {
+            Some(found) => Box::new(found.iter().copied()),
+            None => Box::new(self.values.iter().map(|value| value.ticked).enumerate()),
+        }
+    }
+
+    /// The rows to draw, the first 500 of what was found.
+    pub fn rows(&self) -> impl Iterator<Item = Row<'_>> {
+        self.all().take(LISTED).map(|(at, ticked)| {
+            let text = &self.values[at].text;
+            Row {
+                at,
+                label: label(text),
+                empty: text.is_empty(),
+                ticked,
+            }
+        })
+    }
+
+    /// How many more there are than [`Picker::rows`] gives.
+    #[must_use]
+    pub fn unlisted(&self) -> usize {
+        self.all().count().saturating_sub(LISTED)
+    }
+
+    /// Tick the value `at`, or take its tick away.
+    pub fn tick(&mut self, at: usize, ticked: bool) {
+        match &mut self.found {
+            Some(found) => {
+                for row in found.iter_mut().filter(|row| row.0 == at) {
+                    row.1 = ticked;
+                }
+            }
+            None => {
+                if let Some(value) = self.values.get_mut(at) {
+                    value.ticked = ticked;
+                }
+            }
+        }
+    }
+
+    /// *Select all*: every value the list is about, the ones not drawn too.
+    pub fn tick_all(&mut self, ticked: bool) {
+        match &mut self.found {
+            Some(found) => found.iter_mut().for_each(|row| row.1 = ticked),
+            None => self.values.iter_mut().for_each(|v| v.ticked = ticked),
+        }
+    }
+
+    #[must_use]
+    pub fn ticked(&self) -> Ticked {
+        let ticked = self.all().filter(|(_, ticked)| *ticked).count();
+        match ticked {
+            0 => Ticked::None,
+            n if n == self.all().count() => Ticked::All,
+            _ => Ticked::Some,
+        }
+    }
+
+    /// Whether *Add to what is shown* means anything: a search, in a field already filtered.
+    #[must_use]
+    pub fn can_add(&self) -> bool {
+        self.filtered && self.found.is_some()
+    }
+
+    /// *Add to what is shown*: keep what the field keeps besides what is found and ticked.
+    pub fn add(&mut self, adds: bool) {
+        self.adds = adds;
+    }
+
+    /// `filter` keeping the ticked values in this field, or `None` with nothing ticked, which
+    /// would hide every row. After a search that is what was found and ticked, and nothing else
+    /// unless [`Picker::add`] says so. Every value ticked is no condition at all.
+    #[must_use]
+    pub fn apply(&self, filter: &Filter) -> Option<Filter> {
+        if self.ticked() == Ticked::None {
+            return None;
+        }
+        let mut ticks: Vec<bool> = vec![false; self.values.len()];
+        for (at, ticked) in self.all() {
+            ticks[at] = ticked;
+        }
+        let adds = self.adds && self.can_add();
+        if adds {
+            for (tick, value) in ticks.iter_mut().zip(&self.values) {
+                *tick |= value.ticked;
+            }
+        }
+        let mut next = filter.clone();
+        if ticks.iter().all(|ticked| *ticked) {
+            next.keep.remove(&self.field);
+            return Some(next);
+        }
+        let mut keep = if adds || self.found.is_none() {
+            self.absent.clone()
+        } else {
+            BTreeSet::new()
+        };
+        let ticked = self.values.iter().zip(ticks).filter(|(_, ticked)| *ticked);
+        keep.extend(ticked.map(|(value, _)| value.text.clone()));
+        next.keep.insert(self.field, keep);
+        Some(next)
+    }
+
+    /// `filter` with every value of this field shown again.
+    #[must_use]
+    pub fn clear(&self, filter: &Filter) -> Filter {
+        let mut next = filter.clone();
+        next.keep.remove(&self.field);
+        next
+    }
+}
+
+/// What a value is called in the list: a blank row would read as a mistake.
+fn label(value: &str) -> &str {
+    if value.is_empty() {
+        tr!("(empty)")
+    } else {
+        value
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{App, CellValue, Pos};
+
+    /// A heading over `values`, filtered over all of them, and its list with `keep` ticked.
+    fn picker(values: &[&str], keep: Option<&[&str]>) -> (Filter, Picker) {
+        let app = App::new();
+        for (row, value) in ["Who"].iter().chain(values).enumerate() {
+            let value = CellValue::Text((*value).to_owned());
+            app.set_cell(0, Pos::new(row as u32, 0), value).unwrap();
+        }
+        let rows = values.len() as u32;
+        let mut filter = Filter::new("f", Pos::new(0, 0), Pos::new(rows, 0));
+        if let Some(keep) = keep {
+            let keep = keep.iter().map(|value| (*value).to_owned()).collect();
+            filter.keep.insert(0, keep);
+        }
+        let cells = app.get_viewport(0, 0..rows + 1, 0..1).unwrap();
+        let picker = Picker::new(&cells, &filter, 0, None);
+        (filter, picker)
+    }
+
+    fn rows(picker: &Picker) -> Vec<(&str, bool)> {
+        picker.rows().map(|row| (row.label, row.ticked)).collect()
+    }
+
+    fn kept(filter: &Filter, picker: &Picker) -> Option<Vec<String>> {
+        let keep = picker.apply(filter).expect("something is ticked").keep;
+        keep.get(&0).map(|keep| keep.iter().cloned().collect())
+    }
+
+    const SHOPS: &[&str] = &[
+        "Rewe Markt",
+        "Edeka",
+        "Müller",
+        "",
+        "Rainer Wendel",
+        "REWE To Go",
+    ];
+
+    #[test]
+    fn a_list_opens_with_what_the_column_shows() {
+        let (filter, list) = picker(SHOPS, None);
+        assert_eq!(list.ticked(), Ticked::All);
+        assert_eq!(list.rows().next().unwrap().label, "(empty)");
+        assert!(list.rows().next().unwrap().empty);
+        assert_eq!(kept(&filter, &list), None, "everything is no condition");
+
+        let (filter, mut list) = picker(SHOPS, Some(&["Edeka", "Gone"]));
+        assert_eq!(list.ticked(), Ticked::Some);
+        assert!(!list.can_add(), "nothing is searched for");
+        // A value whose last row went keeps its place in the condition.
+        assert_eq!(kept(&filter, &list).unwrap(), ["Edeka", "Gone"]);
+        list.tick_all(false);
+        assert_eq!(list.ticked(), Ticked::None);
+        assert!(list.apply(&filter).is_none());
+        assert_eq!(list.clear(&filter).keep.len(), 0);
+    }
+
+    #[test]
+    fn typing_ticks_what_holds_it_and_offers_what_might() {
+        let (filter, mut list) = picker(SHOPS, None);
+        list.search("rewe");
+        assert_eq!(
+            rows(&list),
+            [
+                ("Rewe Markt", true),
+                ("REWE To Go", true),
+                ("Rainer Wendel", false)
+            ]
+        );
+        assert_eq!(kept(&filter, &list).unwrap(), ["REWE To Go", "Rewe Markt"]);
+        // The words in any order, and one of them not there.
+        list.search(" go  rewe");
+        assert_eq!(rows(&list), [("REWE To Go", true)]);
+        list.search("muller");
+        assert_eq!(rows(&list), [("Müller", true)]);
+        list.search("MÜLLER");
+        assert_eq!(rows(&list), [("Müller", true)]);
+        // Two letters are looked for as they stand.
+        list.search("rw");
+        assert_eq!(rows(&list), []);
+        assert_eq!(list.ticked(), Ticked::None);
+        assert!(list.apply(&filter).is_none());
+        list.search("");
+        assert_eq!(list.ticked(), Ticked::All, "as it was before the search");
+    }
+
+    #[test]
+    fn ticks_made_in_a_search_count_and_stay_in_it() {
+        let (filter, mut list) = picker(SHOPS, None);
+        list.search("rewe");
+        let at = |list: &Picker, label: &str| {
+            let row = list.rows().find(|row| row.label == label);
+            row.unwrap().at
+        };
+        list.tick(at(&list, "Rainer Wendel"), true);
+        list.tick(at(&list, "Rewe Markt"), false);
+        assert_eq!(list.ticked(), Ticked::Some);
+        let two = ["REWE To Go", "Rainer Wendel"];
+        assert_eq!(kept(&filter, &list).unwrap(), two);
+        list.tick_all(true);
+        assert_eq!(list.ticked(), Ticked::All);
+        assert_eq!(kept(&filter, &list).unwrap().len(), 3, "all that was found");
+        list.search("");
+        list.tick(at(&list, "Edeka"), false);
+        assert_eq!(kept(&filter, &list).unwrap().len(), SHOPS.len() - 1);
+    }
+
+    #[test]
+    fn a_second_search_replaces_or_adds() {
+        let (filter, mut list) = picker(SHOPS, Some(&["Edeka", "Gone"]));
+        list.search("rewe");
+        assert!(list.can_add());
+        let found = ["REWE To Go", "Rewe Markt"];
+        assert_eq!(kept(&filter, &list).unwrap(), found);
+        list.add(true);
+        let both = ["Edeka", "Gone", "REWE To Go", "Rewe Markt"];
+        assert_eq!(kept(&filter, &list).unwrap(), both);
+        // Without a search there is nothing to add to.
+        list.search("");
+        assert_eq!(kept(&filter, &list).unwrap(), ["Edeka", "Gone"]);
+
+        let (filter, mut list) = picker(SHOPS, None);
+        list.search("edeka");
+        assert!(!list.can_add(), "everything shows already");
+        list.add(true);
+        assert_eq!(kept(&filter, &list).unwrap(), ["Edeka"]);
+    }
+
+    /// A value the list has no room for keeps its state: unticking one of 600 hides one.
+    #[test]
+    fn what_is_not_listed_is_not_lost() {
+        let names: Vec<String> = (0..600).map(|n| format!("Shop {n:03}")).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let (filter, mut list) = picker(&names, None);
+        assert_eq!((list.rows().count(), list.unlisted()), (LISTED, 100));
+        list.tick(3, false);
+        let keep = kept(&filter, &list).unwrap();
+        assert_eq!(keep.len(), 599);
+        assert!(keep.contains(&"Shop 599".to_owned()));
+        list.search("shop 59");
+        // `Shop 059` … hold both words as well, and `Shop 509` … their letters in order.
+        assert_eq!(list.rows().filter(|row| row.ticked).count(), 16);
+        assert_eq!((list.rows().count(), list.unlisted()), (24, 0));
+        list.search("shop");
+        list.tick_all(false);
+        list.tick(0, true);
+        assert_eq!(kept(&filter, &list).unwrap(), ["Shop 000"]);
+    }
+}

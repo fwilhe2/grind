@@ -197,10 +197,9 @@ width in terminal cells and its row grows to its tallest cell. Either way at mos
 
 **The grid.** While a formula is typed, the offers and the signature band show
 (`ui_tui/src/sheet/assist.rs`), the arrows point at a cell where a reference could go, and F4
-cycles a reference's `$` markers (`assist::cycle_absolute`). No *standalone* filter UI: a
-filter in the file folds its rows away, and nothing creates one on its own — `:format-table`
-does create one, as one facet of the composite it applies (`App::format_table`,
-`sheet/src/table_format.rs`), the same way the GTK shell's dialog does. Conditional
+cycles a reference's `$` markers (`assist::cycle_absolute`). `:filter` puts an
+autofilter over the selection or drops it, and `:filter <words>` keeps the values of the cursor's
+column that hold them (`grind_sheet::filter::Picker`); no dropdown is drawn. Conditional
 formatting is `:rule <look> <condition>` over the selection (`:rule red =B2>100`), `:rules` — a
 list pane, Enter jumping to a rule's range — and `:rule! [n]`; the banding `:format-table`
 paints is static cell styling, applied once, not one of those. No charts, no autofit — a column's ideal width is

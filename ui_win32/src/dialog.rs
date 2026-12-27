@@ -392,13 +392,14 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::{
-    DRAWITEMSTRUCT, EM_SETLIMITTEXT, EM_SETSEL, MEASUREITEMSTRUCT, ODS_DISABLED, ODS_FOCUS,
-    ODS_NOFOCUSRECT, ODS_SELECTED, ODT_BUTTON, ODT_LISTBOX, SetWindowTheme, WM_MOUSELEAVE,
+    DRAWITEMSTRUCT, EM_SETCUEBANNER, EM_SETLIMITTEXT, EM_SETSEL, MEASUREITEMSTRUCT, ODS_DISABLED,
+    ODS_FOCUS, ODS_NOFOCUSRECT, ODS_SELECTED, ODT_BUTTON, ODT_LISTBOX, SetWindowTheme,
+    WM_MOUSELEAVE,
 };
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     EnableWindow, GetFocus, IsWindowEnabled, SetActiveWindow, SetFocus, TME_LEAVE, TRACKMOUSEEVENT,
-    TrackMouseEvent, VK_END, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RIGHT,
+    TrackMouseEvent, VK_DOWN, VK_END, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RIGHT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     BS_OWNERDRAW, CS_DROPSHADOW, CallWindowProcW, CreateWindowExW, DLGC_BUTTON, DLGC_DEFPUSHBUTTON,
@@ -406,16 +407,17 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EN_SETFOCUS, ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_READONLY, GWLP_WNDPROC,
     GetClientRect, GetMessageW, GetPropW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
     HMENU, HTCLIENT, IDC_ARROW, IDCANCEL, IDNO, IDOK, IDYES, IsDialogMessageW,
-    LAYERED_WINDOW_ATTRIBUTES_FLAGS, LB_ADDSTRING, LB_GETCOUNT, LB_GETCURSEL, LB_GETITEMRECT,
-    LB_GETSEL, LB_ITEMFROMPOINT, LB_SETCURSEL, LB_SETSEL, LBN_DBLCLK, LBS_HASSTRINGS,
-    LBS_MULTIPLESEL, LBS_NOINTEGRALHEIGHT, LBS_NOTIFY, LBS_OWNERDRAWFIXED, LWA_ALPHA, LoadCursorW,
-    MSG, PostQuitMessage, RegisterClassW, RemovePropW, SM_CXVSCROLL, SW_SHOW, SW_SHOWNOACTIVATE,
+    LAYERED_WINDOW_ATTRIBUTES_FLAGS, LB_ADDSTRING, LB_GETCARETINDEX, LB_GETCURSEL, LB_GETITEMRECT,
+    LB_GETSEL, LB_GETTOPINDEX, LB_ITEMFROMPOINT, LB_RESETCONTENT, LB_SETCARETINDEX, LB_SETCURSEL,
+    LB_SETSEL, LB_SETTOPINDEX, LBN_DBLCLK, LBN_SELCHANGE, LBS_HASSTRINGS, LBS_MULTIPLESEL,
+    LBS_NOINTEGRALHEIGHT, LBS_NOTIFY, LBS_OWNERDRAWFIXED, LWA_ALPHA, LoadCursorW, MSG,
+    PostQuitMessage, RegisterClassW, RemovePropW, SM_CXVSCROLL, SW_SHOW, SW_SHOWNOACTIVATE,
     SendMessageW, SetLayeredWindowAttributes, SetPropW, SetTimer, SetWindowLongPtrW,
     SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE,
     WM_COMMAND, WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DRAWITEM, WM_ERASEBKGND,
     WM_GETDLGCODE, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MEASUREITEM, WM_MOUSEMOVE, WM_NCACTIVATE,
     WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NCHITTEST, WM_NOTIFY, WM_PAINT, WM_SETFONT,
-    WM_TIMER, WM_USER, WNDCLASSW, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN, WS_DISABLED,
+    WM_SETREDRAW, WM_TIMER, WM_USER, WNDCLASSW, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN, WS_DISABLED,
     WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP, WS_TABSTOP, WS_THICKFRAME,
     WS_VISIBLE, WS_VSCROLL,
 };
@@ -423,6 +425,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 mod notebook;
 pub use notebook::scratch;
 
+use crate::filter_list::{FilterList, Tick};
 use crate::gdi::{Across, Brush, Font, Measure, Selected};
 use crate::modal::{self, Edges, End};
 use crate::sheet::geom::{Rect, scale};
@@ -518,13 +521,10 @@ enum Body {
     Field { label: String, initial: String },
     /// A label and a long text to read, which scrolls — the licences.
     Reader { label: String, text: String },
-    /// Rows to pick one of, or — `multi` — to tick any of.
-    List {
-        rows: Vec<String>,
-        initial: usize,
-        multi: Vec<bool>,
-        is_multi: bool,
-    },
+    /// Rows to pick one of.
+    List { rows: Vec<String>, initial: usize },
+    /// A filter's values: a field to search them by over a list to tick any of.
+    Filter(Box<FilterList>),
     /// A chart, drawn as whichever of its kinds is chosen.
     Chart {
         pictures: Vec<(
@@ -855,7 +855,12 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
                 label_line + s(modal::size::CONTROL_H),
             ),
             Body::Reader { .. } => (s(600.0), s(440.0)),
-            Body::List { rows, is_multi, .. } => {
+            Body::List { .. } | Body::Filter(_) => {
+                let (rows, field) = match &spec.body {
+                    Body::Filter(list) => (&list.labels(), s(modal::size::CONTROL_H + FILTER_GAP)),
+                    Body::List { rows, .. } => (rows, 0.0),
+                    _ => (&Vec::new(), 0.0),
+                };
                 let widest = rows
                     .iter()
                     .map(|row| match row.split_once('\t') {
@@ -867,8 +872,9 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
                     .fold(0.0, f64::max);
                 // SAFETY: a metric lookup.
                 let bar = f64::from(unsafe { GetSystemMetricsForDpi(SM_CXVSCROLL, dpi) });
-                let chrome = s(12.0) * 2.0 + s(8.0) + bar + if *is_multi { s(28.0) } else { 0.0 };
-                modal::list_body(rows.len(), widest, chrome, dpi)
+                let chrome = s(12.0) * 2.0 + s(8.0) + bar + if field > 0.0 { s(28.0) } else { 0.0 };
+                let (w, h) = modal::list_body(rows.len(), widest, chrome, dpi);
+                (w, h + field)
             }
             Body::Chart { .. } => (s(520.0), s(320.0)),
             Body::Tape(_) => (s(820.0), s(560.0)),
@@ -1033,6 +1039,12 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
             if message.message == WM_KEYDOWN && turn_page(popup, message.wParam.0 as u16) {
                 continue;
             }
+            if message.message == WM_KEYDOWN
+                && message.wParam.0 as u16 == VK_DOWN.0
+                && enter_list(popup, message.hwnd)
+            {
+                continue;
+            }
             // The tape's keys, before the dialog manager spends Enter, Tab and the arrows.
             if message.message == WM_KEYDOWN
                 && notebook::key(popup, message.hwnd, message.wParam.0 as u16)
@@ -1104,7 +1116,8 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
             let kind = match &modal.body {
                 Body::Field { .. } => 1,
                 Body::Reader { .. } => 2,
-                Body::List { is_multi, .. } => 3 + u8::from(*is_multi),
+                Body::List { .. } => 3,
+                Body::Filter(_) => 4,
                 Body::Alt(_) => 5,
                 Body::Tape(_) => 6,
                 _ => 0,
@@ -1274,6 +1287,36 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
                         | if multi { LBS_MULTIPLESEL as u32 } else { 0 },
                 ) | WS_VSCROLL
                     | WS_TABSTOP;
+                let (field, body) = if multi {
+                    filter_body(body, dpi)
+                } else {
+                    (body, body)
+                };
+                let search = multi.then(|| {
+                    let line = px(crate::theme::text::BODY * 1.4);
+                    let top = field.y as i32 + (field.h as i32 - line) / 2;
+                    let edit = make(
+                        "EDIT",
+                        "",
+                        WINDOW_STYLE(ES_AUTOHSCROLL as u32) | WS_TABSTOP,
+                        ID_EDIT,
+                        RECT {
+                            left: field.x as i32 + px(11.0),
+                            top,
+                            right: (field.x + field.w) as i32 - px(11.0),
+                            bottom: top + line,
+                        },
+                    );
+                    set_font(edit);
+                    let hint = gdi::wide(tr!("Search"));
+                    SendMessageW(
+                        edit,
+                        EM_SETCUEBANNER,
+                        Some(WPARAM(1)),
+                        Some(LPARAM(hint.as_ptr() as isize)),
+                    );
+                    edit
+                });
                 // Inside a one-pixel frame that is drawn, with the corners' radius inset so the
                 // list's square edge never cuts across a rounded one.
                 let well = rect_of(body);
@@ -1297,43 +1340,22 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
                 let original =
                     SetWindowLongPtrW(list, GWLP_WNDPROC, list_proc as *const () as isize);
                 LIST_PROC.store(original, Ordering::SeqCst);
-                let rows = with_modal(popup, |modal| match &modal.body {
-                    Body::List {
-                        rows,
-                        initial,
-                        multi,
-                        ..
-                    } => (rows.clone(), *initial, multi.clone()),
-                    _ => (Vec::new(), 0, Vec::new()),
-                })
-                .unwrap_or_default();
-                for row in &rows.0 {
-                    let row = gdi::wide(row);
-                    SendMessageW(
-                        list,
-                        LB_ADDSTRING,
-                        Some(WPARAM(0)),
-                        Some(LPARAM(row.as_ptr() as isize)),
-                    );
-                }
-                if multi {
-                    for (i, ticked) in rows.2.iter().enumerate() {
-                        if *ticked {
-                            SendMessageW(
-                                list,
-                                LB_SETSEL,
-                                Some(WPARAM(1)),
-                                Some(LPARAM(i as isize)),
-                            );
-                        }
-                    }
+                if let Some(search) = search {
+                    second = (list, well);
+                    (search, rect_of(field))
                 } else {
+                    let (rows, initial) = with_modal(popup, |modal| match &modal.body {
+                        Body::List { rows, initial } => (rows.clone(), *initial),
+                        _ => (Vec::new(), 0),
+                    })
+                    .unwrap_or_default();
+                    fill_list(list, &rows);
                     // Windows scrolls a listbox to the row a program selects, the same as
                     // it does for one a person clicks.
-                    let initial = rows.1.min(rows.0.len().saturating_sub(1));
+                    let initial = initial.min(rows.len().saturating_sub(1));
                     SendMessageW(list, LB_SETCURSEL, Some(WPARAM(initial)), Some(LPARAM(0)));
+                    (list, well)
                 }
-                (list, well)
             }
             6 => {
                 let edit = notebook::control(popup, &make, theme());
@@ -1375,9 +1397,96 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
             }
         });
         enable_page_buttons(popup);
+        if body_kind == 4 {
+            list_values(popup);
+        }
         if body_kind == 6 {
             notebook::sync(popup);
         }
+    }
+}
+
+/// Between the filter dialog's field and its list.
+const FILTER_GAP: f64 = 8.0;
+
+/// The filter dialog's field and its list, top to bottom.
+fn filter_body(body: Rect, dpi: u32) -> (Rect, Rect) {
+    let field = scale(modal::size::CONTROL_H, dpi);
+    let down = field + scale(FILTER_GAP, dpi);
+    let list = Rect {
+        y: body.y + down,
+        h: (body.h - down).max(0.0),
+        ..body
+    };
+    (Rect { h: field, ..body }, list)
+}
+
+/// Put `rows` into a list box, in place of what it holds.
+fn fill_list(list: HWND, rows: &[String]) {
+    // SAFETY: each string outlives its message, and no modal is borrowed.
+    unsafe {
+        SendMessageW(list, LB_RESETCONTENT, None, None);
+        for row in rows {
+            let row = gdi::wide(row);
+            SendMessageW(
+                list,
+                LB_ADDSTRING,
+                Some(WPARAM(0)),
+                Some(LPARAM(row.as_ptr() as isize)),
+            );
+        }
+    }
+}
+
+/// List what the filter dialog's search finds, from the top.
+fn list_values(popup: HWND) {
+    let Some(Some((list, rows))) = with_modal(popup, |modal| match &modal.body {
+        Body::Filter(filter) => Some((modal.second, filter.labels())),
+        _ => None,
+    }) else {
+        return;
+    };
+    // SAFETY: messages to the modal's own list, with the borrow released.
+    unsafe {
+        SendMessageW(list, WM_SETREDRAW, Some(WPARAM(0)), None);
+        fill_list(list, &rows);
+        SendMessageW(list, WM_SETREDRAW, Some(WPARAM(1)), None);
+    }
+    sync_ticks(popup, 0, 0);
+}
+
+/// Select the rows that are ticked, which is what a screen reader reads, with the caret on `caret`
+/// and `top` the first row shown; and offer *OK* only for something ticked.
+fn sync_ticks(popup: HWND, caret: usize, top: usize) {
+    let Some(Some((list, ticks, ok, answer))) = with_modal(popup, |modal| {
+        let Body::Filter(filter) = &modal.body else {
+            return None;
+        };
+        let ok = modal.buttons.iter().find(|button| button.id == IDOK.0)?;
+        Some((modal.second, filter.ticks(), ok.hwnd, filter.is_answer()))
+    }) else {
+        return;
+    };
+    // SAFETY: messages to the modal's own controls, with the borrow released.
+    unsafe {
+        SendMessageW(list, WM_SETREDRAW, Some(WPARAM(0)), None);
+        for (row, tick) in ticks.iter().enumerate() {
+            let on = *tick == Tick::On;
+            if (SendMessageW(list, LB_GETSEL, Some(WPARAM(row)), None).0 > 0) != on {
+                SendMessageW(
+                    list,
+                    LB_SETSEL,
+                    Some(WPARAM(usize::from(on))),
+                    Some(LPARAM(row as isize)),
+                );
+            }
+        }
+        SendMessageW(list, LB_SETCARETINDEX, Some(WPARAM(caret)), Some(LPARAM(1)));
+        // Selecting a row scrolls to it.
+        SendMessageW(list, LB_SETTOPINDEX, Some(WPARAM(top)), None);
+        SendMessageW(list, WM_SETREDRAW, Some(WPARAM(1)), None);
+        let _ = InvalidateRect(Some(list), None, true);
+        let _ = EnableWindow(ok, answer);
     }
 }
 
@@ -1403,6 +1512,22 @@ fn with_modal<T>(hwnd: HWND, f: impl FnOnce(&mut Modal) -> T) -> Option<T> {
         let (_, modal) = modals.open.iter_mut().find(|(window, _)| *window == hwnd)?;
         Some(f(modal))
     })
+}
+
+/// Down in the filter dialog's field goes to its list. `true` when it did.
+fn enter_list(popup: HWND, from: HWND) -> bool {
+    let list = with_modal(popup, |modal| {
+        let filters = matches!(modal.body, Body::Filter(_)) && modal.control == from;
+        filters.then_some(modal.second)
+    });
+    if let Some(Some(list)) = list {
+        // SAFETY: a live control of the modal's, with the borrow released.
+        unsafe {
+            let _ = SetFocus(Some(list));
+        }
+        return true;
+    }
+    false
 }
 
 /// The keys the print preview answers wherever the focus is. `true` when one was taken.
@@ -1587,6 +1712,35 @@ extern "system" fn modal_proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: 
     }
 }
 
+/// A click on a row of the body's list: a tick in the filter dialog, and with the second of a
+/// double click an answer in every other.
+fn list_command(hwnd: HWND, code: u32) {
+    let list = with_modal(hwnd, |modal| match &modal.body {
+        Body::Filter(_) => Some(modal.second),
+        _ => None,
+    });
+    if let Some(Some(list)) = list {
+        // A double click is two clicks, and its second one arrives as this alone.
+        if code == LBN_SELCHANGE || code == LBN_DBLCLK {
+            // SAFETY: reading the modal's own list, with the borrow released.
+            let ask =
+                |message| unsafe { SendMessageW(list, message, None, None) }.0.max(0) as usize;
+            let (row, top) = (ask(LB_GETCARETINDEX), ask(LB_GETTOPINDEX));
+            with_modal(hwnd, |modal| {
+                if let Body::Filter(filter) = &mut modal.body {
+                    filter.toggle(row);
+                }
+            });
+            sync_ticks(hwnd, row, top);
+        }
+    } else if code == LBN_DBLCLK {
+        with_modal(hwnd, |modal| {
+            modal.answer = Some(IDOK.0);
+            modal.finished = true;
+        });
+    }
+}
+
 /// A button, a double click on a row, or the field gaining or losing the keyboard.
 fn command(hwnd: HWND, id: i32, code: u32) {
     if notebook::command(hwnd, id, code) {
@@ -1603,6 +1757,17 @@ fn command(hwnd: HWND, id: i32, code: u32) {
                 return;
             };
             let typed = window_text(edit);
+            let filters = with_modal(hwnd, |modal| match &mut modal.body {
+                Body::Filter(filter) => {
+                    filter.search(&typed);
+                    true
+                }
+                _ => false,
+            });
+            if filters == Some(true) {
+                list_values(hwnd);
+                return;
+            }
             let dirty = with_modal(hwnd, |modal| {
                 let Body::Alt(alt) = &mut modal.body else {
                     return None;
@@ -1648,17 +1813,7 @@ fn command(hwnd: HWND, id: i32, code: u32) {
             return;
         }
         if id as usize == ID_LIST {
-            if code == LBN_DBLCLK {
-                with_modal(hwnd, |modal| {
-                    if let Body::List {
-                        is_multi: false, ..
-                    } = modal.body
-                    {
-                        modal.answer = Some(IDOK.0);
-                        modal.finished = true;
-                    }
-                });
-            }
+            list_command(hwnd, code);
             return;
         }
         let ends = with_modal(hwnd, |modal| {
@@ -1672,6 +1827,10 @@ fn command(hwnd: HWND, id: i32, code: u32) {
             } else {
                 modal.default_id()
             };
+            // Enter in the field asks for *OK* even while the button is off.
+            if id == IDOK.0 && matches!(&modal.body, Body::Filter(filter) if !filter.is_answer()) {
+                return true;
+            }
             modal.answer = Some(id);
             modal.finished = true;
             true
@@ -1805,6 +1964,19 @@ fn paint(hwnd: HWND) {
     }
 }
 
+/// The filter dialog's field, and the ground its list stands on.
+fn paint_filter(modal: &Modal, out: HDC) {
+    text_box(modal, out, modal.well, modal.focused);
+    let (theme, radius) = (modal.theme, modal.px(crate::theme::space::RADIUS));
+    gdi::round_rect(
+        out,
+        modal.second_well,
+        radius,
+        theme.background,
+        theme.stroke,
+    );
+}
+
 fn paint_body(modal: &mut Modal, out: HDC, body: Rect) {
     let theme = modal.theme;
     let radius = modal.px(crate::theme::space::RADIUS);
@@ -1928,6 +2100,7 @@ fn paint_body(modal: &mut Modal, out: HDC, body: Rect) {
             label(modal, &text);
             gdi::round_rect(out, modal.well, radius, theme.card, theme.stroke);
         }
+        Body::Filter(_) => paint_filter(modal, out),
         Body::List { .. } => {
             gdi::round_rect(out, modal.well, radius, theme.background, theme.stroke);
         }
@@ -2149,13 +2322,19 @@ fn draw_row(modal: &Modal, item: &DRAWITEMSTRUCT) {
         rect.bottom,
         theme.background,
     );
-    let Body::List { rows, is_multi, .. } = &modal.body else {
+    let at = item.itemID as usize;
+    let (row, tick) = match &modal.body {
+        Body::List { rows, .. } => (rows.get(at).cloned(), None),
+        Body::Filter(filter) => (
+            filter.labels().get(at).cloned(),
+            filter.ticks().get(at).copied(),
+        ),
+        _ => (None, None),
+    };
+    let Some(row) = row else {
         return;
     };
-    let Some(row) = rows.get(item.itemID as usize) else {
-        return;
-    };
-    let selected = item.itemState.0 & ODS_SELECTED.0 != 0;
+    let selected = tick.is_none() && item.itemState.0 & ODS_SELECTED.0 != 0;
     let focused = item.itemState.0 & ODS_FOCUS.0 != 0 && item.itemState.0 & ODS_NOFOCUSRECT.0 == 0;
     // SAFETY: reading a property of a live control.
     let hovered = unsafe { GetPropW(item.hwndItem, &HSTRING::from(HOVER)) }.0 as usize;
@@ -2168,7 +2347,7 @@ fn draw_row(modal: &Modal, item: &DRAWITEMSTRUCT) {
         right: rect.right - px(4.0),
         bottom: rect.bottom - px(2.0),
     };
-    let ground = match (selected && !is_multi, hovered) {
+    let ground = match (selected, hovered) {
         (true, true) => Some(theme.subtle_pressed.blend(theme.subtle_hover, 0.5)),
         (true, false) => Some(theme.subtle_hover),
         (false, true) => Some(theme.background.blend(theme.subtle_hover, 0.6)),
@@ -2178,9 +2357,9 @@ fn draw_row(modal: &Modal, item: &DRAWITEMSTRUCT) {
         gdi::round_rect(dc, inner, radius, ground, ground);
     }
     let mut text_left = inner.left + px(12.0);
-    if *is_multi {
-        // A check box, 20 pixels, Fluent's: the accent filled with a white tick when on, a
-        // control's ground with a strong stroke when off.
+    if let Some(tick) = tick {
+        // A check box, 20 pixels, Fluent's: the accent filled with a white tick when on, or a
+        // dash for some of them, a control's ground with a strong stroke when off.
         let size = px(20.0);
         let top = (rect.top + rect.bottom - size) / 2;
         let check = RECT {
@@ -2189,11 +2368,25 @@ fn draw_row(modal: &Modal, item: &DRAWITEMSTRUCT) {
             right: inner.left + px(8.0) + size,
             bottom: top + size,
         };
-        if selected {
-            gdi::round_rect(dc, check, radius, theme.accent, theme.accent);
-            gdi::check_mark(dc, check, theme.on_accent, px(1.5).max(2));
-        } else {
-            gdi::round_rect(dc, check, radius, theme.card, theme.text_tertiary);
+        match tick {
+            Tick::On => {
+                gdi::round_rect(dc, check, radius, theme.accent, theme.accent);
+                gdi::check_mark(dc, check, theme.on_accent, px(1.5).max(2));
+            }
+            Tick::Mixed => {
+                gdi::round_rect(dc, check, radius, theme.accent, theme.accent);
+                let (middle, half) = (i32::midpoint(check.top, check.bottom), px(1.0).max(1));
+                gdi::fill(
+                    dc,
+                    check.left + px(5.0),
+                    middle - half,
+                    check.right - px(5.0),
+                    middle + half,
+                    theme.on_accent,
+                );
+            }
+            Tick::Off => gdi::round_rect(dc, check, radius, theme.card, theme.text_tertiary),
+            Tick::Without => {}
         }
         text_left = check.right + px(12.0);
     } else if selected {
@@ -2234,7 +2427,7 @@ fn draw_row(modal: &Modal, item: &DRAWITEMSTRUCT) {
                 theme.text,
             );
         }
-        None => gdi::line(dc, row, text, Across::Left, theme.text),
+        None => gdi::line(dc, &row, text, Across::Left, theme.text),
     }
     if focused {
         focus_ring(dc, inner, radius, theme);
@@ -2531,8 +2724,6 @@ pub fn edit_list(owner: HWND, title: &str, rows: &[String], initial: usize) -> O
             body: Body::List {
                 rows: rows.to_vec(),
                 initial,
-                multi: Vec::new(),
-                is_multi: false,
             },
             buttons: vec![
                 (IDOK.0, tr!("Edit…"), Role::Default),
@@ -2706,8 +2897,6 @@ pub fn choose_or_move(
             body: Body::List {
                 rows: items.to_vec(),
                 initial,
-                multi: Vec::new(),
-                is_multi: false,
             },
             buttons,
         },
@@ -2740,8 +2929,6 @@ pub fn show_list(owner: HWND, title: &str, items: &[String]) {
             body: Body::List {
                 rows: items.to_vec(),
                 initial: 0,
-                multi: Vec::new(),
-                is_multi: false,
             },
             buttons: vec![(IDCANCEL.0, tr!("Close"), Role::Default)],
         },
@@ -2749,39 +2936,19 @@ pub fn show_list(owner: HWND, title: &str, items: &[String]) {
     );
 }
 
-/// What a filter dropdown decided — [`choose_multi`]'s answer. *Clear* is distinct from *OK* with
-/// every row ticked: a `keep` naming every value is not the same document as no condition, though
-/// both hide the same rows.
-pub enum FilterChoice {
-    /// Keep exactly these values, in the order `items` were given.
-    Keep(Vec<bool>),
-    /// Drop this field's condition — every value shows again.
-    Clear,
-}
-
-/// Ask which of a column's values stay visible — the autofilter dropdown, `App::set_filter`'s
-/// `keep` for the clicked field. `checked` is one bool per `items` (every value when the field has
-/// no condition); `None` when cancelled. Check boxes over `LBS_MULTIPLESEL`: a click or Space
-/// toggles a row.
-pub fn choose_multi(
+/// What a filter button opens: `picker`'s values under a field to search them by. The filter
+/// chosen, out of `filter`; `None` when cancelled.
+pub fn filter_values(
     owner: HWND,
     title: &str,
-    items: &[String],
-    checked: &[bool],
-) -> Option<FilterChoice> {
-    if items.is_empty() {
-        return None;
-    }
+    filter: &grind_sheet::Filter,
+    picker: grind_sheet::filter::Picker,
+) -> Option<grind_sheet::Filter> {
     run(
         Spec {
             owner,
             title,
-            body: Body::List {
-                rows: items.to_vec(),
-                initial: 0,
-                multi: checked.to_vec(),
-                is_multi: true,
-            },
+            body: Body::Filter(Box::new(FilterList::new(picker))),
             // *Clear* at the leading end: removing the condition is a different kind of answer
             // from picking values.
             buttons: vec![
@@ -2790,25 +2957,15 @@ pub fn choose_multi(
                 (IDCANCEL.0, tr!("Cancel"), Role::Answer),
             ],
         },
-        |modal| match modal.answer {
-            Some(ID_CLEAR) => Some(FilterChoice::Clear),
-            Some(id) if id == IDOK.0 => {
-                // SAFETY: reading the list's state does not dispatch.
-                let count = unsafe { SendMessageW(modal.control, LB_GETCOUNT, None, None) }
-                    .0
-                    .max(0);
-                Some(FilterChoice::Keep(
-                    (0..count as usize)
-                        .map(|i| {
-                            // SAFETY: as above.
-                            unsafe { SendMessageW(modal.control, LB_GETSEL, Some(WPARAM(i)), None) }
-                                .0
-                                > 0
-                        })
-                        .collect(),
-                ))
+        |modal| {
+            let Body::Filter(list) = &modal.body else {
+                return None;
+            };
+            match modal.answer? {
+                ID_CLEAR => Some(list.picker.clear(filter)),
+                id if id == IDOK.0 => list.picker.apply(filter),
+                _ => None,
             }
-            _ => None,
         },
     )
     .flatten()

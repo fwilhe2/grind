@@ -2,73 +2,49 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! The autofilter's dropdown: the list of values behind a heading's button. What a filter means is
-//! `sheet/src/filter.rs`'s; this decides how it is picked. The values offered are the strings
-//! [`grind_sheet::Filter::hides`] compares, both from `App`'s one `render`, so the list cannot
-//! offer a value that matches nothing. Read from the **document**, not from what is drawn: a value
-//! whose rows are hidden must stay in the list, or unchecking it would be a one-way door.
+//! The autofilter's dropdown: a search field over the list of values behind a heading's button.
+//! What is listed, ticked and kept is [`grind_sheet::filter::Picker`]'s; this draws it and forwards the
+//! ticks. The list is read from the **document**, not from what is drawn: a value whose rows are
+//! hidden must stay in it, or unticking it would be a one-way door.
 
-use grind_core::{tr, tr_later};
+use grind_core::{tr, tr_n};
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use libadwaita::gtk;
+use libadwaita::gtk::glib;
 use libadwaita::prelude::*;
 
-use grind_sheet::{Filter, Viewport};
+use grind_sheet::Filter;
+use grind_sheet::filter::{Picker, Ticked};
 
 use crate::geom::Rect;
-
-/// How many distinct values the list shows.
-///
-/// ponytail: a column with more gets a truncated list and no way to the rest. The upgrade is a
-/// search entry over the values, worth building when a real document wants it.
-const MAX_VALUES: usize = 500;
-
-/// What the empty cell is called in the list. A blank row would read as a rendering bug, and
-/// the value behind it really is the empty string (`core/src/filter.rs`).
-const EMPTY_LABEL: &str = tr_later!("(empty)");
-
-/// The distinct values a field's column holds, in list order — [`grind_sheet::filter::offered`]'s,
-/// hidden values included, as every client lists them.
-pub fn field_values(
-    cells: &Viewport,
-    filter: &Filter,
-    field: u32,
-    locale: Option<&grind_sheet::locale::Locale>,
-) -> Vec<String> {
-    grind_sheet::filter::offered(cells, filter, field, MAX_VALUES, locale)
-}
-
-/// What the dropdown decided, handed back to whoever opened it.
-pub enum Chosen {
-    /// Keep exactly these values in this field.
-    Keep(BTreeSet<String>),
-    /// Drop this field's condition — every value shows again.
-    Clear,
-}
 
 /// The dropdown itself: one popover, reused for every field.
 pub struct FilterMenu {
     popover: gtk::Popover,
+    search: gtk::SearchEntry,
     list: gtk::ListBox,
     all: gtk::CheckButton,
+    /// *Add to what is shown*, there only when a search has something to add to.
+    add: gtk::CheckButton,
+    /// How many values there was no room for.
+    more: gtk::Label,
     apply: gtk::Button,
-    /// The value behind each row's checkbox, in the order they were added.
-    checks: RefCell<Vec<(String, gtk::CheckButton)>>,
-    field: Cell<u32>,
+    /// The filter as it was when the list opened, and the list of one of its fields.
+    open: RefCell<Option<(Filter, Picker)>>,
     #[expect(
         clippy::type_complexity,
         reason = "one field holds it, and a name for it would say no more"
     )]
-    on_apply: RefCell<Option<Box<dyn Fn(u32, Chosen)>>>,
-    /// Set while the code — rather than the user — is ticking boxes, so the two handlers
-    /// below do not chase each other round the "all" checkbox.
+    on_apply: RefCell<Option<Box<dyn Fn(Filter)>>>,
+    /// Set while the code — rather than the user — is ticking boxes, so the handlers below do
+    /// not chase each other round the "all" checkbox.
     settling: Cell<bool>,
 }
 
 impl FilterMenu {
-    pub fn new(parent: &impl IsA<gtk::Widget>) -> std::rc::Rc<Self> {
+    pub fn new(parent: &impl IsA<gtk::Widget>) -> Rc<Self> {
         let list = gtk::ListBox::new();
         list.set_selection_mode(gtk::SelectionMode::None);
         list.add_css_class("boxed-list");
@@ -78,10 +54,22 @@ impl FilterMenu {
             .propagate_natural_height(true)
             .propagate_natural_width(true)
             .max_content_height(280)
-            .min_content_width(180)
+            .min_content_width(220)
+            .max_content_width(420)
+            // The buttons stay where they are while a search shortens the list.
+            .vexpand(true)
             .build();
 
+        let search = gtk::SearchEntry::builder()
+            .placeholder_text(tr!("Search"))
+            .build();
         let all = gtk::CheckButton::with_label(tr!("Select all"));
+        let add = gtk::CheckButton::with_label(tr!("Add to what is shown"));
+        add.set_tooltip_text(Some(tr!("Keep the values shown now as well")));
+        let more = gtk::Label::builder()
+            .halign(gtk::Align::Start)
+            .css_classes(["dim-label", "caption"])
+            .build();
         let clear = gtk::Button::with_label(tr!("Clear"));
         clear.set_tooltip_text(Some(tr!("Show every row again")));
         let apply = gtk::Button::with_label(tr!("Apply"));
@@ -93,9 +81,12 @@ impl FilterMenu {
         buttons.append(&apply);
 
         let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        content.append(&search);
         content.append(&all);
         content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         content.append(&scroller);
+        content.append(&more);
+        content.append(&add);
         content.append(&buttons);
 
         let popover = gtk::Popover::builder()
@@ -105,57 +96,89 @@ impl FilterMenu {
             .build();
         popover.set_parent(parent);
 
-        let menu = std::rc::Rc::new(Self {
+        let menu = Rc::new(Self {
             popover,
+            search,
             list,
             all,
+            add,
+            more,
             apply,
-            checks: RefCell::new(Vec::new()),
-            field: Cell::new(0),
+            open: RefCell::new(None),
             on_apply: RefCell::new(None),
             settling: Cell::new(false),
         });
-
-        menu.all.connect_toggled({
-            let menu = std::rc::Rc::downgrade(&menu);
-            move |all| {
-                let Some(menu) = menu.upgrade() else { return };
-                if menu.settling.get() {
-                    return;
-                }
-                menu.settling.set(true);
-                for (_, check) in menu.checks.borrow().iter() {
-                    check.set_active(all.is_active());
-                }
-                menu.settling.set(false);
-                menu.refresh_apply();
-            }
-        });
-
-        clear.connect_clicked({
-            let menu = std::rc::Rc::downgrade(&menu);
-            move |_| {
-                let Some(menu) = menu.upgrade() else { return };
-                menu.popover.popdown();
-                menu.emit(Chosen::Clear);
-            }
-        });
-
-        menu.apply.connect_clicked({
-            let menu = std::rc::Rc::downgrade(&menu);
-            move |_| {
-                let Some(menu) = menu.upgrade() else { return };
-                menu.popover.popdown();
-                menu.emit(Chosen::Keep(menu.ticked()));
-            }
-        });
-
+        menu.wire(&clear);
         menu
     }
 
-    /// What to do when the dropdown decides. Set once; the field number comes back with it,
-    /// so one callback serves every column.
-    pub fn connect_apply(&self, f: impl Fn(u32, Chosen) + 'static) {
+    fn wire(self: &Rc<Self>, clear: &gtk::Button) {
+        // `changed`, not `search-changed`: that waits a moment, and Enter would not.
+        self.search.connect_changed(glib::clone!(
+            #[weak(rename_to = menu)]
+            self,
+            move |search| {
+                menu.with(|picker| picker.search(&search.text()));
+                menu.list_rows();
+            }
+        ));
+        self.search.connect_activate(glib::clone!(
+            #[weak(rename_to = menu)]
+            self,
+            move |_| menu.finish(Picker::apply)
+        ));
+        self.search.connect_stop_search(glib::clone!(
+            #[weak(rename_to = menu)]
+            self,
+            move |_| menu.popover.popdown()
+        ));
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = menu)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, _| {
+                let first = menu.list.row_at_index(0).and_then(|row| row.child());
+                if key == gtk::gdk::Key::Down && first.is_some_and(|check| check.grab_focus()) {
+                    return glib::Propagation::Stop;
+                }
+                glib::Propagation::Proceed
+            }
+        ));
+        self.search.add_controller(keys);
+
+        self.all.connect_toggled(glib::clone!(
+            #[weak(rename_to = menu)]
+            self,
+            move |all| {
+                if !menu.settling.get() {
+                    menu.with(|picker| picker.tick_all(all.is_active()));
+                    menu.list_rows();
+                }
+            }
+        ));
+        self.add.connect_toggled(glib::clone!(
+            #[weak(rename_to = menu)]
+            self,
+            move |add| {
+                menu.with(|picker| picker.add(add.is_active()));
+            }
+        ));
+        clear.connect_clicked(glib::clone!(
+            #[weak(rename_to = menu)]
+            self,
+            move |_| menu.finish(|picker, filter| Some(picker.clear(filter)))
+        ));
+        self.apply.connect_clicked(glib::clone!(
+            #[weak(rename_to = menu)]
+            self,
+            move |_| menu.finish(Picker::apply)
+        ));
+    }
+
+    /// What to do with the filter the dropdown made. Set once.
+    pub fn connect_apply(&self, f: impl Fn(Filter) + 'static) {
         *self.on_apply.borrow_mut() = Some(Box::new(f));
     }
 
@@ -168,56 +191,12 @@ impl FilterMenu {
         self.popover.is_visible()
     }
 
-    /// Show the list for one field under its button. `kept` is the field's current condition
-    /// — `None` when it has none, which ticks everything, because a field nobody has filtered
-    /// keeps every value it has.
-    pub fn open(
-        self: &std::rc::Rc<Self>,
-        at: Rect,
-        field: u32,
-        values: &[String],
-        kept: Option<&BTreeSet<String>>,
-    ) {
-        self.field.set(field);
-        while let Some(row) = self.list.first_child() {
-            self.list.remove(&row);
-        }
-
-        let mut checks = Vec::with_capacity(values.len());
-        for value in values {
-            let label = if value.is_empty() {
-                grind_core::said(EMPTY_LABEL)
-            } else {
-                value.as_str()
-            };
-            let check = gtk::CheckButton::with_label(label);
-            check.set_active(kept.is_none_or(|k| k.contains(value)));
-            if value.is_empty() {
-                // Italic, so "(empty)" cannot be confused with a cell that literally says it.
-                if let Some(label) = check.last_child().and_downcast::<gtk::Label>() {
-                    label.set_markup(&format!("<i>{}</i>", grind_core::said(EMPTY_LABEL)));
-                }
-            }
-            check.set_margin_start(6);
-            check.set_margin_end(6);
-            check.connect_toggled({
-                let menu = std::rc::Rc::downgrade(self);
-                move |_| {
-                    let Some(menu) = menu.upgrade() else { return };
-                    if menu.settling.get() {
-                        return;
-                    }
-                    menu.sync_all();
-                    menu.refresh_apply();
-                }
-            });
-            self.list.append(&check);
-            checks.push((value.clone(), check));
-        }
-        *self.checks.borrow_mut() = checks;
-        self.sync_all();
-        self.refresh_apply();
-
+    /// Show the list of one field of `filter` under its button, the keyboard in its search.
+    pub fn open(self: &Rc<Self>, at: Rect, filter: Filter, picker: Picker) {
+        *self.open.borrow_mut() = Some((filter, picker));
+        self.add.set_active(false);
+        self.search.set_text("");
+        self.list_rows();
         self.popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(
             at.x as i32,
             at.y as i32,
@@ -225,33 +204,67 @@ impl FilterMenu {
             at.h as i32,
         )));
         self.popover.popup();
+        self.search.grab_focus();
     }
 
-    fn ticked(&self) -> BTreeSet<String> {
-        self.checks
-            .borrow()
-            .iter()
-            .filter(|(_, check)| check.is_active())
-            .map(|(value, _)| value.clone())
-            .collect()
+    fn with(&self, f: impl FnOnce(&mut Picker)) {
+        if let Some((_, picker)) = self.open.borrow_mut().as_mut() {
+            f(picker);
+        }
     }
 
-    /// The "Select all" box reflects the rows rather than driving them: all, none, or the
-    /// inconsistent state in between.
-    fn sync_all(&self) {
-        let checks = self.checks.borrow();
-        let ticked = checks.iter().filter(|(_, c)| c.is_active()).count();
+    /// Draw the rows the picker lists.
+    fn list_rows(self: &Rc<Self>) {
+        self.list.remove_all();
+        if let Some((_, picker)) = self.open.borrow().as_ref() {
+            for row in picker.rows() {
+                let check = gtk::CheckButton::with_label(row.label);
+                check.set_active(row.ticked);
+                if row.empty
+                    && let Some(label) = check.last_child().and_downcast::<gtk::Label>()
+                {
+                    // Italic, so "(empty)" cannot be confused with a cell that literally says it.
+                    label.set_markup(&format!("<i>{}</i>", glib::markup_escape_text(row.label)));
+                }
+                check.set_margin_start(6);
+                check.set_margin_end(6);
+                let at = row.at;
+                check.connect_toggled(glib::clone!(
+                    #[weak(rename_to = menu)]
+                    self,
+                    move |check| {
+                        menu.with(|picker| picker.tick(at, check.is_active()));
+                        menu.settle();
+                    }
+                ));
+                self.list.append(&check);
+            }
+            let more = picker.unlisted();
+            self.more.set_visible(more > 0);
+            self.more.set_label(&tr_n!(
+                "{count} more value, search to find it",
+                "{count} more values, search to find them",
+                more
+            ));
+            self.add.set_visible(picker.can_add());
+        }
+        self.settle();
+    }
+
+    /// The "Select all" box reflects the rows — all, none, or the inconsistent state in between —
+    /// and *Apply* says no to nothing: that would hide every row, a document that has apparently
+    /// emptied itself.
+    fn settle(&self) {
+        let open = self.open.borrow();
+        let Some((_, picker)) = open.as_ref() else {
+            return;
+        };
+        let ticked = picker.ticked();
         self.settling.set(true);
-        self.all
-            .set_inconsistent(ticked > 0 && ticked < checks.len());
-        self.all.set_active(ticked == checks.len() && ticked > 0);
+        self.all.set_inconsistent(ticked == Ticked::Some);
+        self.all.set_active(ticked == Ticked::All);
         self.settling.set(false);
-    }
-
-    /// Applying nothing would hide every row — a document that has apparently emptied itself.
-    /// The button says no instead.
-    fn refresh_apply(&self) {
-        let any = self.checks.borrow().iter().any(|(_, c)| c.is_active());
+        let any = ticked != Ticked::None;
         self.apply.set_sensitive(any);
         self.apply.set_tooltip_text(if any {
             None
@@ -260,76 +273,13 @@ impl FilterMenu {
         });
     }
 
-    fn emit(&self, chosen: Chosen) {
+    /// Close with the filter `make` makes, or stay open when it makes none.
+    fn finish(&self, make: impl FnOnce(&Picker, &Filter) -> Option<Filter>) {
+        let next = (self.open.borrow().as_ref()).and_then(|(filter, picker)| make(picker, filter));
+        let Some(next) = next else { return };
+        self.popover.popdown();
         if let Some(f) = self.on_apply.borrow().as_ref() {
-            f(self.field.get(), chosen);
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use grind_sheet::{App, CellValue, Pos};
-
-    /// The list is the column's distinct display text — deduplicated, in the model's own
-    /// order, and *including* the values the filter is currently hiding.
-    #[test]
-    fn the_list_offers_every_value_the_column_holds() {
-        let app = App::new();
-        for (row, product) in ["Product", "Desk", "Chair", "Desk", ""].iter().enumerate() {
-            app.set_cell(
-                0,
-                Pos::new(row as u32, 1),
-                CellValue::Text((*product).to_owned()),
-            )
-            .unwrap();
-        }
-        let mut filter = Filter::new("f", Pos::new(0, 1), Pos::new(4, 1));
-        // Chair is filtered out, so its rows are hidden — and it still has to be offered.
-        filter.keep.insert(0, ["Desk".to_owned()].into());
-
-        let cells = app.get_viewport(0, 0..5, 0..3).unwrap();
-        assert_eq!(
-            field_values(&cells, &filter, 0, None),
-            vec![String::new(), "Chair".to_owned(), "Desk".to_owned()],
-            "the heading is not one of its own values, and an empty cell is one"
-        );
-    }
-
-    /// The strings offered are the ones the core matches on, which is the whole contract
-    /// between this module and `core/src/filter.rs`.
-    #[test]
-    fn every_offered_value_matches_something() {
-        let app = App::new();
-        app.set_cell(0, Pos::new(0, 0), "Price").unwrap();
-        // A number, so the display text is a rendering rather than the stored value.
-        app.set_cell(0, Pos::new(1, 0), CellValue::Number(1.5))
-            .unwrap();
-        app.set_cell(0, Pos::new(2, 0), CellValue::Number(2.0))
-            .unwrap();
-        let filter = Filter::new("f", Pos::new(0, 0), Pos::new(2, 0));
-        let cells = app.get_viewport(0, 0..3, 0..1).unwrap();
-
-        for value in field_values(&cells, &filter, 0, None) {
-            let mut one = filter.clone();
-            one.keep.insert(0, [value.clone()].into());
-            let hidden = one.hidden_rows(
-                // The sheet behind the app, read the same way the grid reads it.
-                &grind_sheet::read_bytes(
-                    "x.fods",
-                    &app.save_bytes(grind_sheet::Form::Flat).unwrap(),
-                )
-                .unwrap()
-                .sheets[0],
-                0,
-                app.locale().as_ref(),
-            );
-            assert!(
-                hidden.len() < 2,
-                "keeping {value:?} hid every data row, so the list offered a value \
-                 the filter cannot match"
-            );
+            f(next);
         }
     }
 }

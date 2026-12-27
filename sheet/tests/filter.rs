@@ -18,6 +18,12 @@ fn sample() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/samples/table.fods")
 }
 
+/// What the first field's list offers.
+fn offered(cells: &grind_sheet::Viewport, filter: &Filter) -> Vec<String> {
+    let list = grind_sheet::filter::Picker::new(cells, filter, 0, None);
+    list.rows().map(|row| row.label.to_owned()).collect()
+}
+
 /// The rows LibreOffice marked `table:visibility="filter"`, by counting `table:table-row`
 /// elements — read out of the XML rather than named as literals, so this cannot drift if
 /// the sample is re-saved.
@@ -104,20 +110,16 @@ fn a_dropdown_offers_numbers_by_value_and_text_in_the_models_order() {
     let filter = Filter::new("f", Pos::new(0, 0), Pos::new(7, 0));
     let viewport = app.get_viewport(0, 0..8, 0..1).expect("reads");
     assert_eq!(
-        grind_sheet::filter::offered(&viewport, &filter, 0, 500, None),
-        ["", "-3.5", "220", "2250", "B", "b"]
+        offered(&viewport, &filter),
+        ["(empty)", "-3.5", "220", "2250", "B", "b"]
     );
     app.set_cell(0, Pos::new(8, 0), CellValue::Text("ä".into()))
         .expect("sets");
     let filter = Filter::new("f", Pos::new(0, 0), Pos::new(8, 0));
     let viewport = app.get_viewport(0, 0..9, 0..1).expect("reads");
     assert_eq!(
-        grind_sheet::filter::offered(&viewport, &filter, 0, 500, None),
-        ["", "-3.5", "220", "2250", "ä", "B", "b"]
-    );
-    assert_eq!(
-        grind_sheet::filter::offered(&viewport, &filter, 0, 2, None),
-        ["", "-3.5"]
+        offered(&viewport, &filter),
+        ["(empty)", "-3.5", "220", "2250", "ä", "B", "b"]
     );
 }
 

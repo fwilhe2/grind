@@ -591,15 +591,20 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <!-- The colour grid, moved under whichever swatch button opened it. -->
     <div id="swatches" class="swatches" hidden></div>
 
-    <!-- The autofilter's dropdown (§9.4): the list of values behind a header cell's button
-         (ui_web/src/sheet/filter_ui.rs). One popover, reused for every field and moved under
+    <!-- The autofilter's dropdown : the list of values behind a header cell's button. One popover, reused for every field and moved under
          whichever button opened it, the same technique the colour grid above uses. -->
     <div id="filter-menu" class="filter-menu" hidden>
+      <input id="filter-search" type="search" placeholder="Search" aria-label="Search" autocomplete="off" />
       <label class="filter-all">
         <input id="filter-select-all" type="checkbox" />
         Select all
       </label>
       <div id="filter-list" class="filter-list"></div>
+      <div id="filter-more" class="filter-more" hidden></div>
+      <label id="filter-add-row" class="filter-row" title="Keep the values shown now as well" hidden>
+        <input id="filter-add" type="checkbox" />
+        Add to what is shown
+      </label>
       <div class="filter-actions">
         <button id="filter-clear" type="button" class="text">Clear</button>
         <button id="filter-apply" type="button" class="text apply">Apply</button>

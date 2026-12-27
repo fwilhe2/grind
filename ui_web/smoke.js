@@ -864,7 +864,7 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
 
   // --- the autofilter (§9.4) -------------------------------------------------
   //
-  // A field's own dropdown, built by ui_web/src/sheet/filter_ui.rs and drawn under the
+  // A field's own dropdown, built and drawn under the
   // header cell that opened it.
   const goTo = async (address) => {
     byId("address").value = address;
@@ -1304,10 +1304,21 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
 
   const [appleBox, bananaBox] = document.querySelectorAll("#filter-list input[type=checkbox]");
   check("every value starts ticked", [appleBox.checked, bananaBox.checked], [true, true]);
-  bananaBox.checked = false;
-  bananaBox.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
-  await press_button("filter-apply");
-  check("Apply closes the popover", byId("filter-menu").hidden, true);
+  check("with the keyboard in its search field", document.activeElement === byId("filter-search"), true);
+  const searchFor = (text) => {
+    byId("filter-search").value = text;
+    byId("filter-search").dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+  };
+  searchFor("ban");
+  check("typing narrows the list to what holds it", filterLabels(), ["Banana"]);
+  searchFor("");
+  check("and nothing typed is all of it again", filterLabels(), ["Apple", "Banana"]);
+  searchFor("app");
+  byId("filter-search").dispatchEvent(
+    new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+  );
+  await frame();
+  check("Enter applies what was found and closes the popover", byId("filter-menu").hidden, true);
   check(
     "and the button shows the field is filtered",
     document.querySelector("button.filter-btn").classList.contains("on"),

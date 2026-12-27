@@ -60,6 +60,7 @@ pub mod format;
 pub mod inspect;
 pub mod look;
 pub mod nav;
+mod pick;
 pub mod place;
 mod print;
 mod reading;

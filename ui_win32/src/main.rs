@@ -41,6 +41,7 @@ mod menubar;
 // The modals' geometry — ContentDialog's anatomy, and fitting one to the screen.
 mod commandbar;
 mod details;
+mod filter_list;
 mod modal;
 mod notice;
 mod opening;

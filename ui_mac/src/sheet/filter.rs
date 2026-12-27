@@ -2,14 +2,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! The autofilter on the grid — portable: where its buttons are, what a choice in a button's list
-//! does, and how a button is drawn. What a filter means and what a field's list offers are
-//! `grind_sheet::filter`'s. Data ▸ Filter turns one on over the selection — or, from one cell, to
-//! the end of what the sheet uses — and off. Each heading carries a button at its right edge whose
-//! menu lists the field's values, ticked when shown; choosing one hides or shows it, Show All
-//! drops the field's condition, and a field with a condition has its button filled in the accent.
-
-use std::collections::BTreeSet;
+//! The autofilter on the grid — portable: where its buttons are and how one is drawn. What a filter
+//! means is `grind_sheet::filter`'s, and what a button opens is `filter_popover.rs`'s. A field with
+//! a condition has its button filled in the accent.
 
 use grind_core::color::Rgb;
 use grind_sheet::{Filter, Pos};
@@ -63,41 +58,6 @@ pub fn button_at(filter: &Filter, grid: &Grid, x: f64, y: f64) -> Option<u32> {
         .into_iter()
         .find(|(_, rect)| x >= rect.x && x < rect.right() && y >= rect.y && y < rect.bottom())
         .map(|(field, _)| field)
-}
-
-/// Whether a value is shown in a field — what its row in the list is ticked by.
-pub fn shown(filter: &Filter, field: u32, value: &str) -> bool {
-    filter
-        .keep
-        .get(&field)
-        .is_none_or(|kept| kept.contains(value))
-}
-
-/// The filter with `value` hidden in `field` if it was shown, or shown if it was hidden, out of
-/// the values the field's list `offered`. Keeping every value is no condition at all, so the
-/// field's entry goes rather than listing everything.
-pub fn toggled(filter: &Filter, field: u32, value: &str, offered: &[String]) -> Filter {
-    let mut next = filter.clone();
-    let mut kept: BTreeSet<String> = match filter.keep.get(&field) {
-        Some(kept) => kept.clone(),
-        None => offered.iter().cloned().collect(),
-    };
-    if !kept.remove(value) {
-        kept.insert(value.to_owned());
-    }
-    if offered.iter().all(|value| kept.contains(value)) {
-        next.keep.remove(&field)
-    } else {
-        next.keep.insert(field, kept)
-    };
-    next
-}
-
-/// The filter with `field`'s condition dropped — every value shown again.
-pub fn shown_all(filter: &Filter, field: u32) -> Filter {
-    let mut next = filter.clone();
-    next.keep.remove(&field);
-    next
 }
 
 /// The buttons that meet `view`: a rounded square with a chevron in it, in the header's ground
@@ -165,10 +125,6 @@ mod tests {
     use super::*;
     use grind_sheet::{App, RecalcMode};
 
-    fn offered() -> Vec<String> {
-        ["Chair", "Desk", "Lamp"].map(str::to_owned).to_vec()
-    }
-
     #[test]
     fn a_list_button_is_beside_its_cell() {
         let grid = Grid::of(&App::new(), 0);
@@ -198,21 +154,6 @@ mod tests {
             range((cell, cell), (1, 1)).is_err(),
             "nothing under the heading"
         );
-    }
-
-    #[test]
-    fn a_choice_hides_or_shows_one_value_and_all_shown_is_no_condition() {
-        let filter = Filter::new(NAME, Pos::new(0, 0), Pos::new(3, 1));
-        let fewer = toggled(&filter, 1, "Desk", &offered());
-        assert_eq!(
-            fewer.keep.get(&1),
-            Some(&["Chair", "Lamp"].map(str::to_owned).into())
-        );
-        assert!(!shown(&fewer, 1, "Desk"));
-        assert!(shown(&fewer, 0, "anything"), "another field is untouched");
-        let back = toggled(&fewer, 1, "Desk", &offered());
-        assert_eq!(back.keep.get(&1), None, "every value kept is no condition");
-        assert_eq!(shown_all(&fewer, 1), filter);
     }
 
     #[test]

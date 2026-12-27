@@ -34,10 +34,10 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{
     NSAccessibilityAnnouncementKey, NSAccessibilityAnnouncementRequestedNotification,
     NSAccessibilityPostNotificationWithUserInfo, NSAutoresizingMaskOptions, NSBeep, NSColor,
-    NSColorPanel, NSColorSpace, NSControlStateValueOff, NSControlStateValueOn, NSCursor,
-    NSCursorFrameResizeDirections, NSCursorFrameResizePosition, NSDragOperation, NSDraggingInfo,
-    NSEvent, NSEventModifierFlags, NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem,
-    NSPopUpButton, NSScrollView, NSScrollViewDidEndLiveMagnifyNotification, NSTextField, NSView,
+    NSColorPanel, NSColorSpace, NSControlStateValueOn, NSCursor, NSCursorFrameResizeDirections,
+    NSCursorFrameResizePosition, NSDragOperation, NSDraggingInfo, NSEvent, NSEventModifierFlags,
+    NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem, NSPopUpButton, NSScrollView,
+    NSScrollViewDidEndLiveMagnifyNotification, NSTextField, NSView,
     NSViewBoundsDidChangeNotification, NSViewFrameDidChangeNotification,
 };
 use objc2_core_graphics::CGContext;
@@ -124,6 +124,8 @@ pub struct Pane {
     document_listeners: RefCell<Vec<Box<dyn Fn()>>>,
     /// The find bar, once the window has one (`find_bar.rs`).
     pub(crate) find_bar: RefCell<Option<Retained<FindBar>>>,
+    /// The filter list opened last.
+    filter_popover: RefCell<Option<Retained<crate::filter_popover::FilterPopover>>>,
     /// Whether formulas are read in plain English — View ▸ Friendly Formulas.
     pub friendly: Cell<bool>,
     /// What the last move announced (decision 10) — kept so a drive can read back what
@@ -200,6 +202,7 @@ impl Pane {
             flasher: RefCell::new(None),
             document_listeners: RefCell::new(Vec::new()),
             find_bar: RefCell::new(None),
+            filter_popover: RefCell::new(None),
             friendly: Cell::new(true),
             overlays: Cell::new(grind_sheet::view::Overlays::NONE),
             announced: RefCell::new(String::new()),
@@ -941,64 +944,8 @@ impl Pane {
     }
 }
 
-/// How many distinct values a filter button's menu lists — the GNOME window's and the browser's
-/// ceiling, past which a list is not a list.
-const FILTER_VALUES: usize = 500;
-
 /// How many levels Data ▸ Trace Dependencies follows each way.
 const TRACE_DEPTH: usize = 3;
-
-/// What a filter button's menu is about: the pane, the field, and the values its rows name, by
-/// tag.
-pub struct Choice {
-    pane: RcWeak<Pane>,
-    field: u32,
-    values: Vec<String>,
-}
-
-// SAFETY: `NSObject` is the real superclass and each `#[unsafe(method)]` below has the Rust types
-// of its selector's Objective-C signature.
-define_class!(
-    /// A filter button's menu's target: a row hides or shows its value, Show All drops the
-    /// field's condition — each one `App::set_filter`, one undo step.
-    #[unsafe(super(NSObject))]
-    #[thread_kind = MainThreadOnly]
-    #[name = "GrindFilterChoice"]
-    #[ivars = Choice]
-    pub struct FilterChoice;
-
-    impl FilterChoice {
-        #[unsafe(method(filterChose:))]
-        fn chose(&self, sender: &NSMenuItem) {
-            self.choose(sender.tag());
-        }
-    }
-);
-
-impl FilterChoice {
-    fn choose(&self, tag: isize) {
-        let choice = self.ivars();
-        let Some(pane) = choice.pane.upgrade() else {
-            return;
-        };
-        let sheet = pane.sheet.get();
-        let Some(filter) = pane.app.filter(sheet).ok().flatten() else {
-            return;
-        };
-        let next = match usize::try_from(tag)
-            .ok()
-            .and_then(|at| choice.values.get(at))
-        {
-            Some(value) => {
-                crate::sheet::filter::toggled(&filter, choice.field, value, &choice.values)
-            }
-            None => crate::sheet::filter::shown_all(&filter, choice.field),
-        };
-        if let Err(error) = pane.app.set_filter(sheet, Some(next)) {
-            pane.say(Some((&error.to_string(), None)));
-        }
-    }
-}
 
 /// What a cell's list menu acts on: the pane, the cell, and what each row types, by its tag.
 pub struct Entries {
@@ -1693,8 +1640,8 @@ impl GridView {
         true
     }
 
-    /// A click on one of the filter's buttons: the field's values as a menu under it, each ticked
-    /// while it is shown, and Show All. Answers whether the click was on a button.
+    /// A click on one of the filter's buttons opens the field's list under it
+    /// (`filter_popover.rs`). Answers whether the click was on a button.
     fn filter_button(&self, event: &NSEvent) -> bool {
         let pane = self.ivars();
         let sheet = pane.sheet.get();
@@ -1714,68 +1661,22 @@ impl GridView {
         else {
             return true;
         };
-        let values = grind_sheet::filter::offered(
-            &cells,
-            &filter,
-            field,
-            FILTER_VALUES,
-            pane.app.locale().as_ref(),
-        );
-        let mtm = self.mtm();
-        let target: Retained<FilterChoice> = {
-            let this = FilterChoice::alloc(mtm).set_ivars(Choice {
-                pane: pane.me.clone(),
-                field,
-                values: values.clone(),
-            });
-            // SAFETY: `init` is `NSObject`'s designated initialiser.
-            unsafe { msg_send![super(this), init] }
-        };
-        let menu = NSMenu::new(mtm);
-        menu.setAutoenablesItems(false);
-        let item = |title: &str, tag: isize| {
-            // SAFETY: an item made with its title, the target's own action and no key.
-            let item = unsafe {
-                NSMenuItem::initWithTitle_action_keyEquivalent(
-                    NSMenuItem::alloc(mtm),
-                    &NSString::from_str(title),
-                    Some(sel!(filterChose:)),
-                    &NSString::from_str(""),
-                )
-            };
-            // SAFETY: the target outlives the menu, which is shown and closed within this call.
-            unsafe { item.setTarget(Some(&target)) };
-            item.setTag(tag);
-            item
-        };
-        let all = item(tr!("Show All"), -1);
-        all.setEnabled(filter.keep.contains_key(&field));
-        menu.addItem(&all);
-        menu.addItem(&NSMenuItem::separatorItem(mtm));
-        for (index, value) in values.iter().enumerate() {
-            let title = if value.is_empty() {
-                tr!("(empty)")
-            } else {
-                value.as_str()
-            };
-            let row = item(title, index as isize);
-            row.setState(if crate::sheet::filter::shown(&filter, field, value) {
-                NSControlStateValueOn
-            } else {
-                NSControlStateValueOff
-            });
-            menu.addItem(&row);
-        }
-        let buttons = crate::sheet::filter::buttons(&filter, &grid);
-        let below = buttons
-            .iter()
+        let picker =
+            grind_sheet::filter::Picker::new(&cells, &filter, field, pane.app.locale().as_ref());
+        let under = crate::sheet::filter::buttons(&filter, &grid)
+            .into_iter()
             .find(|(at, _)| *at == field)
-            .map_or(at, |(_, button)| {
+            .map_or(NSRect::new(at, NSSize::new(1.0, 1.0)), |(_, button)| {
                 let scroll = rect(self.visibleRect());
-                let (x, y) = grid.frozen_at((button.x, button.bottom()), (scroll.x, scroll.y));
-                NSPoint::new(x + HEADER_W, y + HEADER_H)
+                let (x, y) = grid.frozen_at((button.x, button.y), (scroll.x, scroll.y));
+                NSRect::new(
+                    NSPoint::new(x + HEADER_W, y + HEADER_H),
+                    NSSize::new(button.w, button.h),
+                )
             });
-        menu.popUpMenuPositioningItem_atLocation_inView(None, below, Some(self));
+        let opened =
+            crate::filter_popover::open(pane.me.clone(), sheet, filter, picker, self, under);
+        *pane.filter_popover.borrow_mut() = Some(opened);
         true
     }
 
