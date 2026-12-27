@@ -64,6 +64,12 @@ updates:
     schedule:
       interval: 'weekly'
       time: '01:00'
+    # Held as in `/`, and for the same reason: an update here edits print/Cargo.toml too.
+    ignore:
+      - dependency-name: 'usvg'
+        versions: ['>= 0.48']
+      - dependency-name: 'resvg'
+        versions: ['>= 0.48']
     groups:
       fuzz-dependencies:
         applies-to: 'version-updates'
