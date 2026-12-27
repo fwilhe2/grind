@@ -9,7 +9,7 @@ use grind_core::tr;
 use grind_core::tr_later;
 use std::ops::Range;
 
-use super::structure::{changes, column_widths};
+use super::structure::{changes, column_widths, place};
 use crate::table_look::{Axis, TableLook, same_shares};
 use crate::{Action, App, Block, BlockKind, Cell, Error, Result, State, loc};
 
@@ -110,13 +110,7 @@ impl App {
                 return edit.delete_table(state, name);
             }
             let fewer = gone.len() as u32;
-            let less = |line: u32| {
-                if line < gone.start {
-                    line
-                } else {
-                    line.max(gone.end) - fewer
-                }
-            };
+            let less = |line: u32| line.min(gone.start) + line.saturating_sub(gone.end);
             let mut now = Vec::new();
             for block in &edit.was {
                 let mut block = block.clone();
@@ -227,7 +221,7 @@ impl Edit {
         name: &'static str,
     ) -> Result<usize> {
         let mut look = self.look;
-        now.sort_by_key(|block| block.cell.as_ref().map(|cell| (cell.row, cell.column)));
+        now.sort_by_key(place);
         let (row, column) = self.axis.turn((caret, self.beside));
         let mut cells = now.iter().map(|block| block.cell.as_ref());
         let to = cells.position(|cell| cell.is_some_and(|cell| cell.covers(row, column)));

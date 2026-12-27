@@ -1802,6 +1802,10 @@ mod tests {
         headings: u32,
         /// The rows that keep together.
         together: Vec<u32>,
+        /// The space below every block.
+        below: f64,
+        /// The padding below a cell in each column.
+        pads: Vec<f64>,
     }
 
     impl Faces for Stated {
@@ -1825,6 +1829,17 @@ mod tests {
         }
         fn row_kept(&self, _: &str, row: u32) -> bool {
             self.together.contains(&row)
+        }
+        fn spacing(&self, _: usize) -> Option<flow::Space> {
+            (self.below > 0.0).then_some(flow::Space {
+                above: 0.0,
+                below: self.below,
+                left: 0.0,
+            })
+        }
+        fn cell_pad(&self, cell: &crate::Cell) -> Option<[f64; 4]> {
+            let below = self.pads.get(cell.column as usize)?;
+            Some([0.0, 0.0, *below, 0.0])
         }
     }
 
@@ -1953,6 +1968,51 @@ mod tests {
             vec![(0.0, 2.0), (0.0, 2.0), (2.0, 3.0), (2.0, 3.0)],
         );
         assert_eq!(shown(&pages), [one, two, three]);
+    }
+
+    /// A cell over two rows whose lines all went on the first page has an empty box as tall as the
+    /// rest of the second row on the next.
+    #[test]
+    fn a_cell_over_several_rows_that_is_done_goes_on_as_an_empty_box() {
+        let app = spanned(&[&[4, 1], &[0, 6]], &[(0, 1)]);
+        let pages = cut(&app, 5.0, &TIGHT);
+        let one = (
+            vec![(0, 0..4, 0.0), (1, 0..1, 0.0), (2, 0..4, 1.0)],
+            vec![(0.0, 5.0), (0.0, 1.0), (1.0, 5.0)],
+        );
+        let two = (vec![(2, 4..6, 0.0)], vec![(0.0, 2.0); 2]);
+        assert_eq!(shown(&pages), [one, two]);
+    }
+
+    /// The space below a cell's last block is in the cell on the page it ends on.
+    #[test]
+    fn a_cell_over_several_rows_ends_below_the_space_of_its_last_block() {
+        let app = spanned(&[&[7, 1], &[0, 1]], &[(0, 1)]);
+        let faces = Stated {
+            below: 1.0,
+            ..Stated::default()
+        };
+        let pages = stated(&app, &faces, 5.0, &TIGHT);
+        assert_eq!(shown(&pages)[1].1, [(0.0, 3.0); 2]);
+    }
+
+    /// A cell said to go on past the table's last row ends with the table, wherever that starts.
+    #[test]
+    fn a_cell_over_rows_there_are_not_ends_with_the_table() {
+        let file = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>xxxxxxxx</text:p><table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell table:number-rows-spanned="9"><text:p>xxxxxxxx xxxxxxxx</text:p></table:table-cell><table:table-cell><text:p>xxxxxxxx</text:p></table:table-cell></table:table-row><table:table-row><table:covered-table-cell/><table:table-cell><text:p>xxxxxxxx</text:p></table:table-cell></table:table-row></table:table></office:text></office:body></office:document>"#;
+        let app = App::new();
+        app.open_bytes("long.fodt", file.as_bytes()).unwrap();
+        let pages = cut(&app, 5.0, &TIGHT);
+        let one = (
+            vec![
+                (0, 0..1, 0.0),
+                (1, 0..2, 1.0),
+                (2, 0..1, 1.0),
+                (3, 0..1, 2.0),
+            ],
+            vec![(1.0, 3.0), (1.0, 2.0), (2.0, 3.0)],
+        );
+        assert_eq!(shown(&pages), [one]);
     }
 
     /// §5c fact 98 in a table: a boxed paragraph of a cell keeps the room of its box above and
@@ -2287,6 +2347,40 @@ mod tests {
             boxes(&pages)[1],
             [(0.0, 1.0), (1.0, 2.0), (3.0, 1.0), (4.0, 1.0)]
         );
+    }
+
+    /// A heading row alone in its table stays with no row of the table after it.
+    #[test]
+    fn a_heading_row_stays_with_rows_of_its_own_table_only() {
+        let app = doc(&[para(4)]);
+        table(&app, &[&[1]]);
+        table(&app, &[&[1], &[1]]);
+        let faces = Stated {
+            headings: 1,
+            ..Stated::default()
+        };
+        assert_eq!(
+            shape(&stated(&app, &faces, 5.0, &TIGHT)),
+            [vec![(0, 0..4), (1, 0..1)], vec![(2, 0..1), (3, 0..1)]]
+        );
+    }
+
+    /// What a heading stays with is the first line of every cell and the padding under it.
+    #[test]
+    fn a_heading_stays_with_the_first_line_of_the_cell_that_needs_most_room() {
+        let heading = (BlockKind::Heading { level: 1 }, "Title".to_owned());
+        let app = doc(&[para(2), heading]);
+        table(&app, &[&[4, 4]]);
+        let with = |pads: [f64; 2]| {
+            let faces = Stated {
+                pads: pads.to_vec(),
+                ..Stated::default()
+            };
+            shape(&stated(&app, &faces, 5.0, &TIGHT))[0].len()
+        };
+        assert_eq!(with([0.0, 0.0]), 4, "the heading and both cells begin");
+        assert_eq!(with([0.0, 2.0]), 1);
+        assert_eq!(with([2.0, 0.0]), 1);
     }
 
     #[test]

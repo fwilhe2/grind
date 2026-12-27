@@ -516,13 +516,11 @@ impl App {
             for block in &mut kept {
                 block.cell = Some(area.clone());
             }
-            let before = others.iter().take_while(|block| {
-                let cell = block.cell.as_ref();
-                cell.is_some_and(|cell| (cell.row, cell.column) < (area.row, area.column))
-            });
-            let head = before.count();
             let mut now = others;
-            now.splice(head..head, kept);
+            now.extend(kept);
+            now.sort_by_key(place);
+            let first = Some((area.row, area.column));
+            let head = now.iter().take_while(|block| place(block) != first).count();
             let mut batch = vec![Action::SetTable {
                 look: look.cloned().map(Box::new),
                 table: area.table.clone(),
@@ -568,13 +566,10 @@ impl App {
                     let mut block = Block::new(state.doc.next_id(), BlockKind::Paragraph);
                     block.style.clone_from(&style);
                     block.cell = Some(Cell::new(cell.table.clone(), row, column));
-                    let at = now.iter().position(|block| {
-                        let cell = block.cell.as_ref();
-                        cell.is_some_and(|cell| (cell.row, cell.column) > (row, column))
-                    });
-                    now.insert(at.unwrap_or(now.len()), block);
+                    now.push(block);
                 }
             }
+            now.sort_by_key(place);
             let look = state.doc.table_looks.get(&cell.table);
             let mut batch = vec![Action::SetTable {
                 look: look.cloned().map(Box::new),
@@ -864,6 +859,12 @@ impl App {
             Ok(count)
         })
     }
+}
+
+/// Where in its table a block is: the order a table's blocks are in.
+pub(super) fn place(block: &Block) -> Option<(u32, u32)> {
+    let cell = block.cell.as_ref()?;
+    Some((cell.row, cell.column))
 }
 
 /// The rectangle holding `ends`, two cells of a table, grown until it cuts none of its `cells`.

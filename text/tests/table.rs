@@ -852,6 +852,9 @@ fn a_width_no_column_can_have_is_refused() {
     assert!(outside.contains("not in a table"), "{outside}");
     app.set_column_width(0, 0, 75.0).unwrap();
     assert_eq!(widths(&app), [75.0, 5.0, 40.0]);
+    // As good as the narrowest, once rounded as it is shown.
+    app.set_column_width(0, 0, 4.96).unwrap();
+    assert_eq!(widths(&app), [5.0, 75.0, 40.0]);
 
     let app = App::new();
     app.insert_table(0, 1, 1, None).unwrap();
@@ -966,6 +969,64 @@ fn cells_merge_into_the_first_and_split_back() {
     assert_eq!(split[6..11], ["@0,1", "@0,2", "@1,0", "@1,1", "@1,2"]);
     assert!(app.undo());
     assert_eq!(spans(&app)[..6], all);
+}
+
+/// A merged cell between the two that are merged is taken whole; those that only touch the
+/// rectangle stay as they are, on every side of it.
+#[test]
+fn a_merge_takes_what_it_would_cut_and_nothing_beside_it() {
+    let app = lettered("abc|def|ghi");
+    app.merge_cells(1, 4).unwrap();
+    // a to c, with b reaching down between them.
+    app.merge_cells(0, 3).unwrap();
+    assert!(
+        spans(&app)[..6]
+            .iter()
+            .all(|cell| cell.ends_with("@0,0+3x2"))
+    );
+    assert_eq!(spans(&app)[6..], ["g@2,0", "h@2,1", "i@2,2"]);
+
+    // The first cell need not be the leftmost.
+    let app = lettered("abc|def");
+    app.merge_cells(2, 3).unwrap();
+    assert!(spans(&app).iter().all(|cell| cell.ends_with("@0,0+3x2")));
+
+    let app = lettered("aaab|cddb|ceee");
+    for letter in ['a', 'b', 'c', 'e', 'd'] {
+        let texts = spans(&app);
+        let of = |cell: &String| cell.starts_with(letter);
+        let from = texts.iter().position(of).unwrap();
+        let to = texts.iter().rposition(of).unwrap();
+        app.merge_cells(from, to).unwrap();
+    }
+    let mut cells = spans(&app);
+    cells.dedup();
+    assert_eq!(
+        cells,
+        [
+            "a@0,0+3x1",
+            "b@0,3+1x2",
+            "c@1,0+1x2",
+            "d@1,1+2x1",
+            "e@2,1+3x1"
+        ]
+    );
+}
+
+/// A table with something before it: the blocks an edit names are the document's.
+#[test]
+fn a_table_further_down_merges_and_splits_where_it_is() {
+    let app = lettered("ab|cd");
+    for text in ["two", "one"] {
+        app.insert(0, BlockKind::Paragraph, text).unwrap();
+    }
+    let whole = spans(&app);
+    assert_eq!(app.merge_cells(3, 5).unwrap(), 3);
+    assert_eq!(spans(&app), ["a@0,0", "b@0,1+1x2", "d@0,1+1x2", "c@1,0"]);
+    app.unmerge_cells(4).unwrap();
+    assert_eq!(spans(&app), ["a@0,0", "b@0,1", "d@0,1", "c@1,0", "@1,1"]);
+    assert!(app.undo() && app.undo());
+    assert_eq!(spans(&app), whole);
 }
 
 /// Empty cells leave nothing behind, and a cell of nothing but those is one empty paragraph.
@@ -1088,6 +1149,53 @@ fn columns_go_in_beside_the_selected_cells() {
     assert_eq!(spans(&app)[4..6], ["@1,0", "c@1,1"]);
 }
 
+/// What an empty cell is given: the style of the paragraph it is modelled on, never a heading's.
+#[test]
+fn a_new_cell_has_the_paragraph_style_of_the_one_it_is_like() {
+    let styles = |app: &App| -> Vec<Option<String>> {
+        let blocks = app.get_viewport(0..app.block_count());
+        let cells = blocks.iter().filter(|block| block.cell.is_some());
+        cells.map(|block| block.style.clone()).collect()
+    };
+    let named = |name: &str| Some(name.to_owned());
+    let app = lettered("a|b");
+    app.set_style(0..1, named("Head")).unwrap();
+    app.set_style(1..2, named("Body")).unwrap();
+    app.set_header_rows(0, 1).unwrap();
+    // Under the only heading row comes a row like the body's; under a body row, one like it.
+    app.insert_table_lines(Axis::Rows, 0, 0, true).unwrap();
+    assert_eq!(styles(&app), [named("Head"), named("Body"), named("Body")]);
+    // Between two heading rows, one like the heading it is under.
+    app.set_header_rows(0, 2).unwrap();
+    app.insert_table_lines(Axis::Rows, 0, 0, true).unwrap();
+    assert_eq!(styles(&app)[1], named("Head"));
+
+    // Nothing is below the last row to be like.
+    let app = lettered("a");
+    app.set_style(0..1, named("Head")).unwrap();
+    app.set_header_rows(0, 1).unwrap();
+    app.insert_table_lines(Axis::Rows, 0, 0, true).unwrap();
+    assert_eq!(styles(&app), [named("Head"), named("Head")]);
+
+    let app = lettered("a");
+    app.set_kind(0, BlockKind::Heading { level: 1 }).unwrap();
+    app.set_style(0..1, named("Title")).unwrap();
+    app.insert_table_lines(Axis::Rows, 0, 0, true).unwrap();
+    assert_eq!(styles(&app), [named("Title"), None]);
+}
+
+/// A row that says fewer cells than the table is wide: a new one like it has them all.
+#[test]
+fn a_row_of_missing_cells_is_a_model_too() {
+    let file = fodt(
+        r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="3"/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell><text:p>b</text:p></table:table-cell><table:table-cell><text:p>c</text:p></table:table-cell><table:table-cell><text:p>d</text:p></table:table-cell></table:table-row></table:table><text:p>after</text:p>"#,
+    );
+    let app = App::new();
+    app.open_bytes("t.fodt", &file).unwrap();
+    app.insert_table_lines(Axis::Rows, 0, 0, true).unwrap();
+    assert_eq!(spans(&app)[1..4], ["@1,0", "@1,1", "@1,2"]);
+}
+
 /// A merged cell a new row or column goes through grows; one beside it does not.
 #[test]
 fn a_merged_cell_grows_with_what_goes_through_it() {
@@ -1171,6 +1279,27 @@ fn the_last_row_takes_the_table_with_it() {
     assert_eq!(spans(&app), ["a@0,0", "b@0,1"]);
 }
 
+/// The caret goes to what took the place of the deleted lines, or to the last ones left, in the
+/// row or column it was in, and to the paragraph before a table that went at the end.
+#[test]
+fn a_deletion_says_where_the_caret_goes() {
+    let table = || {
+        let app = lettered("abc|def|ghi");
+        app.delete(9..app.block_count()).unwrap();
+        app.insert(0, BlockKind::Paragraph, "before").unwrap();
+        app
+    };
+    let app = table();
+    // e: the last row left, in h's column.
+    assert_eq!(app.delete_table_lines(Axis::Rows, 8, 8).unwrap(), 5);
+    let app = table();
+    assert_eq!(app.delete_table_lines(Axis::Columns, 6, 6).unwrap(), 4);
+    let app = table();
+    assert_eq!(app.delete_table_lines(Axis::Rows, 5, 5).unwrap(), 5);
+    assert_eq!(app.delete_table_lines(Axis::Rows, 1, 4).unwrap(), 0);
+    assert_eq!(app.block_count(), 1);
+}
+
 /// A row above a heading row is one, and one below the last is not; a deleted one is none.
 #[test]
 fn heading_rows_go_on_heading() {
@@ -1211,6 +1340,13 @@ fn a_table_keeps_its_width_as_columns_come_and_go() {
     let wider = widths(&app);
     assert!(
         (wider[0] - wider[1]).abs() < 0.1 && (wider[0] / wider[2] - now[0] / now[1]).abs() < 0.01
+    );
+    // The last column has one beside it, which takes all its room.
+    app.delete_table_lines(Axis::Columns, 2, 2).unwrap();
+    let last = widths(&app);
+    assert!(
+        (last[1] - wider[1] - wider[2]).abs() < 0.1,
+        "{wider:?} {last:?}"
     );
 }
 

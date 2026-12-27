@@ -702,6 +702,32 @@ mod tests {
         Uniform::new(10.0, &Fixed)
     }
 
+    /// Rows and columns come and go beside the caret, which ends in a cell; outside a table it
+    /// stays, and the reason is said.
+    #[test]
+    fn table_lines_come_and_go_at_the_caret() {
+        let app = app(&["before"]);
+        let cells = [["a", "b"], ["c", "d"]].map(|row| row.map(str::to_owned).to_vec());
+        app.insert_table_with(1, &cells, None).unwrap();
+        let mut page = Editor::default();
+        page.place(at(0, 3), false);
+        for refused in [
+            page.insert_table_lines(&app, Axis::Rows, true),
+            page.delete_table_lines(&app, Axis::Rows),
+        ] {
+            assert!(refused.unwrap_err().contains("not in a table"));
+        }
+        assert_eq!(page.caret, at(0, 3));
+        page.place(at(2, 1), false);
+        page.insert_table_lines(&app, Axis::Rows, true).unwrap();
+        assert_eq!(texts(&app)[1..7], ["a", "b", "", "", "c", "d"]);
+        assert_eq!((page.caret.offset, page.selection()), (0, None));
+        assert!((3..=4).contains(&page.caret.block), "{:?}", page.caret);
+        page.delete_table_lines(&app, Axis::Rows).unwrap();
+        assert_eq!(texts(&app)[1..5], ["a", "b", "c", "d"]);
+        assert!((3..=4).contains(&page.caret.block), "{:?}", page.caret);
+    }
+
     #[test]
     fn a_selection_is_the_two_ends_in_order_or_nothing() {
         let mut page = Editor::default();
