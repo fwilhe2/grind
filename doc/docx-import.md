@@ -28,7 +28,7 @@ the filter runs once and produces ODF; our own reader rather than a library; its
 Transitional is the target and Strict a
 namespace table away; the fidelity report is part of the output and `--strict` turns any loss
 into a non-zero exit; the CLI's read commands stay ODF-only (`grind text import`, never `grind
-text view letter.docx`); ECMA-376 is the source and LibreOffice the oracle; nothing user-facing
+text view letter.docx`), but for the exports, `grind text export-pdf` and `export-md`; ECMA-376 is the source and LibreOffice the oracle; nothing user-facing
 names LibreOffice. Three decisions are this filter's own.
 
 ### 1. A shared container layer: `grind-ooxml`

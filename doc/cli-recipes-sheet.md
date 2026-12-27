@@ -74,6 +74,7 @@ psql -Atc 'select name, amount from ledger' --csv | grind sheet import-csv book.
 grind sheet export-csv book.ods                     # everything the sheet uses
 grind sheet export-csv book.ods A1:D20 --out q3.csv
 grind sheet export-csv book.ods --delimiter tab | column -t
+grind sheet export-csv book.xlsx --strict           # an Excel workbook, or status 4 if it lost anything
 ```
 
 What each cell **shows**, so a date leaves as a date and a percentage as a percentage — the
