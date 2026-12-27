@@ -39,7 +39,8 @@ heading a line is under: `CLAUDE.md`, *Conventions*, has the questions that deci
    the lines, their headings and the rest of what a release wants checked.
 2. Push, and let main's checks pass. The workflow waits for the ones still running and refuses if
    one failed.
-3. Run the workflow, first with `dry_run` if a workflow it calls has changed.
+3. Run the workflow, first with `dry_run` if a workflow it calls has changed. A dry run does not
+   wait for main's checks: it warns about those that failed or are still running, and goes on.
 
 It then sets the version, tags it, and starts the next `-dev` with an empty `## Unreleased`.
 

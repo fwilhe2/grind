@@ -22,9 +22,9 @@ name: Release
 #   5. attests every file attached as built here, and publishes the draft once all of it
 #      succeeded.
 #
-# A dry run does 1–4 (1 warns instead of refusing) with the release commit on a scratch
-# branch, `release-dry-run`, instead of a tag and main: it builds and checks everything, then
-# deletes the branch, and creates, pushes and attaches nothing.
+# A dry run does 1–4 (1 warns instead of refusing, and waits for nothing) with the release commit
+# on a scratch branch, `release-dry-run`, instead of a tag and main: it builds and checks
+# everything, then deletes the branch, and creates, pushes and attaches nothing.
 #
 # A tag pushed with GITHUB_TOKEN starts no workflow, which is why the builds are jobs of this
 # one rather than a workflow of their own on `push: tags`. When a build fails after the push,
@@ -68,7 +68,8 @@ jobs:
         with:
           tool: cargo-edit
 
-      # Only a commit every check passed on is released; one still being checked is waited for.
+      # Only a commit every check passed on is released; one still being checked is waited for,
+      # except by a dry run, which releases nothing and names what is unfinished in its warning.
       # A commit this workflow pushed (`Start …-dev`) started none, so a release right after a
       # release waits for the next push.
       - name: main's checks passed
@@ -81,6 +82,7 @@ jobs:
           while :; do
             runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&event=push&per_page=100" \
               --jq '.workflow_runs[] | "\(.name): \(.status) \(.conclusion // "")"')"
+            [ "$DRY_RUN" = true ] && break
             [ -n "$runs" ] && grep -q -v ': completed ' <<< "$runs" || break
             echo "waiting for: $(grep -v ': completed ' <<< "$runs" | tr '\n' ' ')"
             sleep 60
@@ -89,7 +91,7 @@ jobs:
           failed="$(grep -v ': completed \(success\|skipped\|neutral\)$' <<< "$runs" || true)"
           if [ -z "$runs" ] || [ -n "$failed" ]; then
             level=error; [ "$DRY_RUN" = true ] && level=warning
-            echo "::$level::main's ${sha:0:7} has not passed every check: ${failed:-none ran on it}"
+            echo "::$level::main's ${sha:0:7} has not passed every check: ${failed:-none ran on it}" | tr '\n' ' '; echo
             [ "$level" = warning ]
           fi
 
