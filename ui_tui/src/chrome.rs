@@ -120,6 +120,16 @@ pub fn waiting(frame: &mut Frame<'_>, said: String) {
     frame.render_widget(Paragraph::new(said).style(status_style()), row);
 }
 
+/// The spelling language as the command that changes it: `:spell de`, `:spell all`, `:spell off`.
+pub fn spelling(setting: grind_spell::Setting) -> String {
+    let language = match setting {
+        grind_spell::Setting::Automatic => "all".to_owned(),
+        grind_spell::Setting::In(language) => language.code().to_lowercase(),
+        grind_spell::Setting::Off => "off".to_owned(),
+    };
+    format!(":spell {language}")
+}
+
 /// Quieter text on the status bar — a hint, a position, a count. Grey rather than
 /// [`Modifier::DIM`], because SGR 2 is optional and a bar that vanishes on half the world's
 /// terminals is not a bar.

@@ -67,6 +67,7 @@ fn the_list_says_where_each_value_comes_from() {
     let list = home.ok(&["settings"], &env);
     let file = home.file().display().to_string();
     for line in [
+        "language\tde\tLANG".to_owned(),
         "locale\tde-DE\tLANG".to_owned(),
         "identity.name\t\tdefault".to_owned(),
         "spelling.spreadsheet\tauto\tdefault".to_owned(),
@@ -77,9 +78,9 @@ fn the_list_says_where_each_value_comes_from() {
     }
     let json = home.ok(&["--format", "json", "settings"], &env);
     let json: serde_json::Value = serde_json::from_str(&json).expect("json");
-    assert_eq!(json["settings"][0]["key"], "locale");
-    assert_eq!(json["settings"][0]["value"][0], "de-DE");
-    assert_eq!(json["settings"][0]["variable"], "GRIND_LOCALE");
+    assert_eq!(json["settings"][1]["key"], "locale");
+    assert_eq!(json["settings"][1]["value"][0], "de-DE");
+    assert_eq!(json["settings"][1]["variable"], "GRIND_LOCALE");
 }
 
 #[test]

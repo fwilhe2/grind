@@ -78,13 +78,14 @@ pub const SHEET: &[Command] = &[
         false,
     ),
     cmd("doc.preferences", "Preferences", "Document", "", false),
+    cmd("doc.language", "Interface language…", "Document", "", false),
     cmd("doc.about", "About this build", "Document", "", false),
     cmd("doc.undo", "Undo", "Document", "Ctrl+Z", false),
     cmd("doc.redo", "Redo", "Document", "Ctrl+Shift+Z", false),
     // --- spelling (`doc/spelling.md`): a language for this kind of document, remembered ---
-    // The status bar's flag runs the first: the palette, opened on the rows after it.
+    // The status bar's picker runs the first: the palette, opened on the rows after it.
     cmd("spell.choose", "Spelling language…", "Spelling", "", false),
-    // The personal dictionary: under the same `Spelling:` the flag opens the palette on.
+    // The personal dictionary: under the same `Spelling:` the picker opens the palette on.
     cmd(
         "spell.words",
         "Spelling: your dictionary…",
@@ -952,13 +953,14 @@ pub const TEXT: &[Command] = &[
         false,
     ),
     cmd("doc.preferences", "Preferences", "Document", "", false),
+    cmd("doc.language", "Interface language…", "Document", "", false),
     cmd("doc.about", "About this build", "Document", "", false),
     cmd("doc.undo", "Undo", "Document", "Ctrl+Z", false),
     cmd("doc.redo", "Redo", "Document", "Ctrl+Shift+Z", false),
     // --- spelling (`doc/spelling.md`): a language for this kind of document, remembered ---
-    // The status bar's flag runs the first: the palette, opened on the rows after it.
+    // The status bar's picker runs the first: the palette, opened on the rows after it.
     cmd("spell.choose", "Spelling language…", "Spelling", "", false),
-    // The personal dictionary: under the same `Spelling:` the flag opens the palette on.
+    // The personal dictionary: under the same `Spelling:` the picker opens the palette on.
     cmd(
         "spell.words",
         "Spelling: your dictionary…",

@@ -61,7 +61,7 @@ const BAR_H: f64 = 30.0;
 const NAME_W: f64 = 120.0;
 const STATUS_W: f64 = 400.0;
 /// The spelling-language picker's width — `🇵🇹  Português`, the longest row, and its arrows.
-const PICK_W: f64 = 150.0;
+const PICK_W: f64 = 210.0;
 
 // SAFETY: `NSObject` is the real superclass and each `#[unsafe(method)]` below has the Rust types
 // of its selector's Objective-C signature.
@@ -151,8 +151,8 @@ impl SpellingHost for Pane {
     }
 }
 
-/// The spelling picker: `🌐  All languages`, `🇩🇪  Deutsch`, `Off` in an `NSPopUpButton` — AppKit
-/// draws the flags from Apple Color Emoji — at `frame`, answering to `host`.
+/// The spelling picker: `Spelling: Deutsch` in an `NSPopUpButton`, whose closed button is the
+/// chosen row and so has to say what language it is about, at `frame`, answering to `host`.
 pub fn spelling_picker<H: SpellingHost + 'static>(
     host: &Rc<H>,
     frame: NSRect,
@@ -161,7 +161,10 @@ pub fn spelling_picker<H: SpellingHost + 'static>(
     let picker = NSPopUpButton::initWithFrame_pullsDown(NSPopUpButton::alloc(mtm), frame, false);
     let rows: Vec<Retained<NSString>> = grind_spell::Setting::ALL
         .iter()
-        .map(|setting| NSString::from_str(&setting.row(true)))
+        .map(|setting| {
+            let row = tr!("Spelling: {language}", language = setting.label());
+            NSString::from_str(&row)
+        })
         .collect();
     picker.addItemsWithTitles(&NSArray::from_retained_slice(&rows));
     picker.setBordered(false);

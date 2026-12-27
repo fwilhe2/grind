@@ -143,19 +143,17 @@ const DOCUMENT_FORM: &str = "document-form";
 /// Every setting there is, in the order they are listed.
 pub static LIST: [Setting; 11] = [
     Setting {
+        key: "language",
+        takes: Takes::Language,
+        default: "en",
+        about: tr_later!("The language of menus, buttons and messages, from the next start"),
+    },
+    Setting {
         key: "locale",
         takes: Takes::Locale,
         default: "none",
         about: tr_later!(
             "How new documents, number formats, CSV imports and the tape spell numbers"
-        ),
-    },
-    Setting {
-        key: "language",
-        takes: Takes::Language,
-        default: "en",
-        about: tr_later!(
-            "The language grind speaks in every window, the browser, the terminal and the command line, from its next start"
         ),
     },
     Setting {

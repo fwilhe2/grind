@@ -399,28 +399,19 @@ impl Shell {
         request_repaint(&self.pending);
     }
 
-    /// Put the remembered setting for the document showing on the status bar's flag.
+    /// Put the remembered setting for the document showing on the status bar.
     pub(crate) fn show_spelling_chip(&self) {
         let Some(kind) = self.mode.get().kind() else {
             return;
         };
         let setting = load(kind);
         let picker = &self.dom.spelling_picker;
-        picker.set_text_content(Some(setting.chip(draws_flags())));
+        picker.set_text_content(Some(&setting.chip()));
         picker.set_title(&tr!(
             "Spelling: {language} — click to choose",
             language = setting.label()
         ));
     }
-}
-
-/// Whether this browser draws a flag emoji as a flag. Windows ships no flag glyphs — every
-/// browser on it draws the two letters (`DE`) instead — so there the chip says `DE` on purpose
-/// rather than by accident; everywhere else the platform's own emoji font draws the flag.
-fn draws_flags() -> bool {
-    web_sys::window()
-        .and_then(|window| window.navigator().user_agent().ok())
-        .is_none_or(|agent| !agent.contains("Windows"))
 }
 
 #[cfg(test)]

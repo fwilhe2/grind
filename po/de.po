@@ -2359,8 +2359,8 @@ msgstr "Die erste Zeile benennt die Spalten"
 msgid "The first rule that holds at a cell is the one drawn."
 msgstr "Je Zelle gilt die erste Regel, die zutrifft."
 
-msgid "The language grind speaks in every window, the browser, the terminal and the command line, from its next start"
-msgstr "Die Sprache, die grind in jedem Fenster, im Browser, im Terminal und auf der Befehlszeile spricht, ab dem nächsten Start"
+msgid "The language of menus, buttons and messages, from the next start"
+msgstr "Die Sprache von Menüs, Knöpfen und Meldungen, ab dem nächsten Start"
 
 msgid "The language spreadsheets are spell-checked in"
 msgstr "Die Sprache der Rechtschreibprüfung in Tabellendokumenten"
@@ -10066,6 +10066,33 @@ msgstr "Schlagwörter"
 
 msgid "author"
 msgstr "Autor"
+
+msgid "System"
+msgstr "System"
+
+msgid "Now from the system’s {variable}"
+msgstr "Zurzeit nach {variable} im System"
+
+msgid "Close every window and start again to see the language."
+msgstr "Die Sprache wechselt, wenn alle Fenster geschlossen sind und grind neu startet."
+
+msgid "Interface Language"
+msgstr "Sprache der Oberfläche"
+
+msgid "Interface language…"
+msgstr "Sprache der Oberfläche …"
+
+msgid "Interface Language…"
+msgstr "Sprache der Oberfläche …"
+
+msgid "Check Spelling In"
+msgstr "Rechtschreibung prüfen in"
+
+msgid "Spelling: all"
+msgstr "Rechtschreibung: alle"
+
+msgid "Spelling: {language}"
+msgstr "Rechtschreibung: {language}"
 
 # The help of the command line.
 

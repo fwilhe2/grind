@@ -75,6 +75,7 @@ fn primary_menu_with(view: Option<gio::Menu>) -> gio::Menu {
 
     let rest = gio::Menu::new();
     rest.append(Some(tr!("Preferences")), Some("win.preferences"));
+    rest.append(Some(tr!("Interface Language…")), Some("win.language"));
     rest.append(Some(tr!("Keyboard Shortcuts")), Some("win.shortcuts"));
     rest.append(Some(tr!("User Guide")), Some("win.user-guide"));
     rest.append(Some(tr!("About Text")), Some("win.about"));
@@ -241,8 +242,7 @@ fn starters() -> gio::Menu {
 pub fn spelling_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     for choice in grind_spell::Setting::ALL {
-        // `🇩🇪  Deutsch`, as the spreadsheet window's menu has it.
-        let item = gio::MenuItem::new(Some(&choice.row(true)), None);
+        let item = gio::MenuItem::new(Some(choice.label()), None);
         item.set_action_and_target_value(
             Some("win.spell-language"),
             Some(&choice.tag().to_variant()),
@@ -252,17 +252,20 @@ pub fn spelling_menu() -> gio::Menu {
     menu
 }
 
-/// The status line's spelling picker: the setting's flag as the button, the languages and the
-/// personal dictionary under it. `check_spelling` sets the label.
+/// The status line's spelling picker: the setting as the button, the languages and the
+/// personal dictionary under it, and the way to the other language somebody may be looking for. `check_spelling` sets the label.
 pub fn spelling_picker() -> gtk::MenuButton {
     let menu = gio::Menu::new();
-    menu.append_section(None, &spelling_menu());
+    menu.append_section(Some(tr!("Check Spelling In")), &spelling_menu());
     let words = gio::Menu::new();
     words.append(
         Some(tr!("Personal Dictionary…")),
         Some("win.personal-dictionary"),
     );
     menu.append_section(None, &words);
+    let interface = gio::Menu::new();
+    interface.append(Some(tr!("Interface Language…")), Some("win.language"));
+    menu.append_section(None, &interface);
     let picker = gtk::MenuButton::builder()
         .menu_model(&menu)
         .direction(gtk::ArrowType::Up)

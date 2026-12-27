@@ -43,8 +43,8 @@ included.
 
 | Key | Variable | Takes | Default | What it decides |
 |---|---|---|---|---|
+| `language` | `GRIND_LANGUAGE` | en or de | `en` | The language of menus, buttons and messages, from the next start |
 | `locale` | `GRIND_LOCALE` | a locale such as de-DE, or none | `none` | How new documents, number formats, CSV imports and the tape spell numbers |
-| `language` | `GRIND_LANGUAGE` | en or de | `en` | The language grind speaks in every window, the browser, the terminal and the command line, from its next start |
 | `document-form` | `GRIND_DOCUMENT_FORM` | flat or package | `flat` | What a new document is saved as when its name does not say: one XML file, or the zip package |
 | `identity.name` | `GRIND_IDENTITY_NAME` | a name | none | The name written as an author when one is asked for |
 | `identity.anonymous` | `GRIND_IDENTITY_ANONYMOUS` | on or off | `off` | Save and export with no name, no time and no printer |
@@ -61,7 +61,8 @@ name, from `/etc/passwd`.
 
 With no `language`, it is the first of the system's that grind speaks: `LANGUAGE`, a list, then
 `LC_ALL`, `LC_MESSAGES` or `LANG`, as gettext reads them (`doc/translation.md`). Windows sets none of
-them, so there the file or `GRIND_LANGUAGE` says it.
+them, so there it is the language Windows itself is shown in. A `C` in the list stands for English and ends
+it. Preferences offers *System* beside the two, which takes the entry out of the file.
 
 ## Which value counts
 

@@ -70,8 +70,11 @@ lands, and the release workflow publishes the section as it stands.
   line length. It was laid out on A4 pages. Page setup and print preview are gone from it; exporting
   it as a PDF and printing it still make pages.
 - grind speaks German: every window, the browser, the terminal and the command line. They
-  follow the system's language, or the browser's; Preferences, or `grind settings set language de` or `en`,
-  chooses one. The names and descriptions of functions are still in English.
+  follow the system's language, or the browser's; **Interface Language…** in the GNOME windows' menu,
+  Preferences in every window, or `grind settings set language de` or `en`, chooses one. The names
+  and descriptions of functions are still in English.
+- The spelling language on the status bar says that it is that, as in `Spelling: DE`. It was a flag,
+  or `DE` alone, which looked like the language of the window.
 
 ### Fixes
 

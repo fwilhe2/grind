@@ -677,7 +677,7 @@ grind checks English (US), German, French, Spanish, Italian, Portuguese (Portuga
 
 Unless you choose otherwise, spelling is checked in **All languages**: a word is right if any of the seven dictionaries knows it, so a French name in an English letter is not marked. Suggestions come from the document's main language: the one the document states, or else the one most of its words are in.
 
-To check in one language alone, or to turn spelling off, use the **language picker** at the right-hand end of the status bar. It shows a globe for all languages, the flag of the language's country for one, or **Off**; click it to choose. On Windows and in the terminal it shows letters instead, `ALL` or `DE`. The same choice is in the menus:
+To check in one language alone, or to turn spelling off, use the **language picker** at the right-hand end of the status bar. It says **Spelling: all** for all languages, one language as in Spelling: DE, or Spelling: off; click it to choose. It is about your text alone: the language of menus and buttons is the first setting in Preferences (section 8.8). In the terminal it shows the command that changes it, `:spell all` or `:spell de`. The same choice is in the menus:
 
 - In the spreadsheet window, the View menu (the eye button) has **Spelling Language**, next to **Check Spelling**, which turns spelling on and off (**Shift+F7**).
 - In the word processor window, it is the **Spelling** submenu of the main menu.
@@ -1074,7 +1074,7 @@ For text documents there is more: `grind text contents` inserts or updates a tab
 
 ## **8.8 Your settings**
 
-Your settings hold for every document and every window, and are never written into a document. They are in one text file, `~/.config/grind/settings.kdl`, or `%APPDATA%\grind\settings.kdl` on Windows. **Preferences** shows and changes them in every window: **Ctrl+,** in the GNOME windows, **File ▸ Preferences…** on Windows, **Grind ▸ Settings…** on the Mac and `:set` in the terminal. On the command line, `grind settings` lists them all, with the value of each and where it comes from:
+Your settings hold for every document and every window, and are never written into a document. They are in one text file, `~/.config/grind/settings.kdl`, or `%APPDATA%\grind\settings.kdl` on Windows. **Preferences** shows and changes them in every window: **Ctrl+,** in the GNOME windows, **File ▸ Preferences…** on Windows, **Grind ▸ Settings…** on the Mac and `:set` in the terminal. To change the language grind speaks, choose Interface Language… in a GNOME window’s main menu, or the first setting in Preferences; it changes at the next start. On the command line, `grind settings` lists them all, with the value of each and where it comes from:
 
 ```
 $ grind settings
@@ -1086,7 +1086,7 @@ $ grind settings unset locale
 | Setting | Variable | What it decides |
 | --- | --- | --- |
 | `locale` | `GRIND_LOCALE` | How new documents spell numbers, such as `de-DE`, or `none` |
-| `language` | `GRIND_LANGUAGE` | The language grind speaks in every window, the browser, the terminal and the command line, `en` or `de`, from its next start; without it, the system's |
+| `language` | `GRIND_LANGUAGE` | The language of menus, buttons and messages, `en` or `de`, from the next start; without it, the system's |
 | `document-form` | `GRIND_DOCUMENT_FORM` | What a new document is saved as when its name has no extension: `flat`, one XML file (`.fods`, `.fodt`), or `package`, the zip (`.ods`, `.odt`) |
 | `identity.name` | `GRIND_IDENTITY_NAME` | The name written as an author when you ask for one |
 | `identity.anonymous` | `GRIND_IDENTITY_ANONYMOUS` | Anonymous saving, `on` or `off` (section 2.8) |

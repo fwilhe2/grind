@@ -83,26 +83,7 @@ impl Language {
         }
     }
 
-    /// The flag of the country whose spelling the dictionary is — `🇩🇪` for `de-DE` — as the two
-    /// regional-indicator symbols an emoji font draws as one flag. A dictionary *is* one
-    /// country's spelling (`pt-PT`, not Brazil's), which is what makes a flag accurate here
-    /// rather than the usual mistake of a flag for a language. Where the platform has no flag
-    /// glyphs — Windows draws `DE` for them, GDI no colour glyph at all, a terminal disagrees
-    /// with itself about the width — a shell shows [`Language::code`] instead.
-    #[must_use]
-    pub fn flag(self) -> &'static str {
-        match self {
-            Language::English => "\u{1F1FA}\u{1F1F8}",
-            Language::German => "\u{1F1E9}\u{1F1EA}",
-            Language::French => "\u{1F1EB}\u{1F1F7}",
-            Language::Spanish => "\u{1F1EA}\u{1F1F8}",
-            Language::Italian => "\u{1F1EE}\u{1F1F9}",
-            Language::Portuguese => "\u{1F1F5}\u{1F1F9}",
-            Language::Polish => "\u{1F1F5}\u{1F1F1}",
-        }
-    }
-
-    /// The language in two capitals — `DE` — where a flag cannot be drawn.
+    /// The language in two capitals — `DE` — for a status bar.
     #[must_use]
     pub fn code(self) -> &'static str {
         match self {
@@ -686,43 +667,14 @@ impl Setting {
         }
     }
 
-    /// Its picture, for a status-bar picker: `🌐` for every language, the dictionary's flag for
-    /// one ([`Language::flag`]), and `None` for off, which is a word rather than a picture.
+    /// What a status bar's picker says: `Spelling: DE`. The word is there because a language alone
+    /// reads as the one the window speaks.
     #[must_use]
-    pub fn flag(self) -> Option<&'static str> {
+    pub fn chip(self) -> String {
         match self {
-            Setting::Automatic => Some("\u{1F310}"),
-            Setting::In(language) => Some(language.flag()),
-            Setting::Off => None,
-        }
-    }
-
-    /// The same in letters, where the platform cannot draw a flag: `ALL`, `DE`, `OFF`.
-    #[must_use]
-    pub fn code(self) -> &'static str {
-        match self {
-            Setting::Automatic => "ALL",
-            Setting::In(language) => language.code(),
-            Setting::Off => "OFF",
-        }
-    }
-
-    /// What a picker's button shows: the flag with emoji, the code without — `Off` either way.
-    #[must_use]
-    pub fn chip(self, emoji: bool) -> &'static str {
-        match (emoji, self.flag()) {
-            (true, Some(flag)) => flag,
-            (_, None) => tr!("Off"),
-            (false, Some(_)) => self.code(),
-        }
-    }
-
-    /// One row of a picker: `🇩🇪  Deutsch`, or `DE  Deutsch`, or plain `Off`.
-    #[must_use]
-    pub fn row(self, emoji: bool) -> String {
-        match self {
-            Setting::Off => self.label().to_owned(),
-            _ => format!("{}  {}", self.chip(emoji), self.label()),
+            Setting::Automatic => tr!("Spelling: all").to_owned(),
+            Setting::In(language) => tr!("Spelling: {language}", language = language.code()),
+            Setting::Off => tr!("Spelling: off").to_owned(),
         }
     }
 
@@ -856,6 +808,8 @@ pub mod preference {
         pub value: String,
         /// The variable that decides it, shown instead of a control that would change nothing.
         pub locked: Option<String>,
+        /// The system's variable it comes from, where nobody has chosen.
+        pub system: Option<&'static str>,
     }
 
     /// Every setting as Preferences shows it.
@@ -870,7 +824,7 @@ pub mod preference {
         settings: &Settings,
         var: impl Fn(&str) -> Option<std::ffi::OsString>,
     ) -> Vec<Preference> {
-        use grind_core::Takes;
+        use grind_core::{Source, Takes};
         settings
             .answers
             .iter()
@@ -878,7 +832,11 @@ pub mod preference {
                 let setting = answer.setting;
                 let control = match setting.takes {
                     Takes::OnOff => Control::Switch,
-                    Takes::Language => Control::Choice(vec![("en", "English"), ("de", "Deutsch")]),
+                    Takes::Language => Control::Choice(vec![
+                        ("", grind_core::tr!("System")),
+                        ("en", "English"),
+                        ("de", "Deutsch"),
+                    ]),
                     Takes::Form => Control::Choice(vec![
                         ("flat", grind_core::tr!("Flat XML")),
                         ("package", grind_core::tr!("Zip package")),
@@ -891,12 +849,21 @@ pub mod preference {
                     ),
                     Takes::Locale | Takes::Name | Takes::Rules => Control::Text,
                 };
+                let unchosen = matches!(answer.source, Source::System(_) | Source::Default);
                 Preference {
                     key: setting.key,
                     about: setting.about,
                     control,
-                    value: answer.values.join(", "),
+                    value: if unchosen && setting.takes == Takes::Language {
+                        String::new()
+                    } else {
+                        answer.values.join(", ")
+                    },
                     locked: Settings::outranked(&var, setting.key),
+                    system: match answer.source {
+                        Source::System(name) => Some(name),
+                        _ => None,
+                    },
                 }
             })
             .collect()
@@ -1068,6 +1035,31 @@ mod tests {
             "refused before the file is touched"
         );
         assert!(prefer("no-such-setting", "on").is_err());
+    }
+
+    #[test]
+    fn the_language_can_be_the_systems_again() {
+        use super::preference::{Control, has_dictionary, preferences_of, typed_values};
+        use grind_core::Settings;
+        let language = |text: &str, var: &dyn Fn(&str) -> Option<std::ffi::OsString>| {
+            let settings = Settings::of_text(text, Some("de_DE"), has_dictionary);
+            let all = preferences_of(&settings, var);
+            all.into_iter().find(|one| one.key == "language").unwrap()
+        };
+        let unchosen = language("", &|_| None);
+        assert_eq!(
+            (unchosen.value.as_str(), unchosen.system),
+            ("", Some("LC_MESSAGES"))
+        );
+        let Control::Choice(choices) = &unchosen.control else {
+            panic!("{unchosen:?}")
+        };
+        assert_eq!(choices[0].0, "");
+        assert_eq!(typed_values(choices[0].0), None, "takes the entry out");
+        let english = Some(vec!["en".to_owned()]);
+        let text = Settings::changed("", &[("language", english)], has_dictionary).unwrap();
+        let chosen = language(&text, &|_| None);
+        assert_eq!((chosen.value.as_str(), chosen.system), ("en", None));
     }
 
     #[test]
@@ -1503,21 +1495,13 @@ mod tests {
     }
 
     #[test]
-    fn each_flag_is_the_dictionarys_own_country() {
+    fn a_status_bar_says_that_the_language_is_the_spellings() {
         for language in Language::ALL {
-            let country = language.tag().split('-').nth(1).unwrap();
-            let flag: String = country
-                .chars()
-                .map(|c| char::from_u32(0x1F1E6 + (c as u32 - 'A' as u32)).unwrap())
-                .collect();
-            assert_eq!(language.flag(), flag, "{language:?}");
             assert_eq!(language.code(), &language.tag()[..2].to_uppercase());
         }
-        assert_eq!(Setting::Automatic.chip(true), "\u{1F310}");
-        assert_eq!(Setting::Automatic.chip(false), "ALL");
-        assert_eq!(Setting::Off.chip(true), "Off");
-        assert_eq!(Setting::In(Language::German).row(false), "DE  Deutsch");
-        assert_eq!(Setting::Off.row(true), "Off");
+        assert_eq!(Setting::Automatic.chip(), "Spelling: all");
+        assert_eq!(Setting::In(Language::German).chip(), "Spelling: DE");
+        assert_eq!(Setting::Off.chip(), "Spelling: off");
     }
 
     #[test]

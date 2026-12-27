@@ -287,8 +287,7 @@ struct Ui {
     banner: adw::Banner,
     /// The status bar's number spelling — `1.234,5 · de-DE` — refreshed with the document.
     spelling_badge: gtk::Button,
-    /// Beside it, the spelling language: `🌐` for every language, a dictionary's flag for one,
-    /// `Off` — a menu over the same `spell-language` action as View ▸ Spelling Language.
+    /// Beside it, the spelling language, `Spelling: DE` — a menu over the same `spell-language` action as View ▸ Spelling Language.
     spelling_picker: gtk::MenuButton,
     tabs: Rc<chrome::Tabs>,
     strip: Rc<formatting::Strip>,
@@ -1118,7 +1117,7 @@ impl Ui {
     fn check_spelling(self: &Rc<Self>, say: bool) {
         self.settled.set(false);
         let setting = self.spelling.get();
-        self.spelling_picker.set_label(setting.chip(true));
+        self.spelling_picker.set_label(&setting.chip());
         self.spelling_picker.set_tooltip_text(Some(&tr!(
             "Spelling: {language} — click to choose",
             language = grind_core::said(setting.label())
@@ -4288,6 +4287,15 @@ fn actions() -> Vec<Verb> {
             },
         ),
         verb(
+            "language",
+            &[],
+            tr!("Interface Language…"),
+            tr!("Window"),
+            |ui| {
+                preferences::present(&ui.window);
+            },
+        ),
+        verb(
             "shortcuts",
             &["<Control>question"],
             tr!("Keyboard Shortcuts"),
@@ -4374,6 +4382,7 @@ fn primary_menu() -> gio::Menu {
     let rest = gio::Menu::new();
     rest.append(Some(tr!("Find a Command…")), Some("win.palette"));
     rest.append(Some(tr!("Preferences")), Some("win.preferences"));
+    rest.append(Some(tr!("Interface Language…")), Some("win.language"));
     rest.append(Some(tr!("User Guide")), Some("win.user-guide"));
     rest.append(Some(tr!("Keyboard Shortcuts")), Some("win.shortcuts"));
     rest.append(Some(tr!("About Sheet")), Some("win.about"));

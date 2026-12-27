@@ -677,9 +677,7 @@ pub fn view_menu_model() -> gio::Menu {
 pub fn spelling_menu_model() -> gio::Menu {
     let menu = gio::Menu::new();
     for setting in grind_spell::Setting::ALL {
-        // `🇩🇪  Deutsch`: Pango draws the flag from the desktop's colour emoji font, and the
-        // name says the same thing for a desktop without one.
-        let item = gio::MenuItem::new(Some(&setting.row(true)), None);
+        let item = gio::MenuItem::new(Some(setting.label()), None);
         item.set_action_and_target_value(
             Some("win.spell-language"),
             Some(&setting.tag().to_variant()),
@@ -1072,13 +1070,16 @@ pub fn number_badge() -> gtk::Button {
 pub fn spelling_picker() -> gtk::MenuButton {
     // The languages, then the one other thing about spelling a person maintains: their words.
     let menu = gio::Menu::new();
-    menu.append_section(None, &spelling_menu_model());
+    menu.append_section(Some(tr!("Check Spelling In")), &spelling_menu_model());
     let words = gio::Menu::new();
     words.append(
         Some(tr!("Personal Dictionary…")),
         Some("win.personal-dictionary"),
     );
     menu.append_section(None, &words);
+    let interface = gio::Menu::new();
+    interface.append(Some(tr!("Interface Language…")), Some("win.language"));
+    menu.append_section(None, &interface);
     let picker = gtk::MenuButton::builder()
         .menu_model(&menu)
         .direction(gtk::ArrowType::Up)

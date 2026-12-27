@@ -16,6 +16,9 @@ use libadwaita::prelude::*;
 
 use grind_spell::preference::{Control, Preference, prefer, preferences};
 
+/// The setting that has a group of its own.
+const LANGUAGE: &str = "language";
+
 /// Open Preferences over `window`.
 pub fn present(window: &impl IsA<gtk::Widget>) {
     let dialog = adw::PreferencesDialog::builder()
@@ -25,10 +28,11 @@ pub fn present(window: &impl IsA<gtk::Widget>) {
     let page = adw::PreferencesPage::new();
     let mut groups: Vec<(&str, adw::PreferencesGroup)> = Vec::new();
     for preference in preferences() {
-        let section = preference
-            .key
-            .split_once('.')
-            .map_or("", |(section, _)| section);
+        let section = match preference.key.split_once('.') {
+            Some((section, _)) => section,
+            None if preference.key == LANGUAGE => LANGUAGE,
+            None => "",
+        };
         let group = if let Some((_, group)) = groups.iter().find(|(name, _)| *name == section) {
             group.clone()
         } else {
@@ -50,6 +54,8 @@ pub fn present(window: &impl IsA<gtk::Widget>) {
 fn title(section: &str) -> &str {
     match section {
         "" => tr!("Documents"),
+        // Its one row says the name.
+        LANGUAGE => "",
         "identity" => tr!("You"),
         "spelling" => tr!("Spelling"),
         "grammar" => tr!("Grammar"),
@@ -58,14 +64,36 @@ fn title(section: &str) -> &str {
     }
 }
 
+/// A choice's title and what is under it. The interface language's sentence goes under, with where
+/// it comes from when nobody chose one, since its title is what somebody looks for.
+fn titles(preference: &Preference) -> (&str, String) {
+    let about = grind_core::said(preference.about);
+    if preference.key != LANGUAGE {
+        return (about, String::new());
+    }
+    let from = preference
+        .system
+        .map(|variable| tr!("Now from the system’s {variable}", variable = variable));
+    let under: Vec<String> = [about.to_owned()].into_iter().chain(from).collect();
+    (tr!("Interface Language"), under.join("\n"))
+}
+
 /// One setting's row, writing what it is given and saying on `dialog` when that fails.
 fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget {
     let key = preference.key;
-    let say = {
+    let toast = {
         let dialog = dialog.downgrade();
+        move |said: &str| {
+            if let Some(dialog) = dialog.upgrade() {
+                dialog.add_toast(adw::Toast::new(said));
+            }
+        }
+    };
+    let say = {
+        let toast = toast.clone();
         move |result: Result<(), String>| {
-            if let (Err(why), Some(dialog)) = (result, dialog.upgrade()) {
-                dialog.add_toast(adw::Toast::new(&why));
+            if let Err(why) = result {
+                toast(&why);
             }
         }
     };
@@ -99,8 +127,10 @@ fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget 
                 .iter()
                 .position(|(value, _)| *value == preference.value)
                 .unwrap_or(0);
+            let (title, under) = titles(preference);
             let row = adw::ComboRow::builder()
-                .title(grind_core::said(preference.about))
+                .title(title)
+                .subtitle(under)
                 .model(&gtk::StringList::new(&labels))
                 .selected(u32::try_from(at).unwrap_or(0))
                 .build();
@@ -110,7 +140,12 @@ fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget 
                     .ok()
                     .and_then(|at| values.get(at))
                 {
-                    say(prefer(key, value));
+                    match prefer(key, value) {
+                        Ok(()) if key == LANGUAGE => toast(tr!(
+                            "Close every window and start again to see the language."
+                        )),
+                        result => say(result),
+                    }
                 }
             });
             row.upcast()

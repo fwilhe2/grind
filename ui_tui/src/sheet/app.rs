@@ -4726,14 +4726,12 @@ impl App {
                 ],
                 vec![
                     // How this document spells a number (`grind_sheet::locale::badge`), first to
-                    // give way when the bar is short; then the spelling language in letters
-                    // (`ALL`, `DE`, `Off`), since a terminal cannot be trusted with a flag's
-                    // width.
+                    // give way when the bar is short; then the spelling language.
                     Span::styled(
                         format!(
                             "{}  \u{00b7}  {}  \u{00b7}  ",
                             grind_sheet::locale::badge(self.core.locale().as_ref()),
-                            self.spelling.chip(false)
+                            chrome::spelling(self.spelling)
                         ),
                         chrome::muted(),
                     ),
@@ -7068,7 +7066,7 @@ mod tests {
         );
         let status = status_line(&mut app, 120, 8);
         assert!(
-            status.ends_with("1,234.5  \u{00b7}  ALL  \u{00b7}  A3"),
+            status.ends_with("1,234.5  \u{00b7}  :spell all  \u{00b7}  A3"),
             "{status:?}"
         );
     }

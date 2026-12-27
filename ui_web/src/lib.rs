@@ -843,7 +843,7 @@ impl Shell {
                     ));
                 }
             }
-            "doc.preferences" => {
+            "doc.preferences" | "doc.language" => {
                 if let Err(error) = self.show_preferences() {
                     self.set_message(tr!(
                         "Could not show the preferences: {why}",

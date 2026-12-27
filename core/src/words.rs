@@ -266,16 +266,22 @@ pub(crate) fn of_system(
     let (locale, name) = ["LC_ALL", "LC_MESSAGES", "LANG"]
         .into_iter()
         .find_map(get)?;
-    if matches!(locale.split('.').next(), Some("C" | "POSIX")) {
+    if untranslated(&locale) {
         return None;
     }
     if let Some((list, name)) = get("LANGUAGE") {
         return list
             .split(':')
+            .take_while(|locale| !untranslated(locale))
             .find_map(spoken)
             .map(|language| (language, name));
     }
     spoken(&locale).map(|language| (language, name))
+}
+
+/// Whether a locale's name asks for the words as the program has them.
+fn untranslated(locale: &str) -> bool {
+    matches!(locale.split('.').next(), Some("C" | "POSIX"))
 }
 
 /// The language of a locale's name, when there is an interface in it.
@@ -390,6 +396,20 @@ mod tests {
             ask(&[("LANG", "en_US"), ("LANGUAGE", "fr:de")]),
             Some(("de", "LANGUAGE"))
         );
+        // An English machine's list with German behind it.
+        for english in ["en_US:de", "en_GB:en:de_DE"] {
+            assert_eq!(
+                ask(&[("LANG", "en_US.UTF-8"), ("LANGUAGE", english)]),
+                Some(("en", "LANGUAGE"))
+            );
+        }
+        for untranslated in ["C:de", "C.UTF-8:de", "POSIX:de", "fr:C:de"] {
+            assert_eq!(
+                ask(&[("LANG", "en_US.UTF-8"), ("LANGUAGE", untranslated)]),
+                None,
+                "{untranslated}"
+            );
+        }
         for none in ["C", "C.UTF-8", "fr_FR", ""] {
             assert_eq!(ask(&[("LANG", none), ("LC_ALL", "")]), None, "{none}");
         }

@@ -458,11 +458,11 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   // The status bar says how this document spells a number, and an entry in the other spelling is
   // read anyway and said (`sheet/src/reading.rs`). Both steps are undone, so the cell is as it was.
   check("the status bar says how numbers are spelled", byId("numbers").textContent, "1,234.5");
-  // Beside it, the spelling language as a flag — 🌐 for all of them — which opens the choice.
-  check("and which language spelling is checked in", byId("spelling-picker").textContent, "\u{1F310}");
+  // Beside it, the spelling language, saying that it is that, which opens the choice.
+  check("and which language spelling is checked in", byId("spelling-picker").textContent, "Spelling: all");
   byId("spelling-picker").click();
   await frame();
-  check("whose flag opens the choice", byId("palette-input").value, "Spelling: ");
+  check("which opens the choice", byId("palette-input").value, "Spelling: ");
   check("of every language", paletteRows().some((row) => row.includes("Deutsch")), true);
   palette("Escape");
   await frame();
@@ -1581,7 +1581,11 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("and Save remembers it",
     (dom.window.localStorage.getItem("grind.settings") || "").includes("document-form package"), true);
-  await command("Preferences");
+  await command("Interface language…");
+  const languageChoice = document.querySelector("#preferences select");
+  check("the interface's language is the first setting, the system's unless chosen",
+    [...languageChoice.options].map((option) => option.value).join(), ",en,de");
+  check("and nobody has chosen one", languageChoice.value, "");
   formChoice().value = "flat";
   byId("preferences").close("cancel");
   await frame();

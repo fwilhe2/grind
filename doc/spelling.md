@@ -202,28 +202,23 @@ turns off a dictionary without naming either application, and depends on neither
 
 Every spreadsheet client's status bar ends with two answers, beside each other:
 how the document spells a number (`1.234,5 · de-DE`) and which language spelling is checked in.
-The second is a **flag** — `grind_spell::Setting::chip`: 🌐 for all languages, the dictionary's
-own country for one (🇺🇸 🇩🇪 🇫🇷 🇪🇸 🇮🇹 🇵🇹 🇵🇱), `Off` as a word — and pressing it chooses.
+The second says what it is about, `Spelling: DE`, `Spelling: all` or `Spelling: off`
+(`grind_spell::Setting::chip`), and pressing it chooses.
 
-A flag is usually the wrong picture for a language; here it is the right one, because each
-dictionary *is* one country's spelling (`pt-PT`, not Brazil's), and the flag says exactly that.
-It is drawn from the **platform's own emoji font** wherever there is one that has flags: the
-GNOME window (Pango, Noto Color Emoji), the Mac (Apple Color Emoji, an `NSPopUpButton` in the
-titlebar accessory) and the browser off Windows. Where there is not, the chip is the two-letter
-code (`Setting::code`: `ALL`, `DE`) **on purpose** rather than by accident:
+**The word is there because a language alone is read as the window's.** The picker was a flag, and
+once the interface had languages of its own (`doc/translation.md`) a flag in the corner looked like
+the switch for them, and changed something else. So no picker shows a flag or a bare `DE`, and the
+two settings never share a name: *Spelling Language* and *Interface Language*. In the GNOME windows
+the picker's menu is headed *Check Spelling In* and ends with *Interface Language…*, for somebody who
+looked there for the other one.
 
-- **Windows ships no flag glyphs** — Segoe UI Emoji draws the two letters for every flag, in
-  every browser on Windows too, so `ui_web` asks the user agent and shows the letters there;
-- **GDI draws no colour glyph at all**, so `grind-win32` would get boxes even if the font had
-  flags — it draws `ALL`/`DE` at the bar's end, and a click there opens Tools ▸ Spelling Language…;
-- **a terminal cannot be trusted with a flag's width** (one cell or two, by terminal), which
-  would misalign the bar — `grind-tui` shows the letters, and `:spell` is its picker.
+The terminal shows the command that changes it instead, `:spell de`, `:spell all` or `:spell off`,
+which is shorter and says how. The Mac's is an `NSPopUpButton`, whose closed button is the chosen
+row, so each row says `Spelling: Deutsch`.
 
-The menus beside the pickers carry the flag too (`Setting::row`: `🇩🇪  Deutsch`), with the
-personal dictionary under the languages. **The word processor has the same picker**:
-at the end of the status line in the GNOME window, the terminal (`ALL`/`DE`) and the Windows
-window (`ALL`/`DE`, a click chooses), in the browser's shared bottom bar, and in the Mac's text
-window in a titlebar accessory of its own, where the grid's picker sits.
+**The word processor has the same picker**: at the end of the status line in the GNOME window, the
+terminal and the Windows window (a click chooses), in the browser's shared bottom bar, and in the
+Mac's text window in a titlebar accessory of its own, where the grid's picker sits.
 
 ## The gaps, named
 

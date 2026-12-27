@@ -9309,7 +9309,7 @@ fn draw_frame(dc: HDC, state: &Sheet) {
             sheets: &sheets,
             sheet: state.current,
             status_right: &status_right,
-            status_picker: state.spelling.chip(false),
+            status_picker: &state.spelling.chip(),
             name: &name,
             formula: friendly.as_deref().unwrap_or(&formula),
             friendly: friendly.is_some(),
@@ -11571,7 +11571,7 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
             column: (state.column.as_ref())
                 .and_then(|(grip, _)| shown.column_edge(grip, scale(2.0, state.page.dpi))),
             status: &status,
-            status_picker: state.spelling.chip(false),
+            status_picker: &state.spelling.chip(),
             banner: state.banner.as_deref(),
             font_px: scale(theme::text::CAPTION, state.page.dpi).round() as i32,
             body_px: scale(theme::text::BODY, state.page.dpi).round() as i32,

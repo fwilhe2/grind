@@ -3430,9 +3430,6 @@ impl App {
             ),
             None => at,
         };
-        // The spelling language in letters, as the spreadsheet's bar has it (`ALL`, `DE`, `Off`):
-        // a terminal cannot be trusted with a flag's width, and `:spell` is the picker.
-        let at = format!("{} \u{00b7} {at}", self.spelling.chip(false));
         frame.render_widget(
             Paragraph::new(chrome::bar(
                 status_area.width,
@@ -3441,7 +3438,14 @@ impl App {
                     mode.chip(),
                     Span::styled(format!(" {says}"), chrome::status_style()),
                 ],
-                vec![Span::styled(format!("{at} "), chrome::muted())],
+                vec![
+                    // First to give way when the bar is short.
+                    Span::styled(
+                        format!("{} \u{00b7} ", chrome::spelling(self.spelling)),
+                        chrome::muted(),
+                    ),
+                    Span::styled(format!("{at} "), chrome::muted()),
+                ],
             ))
             .style(chrome::status_style()),
             status_area,

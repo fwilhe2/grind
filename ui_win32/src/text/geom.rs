@@ -80,11 +80,11 @@ impl Page {
         }
     }
 
-    /// The status bar's far end, where the spelling language is drawn in letters (`ALL`, `DE`,
-    /// `Off`) and a click chooses another — wide enough for three capitals at any DPI.
+    /// The status bar's far end, where the spelling language is drawn (`Spelling: DE`) and a click
+    /// chooses another — wide enough for it in German at any DPI.
     pub fn status_picker(&self) -> Rect {
         let status = self.status();
-        let w = scale(56.0, self.dpi).min(status.w);
+        let w = scale(168.0, self.dpi).min(status.w);
         Rect {
             x: status.x + status.w - w,
             w,

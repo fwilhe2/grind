@@ -238,7 +238,7 @@ impl TextPane {
     /// document; the document's own language is read and never written (`doc/spelling.md`).
     fn choose_language(&self, mtm: MainThreadMarker) {
         let settings = grind_spell::Setting::ALL;
-        let items: Vec<String> = settings.iter().map(|s| s.row(true)).collect();
+        let items: Vec<String> = settings.iter().map(|s| s.label().to_owned()).collect();
         let current = settings
             .iter()
             .position(|s| *s == self.spelling.get())
@@ -386,7 +386,7 @@ impl Pane {
     /// for every spreadsheet.
     fn choose_language(&self, mtm: MainThreadMarker) {
         let settings = grind_spell::Setting::ALL;
-        let items: Vec<String> = settings.iter().map(|s| s.row(true)).collect();
+        let items: Vec<String> = settings.iter().map(|s| s.label().to_owned()).collect();
         let current = settings
             .iter()
             .position(|s| *s == self.spelling.get())

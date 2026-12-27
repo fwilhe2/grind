@@ -329,8 +329,7 @@ struct Ui {
     toasts: adw::ToastOverlay,
     banner: adw::Banner,
     status: gtk::Label,
-    /// At the status line's end, the spelling language: `🌐` for every language, a dictionary's
-    /// flag for one, `Off` — a menu over `spell-language` and the personal dictionary, the
+    /// At the status line's end, the spelling language, `Spelling: DE` — a menu over `spell-language` and the personal dictionary, the
     /// spreadsheet window's picker (`doc/spelling.md`, "The picker on the status bar").
     spelling_picker: gtk::MenuButton,
     /// Beside it, how large the pages are drawn, as a menu of the zoom actions.
@@ -1196,7 +1195,7 @@ impl Ui {
             return;
         }
         let setting = self.spelling.get();
-        self.spelling_picker.set_label(setting.chip(true));
+        self.spelling_picker.set_label(&setting.chip());
         self.spelling_picker.set_tooltip_text(Some(&tr!(
             "Spelling: {language} — click to choose",
             language = grind_core::said(setting.label())
@@ -3225,6 +3224,15 @@ fn actions() -> Vec<Verb> {
             tr!("Preferences"),
             tr!("Window"),
             |ui| preferences::present(&ui.window),
+        ),
+        verb(
+            "language",
+            &[],
+            tr!("Interface Language…"),
+            tr!("Window"),
+            |ui| {
+                preferences::present(&ui.window);
+            },
         ),
         verb(
             "shortcuts",
