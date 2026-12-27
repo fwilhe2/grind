@@ -8,43 +8,37 @@
 //! alert. Every key is spelled ⌘, ⌥, ⇧ or ⌃, never "Ctrl", which a test holds, and every sentence
 //! ends by naming the way out.
 
-/// `1 thing` / `4 things` — the whole of the pluralisation, in one place.
-fn counted(n: usize, singular: &str, plural: &str) -> String {
-    match n {
-        1 => format!("1 {singular}"),
-        n => format!("{n} {plural}"),
-    }
-}
+use grind_core::{tr, tr_later, tr_n};
 
 /// A recalculation **not** performed, because it would have replaced saved values grind cannot
 /// reproduce (`grind_sheet::Recalc::spoiled`). The button is [`RECALCULATE_ANYWAY`]; the edit
 /// itself committed, since refusing it would make such a document read-only.
 pub fn recalc_skipped(spoiled: usize) -> String {
-    format!(
-        "{} this build does not have — recalculating would replace {} saved {}.",
-        match spoiled {
-            1 => "1 formula uses a function".to_owned(),
-            n => format!("{n} formulas use functions"),
-        },
-        if spoiled == 1 { "its" } else { "their" },
-        if spoiled == 1 { "value" } else { "values" },
+    tr_n!(
+        "{count} formula uses a function this build does not have — recalculating would replace \
+         its saved value.",
+        "{count} formulas use functions this build does not have — recalculating would replace \
+         their saved values.",
+        spoiled
     )
 }
 
 /// The banner's button when a recalculation was skipped.
-pub const RECALCULATE_ANYWAY: &str = "Recalculate Anyway";
+pub const RECALCULATE_ANYWAY: &str = tr_later!("Recalculate Anyway");
 
 /// What a recalculation asked for did.
 pub fn recalculated(changed: usize, spoiled: usize) -> String {
     match (changed, spoiled) {
-        (0, 0) => "Every formula was already up to date.".to_owned(),
-        (_, 0) => format!(
-            "{} recalculated. ⌘Z takes it back.",
-            counted(changed, "cell", "cells")
+        (0, 0) => tr!("Every formula was already up to date.").to_owned(),
+        (_, 0) => tr_n!(
+            "{count} cell recalculated. ⌘Z takes it back.",
+            "{count} cells recalculated. ⌘Z takes it back.",
+            changed
         ),
-        (_, spoiled) => format!(
-            "{} — ⌘Z takes the recalculation back.",
-            counted(spoiled, "cell became an error", "cells became errors")
+        (_, spoiled) => tr_n!(
+            "{count} cell became an error — ⌘Z takes the recalculation back.",
+            "{count} cells became errors — ⌘Z takes the recalculation back.",
+            spoiled
         ),
     }
 }
@@ -52,59 +46,73 @@ pub fn recalculated(changed: usize, spoiled: usize) -> String {
 /// A formula that would not parse. Nothing was stored, the edit is still open with the caret on
 /// the problem, and this says both.
 pub fn bad_formula(message: &str) -> String {
-    format!("That formula does not parse: {message}. Fix it, or press Esc to put the cell back.")
+    tr!(
+        "That formula does not parse: {message}. Fix it, or press Esc to put the cell back.",
+        message = message
+    )
 }
 
 /// A sheet renamed, and every reference that named it rewritten with it (`App::rename_sheet`).
 pub fn references_renamed(count: usize) -> String {
-    format!(
-        "{} rewritten to follow the rename. ⌘Z takes it back.",
-        counted(count, "reference", "references")
+    tr_n!(
+        "{count} reference rewritten to follow the rename. ⌘Z takes it back.",
+        "{count} references rewritten to follow the rename. ⌘Z takes it back.",
+        count
     )
 }
 
 /// A defined name renamed, and every use of it respelled with it (`App::rename_name`).
 pub fn name_renamed(count: usize) -> String {
-    format!(
-        "{} rewritten to follow the rename. ⌘Z takes it back.",
-        counted(count, "use", "uses")
+    tr_n!(
+        "{count} use rewritten to follow the rename. ⌘Z takes it back.",
+        "{count} uses rewritten to follow the rename. ⌘Z takes it back.",
+        count
     )
 }
 
 /// A defined name inlined into every use and taken away (`App::inline_name`).
 pub fn name_inlined(name: &str, count: usize) -> String {
-    format!(
-        "{name} written out in {} and removed. ⌘Z takes it back.",
-        counted(count, "place", "places")
+    tr_n!(
+        "{name} written out in {count} place and removed. ⌘Z takes it back.",
+        "{name} written out in {count} places and removed. ⌘Z takes it back.",
+        count,
+        name = name
     )
 }
 
 /// A delimited file read in at the cursor (`App::import_csv`).
 pub fn imported(cells: usize, at: grind_sheet::Pos) -> String {
-    format!(
-        "{} imported at {}. ⌘Z takes it back.",
-        counted(cells, "cell", "cells"),
-        grind_sheet::a1::format(None, at)
+    tr_n!(
+        "{count} cell imported at {place}. ⌘Z takes it back.",
+        "{count} cells imported at {place}. ⌘Z takes it back.",
+        cells,
+        place = grind_sheet::a1::format(None, at)
     )
 }
 
 /// A sheet that cannot be deleted because it is the only one — a spreadsheet has at least one.
 pub fn last_sheet() -> String {
-    "A spreadsheet keeps at least one sheet. Add another first, then delete this one.".to_owned()
+    tr!("A spreadsheet keeps at least one sheet. Add another first, then delete this one.")
+        .to_owned()
 }
 
 /// Where a find landed: which of how many, and the keys that go on from here.
 pub fn found(index: usize, count: usize, needle: &str) -> String {
-    format!(
-        "{} of {} holding “{needle}”. ⌘G finds the next, ⇧⌘G the previous.",
-        index + 1,
-        counted(count, "cell", "cells")
+    tr_n!(
+        "{at} of {count} cell holding “{needle}”. ⌘G finds the next, ⇧⌘G the previous.",
+        "{at} of {count} cells holding “{needle}”. ⌘G finds the next, ⇧⌘G the previous.",
+        count,
+        at = index + 1,
+        needle = needle
     )
 }
 
 /// A find with nothing to land on. Names the way out, which is the word itself.
 pub fn not_found(needle: &str) -> String {
-    format!("No cell holds “{needle}”. ⌘F asks for another word.")
+    tr!(
+        "No cell holds “{needle}”. ⌘F asks for another word.",
+        needle = needle
+    )
 }
 
 /// What Replace All did. `refused` is the first formula it left alone and how many it left —
@@ -112,19 +120,27 @@ pub fn not_found(needle: &str) -> String {
 /// missed one.
 pub fn replaced(cells: usize, refused: Option<(&str, usize)>) -> String {
     let done = match cells {
-        0 => "Nothing replaced".to_owned(),
-        n => format!("Replaced in {}", counted(n, "cell", "cells")),
+        0 => tr!("Nothing replaced").to_owned(),
+        n => tr_n!("Replaced in {count} cell", "Replaced in {count} cells", n),
     };
-    let left = match refused {
-        None => String::new(),
-        Some((first, 1)) => format!("; {first} was left alone, since its formula would not parse"),
-        Some((first, n)) => format!(
-            "; {n} formulas were left alone, since they would not parse — the first is {first}"
+    let done = match refused {
+        None => done,
+        Some((first, 1)) => tr!(
+            "{replaced}; {place} was left alone, since its formula would not parse",
+            replaced = done,
+            place = first
+        ),
+        Some((first, n)) => tr!(
+            "{replaced}; {n} formulas were left alone, since they would not parse (first {place})",
+            replaced = done,
+            n = n,
+            place = first
         ),
     };
-    match cells {
-        0 => format!("{done}{left}."),
-        _ => format!("{done}{left}. ⌘Z takes it back."),
+    if cells == 0 {
+        format!("{done}.")
+    } else {
+        tr!("{done}. ⌘Z takes it back.", done = done)
     }
 }
 
@@ -132,46 +148,53 @@ pub fn replaced(cells: usize, refused: Option<(&str, usize)>) -> String {
 /// once there is something to read, how long it takes to; then how much is selected, in words,
 /// or in characters when the selection holds no word.
 pub fn counted_words(counts: &grind_text::Counts, selected: &grind_text::Counts) -> String {
-    let counted = format!(
-        "{}, {}",
-        counted(counts.words, "word", "words"),
-        counted(counts.characters, "character", "characters")
-    );
-    let counted = match counts.reading_minutes() {
-        0 => counted,
-        minutes => format!("{counted} · {minutes} min read"),
-    };
-    match (selected.words, selected.characters) {
-        (_, 0) => counted,
-        (0, n) => format!(
-            "{counted} · {} selected",
-            self::counted(n, "character", "characters")
-        ),
-        (n, _) => format!("{counted} · {} selected", self::counted(n, "word", "words")),
+    let words = |n| tr_n!("{count} word", "{count} words", n);
+    let characters = |n| tr_n!("{count} character", "{count} characters", n);
+    let mut said = format!("{}, {}", words(counts.words), characters(counts.characters));
+    if counts.reading_minutes() > 0 {
+        said.push_str(" · ");
+        said.push_str(&tr!(
+            "{minutes} min read",
+            minutes = counts.reading_minutes()
+        ));
     }
+    let marked = match (selected.words, selected.characters) {
+        (_, 0) => return said,
+        (0, n) => characters(n),
+        (n, _) => words(n),
+    };
+    said.push_str(" · ");
+    said.push_str(&tr!("{what} selected", what = marked));
+    said
 }
 
 /// A find on a page that landed: which of how many, and how to go on.
 pub fn found_text(index: usize, count: usize, needle: &str) -> String {
-    format!(
-        "{} of {} of “{needle}”. ⌘G finds the next, ⇧⌘G the previous.",
-        index + 1,
-        counted(count, "occurrence", "occurrences")
+    tr_n!(
+        "{at} of {count} occurrence of “{needle}”. ⌘G finds the next, ⇧⌘G the previous.",
+        "{at} of {count} occurrences of “{needle}”. ⌘G finds the next, ⇧⌘G the previous.",
+        count,
+        at = index + 1,
+        needle = needle
     )
 }
 
 /// A find on a page with nothing to land on.
 pub fn not_found_text(needle: &str) -> String {
-    format!("Nothing in this document reads “{needle}”. ⌘F asks for another word.")
+    tr!(
+        "Nothing in this document reads “{needle}”. ⌘F asks for another word.",
+        needle = needle
+    )
 }
 
 /// What Replace All did on a page — one ⌘Z for every one of them.
 pub fn replaced_text(count: usize) -> String {
     match count {
-        0 => "Nothing replaced.".to_owned(),
-        n => format!(
-            "Replaced {}. ⌘Z takes it back.",
-            counted(n, "occurrence", "occurrences")
+        0 => tr!("Nothing replaced.").to_owned(),
+        n => tr_n!(
+            "Replaced {count} occurrence. ⌘Z takes it back.",
+            "Replaced {count} occurrences. ⌘Z takes it back.",
+            n
         ),
     }
 }

@@ -268,6 +268,10 @@ pub fn info_plist(version: &str) -> String {
     pair(&mut out, 1, "CFBundleShortVersionString", version);
     pair(&mut out, 1, "CFBundleVersion", version);
     pair(&mut out, 1, "CFBundleInfoDictionaryVersion", "6.0");
+    // What macOS's own panels and menu items may be shown in: the languages of `po/`, and English.
+    pair(&mut out, 1, "CFBundleDevelopmentRegion", "en");
+    key(&mut out, 1, "CFBundleLocalizations");
+    strings(&mut out, 1, &["en", "de"]);
     pair(&mut out, 1, "LSMinimumSystemVersion", MINIMUM_SYSTEM);
     pair(
         &mut out,

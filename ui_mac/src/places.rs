@@ -9,6 +9,7 @@
 //! is the AppKit list over them.
 
 use grind_core::lint::{Diagnostic, Report, Severity};
+use grind_core::tr;
 use grind_sheet::nav::Selection;
 
 /// Where choosing a row goes.
@@ -59,10 +60,10 @@ impl NameVerb {
     /// The item's title — an ellipsis where the verb asks first.
     pub fn title(self) -> &'static str {
         match self {
-            NameVerb::Rename => "Rename…",
-            NameVerb::Redefine => "Redefine…",
-            NameVerb::Inline => "Inline Everywhere",
-            NameVerb::Delete => "Delete",
+            NameVerb::Rename => tr!("Rename…"),
+            NameVerb::Redefine => tr!("Redefine…"),
+            NameVerb::Inline => tr!("Inline Everywhere"),
+            NameVerb::Delete => tr!("Delete"),
         }
     }
 }
@@ -109,7 +110,7 @@ fn problems(report: &Report) -> Vec<Row> {
     if report.is_empty() {
         return Vec::new();
     }
-    let mut rows = vec![Row::heading("Problems")];
+    let mut rows = vec![Row::heading(tr!("Problems"))];
     rows.extend(report.diagnostics.iter().map(problem));
     rows
 }
@@ -148,15 +149,15 @@ fn calculations(app: &grind_sheet::App, needle: &str) -> Vec<Row> {
         .filter(|calc| calc.matches(needle))
         .collect();
     let heading = if needle.is_empty() {
-        "Calculations".to_owned()
+        tr!("Calculations").to_owned()
     } else {
-        format!("Calculations: {needle}")
+        tr!("Calculations: {needle}", needle = needle)
     };
     let mut rows = vec![Row::heading(&heading)];
     if found.is_empty() {
         rows.push(Row {
             go: None,
-            ..Row::place("Nothing calculated matches.", Go::Sheet(0))
+            ..Row::place(tr!("Nothing calculated matches."), Go::Sheet(0))
         });
         return rows;
     }
@@ -171,9 +172,9 @@ fn calculations(app: &grind_sheet::App, needle: &str) -> Vec<Row> {
         rows.push(Row {
             go: None,
             ..Row::place(
-                format!(
-                    "{} more — search to narrow them",
-                    found.len() - CALCULATIONS
+                tr!(
+                    "{count} more — search to narrow them",
+                    count = found.len() - CALCULATIONS
                 ),
                 Go::Sheet(0),
             )
@@ -198,9 +199,9 @@ fn trace(
     let cell = grind_sheet::a1::format(Some(&name), traced.1);
     let mut rows = Vec::new();
     for (section, heading) in [
-        (Section::Reads, format!("{cell} reads")),
-        (Section::ReadBy, format!("{cell} is read by")),
-        (Section::Incomplete, "Possibly incomplete".to_owned()),
+        (Section::Reads, tr!("{cell} reads", cell = cell)),
+        (Section::ReadBy, tr!("{cell} is read by", cell = cell)),
+        (Section::Incomplete, tr!("Possibly incomplete").to_owned()),
     ] {
         let listed: Vec<_> = lines
             .iter()
@@ -213,7 +214,7 @@ fn trace(
         if listed.is_empty() {
             rows.push(Row {
                 go: None,
-                ..Row::place("Nothing", Go::Sheet(0))
+                ..Row::place(tr!("Nothing"), Go::Sheet(0))
             });
         }
         for line in listed {
@@ -221,15 +222,27 @@ fn trace(
             let place = &line.place;
             let title = match &line.listed {
                 Listed::Cell(shown) => format!("{indent}{place}  {shown}"),
-                Listed::Cycle => format!("{indent}{place}  closes a cycle"),
-                Listed::Broken => format!("{indent}{place}  refers to nothing"),
+                Listed::Cycle => format!("{indent}{place}  {}", tr!("closes a cycle")),
+                Listed::Broken => format!("{indent}{place}  {}", tr!("refers to nothing")),
                 Listed::Rule(rule) => {
-                    format!("{indent}Conditional format {} on {place}", rule.number + 1)
+                    indent
+                        + &tr!(
+                            "Conditional format {n} on {place}",
+                            n = rule.number + 1,
+                            place = place
+                        )
                 }
                 Listed::Validation(rule) => {
-                    format!("{indent}Validation {} on {place}", rule.number + 1)
+                    indent
+                        + &tr!(
+                            "Validation {n} on {place}",
+                            n = rule.number + 1,
+                            place = place
+                        )
                 }
-                Listed::Chart(chart) => format!("{indent}Chart {} on {place}", chart.number + 1),
+                Listed::Chart(chart) => {
+                    indent + &tr!("Chart {n} on {place}", n = chart.number + 1, place = place)
+                }
                 Listed::Range | Listed::Reason => format!("{indent}{place}"),
             };
             let go = match &line.listed {
@@ -256,7 +269,7 @@ pub fn sheet(
     calcs: Option<&str>,
     traced: Option<((usize, grind_sheet::Pos), &grind_sheet::graph::Dependencies)>,
 ) -> Vec<Row> {
-    let mut rows = vec![Row::heading("Sheets")];
+    let mut rows = vec![Row::heading(tr!("Sheets"))];
     rows.extend(
         (0..app.sheet_count())
             .filter(|&sheet| !app.sheet_hidden(sheet).unwrap_or(false))
@@ -264,7 +277,7 @@ pub fn sheet(
     );
     let names = app.names();
     if !names.is_empty() {
-        rows.push(Row::heading("Names"));
+        rows.push(Row::heading(tr!("Names")));
         rows.extend(names.into_iter().map(|(name, _)| Row {
             name: Some(name.clone()),
             ..Row::place(name.clone(), Go::Address(name))
@@ -285,7 +298,7 @@ pub fn text(app: &grind_text::App, report: &Report) -> Vec<Row> {
     let mut rows = Vec::new();
     let outline = app.outline();
     if !outline.is_empty() {
-        rows.push(Row::heading("Outline"));
+        rows.push(Row::heading(tr!("Outline")));
         rows.extend(outline.iter().map(|heading| {
             let indent = "   ".repeat(heading.level.saturating_sub(1) as usize);
             Row::place(
@@ -296,7 +309,7 @@ pub fn text(app: &grind_text::App, report: &Report) -> Vec<Row> {
     }
     let bookmarks = app.bookmarks();
     if !bookmarks.is_empty() {
-        rows.push(Row::heading("Bookmarks"));
+        rows.push(Row::heading(tr!("Bookmarks")));
         rows.extend(
             bookmarks
                 .into_iter()

@@ -155,7 +155,7 @@ pub static LIST: [Setting; 11] = [
         takes: Takes::Language,
         default: "en",
         about: tr_later!(
-            "The language of the command line, the terminal, the GNOME and Windows windows and the browser, from their next start"
+            "The language grind speaks in every window, the browser, the terminal and the command line, from its next start"
         ),
     },
     Setting {

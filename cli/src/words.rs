@@ -86,16 +86,17 @@ mod tests {
     /// windows. They only go down.
     const HELP_LEFT: usize = 1;
     const SENTENCES_LEFT: usize = 90;
-    const WINDOWS_LEFT: usize = 195;
+    const WINDOWS_LEFT: usize = 314;
 
     /// The crates of the clients with a screen, and the ones under them that say something.
-    const WINDOWS: [&str; 6] = [
+    const WINDOWS: [&str; 7] = [
         "ui_sheet_gtk",
         "ui_text_gtk",
         "ui_tui",
         "ui_web",
         "ui_web_print",
         "ui_win32",
+        "ui_mac",
     ];
     const UNDER: [&str; 10] = [
         "core", "sheet", "text", "open", "spell", "print", "ooxml", "xlsx", "docx", "grammar",
@@ -194,7 +195,9 @@ mod tests {
                     .is_some_and(|b| !b.ends_with(|c: char| c.is_alphanumeric() || c == '_'))
             };
             let plural = given_to("tr_n!(");
-            let one = given_to("tr!(") || given_to("tr_later!(");
+            let one = ["tr!(", "tr_later!(", "command(", "standard(", "tagged("]
+                .into_iter()
+                .any(given_to);
             // Windows' menu labels hold the keyboard's letter and the shortcut as well.
             let label = ["label:", "title:", "spoken("].into_iter().any(given_to);
             if label && text.contains('&') {

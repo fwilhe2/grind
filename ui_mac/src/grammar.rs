@@ -6,6 +6,7 @@
 //! *Grammar Style Suggestions* and *Next Grammar Finding* (⌥⌘;), the rows leading the context
 //! menu over a finding — its message, its replacements and *Ignore Grammar Rule*.
 
+use grind_core::tr;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSMenu, NSMenuItem};
 
@@ -30,7 +31,7 @@ impl TextPane {
     fn set_grammar(&self, change: impl FnOnce(&mut Setting), mtm: MainThreadMarker) {
         let kept = self.grammar.borrow_mut().change(change);
         if let Err(why) = kept {
-            prompt::tell(mtm, "Settings", &why);
+            prompt::tell(mtm, tr!("Settings"), &why);
         }
         self.check_grammar();
         self.act_on(|_, _, _| Ok(()));
@@ -108,7 +109,11 @@ impl TextPane {
         let at = self.state.borrow().caret;
         let Some(index) = grind_text::find::step(&carets, at, grind_text::find::Towards::Next)
         else {
-            prompt::tell(mtm, "No grammar findings.", "Nothing to check here.");
+            prompt::tell(
+                mtm,
+                tr!("No grammar findings."),
+                tr!("Nothing to check here."),
+            );
             return;
         };
         let flag = all[index].clone();
@@ -146,7 +151,7 @@ pub fn lead_menu(pane: &TextPane, menu: &NSMenu, caret: Caret, mtm: MainThreadMa
         .enumerate()
     {
         let title = if with.is_empty() {
-            format!("Remove \u{201c}{covered}\u{201d}")
+            tr!("Remove “{word}”", word = covered)
         } else {
             with.clone()
         };
@@ -157,7 +162,7 @@ pub fn lead_menu(pane: &TextPane, menu: &NSMenu, caret: Caret, mtm: MainThreadMa
         ));
     }
     rows.push(item(
-        "Ignore Grammar Rule",
+        tr!("Ignore Grammar Rule"),
         Some(Command::Grammar(Grammar::Ignore)),
         mtm,
     ));

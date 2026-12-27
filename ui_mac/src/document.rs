@@ -18,6 +18,7 @@
 //! setting `document-form` when it has none (`doc/flat-first.md`).
 
 use grind_core::DocumentKind;
+use grind_core::tr;
 
 /// The document type names this shell reads and writes.
 pub const SHEET: &str = "org.oasis-open.opendocument.spreadsheet";
@@ -45,11 +46,15 @@ pub fn kind_of(type_name: &str) -> Option<DocumentKind> {
 /// import makes.
 pub fn sniff(name: &str, bytes: &[u8]) -> Result<DocumentKind, String> {
     match grind_open::kind(name, bytes) {
-        Some(DocumentKind::Presentation) => Err(format!(
-            "{name} is a presentation, and this build opens spreadsheets and text documents"
+        Some(DocumentKind::Presentation) => Err(tr!(
+            "{name} is a presentation, and grind opens spreadsheets and text documents",
+            name = name
         )),
         Some(kind) => Ok(kind),
-        None => Err(format!("{name} is not an ODF spreadsheet or text document")),
+        None => Err(tr!(
+            "{file}: not an ODF spreadsheet or text document",
+            file = name
+        )),
     }
 }
 
@@ -88,6 +93,7 @@ mod mac {
     use crate::source_pane::{self, SourcePane};
     use crate::toolbar::{self, Toolbar};
     use crate::{accessory, banner, find_bar, grid_view, sidebar};
+    use grind_core::tr;
 
     /// What a document holds: one of the suite's two `App`s.
     pub enum Content {
@@ -113,7 +119,7 @@ mod mac {
                     grind_spell::ensure(&app);
                     Ok(Content::Text(Arc::new(app)))
                 }
-                _ => Err(format!("{name} is not a document this build opens")),
+                _ => Err(tr!("{name} is not a document grind opens", name = name)),
             }
         }
 
@@ -257,7 +263,7 @@ mod mac {
                     .map_or(in_doubt, |path| Form::from_path(path, in_doubt));
                 let saved = match self.ivars().content.borrow().as_ref() {
                     Some(content) => content.save(form, path.as_deref()),
-                    None => Err("nothing is open".to_owned()),
+                    None => Err(tr!("nothing is open").to_owned()),
                 };
                 match saved {
                     Ok(bytes) => Some(NSData::with_bytes(&bytes)),
@@ -407,7 +413,7 @@ mod mac {
                     }
                     None => {
                         let label = NSTextField::labelWithString(
-                            &NSString::from_str("Nothing is open."),
+                            &NSString::from_str(tr!("Nothing is open.")),
                             mtm,
                         );
                         window.setContentView(Some(&label));
@@ -512,7 +518,7 @@ mod mac {
 
     impl Document {
         fn read(&self, url: &NSURL) -> Result<(), String> {
-            let path = url.to_file_path().ok_or("only a file can be opened")?;
+            let path = url.to_file_path().ok_or(tr!("only a file can be opened"))?;
             let name = path.display().to_string();
             let bytes = std::fs::read(&path).map_err(|error| format!("{name}: {error}"))?;
             let (name, bytes, imported) =
@@ -1033,7 +1039,7 @@ mod mac {
     fn type_of(url: &NSURL, error: *mut *mut NSError) -> Option<Retained<NSString>> {
         let kind = url
             .to_file_path()
-            .ok_or_else(|| "only a file can be opened".to_owned())
+            .ok_or_else(|| tr!("only a file can be opened").to_owned())
             .and_then(|path| {
                 let name = path.display().to_string();
                 let bytes = std::fs::read(&path).map_err(|error| format!("{name}: {error}"))?;
@@ -1042,7 +1048,7 @@ mod mac {
         match kind.map(super::type_name) {
             Ok(Some(name)) => Some(NSString::from_str(name)),
             Ok(None) => {
-                set_error(error, "this build does not open that kind of document");
+                set_error(error, tr!("grind does not open that kind of document"));
                 None
             }
             Err(message) => {
@@ -1106,8 +1112,10 @@ mod mac {
             let app = grind_sheet::App::new();
             app.open_document(doc).map_err(|error| error.to_string())?;
             *ours.ivars().content.borrow_mut() = Some(Content::Sheet(Arc::new(app)));
-            *ours.ivars().imported.borrow_mut() =
-                Some((name.to_owned(), "From the scratch calculator".to_owned()));
+            *ours.ivars().imported.borrow_mut() = Some((
+                name.to_owned(),
+                tr!("From the scratch calculator").to_owned(),
+            ));
             self.addDocument(&document);
             document.makeWindowControllers();
             document.showWindows();
@@ -1143,7 +1151,7 @@ mod mac {
             };
             *ours.ivars().content.borrow_mut() = Some(content);
             *ours.ivars().imported.borrow_mut() =
-                Some((starter.name.to_owned(), "From a starter".to_owned()));
+                Some((starter.name.to_owned(), tr!("From a starter").to_owned()));
             self.addDocument(&document);
             document.makeWindowControllers();
             document.showWindows();
@@ -1168,7 +1176,7 @@ mod mac {
             *ours.ivars().content.borrow_mut() = Some(Content::Text(Arc::new(app)));
             *ours.ivars().imported.borrow_mut() = Some((
                 grind_open::USER_GUIDE_NAME.to_owned(),
-                "Read-only".to_owned(),
+                tr!("Read-only").to_owned(),
             ));
             self.addDocument(&document);
             document.makeWindowControllers();

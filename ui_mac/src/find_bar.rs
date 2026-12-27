@@ -9,6 +9,7 @@
 //! [`Findable`]: the grid's `sheet/search.rs` over `grind_sheet::find`, or the page's
 //! `text/search.rs` over `App::find_ignoring_case`; the words are `notice.rs`'s.
 
+use grind_core::tr;
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
@@ -202,10 +203,10 @@ pub fn attach<T: Findable + 'static>(
 
     let needle =
         NSSearchField::initWithFrame(NSSearchField::alloc(mtm), rect(8.0, 5.0, FIELD_W, 24.0));
-    needle.setPlaceholderString(Some(&NSString::from_str("Find")));
+    needle.setPlaceholderString(Some(&NSString::from_str(tr!("Find"))));
     let with = NSTextField::textFieldWithString(&NSString::from_str(""), mtm);
     with.setFrame(rect(FIELD_W + 16.0, 5.0, FIELD_W, 24.0));
-    with.setPlaceholderString(Some(&NSString::from_str("Replace with")));
+    with.setPlaceholderString(Some(&NSString::from_str(tr!("Replace with"))));
     // SAFETY: the target answers every action named here, and the window's owner keeps it for as
     // long as the bar exists.
     let (replace, done) = unsafe {
@@ -213,13 +214,13 @@ pub fn attach<T: Findable + 'static>(
         needle.setAction(Some(sel!(findEntered:)));
         (
             NSButton::buttonWithTitle_target_action(
-                &NSString::from_str("Replace All"),
+                &NSString::from_str(tr!("Replace All")),
                 Some(&target),
                 Some(sel!(replaceAll:)),
                 mtm,
             ),
             NSButton::buttonWithTitle_target_action(
-                &NSString::from_str("Done"),
+                &NSString::from_str(tr!("Done")),
                 Some(&target),
                 Some(sel!(findDone:)),
                 mtm,

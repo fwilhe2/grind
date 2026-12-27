@@ -13,6 +13,7 @@
 //! the caret goes to the problem — a byte offset in the field's UTF-16 units
 //! (`grind_core::utf16`).
 
+use grind_core::tr;
 use std::ops::Range;
 
 use grind_core::color::Rgb;
@@ -736,7 +737,7 @@ impl Pane {
                         ink: Ink::Strong,
                     },
                     Piece {
-                        text: "   Tab accepts".to_owned(),
+                        text: tr!("   Tab accepts").to_owned(),
                         ink: Ink::Muted,
                     },
                 ]
@@ -814,7 +815,7 @@ impl Pane {
             .input_text(self.sheet.get(), self.selection.get().active)
             .unwrap_or_default();
         if !text.starts_with('=') {
-            return "The active cell holds no formula.".to_owned();
+            return tr!("The active cell holds no formula.").to_owned();
         }
         match grind_sheet::formula::friendly::explain(&text) {
             Ok(explained) => explained,

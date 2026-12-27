@@ -5,6 +5,7 @@
 //! The top of the inspector over a text document: what is selected, in words, and what
 //! `grind_text::inspect` found in it. The paragraph and the emphases are the controls under it.
 
+use grind_core::tr;
 use grind_text::inspect::{Fact, Inspection, Subject};
 
 use crate::tools::Heading;
@@ -12,25 +13,29 @@ use crate::tools::Heading;
 /// The heading for `seen`.
 pub fn heading(seen: &Inspection) -> Heading {
     let title = match seen.subject {
-        Subject::Caret => "Insertion Point",
-        Subject::Text => "Selected Text",
-        Subject::Picture => "Picture",
+        Subject::Caret => tr!("Insertion Point"),
+        Subject::Text => tr!("Selected Text"),
+        Subject::Picture => tr!("Picture"),
     };
     let mut facts = Vec::new();
     for fact in &seen.facts {
         match fact {
             Fact::Kind(_) => {}
             Fact::Counted { words, characters } => {
-                facts.push(("Words", words.to_string()));
-                facts.push(("Characters", characters.to_string()));
+                facts.push((tr!("Words"), words.to_string()));
+                facts.push((tr!("Characters"), characters.to_string()));
             }
-            Fact::Blocks(n) => facts.push(("Paragraphs", n.to_string())),
+            Fact::Blocks(n) => facts.push((tr!("Paragraphs"), n.to_string())),
             Fact::InTable { row, column } => facts.push((
-                "Table Cell",
-                format!("Row {}, Column {}", row + 1, column + 1),
+                tr!("Table Cell"),
+                tr!(
+                    "Row {row}, column {column}",
+                    row = row + 1,
+                    column = column + 1
+                ),
             )),
-            Fact::Link(href) => facts.push(("Link", href.clone())),
-            Fact::Description(text) => facts.push(("Description", text.clone())),
+            Fact::Link(href) => facts.push((tr!("Link"), href.clone())),
+            Fact::Description(text) => facts.push((tr!("Description"), text.clone())),
         }
     }
     Heading {

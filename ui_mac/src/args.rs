@@ -17,6 +17,7 @@
 //! developer's and a runner's way in; `open -a Grind --args book.fods` reaches it through
 //! LaunchServices.
 
+use grind_core::{tr, tr_later};
 use std::path::PathBuf;
 
 use grind_core::DocumentKind;
@@ -60,7 +61,8 @@ pub struct Drive {
 }
 
 /// What `--help` prints.
-pub const USAGE: &str = "usage: grind-mac [--sheet|--text] [file] [--render-to <png> [--dark]]
+pub const USAGE: &str = tr_later!(
+    "usage: grind-mac [--sheet|--text] [file] [--render-to <png> [--dark]]
                  [--drive <script> --out <dir>]
 
 One application, both document types. Which one opens is read out of the file, not
@@ -80,7 +82,8 @@ spreadsheet, a text document or an existing file can be chosen.
 
 AppKit's own launch arguments (-Key value, such as -AppleLanguages '(de)') are
 passed through to it and are not files.
-";
+"
+);
 
 /// Parse the arguments, after the executable's own name.
 pub fn parse(args: impl IntoIterator<Item = String>) -> Command {
@@ -100,29 +103,31 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Command {
             "--handlers" => {
                 return match args.next() {
                     Some(file) => Command::Handlers(PathBuf::from(file)),
-                    None => Command::Error("--handlers needs a file to ask about".into()),
+                    None => Command::Error(tr!("--handlers needs a file to ask about").into()),
                 };
             }
             "--sheet" => kind = Some(DocumentKind::Spreadsheet),
             "--text" => kind = Some(DocumentKind::Text),
             "--render-to" => match args.next() {
                 Some(target) => render_to = Some(PathBuf::from(target)),
-                None => return Command::Error("--render-to needs a file to write".into()),
+                None => return Command::Error(tr!("--render-to needs a file to write").into()),
             },
             "--dark" => dark = true,
             "--drive" => match args.next() {
                 Some(file) => script = Some(PathBuf::from(file)),
-                None => return Command::Error("--drive needs a script to replay".into()),
+                None => return Command::Error(tr!("--drive needs a script to replay").into()),
             },
             "--out" => match args.next() {
                 Some(dir) => out = Some(PathBuf::from(dir)),
-                None => return Command::Error("--out needs a directory".into()),
+                None => return Command::Error(tr!("--out needs a directory").into()),
             },
             other if other.starts_with("--") => {
-                return Command::Error(format!("unknown option {other}"));
+                return Command::Error(tr!("unknown option {option}", option = other));
             }
             // A single `-` is not a flag and not a file: a window cannot be handed a pipe.
-            "-" => return Command::Error("this shell cannot read a document from stdin".into()),
+            "-" => {
+                return Command::Error(tr!("this shell cannot read a document from stdin").into());
+            }
             // LaunchServices' process serial number, from before macOS 10.9. Nothing to read.
             other if other.starts_with("-psn_") => {}
             // AppKit's argument domain: `-Key value`, both of them AppKit's. The value is
@@ -132,7 +137,10 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Command {
             }
             other => {
                 if path.is_some() {
-                    return Command::Error(format!("one file at a time, and {other} is a second"));
+                    return Command::Error(tr!(
+                        "one file at a time, and {file} is a second",
+                        file = other
+                    ));
                 }
                 path = Some(PathBuf::from(other));
             }
@@ -142,17 +150,19 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Command {
     if dark && render_to.is_none() {
         // Refused rather than ignored: a window follows the system appearance, and a flag that
         // silently did nothing there would read as this shell failing to honour it.
-        return Command::Error("--dark only means something with --render-to".into());
+        return Command::Error(tr!("--dark only means something with --render-to").into());
     }
     let drive = match (script, out) {
         (Some(script), Some(out)) => Some(Drive { script, out }),
-        (Some(_), None) => return Command::Error("--drive needs --out <dir>".into()),
-        (None, Some(_)) => return Command::Error("--out only means something with --drive".into()),
+        (Some(_), None) => return Command::Error(tr!("--drive needs --out <dir>").into()),
+        (None, Some(_)) => {
+            return Command::Error(tr!("--out only means something with --drive").into());
+        }
         (None, None) => None,
     };
     if drive.is_some() && render_to.is_some() {
         return Command::Error(
-            "a render draws without a window and a drive needs one; ask for one".into(),
+            tr!("a render draws without a window and a drive needs one; ask for one").into(),
         );
     }
     Command::Open {

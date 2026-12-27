@@ -6,6 +6,7 @@
 //! both — a sheet's new name, an address on a page, a column's width, a name for a range, a
 //! table's size. One function, so every question in the shell looks and behaves alike.
 
+use grind_core::{said, tr};
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSAlert, NSAlertFirstButtonReturn, NSFont, NSPopUpButton, NSTextField, NSTextView,
@@ -36,7 +37,7 @@ pub fn edit(
     alert.setMessageText(&NSString::from_str(title));
     alert.setInformativeText(&NSString::from_str(detail));
     alert.addButtonWithTitle(&NSString::from_str(action));
-    alert.addButtonWithTitle(&NSString::from_str("Cancel"));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Cancel")));
     let field = NSTextField::textFieldWithString(&NSString::from_str(initial), mtm);
     field.setFrame(NSRect::new(
         NSPoint::new(0.0, 0.0),
@@ -62,7 +63,7 @@ pub fn pick(
     alert.setMessageText(&NSString::from_str(title));
     alert.setInformativeText(&NSString::from_str(detail));
     alert.addButtonWithTitle(&NSString::from_str(action));
-    alert.addButtonWithTitle(&NSString::from_str("Cancel"));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Cancel")));
     let popup = NSPopUpButton::initWithFrame_pullsDown(
         NSPopUpButton::alloc(mtm),
         NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(320.0, 26.0)),
@@ -123,15 +124,15 @@ pub fn properties(
     const ROW_H: f64 = 24.0;
     const GAP: f64 = 8.0;
     let alert = NSAlert::new(mtm);
-    alert.setMessageText(&NSString::from_str("Document Properties"));
+    alert.setMessageText(&NSString::from_str(tr!("Document Properties")));
     let read_only: Vec<String> = meta
         .read_only_rows()
         .into_iter()
-        .map(|(label, value)| format!("{label}: {value}"))
+        .map(|(label, value)| format!("{}: {value}", said(label)))
         .collect();
     alert.setInformativeText(&NSString::from_str(&read_only.join("\n")));
-    alert.addButtonWithTitle(&NSString::from_str("Save"));
-    alert.addButtonWithTitle(&NSString::from_str("Cancel"));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Save")));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Cancel")));
     let fields = meta.editable();
     let height = fields.len() as f64 * (ROW_H + GAP) - GAP;
     let accessory = NSView::initWithFrame(
@@ -147,7 +148,7 @@ pub fn properties(
         .enumerate()
         .map(|(at, (label, value))| {
             let y = height - (at as f64 + 1.0) * ROW_H - at as f64 * GAP;
-            let name = NSTextField::labelWithString(&NSString::from_str(label), mtm);
+            let name = NSTextField::labelWithString(&NSString::from_str(said(label)), mtm);
             name.setFrame(NSRect::new(
                 NSPoint::new(0.0, y + 3.0),
                 NSSize::new(LABEL_W, ROW_H - 6.0),
@@ -195,10 +196,10 @@ pub fn settings(mtm: MainThreadMarker) -> Vec<(&'static str, String)> {
     }
     let all = preferences();
     let alert = NSAlert::new(mtm);
-    alert.setMessageText(&NSString::from_str("Settings"));
-    alert.setInformativeText(&NSString::from_str("For every document you open."));
-    alert.addButtonWithTitle(&NSString::from_str("Save"));
-    alert.addButtonWithTitle(&NSString::from_str("Cancel"));
+    alert.setMessageText(&NSString::from_str(tr!("Settings")));
+    alert.setInformativeText(&NSString::from_str(tr!("For every document you open.")));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Save")));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Cancel")));
     let height = all.len() as f64 * (ROW_H + GAP) - GAP;
     let accessory = NSView::initWithFrame(
         NSView::alloc(mtm),
@@ -215,19 +216,23 @@ pub fn settings(mtm: MainThreadMarker) -> Vec<(&'static str, String)> {
         .iter()
         .enumerate()
         .map(|(at, one)| {
-            let name = NSTextField::labelWithString(&NSString::from_str(one.about), mtm);
+            let name = NSTextField::labelWithString(&NSString::from_str(said(one.about)), mtm);
             name.setFrame(frame(at, 0.0, LABEL_W));
             accessory.addSubview(&name);
             let control_at = frame(at, LABEL_W + GAP, FIELD_W);
             if let Some(variable) = &one.locked {
-                let why = format!("{} — {variable} is set and decides", one.value);
+                let why = tr!(
+                    "{value} — {variable} is set and decides",
+                    value = one.value,
+                    variable = variable
+                );
                 let label = NSTextField::labelWithString(&NSString::from_str(&why), mtm);
                 label.setFrame(control_at);
                 accessory.addSubview(&label);
                 return Row::Locked;
             }
             let choices: Vec<(&'static str, &'static str)> = match &one.control {
-                Control::Switch => vec![("on", "On"), ("off", "Off")],
+                Control::Switch => vec![("on", tr!("On")), ("off", tr!("Off"))],
                 Control::Choice(choices) => choices.clone(),
                 Control::Text => {
                     let field =
@@ -243,7 +248,7 @@ pub fn settings(mtm: MainThreadMarker) -> Vec<(&'static str, String)> {
                 false,
             );
             for (_, label) in &choices {
-                popup.addItemWithTitle(&NSString::from_str(label));
+                popup.addItemWithTitle(&NSString::from_str(said(label)));
             }
             let now = choices
                 .iter()

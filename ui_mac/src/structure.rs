@@ -7,6 +7,7 @@
 //! what `sheet/verbs.rs` reads off the selection, with a question asked through `prompt.rs`
 //! where the verb needs an answer first.
 
+use grind_core::{said, tr};
 use std::path::Path;
 
 use grind_sheet::nav::Dir;
@@ -155,14 +156,14 @@ impl Pane {
                     .filter_map(|i| self.app.sheet_name(i).ok())
                     .collect();
                 let Some(first) = hidden.first() else {
-                    prompt::tell(mtm, "No sheet is hidden.", "");
+                    prompt::tell(mtm, tr!("No sheet is hidden."), "");
                     return;
                 };
                 let Some(name) = prompt::ask(
                     mtm,
-                    "Show Hidden Sheet",
-                    &format!("Hidden: {}.", hidden.join(", ")),
-                    "Show",
+                    tr!("Show Hidden Sheet"),
+                    &tr!("Hidden: {sheets}.", sheets = hidden.join(", ")),
+                    tr!("Show"),
                     first,
                 ) else {
                     return;
@@ -202,8 +203,8 @@ impl Pane {
                 if !sheets.clone().any(|sheet| self.app.shows_fit(sheet)) {
                     prompt::tell(
                         mtm,
-                        "No fitted sizes to keep.",
-                        "View ▸ Fit on Open shows them.",
+                        tr!("No fitted sizes to keep."),
+                        tr!("View ▸ Fit on Open shows them."),
                     );
                     return;
                 }
@@ -215,9 +216,13 @@ impl Pane {
                 let rows = matches!(command, Command::Rows(_));
                 let Some(size) = prompt::ask(
                     mtm,
-                    if rows { "Row Height" } else { "Column Width" },
-                    "A length, such as 2.5cm, 1in or 64pt.",
-                    "Set",
+                    if rows {
+                        tr!("Row Height")
+                    } else {
+                        tr!("Column Width")
+                    },
+                    tr!("A length, such as 2.5cm, 1in or 64pt."),
+                    tr!("Set"),
                     "",
                 ) else {
                     return;
@@ -236,9 +241,12 @@ impl Pane {
                 let was = verbs::comment_at(&self.app, sheet, at);
                 let Some(text) = prompt::edit(
                     mtm,
-                    &format!("Comment on {}", grind_sheet::a1::format(None, at)),
-                    "Leave it empty to take the comment away.",
-                    "Set",
+                    &tr!(
+                        "Comment on {address}",
+                        address = grind_sheet::a1::format(None, at)
+                    ),
+                    tr!("Leave it empty to take the comment away."),
+                    tr!("Set"),
                     &was.map_or_default(|comment| comment.text),
                 ) else {
                     return;
@@ -247,16 +255,16 @@ impl Pane {
             }
             Command::ChooseEntry => {
                 if !self.grid_view().is_some_and(|view| view.offer_list()) {
-                    self.say(Some(("No list for this cell", None)));
+                    self.say(Some((tr!("No list for this cell"), None)));
                 }
                 return;
             }
             Command::AcceptEntries => {
                 let Some(line) = prompt::edit(
                     mtm,
-                    "Accepted Entries",
-                    grind_sheet::validation::LINE_HELP,
-                    "Set",
+                    tr!("Accepted Entries"),
+                    said(grind_sheet::validation::LINE_HELP),
+                    tr!("Set"),
                     &grind_sheet::validation::accepted_line(&self.app, sheet, selection),
                 ) else {
                     return;
@@ -267,9 +275,14 @@ impl Pane {
                 let at = selection.active;
                 let Some(address) = prompt::edit(
                     mtm,
-                    &format!("Link {}", grind_sheet::a1::format(None, at)),
-                    "A web or mail address, or #Sheet1.A1 for a cell. Leave it empty for plain text.",
-                    "Set",
+                    &tr!(
+                        "Link {address}",
+                        address = grind_sheet::a1::format(None, at)
+                    ),
+                    tr!(
+                        "A web or mail address, or #Sheet1.A1 for a cell. Leave it empty for plain text."
+                    ),
+                    tr!("Set"),
                     &verbs::link_at(&self.app, sheet, at).unwrap_or_default(),
                 ) else {
                     return;
@@ -278,7 +291,7 @@ impl Pane {
             }
             Command::FollowLink => {
                 if !self.follow_link(selection.active) {
-                    self.say(Some(("No link in this cell", None)));
+                    self.say(Some((tr!("No link in this cell"), None)));
                 }
                 return;
             }
@@ -286,9 +299,12 @@ impl Pane {
                 let target = verbs::name_target(&self.sheet_name(), selection);
                 let Some(name) = prompt::ask(
                     mtm,
-                    "Define Name",
-                    &format!("A name for {target}, to use in formulas instead of its address."),
-                    "Define",
+                    tr!("Define Name"),
+                    &tr!(
+                        "A name for {target}, to use in formulas instead of its address.",
+                        target = target
+                    ),
+                    tr!("Define"),
                     "",
                 ) else {
                     return;
@@ -302,12 +318,12 @@ impl Pane {
                 let range = rule::range_hint(start, end);
                 let Some(condition) = prompt::ask(
                     mtm,
-                    "Add Conditional Format",
-                    &format!(
-                        "Draw {range} differently where this formula is true, written for its \
-                         first cell."
+                    tr!("Add Conditional Format"),
+                    &tr!(
+                        "Draw {range} differently where this formula is true, written for its first cell.",
+                        range = range
                     ),
-                    "Next",
+                    tr!("Next"),
                     &rule::condition_hint(start),
                 ) else {
                     return;
@@ -318,9 +334,9 @@ impl Pane {
                     .collect();
                 let Some(look) = prompt::pick(
                     mtm,
-                    "Draw It With",
-                    "Drawn over the cell's own formatting while the condition holds.",
-                    "Add",
+                    tr!("Draw It With"),
+                    tr!("Drawn over the cell's own formatting while the condition holds."),
+                    tr!("Add"),
                     &looks,
                     0,
                 )
@@ -328,7 +344,7 @@ impl Pane {
                     return;
                 };
                 if let Err(why) = rule::add_from_input(&self.app, sheet, &range, &condition, look) {
-                    prompt::tell(mtm, "That rule cannot be added.", &why);
+                    prompt::tell(mtm, tr!("That rule cannot be added."), &why);
                     return;
                 }
                 Ok(())
@@ -338,8 +354,8 @@ impl Pane {
                 if rules.is_empty() {
                     prompt::tell(
                         mtm,
-                        "This sheet has no conditional formats.",
-                        "Format ▸ Conditional Formatting ▸ Add Rule… makes one.",
+                        tr!("This sheet has no conditional formats."),
+                        tr!("Format ▸ Conditional Formatting ▸ Add Rule… makes one."),
                     );
                     return;
                 }
@@ -361,9 +377,9 @@ impl Pane {
                     .unwrap_or(0);
                 let Some(picked) = prompt::pick(
                     mtm,
-                    "Remove Conditional Format",
-                    "Rules are tried in this order; the first that holds at a cell is drawn.",
-                    "Remove",
+                    tr!("Remove Conditional Format"),
+                    tr!("Rules are tried in this order; the first that holds at a cell is drawn."),
+                    tr!("Remove"),
                     &rows,
                     initial,
                 ) else {
@@ -417,19 +433,19 @@ impl Pane {
                 let at = selection.active;
                 let Some(typed) = prompt::ask(
                     mtm,
-                    "Evaluate",
-                    &format!(
-                        "A formula, worked out at {} without storing it.",
-                        grind_sheet::a1::format(None, at)
+                    tr!("Evaluate"),
+                    &tr!(
+                        "A formula, worked out at {cell} without storing it.",
+                        cell = grind_sheet::a1::format(None, at)
                     ),
-                    "Evaluate",
+                    tr!("Evaluate"),
                     "=",
                 ) else {
                     return;
                 };
                 match verbs::evaluated(&self.app, sheet, at, &typed) {
                     Ok(value) => prompt::tell(mtm, &value, typed.trim()),
-                    Err(why) => prompt::tell(mtm, "That cannot be worked out.", &why),
+                    Err(why) => prompt::tell(mtm, tr!("That cannot be worked out."), &why),
                 }
                 return;
             }
@@ -437,10 +453,12 @@ impl Pane {
                 let now = self.app.locale().map_or_default(|locale| locale.tag());
                 let Some(typed) = prompt::ask(
                     mtm,
-                    "Document Locale",
-                    "How this document writes numbers and reads them typed: a tag such as \
-                         en-US, de-DE or fr-FR, or nothing for this Mac's own.",
-                    "Set",
+                    tr!("Document Locale"),
+                    tr!(
+                        "How this document writes numbers and reads them typed: a tag such as \
+                         en-US, de-DE or fr-FR, or nothing for this Mac's own."
+                    ),
+                    tr!("Set"),
                     &now,
                 ) else {
                     return;
@@ -448,7 +466,11 @@ impl Pane {
                 if let Ok(locale) = verbs::locale(&typed) {
                     self.app.set_locale(locale)
                 } else {
-                    prompt::tell(mtm, "That is not a locale.", "A tag such as de-DE.");
+                    prompt::tell(
+                        mtm,
+                        tr!("That is not a locale."),
+                        tr!("A tag such as de-DE."),
+                    );
                     return;
                 }
             }
@@ -459,7 +481,7 @@ impl Pane {
                 .map(|done| {
                     if !done.changed {
                         let sentence = done.sentence(self.app.locale().as_ref());
-                        prompt::tell(mtm, "Normalize Number Locale", &sentence);
+                        prompt::tell(mtm, tr!("Normalize Number Locale"), &sentence);
                     }
                 }),
             Command::TraceDependencies => {
@@ -474,11 +496,13 @@ impl Pane {
                 }
                 let Some(needle) = prompt::ask(
                     mtm,
-                    "Calculations",
-                    "Every formula in the document, listed in the sidebar. Search for a \
+                    tr!("Calculations"),
+                    tr!(
+                        "Every formula in the document, listed in the sidebar. Search for a \
                          function, an address or a piece of a formula — or leave it empty for \
-                         all of them.",
-                    "Show",
+                         all of them."
+                    ),
+                    tr!("Show"),
                     "",
                 ) else {
                     return;
@@ -500,8 +524,8 @@ impl Pane {
                 let Some(source) = self.style_source.get() else {
                     prompt::tell(
                         mtm,
-                        "Nothing to paste",
-                        "Copy Style first, from the cells whose look you want.",
+                        tr!("Nothing to paste"),
+                        tr!("Copy Style first, from the cells whose look you want."),
                     );
                     return;
                 };
@@ -594,7 +618,7 @@ impl Pane {
         let panel = NSOpenPanel::openPanel(mtm);
         panel.setCanChooseDirectories(false);
         panel.setAllowsMultipleSelection(false);
-        panel.setPrompt(Some(&NSString::from_str("Import")));
+        panel.setPrompt(Some(&NSString::from_str(tr!("Import"))));
         if panel.runModal() != NSModalResponseOK {
             return;
         }
@@ -609,7 +633,7 @@ impl Pane {
             Err(why) => {
                 return prompt::tell(
                     mtm,
-                    "That file could not be imported.",
+                    tr!("That file could not be imported."),
                     &format!("{}: {why}", path.display()),
                 );
             }
@@ -619,9 +643,11 @@ impl Pane {
         let words = if with_options {
             let Some(words) = prompt::ask(
                 mtm,
-                "Import Options",
-                "delimiter=semicolon locale=de-DE text formulas trim no-dates — or leave it empty to let the file decide.",
-                "Import",
+                tr!("Import Options"),
+                tr!(
+                    "delimiter=semicolon locale=de-DE text formulas trim no-dates — or leave it empty to let the file decide."
+                ),
+                tr!("Import"),
                 "",
             ) else {
                 return;
@@ -633,14 +659,18 @@ impl Pane {
         let at = self.selection.get().active;
         let options = match grind_sheet::csv::Import::sniffed(&text).amended(&words) {
             Ok(options) => options,
-            Err(why) => return prompt::tell(mtm, "Those options cannot be used.", &why),
+            Err(why) => return prompt::tell(mtm, tr!("Those options cannot be used."), &why),
         };
         match self
             .app
             .import_csv(self.sheet.get(), at, &text, &options, RecalcMode::Document)
         {
             Ok(outcome) => self.say(Some((&notice::imported(outcome.cells, at), None))),
-            Err(error) => prompt::tell(mtm, "That file could not be imported.", &error.to_string()),
+            Err(error) => prompt::tell(
+                mtm,
+                tr!("That file could not be imported."),
+                &error.to_string(),
+            ),
         }
     }
 
@@ -696,7 +726,7 @@ impl TextPane {
             Ok(())
         });
         if let Some(why) = why {
-            prompt::tell(mtm, "That could not be done.", &why);
+            prompt::tell(mtm, tr!("That could not be done."), &why);
         }
     }
 
@@ -718,16 +748,16 @@ impl TextPane {
             .and_then(|(from, to)| self.app.link(from, to).ok().flatten());
         let Some(answer) = prompt::ask(
             mtm,
-            "Link",
-            "A web address, or #name for a bookmark in this document.",
-            "Link",
+            tr!("Link"),
+            tr!("A web address, or #name for a bookmark in this document."),
+            tr!("Link"),
             href.as_deref().unwrap_or(""),
         ) else {
             return;
         };
         match self.app.link_here(from, to, &answer) {
             Ok(end) => self.go_to(end),
-            Err(error) => prompt::tell(mtm, "That could not be done.", &error.to_string()),
+            Err(error) => prompt::tell(mtm, tr!("That could not be done."), &error.to_string()),
         }
     }
 
@@ -738,25 +768,30 @@ impl TextPane {
         let Some((mark, text)) = self.app.note_near(caret) else {
             prompt::tell(
                 mtm,
-                "There is no note here.",
-                "Put the insertion point just after a footnote's or endnote's number.",
+                tr!("There is no note here."),
+                tr!("Put the insertion point just after a footnote's or endnote's number."),
             );
             return;
         };
         if text.contains('\n') {
             prompt::tell(
                 mtm,
-                "This note has several paragraphs.",
-                "Change it with grind text set.",
+                tr!("This note has several paragraphs."),
+                tr!("Change it with grind text set."),
             );
             return;
         }
-        let Some(answer) = prompt::ask(mtm, "Edit Note", "The note's text.", "Change", &text)
-        else {
+        let Some(answer) = prompt::ask(
+            mtm,
+            tr!("Edit Note"),
+            tr!("The note's text."),
+            tr!("Change"),
+            &text,
+        ) else {
             return;
         };
         if let Err(error) = self.app.set_note_text(mark, &answer) {
-            prompt::tell(mtm, "That could not be done.", &error.to_string());
+            prompt::tell(mtm, tr!("That could not be done."), &error.to_string());
         }
     }
 
@@ -768,9 +803,9 @@ impl TextPane {
             Command::InsertTable => {
                 let Some(answer) = prompt::ask(
                     mtm,
-                    "Insert Table",
-                    "Columns by rows, such as 3x2.",
-                    "Insert",
+                    tr!("Insert Table"),
+                    tr!("Columns by rows, such as 3x2."),
+                    tr!("Insert"),
                     "3x2",
                 ) else {
                     return;
@@ -778,8 +813,8 @@ impl TextPane {
                 let Some((columns, rows)) = table_size(&answer) else {
                     prompt::tell(
                         mtm,
-                        "That is not a table's size.",
-                        "Columns by rows, such as 3x2.",
+                        tr!("That is not a table's size."),
+                        tr!("Columns by rows, such as 3x2."),
                     );
                     return;
                 };
@@ -792,9 +827,9 @@ impl TextPane {
             Command::InsertBookmark => {
                 let Some(name) = prompt::ask(
                     mtm,
-                    "Insert Bookmark",
-                    "A name for this paragraph, so #name reaches it from anywhere.",
-                    "Insert",
+                    tr!("Insert Bookmark"),
+                    tr!("A name for this paragraph, so #name reaches it from anywhere."),
+                    tr!("Insert"),
                     "",
                 ) else {
                     return;
@@ -805,12 +840,12 @@ impl TextPane {
                 let Some(text) = prompt::ask(
                     mtm,
                     if endnote {
-                        "Insert Endnote"
+                        tr!("Insert Endnote")
                     } else {
-                        "Insert Footnote"
+                        tr!("Insert Footnote")
                     },
-                    "The note's text, cited at the insertion point.",
-                    "Insert",
+                    tr!("The note's text, cited at the insertion point."),
+                    tr!("Insert"),
                     "",
                 ) else {
                     return;
@@ -851,9 +886,9 @@ impl TextPane {
                 );
                 let Some(words) = prompt::ask(
                     mtm,
-                    "Page Setup",
-                    "The paper, how it lies and the margins — a5 landscape 15mm, say.",
-                    "Set",
+                    tr!("Page Setup"),
+                    tr!("The paper, how it lies and the margins — a5 landscape 15mm, say."),
+                    tr!("Set"),
                     offered.trim(),
                 ) else {
                     return;
@@ -861,7 +896,7 @@ impl TextPane {
                 match page.set_up(&words) {
                     Ok(page) => self.app.set_page(page),
                     Err(why) => {
-                        prompt::tell(mtm, "That is not a page.", &why);
+                        prompt::tell(mtm, tr!("That is not a page."), &why);
                         return;
                     }
                 }
@@ -906,10 +941,12 @@ impl TextPane {
                     .unwrap_or_default();
                 let Some(name) = prompt::ask(
                     mtm,
-                    "Paragraph Style",
-                    "A named style for the selected paragraphs, as LibreOffice names them — \
-                     Quotations, Text Body — or nothing to take it off.",
-                    "Set",
+                    tr!("Paragraph Style"),
+                    tr!(
+                        "A named style for the selected paragraphs, as LibreOffice names them — \
+                     Quotations, Text Body — or nothing to take it off."
+                    ),
+                    tr!("Set"),
                     &now,
                 ) else {
                     return;
@@ -922,7 +959,7 @@ impl TextPane {
             _ => return,
         };
         if let Err(error) = done {
-            prompt::tell(mtm, "That could not be done.", &error.to_string());
+            prompt::tell(mtm, tr!("That could not be done."), &error.to_string());
         }
     }
 }
@@ -934,7 +971,7 @@ impl TextPane {
         let panel = NSOpenPanel::openPanel(mtm);
         panel.setCanChooseDirectories(false);
         panel.setAllowsMultipleSelection(false);
-        panel.setPrompt(Some(&NSString::from_str("Import")));
+        panel.setPrompt(Some(&NSString::from_str(tr!("Import"))));
         if panel.runModal() != NSModalResponseOK {
             return;
         }
@@ -943,7 +980,7 @@ impl TextPane {
         };
         let text = std::fs::read(&path)
             .map_err(|error| error.to_string())
-            .and_then(|bytes| String::from_utf8(bytes).map_err(|_| "not UTF-8".to_owned()));
+            .and_then(|bytes| String::from_utf8(bytes).map_err(|_| tr!("not UTF-8").to_owned()));
         let block = self.state.borrow().caret.block;
         let resolve = grind_text::commonmark::beside(&path);
         let done = text
@@ -955,7 +992,7 @@ impl TextPane {
             .map_err(|why| format!("{}: {why}", path.display()));
         match done {
             Ok(_) => self.go_to(grind_text::Caret { block, offset: 0 }),
-            Err(why) => prompt::tell(mtm, "That file could not be imported.", &why),
+            Err(why) => prompt::tell(mtm, tr!("That file could not be imported."), &why),
         }
     }
 
@@ -963,7 +1000,7 @@ impl TextPane {
     /// as CommonMark in a file the save panel names. Writes a file and changes nothing.
     fn export_markdown(&self, mtm: MainThreadMarker) {
         let panel = NSSavePanel::savePanel(mtm);
-        panel.setNameFieldStringValue(&NSString::from_str("Untitled.md"));
+        panel.setNameFieldStringValue(&NSString::from_str(&format!("{}.md", tr!("Untitled"))));
         if panel.runModal() != NSModalResponseOK {
             return;
         }
@@ -987,7 +1024,7 @@ impl TextPane {
             .map_err(|error| error.to_string())
             .and_then(|exported| exported.save(&path));
         if let Err(why) = done {
-            prompt::tell(mtm, "That could not be exported.", &why);
+            prompt::tell(mtm, tr!("That could not be exported."), &why);
         }
     }
 
@@ -1007,7 +1044,7 @@ impl TextPane {
         let panel = NSOpenPanel::openPanel(mtm);
         panel.setCanChooseDirectories(false);
         panel.setAllowsMultipleSelection(false);
-        panel.setPrompt(Some(&NSString::from_str("Insert")));
+        panel.setPrompt(Some(&NSString::from_str(tr!("Insert"))));
         if panel.runModal() != NSModalResponseOK {
             return;
         }
@@ -1025,7 +1062,7 @@ impl TextPane {
             Err(error) => {
                 return prompt::tell(
                     mtm,
-                    "That file could not be read.",
+                    tr!("That file could not be read."),
                     &format!("{}: {error}", path.display()),
                 );
             }
@@ -1033,8 +1070,8 @@ impl TextPane {
         let Some(mime) = picture::mime(&data) else {
             return prompt::tell(
                 mtm,
-                "That file is not a picture.",
-                "A PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP or SVG file can be inserted.",
+                tr!("That file is not a picture."),
+                tr!("A PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP or SVG file can be inserted."),
             );
         };
         let block = self.state.borrow().caret.block;
@@ -1044,7 +1081,7 @@ impl TextPane {
                 block: at,
                 offset: 1,
             }),
-            Err(error) => prompt::tell(mtm, "That could not be done.", &error.to_string()),
+            Err(error) => prompt::tell(mtm, tr!("That could not be done."), &error.to_string()),
         }
     }
 }
@@ -1061,14 +1098,14 @@ impl TextPane {
         else {
             return prompt::tell(
                 mtm,
-                "There is no picture here.",
-                "Put the insertion point beside a picture, or Control-click one.",
+                tr!("There is no picture here."),
+                tr!("Put the insertion point beside a picture, or Control-click one."),
             );
         };
         let panel = NSOpenPanel::openPanel(mtm);
         panel.setCanChooseDirectories(false);
         panel.setAllowsMultipleSelection(false);
-        panel.setPrompt(Some(&NSString::from_str("Replace")));
+        panel.setPrompt(Some(&NSString::from_str(tr!("Replace"))));
         if panel.runModal() != NSModalResponseOK {
             return;
         }
@@ -1080,7 +1117,7 @@ impl TextPane {
             Err(error) => {
                 return prompt::tell(
                     mtm,
-                    "That file could not be read.",
+                    tr!("That file could not be read."),
                     &format!("{}: {error}", path.display()),
                 );
             }
@@ -1088,8 +1125,8 @@ impl TextPane {
         let Some(mime) = picture::mime(&data) else {
             return prompt::tell(
                 mtm,
-                "That file is not a picture.",
-                "A PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP or SVG file can take its place.",
+                tr!("That file is not a picture."),
+                tr!("A PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP or SVG file can take its place."),
             );
         };
         let at = grind_text::Caret {
@@ -1097,7 +1134,7 @@ impl TextPane {
             offset,
         };
         if let Err(error) = self.app.replace_image(at, mime.to_owned(), data) {
-            prompt::tell(mtm, "That could not be done.", &error.to_string());
+            prompt::tell(mtm, tr!("That could not be done."), &error.to_string());
         }
     }
 
@@ -1112,8 +1149,8 @@ impl TextPane {
         else {
             return prompt::tell(
                 mtm,
-                "There is no picture here.",
-                "Put the insertion point beside a picture, or Control-click one.",
+                tr!("There is no picture here."),
+                tr!("Put the insertion point beside a picture, or Control-click one."),
             );
         };
         let Some((title, description)) = crate::describe::ask(
@@ -1129,7 +1166,7 @@ impl TextPane {
             offset,
         };
         if let Err(error) = grind_text::picture::set_alt(&self.app, at, &title, &description) {
-            prompt::tell(mtm, "That could not be done.", &error.to_string());
+            prompt::tell(mtm, tr!("That could not be done."), &error.to_string());
         }
     }
 }
@@ -1143,9 +1180,12 @@ impl Pane {
             NameVerb::Rename => {
                 let Some(to) = prompt::ask(
                     mtm,
-                    "Rename Name",
-                    &format!("A new name for {name}. Every formula using it follows."),
-                    "Rename",
+                    tr!("Rename Name"),
+                    &tr!(
+                        "A new name for {name}. Every formula using it follows.",
+                        name = name
+                    ),
+                    tr!("Rename"),
                     name,
                 ) else {
                     return;
@@ -1164,9 +1204,12 @@ impl Pane {
                     .map_or_default(|(_, expression)| verbs::shown_definition(&expression));
                 let Some(typed) = prompt::ask(
                     mtm,
-                    "Redefine Name",
-                    &format!("What {name} stands for: a range such as Sheet1.A1:B9, or a formula."),
-                    "Redefine",
+                    tr!("Redefine Name"),
+                    &tr!(
+                        "What {name} stands for: a range such as Sheet1.A1:B9, or a formula.",
+                        name = name
+                    ),
+                    tr!("Redefine"),
                     &now,
                 ) else {
                     return;
@@ -1191,7 +1234,7 @@ impl Pane {
         };
         match said {
             Ok(sentence) => self.say(sentence.as_deref().map(|sentence| (sentence, None))),
-            Err(why) => prompt::tell(mtm, "That could not be done.", &why),
+            Err(why) => prompt::tell(mtm, tr!("That could not be done."), &why),
         }
     }
 }

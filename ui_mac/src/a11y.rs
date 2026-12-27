@@ -13,6 +13,7 @@
 //! is a paragraph's number. `accesskit_macos` is the upgrade, when a screen reader user asks for
 //! line-by-line reading.
 
+use grind_core::tr;
 use std::ops::Range;
 
 use grind_sheet::nav::Selection;
@@ -72,18 +73,19 @@ pub fn grid_announcement(
     let at = selection.active;
     let Ok(view) = app.get_viewport_with(sheet, at.row..at.row + 1, at.col..at.col + 1, overlays)
     else {
-        return format!("{place}, empty");
+        return tr!("{place}, empty", place = place);
     };
-    let mut said = match view.text(at.row, at.col).filter(|text| !text.is_empty()) {
-        Some(text) => format!("{place}, {text}"),
-        None => format!("{place}, empty"),
+    let mut said = if let Some(text) = view.text(at.row, at.col).filter(|text| !text.is_empty()) {
+        format!("{place}, {text}")
+    } else {
+        tr!("{place}, empty", place = place)
     };
     if let Some(comment) = view.comment(at.row, at.col) {
-        said.push_str(". Comment: ");
+        said.push_str(tr!(". Comment: "));
         said.push_str(&comment.text);
     }
     for link in view.links(at.row, at.col) {
-        said.push_str(". Link to ");
+        said.push_str(tr!(". Link to "));
         said.push_str(&link.href);
     }
     if let Some(help) = grind_sheet::place::help(app, sheet, at) {

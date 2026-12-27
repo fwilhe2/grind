@@ -18,6 +18,7 @@
 //! the view makes itself runs with the pane busy, so the notification arriving mid-edit waits
 //! rather than borrowing the state the edit holds.
 
+use grind_core::tr;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -1045,11 +1046,11 @@ define_class!(
                 .map(|action| action.name().to_str().unwrap_or_default().to_owned());
             match action.as_deref() {
                 Some("undo:") => {
-                    crate::grid_view::name_history(item, "Undo", pane.app.undo_name());
+                    crate::grid_view::name_history(item, tr!("Undo"), pane.app.undo_name());
                     pane.app.can_undo()
                 }
                 Some("redo:") => {
-                    crate::grid_view::name_history(item, "Redo", pane.app.redo_name());
+                    crate::grid_view::name_history(item, tr!("Redo"), pane.app.redo_name());
                     pane.app.can_redo()
                 }
                 Some("paste:") => clipboard::can_paste(),

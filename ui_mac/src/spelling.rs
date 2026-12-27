@@ -10,6 +10,7 @@
 //! `grind_spell`'s; what is here is an `NSMenu` led by items made as it opens, since a word's
 //! suggestions are not a table.
 
+use grind_core::tr;
 use std::sync::Arc;
 
 use objc2::rc::Retained;
@@ -31,24 +32,28 @@ use crate::prompt;
 /// told at once (`Speller::accept`/`forget`), so what is underlined changes with it.
 fn maintain_dictionary(speller: Option<Arc<grind_spell::Speller>>, mtm: MainThreadMarker) {
     use grind_spell::personal;
-    let mut said = "The words spelling accepts in every document and every language. Yours, \
-                    kept on this Mac and never written into a document."
-        .to_owned();
+    let mut said = tr!(
+        "The words spelling accepts in every document and every language. Yours, \
+         kept on this Mac and never written into a document."
+    )
+    .to_owned();
     loop {
         let words = personal::words();
-        let mut items = vec!["Add a Word…".to_owned()];
-        items.extend(
-            words
-                .iter()
-                .map(|word| format!("Remove \u{201c}{word}\u{201d}")),
-        );
-        let Some(picked) = prompt::pick(mtm, "Personal Dictionary", &said, "Choose", &items, 0)
-        else {
+        let mut items = vec![tr!("Add a Word…").to_owned()];
+        items.extend(words.iter().map(|word| tr!("Remove “{word}”", word = word)));
+        let Some(picked) = prompt::pick(
+            mtm,
+            tr!("Personal Dictionary"),
+            &said,
+            tr!("Choose"),
+            &items,
+            0,
+        ) else {
             return;
         };
         said = match picked {
             0 => {
-                let Some(typed) = prompt::ask(mtm, "Add a Word", "", "Add", "") else {
+                let Some(typed) = prompt::ask(mtm, tr!("Add a Word"), "", tr!("Add"), "") else {
                     continue;
                 };
                 match personal::word(&typed)
@@ -62,7 +67,7 @@ fn maintain_dictionary(speller: Option<Arc<grind_spell::Speller>>, mtm: MainThre
                         if let Some(speller) = &speller {
                             speller.accept(&word);
                         }
-                        format!("\u{201c}{word}\u{201d} was added.")
+                        tr!("“{word}” was added.", word = word)
                     }
                     Err(why) => why,
                 }
@@ -74,7 +79,7 @@ fn maintain_dictionary(speller: Option<Arc<grind_spell::Speller>>, mtm: MainThre
                         if let Some(speller) = &speller {
                             speller.forget(word);
                         }
-                        format!("\u{201c}{word}\u{201d} was removed.")
+                        tr!("“{word}” was removed.", word = word)
                     }
                     Err(why) => why.to_string(),
                 }
@@ -149,7 +154,11 @@ impl TextPane {
                 if spell == Spell::Learn
                     && let Err(error) = grind_spell::personal::add(&wrong.word)
                 {
-                    prompt::tell(mtm, "The word could not be learned.", &error.to_string());
+                    prompt::tell(
+                        mtm,
+                        tr!("The word could not be learned."),
+                        &error.to_string(),
+                    );
                 }
                 self.act_on(|_, _, _| Ok(()));
             }
@@ -182,8 +191,8 @@ impl TextPane {
         if self.speller.borrow().is_none() {
             prompt::tell(
                 mtm,
-                "Spelling is off.",
-                "Edit ▸ Spelling ▸ Check Spelling While Typing turns it on.",
+                tr!("Spelling is off."),
+                tr!("Edit ▸ Spelling ▸ Check Spelling While Typing turns it on."),
             );
             return;
         }
@@ -194,8 +203,8 @@ impl TextPane {
         else {
             prompt::tell(
                 mtm,
-                "No misspelt words.",
-                "Every word is in the dictionary.",
+                tr!("No misspelt words."),
+                tr!("Every word is in the dictionary."),
             );
             return;
         };
@@ -217,11 +226,11 @@ impl TextPane {
     pub(crate) fn set_spelling(&self, setting: grind_spell::Setting, mtm: MainThreadMarker) {
         self.spelling.set(setting);
         if let Err(why) = grind_spell::preference::save(grind_core::DocumentKind::Text, setting) {
-            prompt::tell(mtm, "Settings", &why);
+            prompt::tell(mtm, tr!("Settings"), &why);
         }
         self.check_spelling();
         if let Err(why) = setting.apply(&self.app) {
-            prompt::tell(mtm, "This document is not checked.", &why.to_string());
+            prompt::tell(mtm, tr!("This document is not checked."), &why.to_string());
         }
     }
 
@@ -236,9 +245,9 @@ impl TextPane {
             .unwrap_or(0);
         let Some(picked) = prompt::pick(
             mtm,
-            "Spelling Language",
-            "Which dictionary checks text documents. Remembered for every one.",
-            "Choose",
+            tr!("Spelling Language"),
+            tr!("Which dictionary checks text documents. Remembered for every one."),
+            tr!("Choose"),
             &items,
             current,
         ) else {
@@ -271,11 +280,11 @@ impl Pane {
         if let Err(why) =
             grind_spell::preference::save(grind_core::DocumentKind::Spreadsheet, setting)
         {
-            prompt::tell(mtm, "Settings", &why);
+            prompt::tell(mtm, tr!("Settings"), &why);
         }
         self.check_spelling();
         if let Err(why) = setting.apply(&self.app) {
-            prompt::tell(mtm, "This document is not checked.", &why.to_string());
+            prompt::tell(mtm, tr!("This document is not checked."), &why.to_string());
         }
     }
 
@@ -305,7 +314,11 @@ impl Pane {
                 if spell == Spell::Learn
                     && let Err(error) = grind_spell::personal::add(&wrong.word)
                 {
-                    prompt::tell(mtm, "The word could not be learned.", &error.to_string());
+                    prompt::tell(
+                        mtm,
+                        tr!("The word could not be learned."),
+                        &error.to_string(),
+                    );
                 }
                 self.repaint();
             }
@@ -331,8 +344,8 @@ impl Pane {
         if self.speller.borrow().is_none() {
             prompt::tell(
                 mtm,
-                "Spelling is off.",
-                "Edit ▸ Spelling ▸ Check Spelling While Typing turns it on.",
+                tr!("Spelling is off."),
+                tr!("Edit ▸ Spelling ▸ Check Spelling While Typing turns it on."),
             );
             return;
         }
@@ -340,8 +353,8 @@ impl Pane {
         if all.is_empty() {
             prompt::tell(
                 mtm,
-                "No misspelt words.",
-                "Every word is in the dictionary.",
+                tr!("No misspelt words."),
+                tr!("Every word is in the dictionary."),
             );
             return;
         }
@@ -380,9 +393,9 @@ impl Pane {
             .unwrap_or(0);
         let Some(picked) = prompt::pick(
             mtm,
-            "Spelling Language",
-            "Which dictionary checks spreadsheets, from now on.",
-            "Choose",
+            tr!("Spelling Language"),
+            tr!("Which dictionary checks spreadsheets, from now on."),
+            tr!("Choose"),
             &items,
             current,
         ) else {
@@ -432,16 +445,16 @@ fn insert_rows(menu: &NSMenu, offers: &[String], mtm: MainThreadMarker) {
         ));
     }
     if offers.is_empty() {
-        rows.push(item("No Guesses Found", None, mtm));
+        rows.push(item(tr!("No Guesses Found"), None, mtm));
     }
     rows.push(NSMenuItem::separatorItem(mtm));
     rows.push(item(
-        "Ignore Spelling",
+        tr!("Ignore Spelling"),
         Some(Command::Spell(Spell::Ignore)),
         mtm,
     ));
     rows.push(item(
-        "Learn Spelling",
+        tr!("Learn Spelling"),
         Some(Command::Spell(Spell::Learn)),
         mtm,
     ));

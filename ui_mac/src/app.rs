@@ -11,6 +11,7 @@
 //! A launch with a file opens it as File ▸ Open would; `--sheet` or `--text` starts an empty
 //! document of that kind; neither shows the welcome window (decision 6).
 
+use grind_core::{said, tr};
 use std::cell::RefCell;
 use std::ffi::CString;
 use std::process::ExitCode;
@@ -223,13 +224,13 @@ impl Delegate {
                 if let Some(starter) = grind_open::STARTERS.get(at)
                     && let Err(error) = self.ivars().controller.start_from(starter)
                 {
-                    alert(self.mtm(), "The document could not be made.", &error);
+                    alert(self.mtm(), tr!("The document could not be made."), &error);
                 }
                 return;
             }
             Command::UserGuide => {
                 if let Err(error) = self.ivars().controller.user_guide() {
-                    alert(self.mtm(), "The user guide did not open", &error);
+                    alert(self.mtm(), tr!("The user guide did not open"), &error);
                 }
                 return;
             }
@@ -240,7 +241,7 @@ impl Delegate {
             Command::Settings => {
                 for (key, typed) in prompt::settings(self.mtm()) {
                     if let Err(why) = grind_spell::preference::prefer(key, &typed) {
-                        alert(self.mtm(), "The setting could not be changed.", &why);
+                        alert(self.mtm(), tr!("The setting could not be changed."), &why);
                     }
                 }
                 return;
@@ -255,7 +256,7 @@ impl Delegate {
                 if let Some(changes) = prompt::properties(self.mtm(), &meta)
                     && let Err(why) = document.set_meta(&changes)
                 {
-                    alert(self.mtm(), "The properties could not be set.", &why);
+                    alert(self.mtm(), tr!("The properties could not be set."), &why);
                 }
                 return;
             }
@@ -264,11 +265,11 @@ impl Delegate {
                     .front_document()
                     .and_then(|document| document.import_report())
                 {
-                    Some(report) => prompt::read(self.mtm(), "Import Report", &report),
+                    Some(report) => prompt::read(self.mtm(), tr!("Import Report"), &report),
                     None => alert(
                         self.mtm(),
-                        "No import report",
-                        "This document was not imported.",
+                        tr!("No import report"),
+                        tr!("This document was not imported."),
                     ),
                 }
                 return;
@@ -314,7 +315,7 @@ impl Delegate {
                     match command {
                         Command::FriendlyFormulas => pane.toggle_friendly(),
                         Command::ExplainFormula => {
-                            alert(self.mtm(), "Explain Formula", &pane.explanation());
+                            alert(self.mtm(), tr!("Explain Formula"), &pane.explanation());
                         }
                         _ => {
                             if let Some(at) = ask_function(self.mtm()) {
@@ -334,8 +335,11 @@ impl Delegate {
                         Some(caret) => page.go_to(caret),
                         None => alert(
                             self.mtm(),
-                            "There is no such place.",
-                            &format!("“{address}” is not an address in this document."),
+                            tr!("There is no such place."),
+                            &tr!(
+                                "“{address}” is not an address in this document.",
+                                address = address
+                            ),
                         ),
                     }
                 }
@@ -466,7 +470,7 @@ impl Delegate {
             }
         };
         if let Err(message) = self.ivars().controller.new_document(kind) {
-            alert(self.mtm(), "The document could not be made.", &message);
+            alert(self.mtm(), tr!("The document could not be made."), &message);
         }
     }
 
@@ -502,7 +506,7 @@ impl Delegate {
             grind_sheet::Tape::new(locale),
             move |doc| {
                 if let Err(message) = controller.new_sheet(doc, "tape.fods") {
-                    alert(mtm, "The spreadsheet could not be made.", &message);
+                    alert(mtm, tr!("The spreadsheet could not be made."), &message);
                 }
             },
             mtm,
@@ -544,13 +548,13 @@ impl Delegate {
                 std::process::exit(1);
             }
             (Err(message), None) => {
-                alert(mtm, "The document could not be opened.", &message);
+                alert(mtm, tr!("The document could not be opened."), &message);
             }
             (Ok(_), None) => {}
         }
         app.activate();
         if let Some(wrong) = grind_spell::preference::settings().notice() {
-            alert(mtm, "Settings", &wrong);
+            alert(mtm, tr!("Settings"), &wrong);
         }
     }
 }
@@ -595,7 +599,11 @@ impl Delegate {
             },
             Picked::Recent(path) => {
                 if let Err(message) = self.ivars().controller.open_path(&path) {
-                    alert(self.mtm(), "The document could not be opened.", &message);
+                    alert(
+                        self.mtm(),
+                        tr!("The document could not be opened."),
+                        &message,
+                    );
                 }
             }
         }
@@ -611,9 +619,11 @@ fn alert(mtm: MainThreadMarker, message: &str, detail: &str) {
 fn ask_address(mtm: MainThreadMarker) -> Option<String> {
     prompt::ask(
         mtm,
-        "Go To",
-        "A paragraph (p12), a place in one (p12+40), a bookmark (#intro) or an outline path (§2.1).",
-        "Go",
+        tr!("Go To"),
+        tr!(
+            "A paragraph (p12), a place in one (p12+40), a bookmark (#intro) or an outline path (§2.1)."
+        ),
+        tr!("Go"),
         "",
     )
 }
@@ -622,9 +632,9 @@ fn ask_address(mtm: MainThreadMarker) -> Option<String> {
 fn ask_sheet_name(mtm: MainThreadMarker, current: &str) -> Option<String> {
     prompt::ask(
         mtm,
-        "Rename Sheet",
-        "Every formula, name and chart that refers to this sheet follows the new name.",
-        "Rename",
+        tr!("Rename Sheet"),
+        tr!("Every formula, name and chart that refers to this sheet follows the new name."),
+        tr!("Rename"),
         current,
     )
 }
@@ -634,12 +644,12 @@ fn ask_sheet_name(mtm: MainThreadMarker, current: &str) -> Option<String> {
 /// or `None`.
 fn ask_function(mtm: MainThreadMarker) -> Option<usize> {
     let alert = NSAlert::new(mtm);
-    alert.setMessageText(&NSString::from_str("Insert Function"));
-    alert.setInformativeText(&NSString::from_str(
-        "The call is written into the cell, ready for its arguments.",
-    ));
-    alert.addButtonWithTitle(&NSString::from_str("Insert"));
-    alert.addButtonWithTitle(&NSString::from_str("Cancel"));
+    alert.setMessageText(&NSString::from_str(tr!("Insert Function")));
+    alert.setInformativeText(&NSString::from_str(tr!(
+        "The call is written into the cell, ready for its arguments."
+    )));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Insert")));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Cancel")));
     let popup = NSPopUpButton::initWithFrame_pullsDown(
         NSPopUpButton::alloc(mtm),
         NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(320.0, 26.0)),
@@ -683,13 +693,13 @@ fn modifiers(mods: menu::Mods) -> NSEventModifierFlags {
 
 /// One of `menu.rs`'s menus as an `NSMenu`, telling `app` which of its own menus it is.
 fn build(menu: &'static Menu, app: &NSApplication, mtm: MainThreadMarker) -> Retained<NSMenu> {
-    let built = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(menu.title));
+    let built = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(said(menu.title)));
     for item in menu.items {
         let made = match item {
             Item::Separator => NSMenuItem::separatorItem(mtm),
             Item::Submenu { title, menu } => {
                 let made = NSMenuItem::new(mtm);
-                made.setTitle(&NSString::from_str(title));
+                made.setTitle(&NSString::from_str(said(title)));
                 made.setSubmenu(Some(&build(menu, app, mtm)));
                 made
             }
@@ -704,7 +714,7 @@ fn build(menu: &'static Menu, app: &NSApplication, mtm: MainThreadMarker) -> Ret
                 let made = unsafe {
                     NSMenuItem::initWithTitle_action_keyEquivalent(
                         NSMenuItem::alloc(mtm),
-                        &NSString::from_str(title),
+                        &NSString::from_str(said(title)),
                         Some(sel),
                         &NSString::from_str(equivalent),
                     )
@@ -738,7 +748,7 @@ fn menu_bar(app: &NSApplication, mtm: MainThreadMarker) -> Retained<NSMenu> {
     let bar = NSMenu::new(mtm);
     for menu in MENUS {
         let top = NSMenuItem::new(mtm);
-        top.setTitle(&NSString::from_str(menu.title));
+        top.setTitle(&NSString::from_str(said(menu.title)));
         top.setSubmenu(Some(&build(menu, app, mtm)));
         bar.addItem(&top);
     }

@@ -7,6 +7,7 @@
 //! and appears with AppKit's animation. Every sentence is `notice.rs`'s; the one notice offering
 //! an action — a declined recalculation — carries its button here.
 
+use grind_core::tr;
 use std::rc::{Rc, Weak};
 
 use objc2::rc::Retained;
@@ -62,12 +63,13 @@ impl Banner {
                 self.text.setStringValue(&NSString::from_str(sentence));
                 match action {
                     Some(Action::RecalculateAnyway) => {
-                        self.button
-                            .setTitle(&NSString::from_str(notice::RECALCULATE_ANYWAY));
+                        self.button.setTitle(&NSString::from_str(grind_core::said(
+                            notice::RECALCULATE_ANYWAY,
+                        )));
                         self.button.setHidden(false);
                     }
                     Some(Action::Undo) => {
-                        self.button.setTitle(&NSString::from_str("Undo"));
+                        self.button.setTitle(&NSString::from_str(tr!("Undo")));
                         self.button.setHidden(false);
                     }
                     Some(Action::FreezeHeader) => {
@@ -128,7 +130,7 @@ pub fn attach(window: &NSWindow, pane: &Rc<Pane>, mtm: MainThreadMarker) -> Bann
     // SAFETY: the target answers the action, and the pane keeps it for as long as the views are.
     let button = unsafe {
         NSButton::buttonWithTitle_target_action(
-            &NSString::from_str(notice::RECALCULATE_ANYWAY),
+            &NSString::from_str(grind_core::said(notice::RECALCULATE_ANYWAY)),
             Some(&target),
             Some(sel!(bannerButton:)),
             mtm,

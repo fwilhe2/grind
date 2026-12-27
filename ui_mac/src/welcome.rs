@@ -11,6 +11,7 @@
 
 use grind_core::color::Rgb;
 use grind_core::style::TextStyle;
+use grind_core::{said, tr, tr_later};
 
 use crate::menu::{Action, Command};
 use crate::ops::Op;
@@ -47,10 +48,10 @@ impl Choice {
 
     pub fn title(self) -> &'static str {
         match self {
-            Choice::NewSheet => "New Spreadsheet",
-            Choice::NewText => "New Text Document",
-            Choice::Starter(at) => grind_open::STARTERS[at].title,
-            Choice::Open => "Open a Document\u{2026}",
+            Choice::NewSheet => tr!("New Spreadsheet"),
+            Choice::NewText => tr!("New Text Document"),
+            Choice::Starter(at) => said(grind_open::STARTERS[at].title),
+            Choice::Open => tr!("Open a Document…"),
         }
     }
 
@@ -58,10 +59,10 @@ impl Choice {
     /// with a `.fodt` to make knows which of the two they want.
     pub fn detail(self) -> &'static str {
         match self {
-            Choice::NewSheet => "An empty sheet of cells \u{2014} .fods",
-            Choice::NewText => "An empty page to write on \u{2014} .fodt",
-            Choice::Starter(at) => grind_open::STARTERS[at].detail,
-            Choice::Open => "A spreadsheet, a text document or a .grind projection",
+            Choice::NewSheet => tr!("An empty sheet of cells — .fods"),
+            Choice::NewText => tr!("An empty page to write on — .fodt"),
+            Choice::Starter(at) => said(grind_open::STARTERS[at].detail),
+            Choice::Open => tr!("A spreadsheet, a text document or a .grind projection"),
         }
     }
 
@@ -77,7 +78,7 @@ impl Choice {
 }
 
 pub const TITLE: &str = "Grind";
-pub const SUBTITLE: &str = "Your work, made simple.";
+pub const SUBTITLE: &str = tr_later!("Your work, made simple.");
 
 const MARGIN: f64 = 40.0;
 const HEADING_H: f64 = 64.0;
@@ -307,7 +308,7 @@ pub fn frame(welcome: &Welcome, palette: &Palette) -> Vec<Op> {
     ops.push(text(
         heading.x,
         heading.y + 36.0,
-        SUBTITLE,
+        said(SUBTITLE),
         size(13),
         palette.muted,
         heading,
@@ -317,7 +318,7 @@ pub fn frame(welcome: &Welcome, palette: &Palette) -> Vec<Op> {
     ops.push(text(
         starters.x,
         starters.y,
-        "Start from",
+        tr!("Start from"),
         bold(12),
         palette.muted,
         starters,
@@ -377,7 +378,7 @@ pub fn frame(welcome: &Welcome, palette: &Palette) -> Vec<Op> {
         ops.push(text(
             heading.x,
             heading.y,
-            "Recent",
+            tr!("Recent"),
             bold(12),
             palette.muted,
             heading,

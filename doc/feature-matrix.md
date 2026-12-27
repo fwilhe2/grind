@@ -58,6 +58,7 @@ ones.
 | Flat-first default (`doc/flat-first.md`) | ● | ● | ● | ● | ● | ● | ● ¹ |
 | A new document's form chosen in the settings (`document-form`): a name with no form's extension, Save As, an untitled download | ● ᵈᶠ | ● | ● | ● | ● | ● | ● ¹ |
 | Preferences: every setting shown and changed (`grind_spell::preference`) | ● ˢᵉ | ● | ● | ● ᵖʳ | ● ᵖʷ | ● | ● ¹⁰ |
+| Speaks German: the setting `language`, else the system's or the browser's (`doc/translation.md`) | ● | ● | ● | ● | ● | ● | ● |
 | New, empty document | ● | ● | ● | ● ᵗⁿ | ● | ● | ● |
 | A **welcome screen** with no document open | — | ○ | ○ | ● ᵗʷ | ● | ● | ● |
 | Start from a starter (`grind_open::STARTERS`): a welcome card, or the menu's *New from Starter* | ● ˢᵗ | ● | ● | ● | ● | ● | ● ⁹ |

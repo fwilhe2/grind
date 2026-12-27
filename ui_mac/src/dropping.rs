@@ -6,6 +6,7 @@
 //! Open would open it; a picture goes into a text document; anything else is refused in words
 //! (`grind_open::dropped`).
 
+use grind_core::tr;
 use std::path::{Path, PathBuf};
 
 use grind_core::DocumentKind;
@@ -57,7 +58,7 @@ pub fn perform(
         Err(error) => {
             prompt::tell(
                 mtm,
-                "That file could not be read.",
+                tr!("That file could not be read."),
                 &format!("{}: {error}", path.display()),
             );
             return false;
@@ -70,13 +71,13 @@ pub fn perform(
             if let Ok(controller) = controller.downcast::<Controller>()
                 && let Err(message) = controller.open_path(&path)
             {
-                prompt::tell(mtm, "The document could not be opened.", &message);
+                prompt::tell(mtm, tr!("The document could not be opened."), &message);
             }
         }
         grind_open::Dropped::Insert => insert(&path),
         grind_open::Dropped::Refuse => prompt::tell(
             mtm,
-            "That file cannot be dropped here.",
+            tr!("That file cannot be dropped here."),
             &grind_open::refusal(&name, Some(onto)),
         ),
     }

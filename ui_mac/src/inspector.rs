@@ -8,6 +8,7 @@
 //! sections, one shown at a time by a segmented control when there are more than one. Its
 //! controls are the toolbar delegate's, so both read and write the selection the same way.
 
+use grind_core::said;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -156,7 +157,7 @@ pub fn make(
                 // A checkbox carries its own words; every other control gets a label over it.
                 if !matches!(tool, Tool::Check { .. }) {
                     rows.push(Retained::into_super(Retained::into_super(label(
-                        tool.label(),
+                        said(tool.label()),
                         mtm,
                     ))));
                 }
@@ -167,7 +168,7 @@ pub fn make(
         .collect();
     let titles: Vec<&str> = inspector(kind)
         .iter()
-        .map(|section| section.title)
+        .map(|section| said(section.title))
         .collect();
     let this = Inspector::alloc(mtm).set_ivars(Parts {
         formats: toolbar.formats(),

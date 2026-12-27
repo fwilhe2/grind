@@ -8,6 +8,7 @@
 //! from — rendered headless to a bitmap by `render`, as `--render-to` does, in an `NSImageView`;
 //! so the preview is what the grid then draws, with no second chart painter.
 
+use grind_core::tr;
 use objc2::rc::Retained;
 use objc2::runtime::NSObject;
 use objc2::{
@@ -72,19 +73,19 @@ pub fn choose(
     let Some(images) = images.filter(|images| !images.is_empty()) else {
         crate::prompt::tell(
             mtm,
-            "The preview could not be drawn",
-            "Nothing was inserted.",
+            tr!("The preview could not be drawn"),
+            tr!("Nothing was inserted."),
         );
         return None;
     };
     let shown = shown.min(images.len() - 1);
     let alert = NSAlert::new(mtm);
-    alert.setMessageText(&NSString::from_str("Insert this chart?"));
-    alert.setInformativeText(&NSString::from_str(
-        "It goes beside the table, and ⌘Z takes it back.",
-    ));
-    alert.addButtonWithTitle(&NSString::from_str("Insert"));
-    alert.addButtonWithTitle(&NSString::from_str("Cancel"));
+    alert.setMessageText(&NSString::from_str(tr!("Insert this chart?")));
+    alert.setInformativeText(&NSString::from_str(tr!(
+        "It goes beside the table, and ⌘Z takes it back."
+    )));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Insert")));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Cancel")));
     let view = NSImageView::imageViewWithImage(&images[shown], mtm);
     view.setFrame(NSRect::new(
         NSPoint::new(0.0, 0.0),

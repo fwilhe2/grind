@@ -4,6 +4,7 @@
 
 //! Either kind of document on paper (`doc/pdf-export.md`): each pane hands in what makes its PDF.
 
+use grind_core::tr;
 use grind_print::{Properties, Report};
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSModalResponseOK, NSSavePanel};
@@ -22,7 +23,7 @@ pub fn export(mtm: MainThreadMarker, pdf: impl Fn(Properties) -> Made) {
     use objc2_app_kit::NSPopUpButton;
     use objc2_foundation::{NSPoint, NSRect, NSSize};
     let panel = NSSavePanel::savePanel(mtm);
-    panel.setNameFieldStringValue(&NSString::from_str("Untitled.pdf"));
+    panel.setNameFieldStringValue(&NSString::from_str(&format!("{}.pdf", tr!("Untitled"))));
     let choices = Properties::CHOICES;
     let popup = NSPopUpButton::initWithFrame_pullsDown(
         NSPopUpButton::alloc(mtm),
@@ -30,7 +31,7 @@ pub fn export(mtm: MainThreadMarker, pdf: impl Fn(Properties) -> Made) {
         false,
     );
     for choice in choices {
-        popup.addItemWithTitle(&NSString::from_str(choice.label()));
+        popup.addItemWithTitle(&NSString::from_str(grind_core::said(choice.label())));
     }
     let remembered = Properties::remembered();
     let initial = choices.iter().position(|c| *c == remembered).unwrap_or(0);
@@ -53,10 +54,10 @@ pub fn export(mtm: MainThreadMarker, pdf: impl Fn(Properties) -> Made) {
     });
     match done {
         Ok(report) if !report.substitutions.is_empty() || report.missing_glyphs > 0 => {
-            prompt::tell(mtm, "The PDF was exported.", &report.summary());
+            prompt::tell(mtm, tr!("The PDF was exported."), &report.summary());
         }
         Ok(_) => {}
-        Err(why) => prompt::tell(mtm, "That could not be exported.", &why),
+        Err(why) => prompt::tell(mtm, tr!("That could not be exported."), &why),
     }
 }
 
@@ -68,12 +69,16 @@ pub fn print(mtm: MainThreadMarker, pdf: impl Fn(Properties) -> Made) {
     use objc2_pdf_kit::{PDFDocument, PDFPrintScalingMode};
     let bytes = match pdf(Properties::remembered()) {
         Ok((bytes, _)) => bytes,
-        Err(why) => return prompt::tell(mtm, "That could not be printed.", &why),
+        Err(why) => return prompt::tell(mtm, tr!("That could not be printed."), &why),
     };
     let data = NSData::with_bytes(&bytes);
     // SAFETY: `data` is a complete PDF that outlives the document made from it.
     let Some(document) = (unsafe { PDFDocument::initWithData(PDFDocument::alloc(), &data) }) else {
-        return prompt::tell(mtm, "That could not be printed.", "PDFKit refused the PDF.");
+        return prompt::tell(
+            mtm,
+            tr!("That could not be printed."),
+            tr!("PDFKit refused the PDF."),
+        );
     };
     // SAFETY: on the main thread, as the marker proves; the operation runs modally and is
     // done with the document when it returns.

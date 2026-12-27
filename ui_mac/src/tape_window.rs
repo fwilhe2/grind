@@ -7,6 +7,7 @@
 //! delegate goes to `grind_sheet::TapeEditor` first; after each answer [`TapeView::sync`] moves
 //! the field to the caret's row and fills it. The window is kept, hidden, between openings.
 
+use grind_core::tr;
 use std::cell::{Cell, OnceCell, RefCell};
 
 use grind_core::utf16;
@@ -130,7 +131,7 @@ define_class!(
             let panel = NSOpenPanel::openPanel(self.mtm());
             panel.setCanChooseDirectories(false);
             panel.setAllowsMultipleSelection(false);
-            panel.setPrompt(Some(&NSString::from_str("Open")));
+            panel.setPrompt(Some(&NSString::from_str(tr!("Open"))));
             if panel.runModal() != NSModalResponseOK {
                 return;
             }
@@ -152,7 +153,7 @@ define_class!(
                     (self.ivars().open)(doc);
                 }
                 Err(error) => {
-                    crate::prompt::tell(self.mtm(), "The tape is not a spreadsheet yet.", &error.to_string());
+                    crate::prompt::tell(self.mtm(), tr!("The tape is not a spreadsheet yet."), &error.to_string());
                 }
             }
         }
@@ -357,7 +358,7 @@ pub fn show(
     };
     // SAFETY: the caller owns the window, so AppKit must not also release it on close.
     unsafe { window.setReleasedWhenClosed(false) };
-    window.setTitle(&NSString::from_str("Scratch Calculator"));
+    window.setTitle(&NSString::from_str(tr!("Scratch Calculator")));
     let view: Retained<TapeView> = {
         let this = TapeView::alloc(mtm).set_ivars(Held {
             editor: RefCell::new(TapeEditor::new(tape)),
@@ -402,11 +403,11 @@ pub fn show(
         view.addSubview(&made);
         made
     };
-    let undo = button("Undo", sel!(tapeUndo:));
-    let redo = button("Redo", sel!(tapeRedo:));
-    let load = button("Open Tape…", sel!(tapeLoad:));
-    let close = button("Close", sel!(tapeClose:));
-    let opening = button("Open as Spreadsheet", sel!(tapeOpen:));
+    let undo = button(tr!("Undo"), sel!(tapeUndo:));
+    let redo = button(tr!("Redo"), sel!(tapeRedo:));
+    let load = button(tr!("Open Tape…"), sel!(tapeLoad:));
+    let close = button(tr!("Close"), sel!(tapeClose:));
+    let opening = button(tr!("Open as Spreadsheet"), sel!(tapeOpen:));
     let y = footer.y + (footer.h - 32.0) / 2.0;
     undo.setFrame(NSRect::new(
         NSPoint::new(footer.x, y),

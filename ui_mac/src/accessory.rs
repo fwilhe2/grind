@@ -13,6 +13,7 @@
 //! goes there** (`g20`, `Data.B2:C9`, a defined name) through `place::locate`; the status says
 //! nothing for one cell and the sum, count and average for more.
 
+use grind_core::tr;
 use std::rc::{Rc, Weak};
 
 use grind_sheet::place;
@@ -164,9 +165,9 @@ pub fn spelling_picker<H: SpellingHost + 'static>(
         .collect();
     picker.addItemsWithTitles(&NSArray::from_retained_slice(&rows));
     picker.setBordered(false);
-    picker.setToolTip(Some(&NSString::from_str(
-        "Which language spelling is checked in",
-    )));
+    picker.setToolTip(Some(&NSString::from_str(tr!(
+        "Which language spelling is checked in"
+    ))));
     picker.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
     let weak: Weak<dyn SpellingHost> = Rc::downgrade(host) as Weak<dyn SpellingHost>;
     let chooser: Retained<SpellingPicker> = {
@@ -276,7 +277,7 @@ pub fn attach(window: &NSWindow, pane: &Rc<Pane>, mtm: MainThreadMarker) {
     formula.setDrawsBackground(false);
     formula.setEditable(true);
     formula.setSelectable(true);
-    formula.setPlaceholderString(Some(&NSString::from_str("Click to edit the cell")));
+    formula.setPlaceholderString(Some(&NSString::from_str(tr!("Click to edit the cell"))));
     formula.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
     bar.addSubview(&formula);
 
@@ -296,9 +297,9 @@ pub fn attach(window: &NSWindow, pane: &Rc<Pane>, mtm: MainThreadMarker) {
     status.setFrame(rect(width - STATUS_W - PICK_W - 16.0, 5.0, STATUS_W, 20.0));
     status.setAlignment(NSTextAlignment::Right);
     status.setContentTintColor(Some(&NSColor::secondaryLabelColor()));
-    status.setToolTip(Some(&NSString::from_str(
-        "Click to copy the total; Control-click to insert totals below",
-    )));
+    status.setToolTip(Some(&NSString::from_str(tr!(
+        "Click to copy the total; Control-click to insert totals below"
+    ))));
     // SAFETY: the menu is a fresh one the button retains; its items' nil targets go down the
     // responder chain as the main menu's do.
     unsafe { status.setMenu(Some(&crate::app::context_menu(&TOTALS, mtm))) };

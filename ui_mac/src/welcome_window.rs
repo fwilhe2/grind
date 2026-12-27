@@ -7,6 +7,7 @@
 //! the pointer by `Welcome::hit`. What a choice does is the application delegate's, handed in as a
 //! callback.
 
+use grind_core::tr;
 use std::cell::RefCell;
 use std::path::PathBuf;
 
@@ -181,7 +182,7 @@ pub fn show(
     };
     // SAFETY: the caller owns the window, so AppKit must not also release it on close.
     unsafe { window.setReleasedWhenClosed(false) };
-    window.setTitle(&NSString::from_str("Welcome to Grind"));
+    window.setTitle(&NSString::from_str(tr!("Welcome to Grind")));
     let names = recent
         .iter()
         .map(|path| {

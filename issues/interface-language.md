@@ -8,9 +8,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Problem
 
-Every client's interface is English: the GNOME, Windows and Mac windows, the terminal, the
-browser, the CLI's help and errors, and the user guide. The strings are written into each shell's
-code, and there is no way to translate them.
+Every client's interface was English: the GNOME, Windows and Mac windows, the terminal, the browser and the
+CLI's help and errors. Each speaks German now; what is open is under *To do*.
 
 Numbers and dates already follow the locale (`locale` in
 `doc/settings.md`), spelling has seven languages, and grammar has English and German
@@ -39,16 +38,18 @@ a `.po` file, the core looks it up, and one client after another is moved over.
 - [x] The CLI's long help.
 - [x] The CLI's own sentences. `SENTENCES_LEFT` in `cli/src/words.rs` counts what a script reads, which stays.
 - [ ] Someone who works in German reads `po/de.po` through.
-- [ ] The language macOS is set to, for its window; Windows' does. The CLI on Windows asks the system nothing: it
-      would need the `windows` crate and an `unsafe` call. In a Mac's terminal `LANG` says it.
+- [x] The language macOS and Windows are set to, for their windows.
+- [ ] Decide whether the CLI on Windows asks Windows for its language: it would need the `windows` crate and an
+      `unsafe` call. In a Mac's terminal `LANG` says it.
 - [x] The sentences the core crates hand to clients. Left in English: what a function does, the syntax errors of a
       projection or a script, and what is wrong inside a damaged file.
 - [x] GNOME, both windows.
 - [x] Windows. Not looked at in German: whether the longer words fit the command bar and the start screen.
-- [ ] Mac.
+- [x] Mac. Type-checked and unit-tested only: nobody has looked at it in German, nor at macOS's own panels, which
+      follow the system's language and the bundle's `CFBundleLocalizations`.
 - [x] Browser. Not looked at in a real one: whether the longer words fit the toolbar on a narrow window.
 - [x] Terminal.
-- [ ] `doc/not-doing.md`, the feature matrix, the user guide and `CHANGELOG.md`, as each client lands.
+- [x] The feature matrix, the user guide and `CHANGELOG.md`.
 
 ## Caveats
 

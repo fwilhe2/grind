@@ -20,6 +20,7 @@
 //! The grid view's coordinates put the sheet's top-left cell at `(HEADER_W, HEADER_H)`; the bands
 //! float over that margin.
 
+use grind_core::{said, tr, tr_later};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak as RcWeak};
 use std::sync::Arc;
@@ -68,7 +69,7 @@ type TextListener = Box<dyn Fn(&str)>;
 /// applications title them; `verb` alone when there is nothing.
 pub(crate) fn name_history(item: &NSMenuItem, verb: &str, name: Option<&str>) {
     let title = match name {
-        Some(name) => format!("{verb} {name}"),
+        Some(name) => tr!("{verb} {step}", verb = verb, step = name),
         None => verb.to_owned(),
     };
     item.setTitle(&NSString::from_str(&title));
@@ -424,7 +425,10 @@ impl Pane {
         let occupied = grind_sheet::nav::occupied(&self.app, sheet);
         match grind_sheet::nav::fill_down_to(start, end, rows, occupied) {
             Some(to) => self.fill_to(to),
-            None => self.say(Some(("Nothing beside the selection to fill along", None))),
+            None => self.say(Some((
+                tr!("Nothing beside the selection to fill along"),
+                None,
+            ))),
         }
     }
 
@@ -736,7 +740,7 @@ impl Pane {
                 let url = objc2_foundation::NSURL::URLWithString(&NSString::from_str(&address));
                 let workspace = objc2_app_kit::NSWorkspace::sharedWorkspace();
                 if !url.is_some_and(|url| workspace.openURL(&url)) {
-                    self.say(Some(("The Mac could not open the link", None)));
+                    self.say(Some((tr!("The Mac could not open the link"), None)));
                 }
             }
         }
@@ -1041,11 +1045,11 @@ const CHART_DELETE: isize = 30;
 const CHART_EXPORT: isize = 31;
 
 const CHART_LEGENDS: [(&str, Option<ChartLegend>); 5] = [
-    ("No Legend", None),
-    ("Legend on the Right", Some(ChartLegend::End)),
-    ("Legend at the Bottom", Some(ChartLegend::Bottom)),
-    ("Legend at the Top", Some(ChartLegend::Top)),
-    ("Legend on the Left", Some(ChartLegend::Start)),
+    (tr_later!("No Legend"), None),
+    (tr_later!("Legend on the Right"), Some(ChartLegend::End)),
+    (tr_later!("Legend at the Bottom"), Some(ChartLegend::Bottom)),
+    (tr_later!("Legend at the Top"), Some(ChartLegend::Top)),
+    (tr_later!("Legend on the Left"), Some(ChartLegend::Start)),
 ];
 
 /// Export Chart…: the chart as a picture where the save panel says, SVG or PNG by the name's ending
@@ -1070,7 +1074,7 @@ fn export_chart(mtm: MainThreadMarker, pane: &Pane, index: usize) {
                 .map_err(|error| format!("{}: {error}", path.display()))
         });
     if let Err(why) = written {
-        crate::prompt::tell(mtm, "That could not be exported.", &why);
+        crate::prompt::tell(mtm, tr!("That could not be exported."), &why);
     }
 }
 
@@ -1118,16 +1122,16 @@ impl ChartChoice {
             CHART_WORDS => {
                 let Some(words) = crate::prompt::ask(
                     self.mtm(),
-                    "Change Chart",
-                    grind_sheet::verbs::CHART_HINT,
-                    "Change",
+                    tr!("Change Chart"),
+                    said(grind_sheet::verbs::CHART_HINT),
+                    tr!("Change"),
                     "",
                 ) else {
                     return;
                 };
                 let said = match grind_sheet::verbs::restyle_chart(&pane.app, sheet, *index, &words)
                 {
-                    Ok(said) => format!("{said} ⌘Z takes it back."),
+                    Ok(said) => tr!("{said} ⌘Z takes it back.", said = said),
                     Err(why) => why,
                 };
                 pane.say(Some((&said, None)));
@@ -1136,9 +1140,9 @@ impl ChartChoice {
             CHART_TITLE => {
                 let Some(title) = crate::prompt::ask(
                     self.mtm(),
-                    "Chart Title",
-                    "What the chart is called, over it — or nothing for no title.",
-                    "Set",
+                    tr!("Chart Title"),
+                    tr!("What the chart is called, over it — or nothing for no title."),
+                    tr!("Set"),
                     chart.title.as_deref().unwrap_or_default(),
                 ) else {
                     return;
@@ -1564,11 +1568,11 @@ define_class!(
             let app = &self.ivars().app;
             match item.action().map(|action| action.name().to_str().unwrap_or_default().to_owned()) {
                 Some(name) if name == "undo:" => {
-                    name_history(item, "Undo", app.undo_name().as_deref());
+                    name_history(item, tr!("Undo"), app.undo_name().as_deref());
                     app.can_undo()
                 }
                 Some(name) if name == "redo:" => {
-                    name_history(item, "Redo", app.redo_name().as_deref());
+                    name_history(item, tr!("Redo"), app.redo_name().as_deref());
                     app.can_redo()
                 }
                 Some(name) if name == "paste:" => Pane::can_paste(),
@@ -1744,13 +1748,13 @@ impl GridView {
             item.setTag(tag);
             item
         };
-        let all = item("Show All", -1);
+        let all = item(tr!("Show All"), -1);
         all.setEnabled(filter.keep.contains_key(&field));
         menu.addItem(&all);
         menu.addItem(&NSMenuItem::separatorItem(mtm));
         for (index, value) in values.iter().enumerate() {
             let title = if value.is_empty() {
-                "(empty)"
+                tr!("(empty)")
             } else {
                 value.as_str()
             };
@@ -1828,11 +1832,11 @@ impl GridView {
             }
             menu.addItem(&item);
         };
-        item("Title…", CHART_TITLE, false);
-        item("Change…", CHART_WORDS, false);
+        item(tr!("Title…"), CHART_TITLE, false);
+        item(tr!("Change…"), CHART_WORDS, false);
         menu.addItem(&NSMenuItem::separatorItem(mtm));
         for (offset, kind) in ChartKind::ALL.into_iter().enumerate() {
-            let title = format!("{} Chart", kind.name());
+            let title = said(&format!("{} Chart", kind.name())).to_owned();
             item(&title, CHART_KIND + offset as isize, chart.kind == kind);
         }
         menu.addItem(&NSMenuItem::separatorItem(mtm));
@@ -1844,9 +1848,9 @@ impl GridView {
             );
         }
         menu.addItem(&NSMenuItem::separatorItem(mtm));
-        item("Export Chart…", CHART_EXPORT, false);
+        item(tr!("Export Chart…"), CHART_EXPORT, false);
         menu.addItem(&NSMenuItem::separatorItem(mtm));
-        item("Delete Chart", CHART_DELETE, false);
+        item(tr!("Delete Chart"), CHART_DELETE, false);
         // The key that does the same to a selected chart, shown beside it as every Mac menu
         // shows one: ⌫, with no modifier.
         if let Some(delete) = menu.itemWithTag(CHART_DELETE) {
@@ -2093,7 +2097,7 @@ impl GridView {
         if to != was {
             pane.filling.set(Some(to));
             pane.say(Some((
-                &format!("Fill to {}", grind_sheet::a1::format(None, to)),
+                &tr!("Fill to {cell}", cell = grind_sheet::a1::format(None, to)),
                 None,
             )));
         }

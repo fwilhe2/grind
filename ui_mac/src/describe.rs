@@ -7,6 +7,7 @@
 //! short description VoiceOver reads (`svg:title`) with `grind_text::picture::advice` kept current
 //! as it is typed, and a text view for the long description (`svg:desc`).
 
+use grind_core::tr;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, ProtocolObject};
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -61,12 +62,18 @@ fn advise(line: &NSTextField, title: &str) {
     let count = title.trim().chars().count();
     let advice = grind_text::picture::advice(title).unwrap_or("");
     let said = if advice.is_empty() {
-        format!(
-            "{count} of about {} characters.",
-            grind_text::picture::SHORT
+        tr!(
+            "{count} of about {most} characters.",
+            count = count,
+            most = grind_text::picture::SHORT
         )
     } else {
-        format!("{advice} {count} of about {}.", grind_text::picture::SHORT)
+        tr!(
+            "{advice} {count} of about {most}.",
+            advice = advice,
+            count = count,
+            most = grind_text::picture::SHORT
+        )
     };
     line.setStringValue(&NSString::from_str(&said));
     line.setTextColor(Some(&*if count > grind_text::picture::SHORT {
@@ -85,12 +92,12 @@ pub fn ask(
     description: &str,
 ) -> Option<(String, String)> {
     let alert = NSAlert::new(mtm);
-    alert.setMessageText(&NSString::from_str("Image Description"));
-    alert.setInformativeText(&NSString::from_str(
-        "What VoiceOver says in the picture's place, and in Markdown its alt text.",
-    ));
-    alert.addButtonWithTitle(&NSString::from_str("Save"));
-    alert.addButtonWithTitle(&NSString::from_str("Cancel"));
+    alert.setMessageText(&NSString::from_str(tr!("Image Description")));
+    alert.setInformativeText(&NSString::from_str(tr!(
+        "What VoiceOver says in the picture's place, and in Markdown its alt text."
+    )));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Save")));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Cancel")));
 
     let row = |y: f64, h: f64| NSRect::new(NSPoint::new(0.0, y), NSSize::new(WIDTH, h));
     let label = |text: &str, frame: NSRect| {
@@ -113,7 +120,7 @@ pub fn ask(
         view.setRichText(false);
     }
     y += LONG_H + GAP / 2.0;
-    let long_label = label("Long description (optional)", row(y, LABEL_H));
+    let long_label = label(tr!("Long description (optional)"), row(y, LABEL_H));
     y += LABEL_H + GAP;
 
     let advice = NSTextField::wrappingLabelWithString(&NSString::from_str(""), mtm);
@@ -126,9 +133,9 @@ pub fn ask(
 
     let field = NSTextField::textFieldWithString(&NSString::from_str(title), mtm);
     field.setFrame(row(y, FIELD_H));
-    field.setPlaceholderString(Some(&NSString::from_str("Describe the picture")));
+    field.setPlaceholderString(Some(&NSString::from_str(tr!("Describe the picture"))));
     y += FIELD_H + GAP / 2.0;
-    let field_label = label("Description", row(y, LABEL_H));
+    let field_label = label(tr!("Description"), row(y, LABEL_H));
     y += LABEL_H + GAP;
 
     let shown = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(picture));

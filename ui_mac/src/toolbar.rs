@@ -11,6 +11,7 @@
 //! when the pane says something changed, each segment, pop-up and well shows what the selection
 //! already is.
 
+use grind_core::said;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -210,7 +211,7 @@ impl Toolbar {
         let control = self.control(tool.id())?;
         let item =
             NSToolbarItem::initWithItemIdentifier(NSToolbarItem::alloc(self.mtm()), identifier);
-        let label = NSString::from_str(tool.label());
+        let label = NSString::from_str(said(tool.label()));
         item.setLabel(&label);
         item.setPaletteLabel(&label);
         item.setToolTip(Some(&label));
@@ -237,7 +238,7 @@ impl Toolbar {
                     .map(|segment| {
                         NSImage::imageWithSystemSymbolName_accessibilityDescription(
                             &NSString::from_str(segment.symbol),
-                            Some(&NSString::from_str(segment.label)),
+                            Some(&NSString::from_str(said(segment.label))),
                         )
                     })
                     .collect();
@@ -262,7 +263,7 @@ impl Toolbar {
                         // in words instead.
                         let labels: Vec<Retained<NSString>> = segments
                             .iter()
-                            .map(|segment| NSString::from_str(segment.label))
+                            .map(|segment| NSString::from_str(said(segment.label)))
                             .collect();
                         NSSegmentedControl::segmentedControlWithLabels_trackingMode_target_action(
                             &NSArray::from_retained_slice(&labels),
@@ -275,7 +276,7 @@ impl Toolbar {
                 };
                 for (at, segment) in segments.iter().enumerate() {
                     control.setToolTip_forSegment(
-                        Some(&NSString::from_str(segment.label)),
+                        Some(&NSString::from_str(said(segment.label))),
                         at as NSInteger,
                     );
                 }
@@ -289,7 +290,7 @@ impl Toolbar {
                 );
                 let titles: Vec<Retained<NSString>> = rows
                     .iter()
-                    .map(|(title, _)| NSString::from_str(title))
+                    .map(|(title, _)| NSString::from_str(said(title)))
                     .collect();
                 popup.addItemsWithTitles(&NSArray::from_retained_slice(&titles));
                 // SAFETY: as above.

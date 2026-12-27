@@ -8,6 +8,7 @@
 //! fixed-pitch face, which is what lets a run's place be its column times one advance.
 
 use grind_core::color::Rgb;
+use grind_core::tr;
 use grind_sheet::formula::assist::Ink;
 use grind_sheet::{Key, Notebook, Row, TapeEditor, TapeInk, TapeSpan};
 
@@ -237,7 +238,7 @@ pub fn frame(editor: &TapeEditor, top: usize, palette: &Palette, advance: f64) -
     let band_rect = band();
     let pieces = editor.band();
     if pieces.is_empty() {
-        let hint = "Return: next line  \u{b7}  \u{2191}\u{2193}: move  \u{b7}  Tab: complete  \u{b7}  \u{2318}Z: undo";
+        let hint = tr!("Return: next line  ·  ↑↓: move  ·  Tab: complete  ·  ⌘Z: undo");
         ops.push(run(
             band_rect.x,
             band_rect.y,
@@ -270,7 +271,7 @@ pub fn frame(editor: &TapeEditor, top: usize, palette: &Palette, advance: f64) -
     let note_rect = note();
     let (said, color) = if editor.tape().is_empty() && editor.note().is_empty() {
         (
-            "A formula without its =. #2 reads line 2; vat = 0.19 names a line.",
+            tr!("A formula without its =. #2 reads line 2; vat = 0.19 names a line."),
             palette.muted,
         )
     } else {

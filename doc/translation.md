@@ -68,6 +68,9 @@ the English.
 - **The browser's page** is written in English, and `ui_web/src/page.rs` looks up each text and label of
   `index.html` once, as the page starts. The language is the setting's, else the browser's own. The print
   module is a program of its own and is handed the catalogue when it loads.
+- **The Mac's drive scripts** find a menu item by its English title, so `--drive` speaks English whatever the
+  setting says. macOS's own panels and menu rows follow the system, in the languages
+  `CFBundleLocalizations` lists.
 - **GTK's own words**, Ctrl and Shift in a menu and the buttons of a file dialog, are translated by GTK, in
   the system's language whatever `language` says.
 - **The CLI's help** is translated as the command tree is built, by looking up each text clap was

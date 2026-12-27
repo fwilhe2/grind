@@ -365,10 +365,26 @@ fn window(opening: Opening) -> ExitCode {
     ExitCode::FAILURE
 }
 
+/// The first of the languages macOS is asked to speak, as a locale's name.
+#[cfg(target_os = "macos")]
+fn mac_language() -> Option<String> {
+    let first = objc2_foundation::NSLocale::preferredLanguages().firstObject()?;
+    Some(first.to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn mac_language() -> Option<String> {
+    None
+}
+
 fn main() -> ExitCode {
+    // A drive's script names the menus' items in English.
+    if !std::env::args().any(|arg| arg == "--drive") {
+        grind_open::speak(grind_core::language_or(mac_language).as_deref());
+    }
     match args::parse(std::env::args().skip(1)) {
         Command::Help => {
-            print!("{}", args::USAGE);
+            print!("{}", grind_core::said(args::USAGE));
             ExitCode::SUCCESS
         }
         Command::Version => {
@@ -390,7 +406,7 @@ fn main() -> ExitCode {
             }
         },
         Command::Error(message) => {
-            eprintln!("grind-mac: {message}\n\n{}", args::USAGE);
+            eprintln!("grind-mac: {message}\n\n{}", grind_core::said(args::USAGE));
             ExitCode::from(2)
         }
         open @ Command::Open { .. } => match resolve(open) {
