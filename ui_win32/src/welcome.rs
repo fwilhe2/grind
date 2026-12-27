@@ -15,6 +15,7 @@
 
 use crate::menu::Command;
 use crate::sheet::geom::{Rect, scale};
+use grind_core::{said, tr, tr_later};
 
 /// One thing the welcome screen offers — a [`Command`], so the card runs the menu item and `File ▸
 /// New Spreadsheet` runs the card, and every choice is reachable from the menu bar (decision 4).
@@ -50,10 +51,10 @@ impl Choice {
     /// `\t` accelerator do not belong on a card.
     pub fn title(self) -> &'static str {
         match self {
-            Choice::NewSheet => "New Spreadsheet",
-            Choice::NewText => "New Text Document",
-            Choice::Starter(at) => grind_open::STARTERS[at].title,
-            Choice::Open => "Open a Document…",
+            Choice::NewSheet => tr!("New Spreadsheet"),
+            Choice::NewText => tr!("New Text Document"),
+            Choice::Starter(at) => said(grind_open::STARTERS[at].title),
+            Choice::Open => tr!("Open a Document…"),
         }
     }
 
@@ -62,10 +63,10 @@ impl Choice {
     /// a `.fodt` to make knows it by its name long before they know it is a *text document*.
     pub fn detail(self) -> &'static str {
         match self {
-            Choice::NewSheet => "An empty sheet of cells — .fods",
-            Choice::NewText => "An empty page to write on — .fodt",
-            Choice::Starter(at) => grind_open::STARTERS[at].detail,
-            Choice::Open => "A spreadsheet, a text document or a .grind projection",
+            Choice::NewSheet => tr!("An empty sheet of cells — .fods"),
+            Choice::NewText => tr!("An empty page to write on — .fodt"),
+            Choice::Starter(at) => said(grind_open::STARTERS[at].detail),
+            Choice::Open => tr!("A spreadsheet, a text document or a .grind projection"),
         }
     }
 
@@ -84,11 +85,11 @@ impl Choice {
 /// The suite's name and what it is, over the cards. Not a version string: that is About's job,
 /// and a welcome screen that leads with a build stamp is a welcome screen written by a compiler.
 pub const TITLE: &str = "Grind";
-pub const SUBTITLE: &str = "Your work, made simple.";
+pub const SUBTITLE: &str = tr_later!("Your work, made simple.");
 
 /// The line under the cards. Both halves of it are true of this shell and of nothing else here:
 /// a document can be dropped on the window in no shell at all, so it is *not* offered.
-pub const HINT: &str = "A document opens in this window, whichever kind it is.";
+pub const HINT: &str = tr_later!("A document opens in this window, whichever kind it is.");
 
 /// One card's width and height at 100%, and the gap between two — wide enough for
 /// [`Choice::detail`]'s longest line at body size, or the sentence telling the two new-document
@@ -113,7 +114,7 @@ pub const HINT_H: f64 = 20.0;
 pub const SECTION_GAP: f64 = 16.0;
 
 /// What the starters are listed under.
-pub const STARTERS: &str = "Start from";
+pub const STARTERS: &str = tr_later!("Start from");
 
 /// The cards that make or open something, above the starters.
 const MAIN_CARDS: usize = 3;
@@ -467,7 +468,7 @@ mod windows_impl {
             let (l, _, r, b) = heading.edges();
             draw_text(
                 dc,
-                SUBTITLE,
+                grind_core::said(SUBTITLE),
                 l,
                 b - body_px - scale(6.0, dpi).round() as i32,
                 r,
@@ -484,7 +485,7 @@ mod windows_impl {
             let (l, t, r, b) = page.starters_heading().edges();
             draw_text(
                 dc,
-                STARTERS,
+                grind_core::said(STARTERS),
                 l,
                 t,
                 r,
@@ -565,7 +566,7 @@ mod windows_impl {
                 let _font = Selected::font(dc, &font);
                 draw_text(
                     dc,
-                    choice.keys(),
+                    &grind_core::said_keys(choice.keys()),
                     l,
                     t,
                     r,
@@ -598,7 +599,7 @@ mod windows_impl {
         let (l, t, r, b) = hint.edges();
         draw_text(
             dc,
-            HINT,
+            grind_core::said(HINT),
             l,
             t,
             r,

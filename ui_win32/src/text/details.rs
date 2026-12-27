@@ -5,6 +5,7 @@
 //! What the Details pane says over text (`doc/native-chrome.md` §4.1): `grind_text::inspect`'s
 //! answer as `crate::details`'s rows.
 
+use grind_core::tr;
 use grind_text::inspect::{Fact, Inspection, State, Subject};
 use grind_text::markdown::Emphasis;
 use grind_text::model::BlockKind;
@@ -14,37 +15,37 @@ use crate::details::Row;
 /// The pane for `seen`.
 pub fn rows(seen: &Inspection) -> Vec<Row> {
     let title = match seen.subject {
-        Subject::Caret => "Insertion point",
-        Subject::Text => "Selected text",
-        Subject::Picture => "Picture",
+        Subject::Caret => tr!("Insertion point"),
+        Subject::Text => tr!("Selected text"),
+        Subject::Picture => tr!("Picture"),
     };
     let mut out = vec![Row::Title(title.to_owned())];
     let mut facts = Vec::new();
     for fact in &seen.facts {
         match fact {
-            Fact::Kind(kind) => facts.push(Row::Field("Paragraph", kind_name(kind))),
+            Fact::Kind(kind) => facts.push(Row::Field(tr!("Paragraph"), kind_name(kind))),
             Fact::Counted { words, characters } => {
-                facts.push(Row::Field("Words", words.to_string()));
-                facts.push(Row::Field("Characters", characters.to_string()));
+                facts.push(Row::Field(tr!("Words"), words.to_string()));
+                facts.push(Row::Field(tr!("Characters"), characters.to_string()));
             }
-            Fact::Blocks(n) => facts.push(Row::Field("Paragraphs", n.to_string())),
+            Fact::Blocks(n) => facts.push(Row::Field(tr!("Paragraphs"), n.to_string())),
             Fact::InTable { row, column } => facts.push(Row::Field(
-                "Table cell",
+                tr!("Table cell"),
                 format!("Row {}, column {}", row + 1, column + 1),
             )),
-            Fact::Link(href) => facts.push(Row::Field("Link", href.clone())),
-            Fact::Description(text) => facts.push(Row::Field("Description", text.clone())),
+            Fact::Link(href) => facts.push(Row::Field(tr!("Link"), href.clone())),
+            Fact::Description(text) => facts.push(Row::Field(tr!("Description"), text.clone())),
         }
     }
-    out.push(Row::Section("Contents"));
+    out.push(Row::Section(tr!("Contents")));
     out.extend(facts);
     if !seen.properties.is_empty() {
-        out.push(Row::Section("Formatting"));
+        out.push(Row::Section(tr!("Formatting")));
         for (emphasis, state) in &seen.properties {
             let value = match state {
-                State::On => "Yes",
-                State::Off => "No",
-                State::Mixed => "Some text",
+                State::On => tr!("Yes"),
+                State::Off => tr!("No"),
+                State::Mixed => tr!("Some text"),
             };
             out.push(Row::Field(emphasis_name(*emphasis), value.to_owned()));
         }
@@ -54,8 +55,8 @@ pub fn rows(seen: &Inspection) -> Vec<Row> {
 
 fn kind_name(kind: &BlockKind) -> String {
     match kind {
-        BlockKind::Paragraph => "Body text".to_owned(),
-        BlockKind::Heading { level } => format!("Heading {level}"),
+        BlockKind::Paragraph => tr!("Body text").to_owned(),
+        BlockKind::Heading { level } => tr!("Heading {level}", level = level),
         BlockKind::ListItem { numbered, .. } => BlockKind::item_name(1, *numbered),
     }
 }
@@ -63,11 +64,11 @@ fn kind_name(kind: &BlockKind) -> String {
 /// An emphasis by the Format menu's name for it.
 fn emphasis_name(emphasis: Emphasis) -> &'static str {
     match emphasis {
-        Emphasis::Bold => "Bold",
-        Emphasis::Italic => "Italic",
-        Emphasis::Underline => "Underline",
-        Emphasis::Strike => "Strikethrough",
-        Emphasis::Code => "Code",
+        Emphasis::Bold => tr!("Bold"),
+        Emphasis::Italic => tr!("Italic"),
+        Emphasis::Underline => tr!("Underline"),
+        Emphasis::Strike => tr!("Strikethrough"),
+        Emphasis::Code => tr!("Code"),
     }
 }
 

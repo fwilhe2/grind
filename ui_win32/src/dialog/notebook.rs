@@ -7,6 +7,7 @@
 //! `grind_sheet::TapeEditor`'s; after each one [`sync`] puts the edit where the caret is and
 //! fills it.
 
+use grind_core::tr;
 use grind_core::utf16;
 use grind_sheet::{Notebook, Row, Tape, TapeEditor, TapeSpan};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, RECT, WPARAM};
@@ -65,14 +66,14 @@ pub fn scratch(owner: HWND, tape: Tape) -> (Tape, bool) {
     run(
         Spec {
             owner,
-            title: "Scratch Calculator",
+            title: tr!("Scratch Calculator"),
             body: Body::Tape(Box::new(body)),
             buttons: vec![
-                (ID_UNDO, "Undo", Role::Leading),
-                (ID_REDO, "Redo", Role::Leading),
-                (ID_LOAD, "Open Tape…", Role::Leading),
-                (IDCANCEL.0, "Close", Role::Answer),
-                (ID_OPEN, "Open as Spreadsheet", Role::Default),
+                (ID_UNDO, tr!("Undo"), Role::Leading),
+                (ID_REDO, tr!("Redo"), Role::Leading),
+                (ID_LOAD, tr!("Open Tape…"), Role::Leading),
+                (IDCANCEL.0, tr!("Close"), Role::Answer),
+                (ID_OPEN, tr!("Open as Spreadsheet"), Role::Default),
             ],
         },
         |modal| {
@@ -540,7 +541,7 @@ pub(super) fn paint(modal: &Modal, out: HDC, body: Rect) {
     if band.is_empty() {
         gdi::line(
             out,
-            "Enter: next line   \u{b7}   \u{2191}\u{2193}: move   \u{b7}   Tab: complete   \u{b7}   Ctrl+Z: undo",
+            tr!("Enter: next line   ·   ↑↓: move   ·   Tab: complete   ·   Ctrl+Z: undo"),
             band_rect,
             Across::Left,
             theme.text_tertiary,
@@ -573,7 +574,7 @@ pub(super) fn paint(modal: &Modal, out: HDC, body: Rect) {
     }
     let (note, ink) = if editor.tape().is_empty() && editor.note().is_empty() {
         (
-            "A formula without its =, as in a cell. #2 reads line 2; vat = 0.19 names a line.",
+            tr!("A formula without its =, as in a cell. #2 reads line 2; vat = 0.19 names a line."),
             theme.text_secondary,
         )
     } else {

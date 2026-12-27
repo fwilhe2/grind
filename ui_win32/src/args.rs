@@ -8,6 +8,7 @@
 //! would show an empty one. No file and no flag is the welcome screen (`crate::welcome`); the
 //! flags skip it.
 
+use grind_core::tr;
 use std::path::PathBuf;
 
 use grind_core::DocumentKind;
@@ -43,7 +44,8 @@ pub enum Command {
 }
 
 /// What `--help` prints, and what the message box shows when there is no console.
-pub const USAGE: &str = "usage: grind-win32 [--sheet|--text] [file] [--render-to <bmp> [--dark]]
+pub const USAGE: &str = grind_core::tr_later!(
+    "usage: grind-win32 [--sheet|--text] [file] [--render-to <bmp> [--dark]]
        grind-win32 --register | --unregister [--quiet]
 
 One window, both document types. Which one opens is read out of the file, not guessed
@@ -62,7 +64,8 @@ spreadsheet, a text document or an existing file can be chosen.
                    with --version: print to stderr, not a message box
   -h, --help       this text
   -V, --version    version and build stamp
-";
+"
+);
 
 /// Parse the arguments, after the executable's own name.
 pub fn parse(args: impl IntoIterator<Item = String>) -> Command {
@@ -84,18 +87,23 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Command {
             "--text" => kind = Some(DocumentKind::Text),
             "--render-to" => match args.next() {
                 Some(target) => render_to = Some(PathBuf::from(target)),
-                None => return Command::Error("--render-to needs a file to write".into()),
+                None => return Command::Error(tr!("--render-to needs a file to write").into()),
             },
             "--dark" => dark = true,
             other if other.starts_with("--") => {
-                return Command::Error(format!("unknown option {other}"));
+                return Command::Error(tr!("unknown option {option}", option = other));
             }
             // A single `-` is not a flag and not a file: this shell has no stdin to read a
             // document from, unlike the CLI, because a window cannot be handed a pipe.
-            "-" => return Command::Error("this shell cannot read a document from stdin".into()),
+            "-" => {
+                return Command::Error(tr!("this shell cannot read a document from stdin").into());
+            }
             other => {
                 if path.is_some() {
-                    return Command::Error(format!("one file at a time, and {other} is a second"));
+                    return Command::Error(tr!(
+                        "one file at a time, and {file} is a second",
+                        file = other
+                    ));
                 }
                 path = Some(PathBuf::from(other));
             }
@@ -104,13 +112,13 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Command {
 
     if quiet {
         return Command::Error(
-            "--quiet only means something with --register or --unregister".into(),
+            tr!("--quiet only means something with --register or --unregister").into(),
         );
     }
     if dark && render_to.is_none() {
         // Refused rather than ignored: a window follows the user's own theme, and a flag that
         // silently did nothing there would read as this shell failing to honour it.
-        return Command::Error("--dark only means something with --render-to".into());
+        return Command::Error(tr!("--dark only means something with --render-to").into());
     }
     Command::Open {
         kind,

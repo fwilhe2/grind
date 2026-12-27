@@ -1368,7 +1368,7 @@ fn entry(command: &Command, hits: Vec<usize>) -> Entry {
         id: command.id.to_owned(),
         title: said(command.title).to_owned(),
         group: said(command.group).to_owned(),
-        keys: crate::keys::spelled(command.keys),
+        keys: grind_core::said_keys(command.keys),
         hits,
     }
 }

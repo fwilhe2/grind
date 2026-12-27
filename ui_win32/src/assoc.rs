@@ -21,6 +21,8 @@
 //! The portable half — types, `ProgIDs`, every value and where it goes — is tested on Linux; the
 //! `cfg(windows)` block at the bottom only walks the lists.
 
+use grind_core::{said, tr, tr_later};
+
 /// One type this shell opens, and how.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileType {
@@ -40,62 +42,62 @@ pub const TYPES: &[FileType] = &[
     FileType {
         extension: ".fods",
         prog_id: "Grind.Spreadsheet",
-        description: "OpenDocument Spreadsheet (flat)",
+        description: tr_later!("OpenDocument Spreadsheet (flat)"),
     },
     FileType {
         extension: ".ods",
         prog_id: "Grind.SpreadsheetPackage",
-        description: "OpenDocument Spreadsheet",
+        description: tr_later!("OpenDocument Spreadsheet"),
     },
     FileType {
         extension: ".fodt",
         prog_id: "Grind.Document",
-        description: "OpenDocument Text (flat)",
+        description: tr_later!("OpenDocument Text (flat)"),
     },
     FileType {
         extension: ".odt",
         prog_id: "Grind.DocumentPackage",
-        description: "OpenDocument Text",
+        description: tr_later!("OpenDocument Text"),
     },
     FileType {
         extension: ".grind",
         prog_id: "Grind.Projection",
-        description: "Grind Projection",
+        description: tr_later!("Grind Projection"),
     },
     FileType {
         extension: ".xlsx",
         prog_id: "Grind.Workbook",
-        description: "Excel Workbook (opened as a new ODF document)",
+        description: tr_later!("Excel Workbook (opened as a new ODF document)"),
     },
     FileType {
         extension: ".xlsm",
         prog_id: "Grind.MacroWorkbook",
-        description: "Excel Macro-Enabled Workbook (opened as a new ODF document)",
+        description: tr_later!("Excel Macro-Enabled Workbook (opened as a new ODF document)"),
     },
     FileType {
         extension: ".docx",
         prog_id: "Grind.WordDocument",
-        description: "Word Document (opened as a new ODF document)",
+        description: tr_later!("Word Document (opened as a new ODF document)"),
     },
     FileType {
         extension: ".docm",
         prog_id: "Grind.MacroWordDocument",
-        description: "Word Macro-Enabled Document (opened as a new ODF document)",
+        description: tr_later!("Word Macro-Enabled Document (opened as a new ODF document)"),
     },
     FileType {
         extension: ".csv",
         prog_id: "Grind.Csv",
-        description: "Comma-Separated Values (opened as a new ODF document)",
+        description: tr_later!("Comma-Separated Values (opened as a new ODF document)"),
     },
     FileType {
         extension: ".tsv",
         prog_id: "Grind.Tsv",
-        description: "Tab-Separated Values (opened as a new ODF document)",
+        description: tr_later!("Tab-Separated Values (opened as a new ODF document)"),
     },
     FileType {
         extension: ".md",
         prog_id: "Grind.Markdown",
-        description: "Markdown (opened as a new ODF document)",
+        description: tr_later!("Markdown (opened as a new ODF document)"),
     },
 ];
 
@@ -103,9 +105,11 @@ pub const TYPES: &[FileType] = &[
 pub const APPLICATION: &str = "Grind";
 
 /// What Default apps says under the name.
-pub const DESCRIPTION: &str = "Your work, made simple. Opens OpenDocument spreadsheets and \
+pub const DESCRIPTION: &str = tr_later!(
+    "Your work, made simple. Opens OpenDocument spreadsheets and \
 text documents, and Excel workbooks, Word documents and CSV files by importing them into a new \
-ODF document — never writing one back.";
+ODF document — never writing one back."
+);
 
 /// Where the capabilities live, relative to `HKEY_CURRENT_USER`.
 const CAPABILITIES: &str = r"Software\Grind\Capabilities";
@@ -155,8 +159,8 @@ pub fn register(exe: &str) -> Vec<Value> {
 
     for ty in TYPES {
         let prog = format!(r"Software\Classes\{}", ty.prog_id);
-        values.push(value(&prog, None, ty.description));
-        values.push(value(&prog, Some("FriendlyTypeName"), ty.description));
+        values.push(value(&prog, None, said(ty.description)));
+        values.push(value(&prog, Some("FriendlyTypeName"), said(ty.description)));
         values.push(value(format!(r"{prog}\DefaultIcon"), None, &icon));
         values.push(value(
             format!(r"{prog}\Application"),
@@ -193,7 +197,7 @@ pub fn register(exe: &str) -> Vec<Value> {
     values.push(value(
         CAPABILITIES,
         Some("ApplicationDescription"),
-        DESCRIPTION,
+        said(DESCRIPTION),
     ));
     values.push(value(
         r"Software\RegisteredApplications",
@@ -245,17 +249,19 @@ pub fn witnesses() -> Vec<String> {
 /// What `--register` and `--unregister` tell the user they did.
 pub fn registered_message() -> String {
     let extensions: Vec<&str> = TYPES.iter().map(|ty| ty.extension).collect();
-    format!(
-        "Grind is now offered for {} — in Explorer's \"Open with\" menu and in Settings > Apps > \
-         Default apps.\n\nYour default apps are unchanged: whatever opened these files before \
-         still does.",
-        extensions.join(", ")
+    tr!(
+        "Grind is now offered for {extensions} — in Explorer's \"Open with\" menu and in \
+         Settings > Apps > Default apps.\n\nYour default apps are unchanged: whatever opened \
+         these files before still does.",
+        extensions = extensions.join(", ")
     )
 }
 
-pub const UNREGISTERED_MESSAGE: &str = "Grind is no longer offered for any file type. Nothing \
+pub const UNREGISTERED_MESSAGE: &str = tr_later!(
+    "Grind is no longer offered for any file type. Nothing \
 else was changed.\n\nStarting grind-win32 again offers it again; delete the executable after \
-this if you are removing it.";
+this if you are removing it."
+);
 
 #[cfg(windows)]
 pub use registry::{offer, register_self, unregister_self};
@@ -271,6 +277,8 @@ mod registry {
     use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
     use windows::core::PCWSTR;
 
+    use grind_core::tr;
+
     use super::{Removal, Value};
 
     fn wide(s: &str) -> Vec<u16> {
@@ -280,7 +288,7 @@ mod registry {
     /// This executable's own path, as a double-click must spell it.
     fn exe() -> Result<String, String> {
         std::env::current_exe()
-            .map_err(|e| format!("where is this executable? {e}"))
+            .map_err(|e| tr!("where is this executable? {error}", error = e))
             .map(|path| path.display().to_string())
     }
 
@@ -309,7 +317,10 @@ mod registry {
                 )
             };
             if set.is_err() {
-                return Err(format!("could not write HKCU\\{}", v.key));
+                return Err(tr!(
+                    "could not write {key}",
+                    key = format!("HKCU\\{}", v.key)
+                ));
             }
         }
         notify();
@@ -327,7 +338,7 @@ mod registry {
                     let result =
                         unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(name.as_ptr())) };
                     if result.is_err() && result != ERROR_FILE_NOT_FOUND {
-                        return Err(format!("could not remove HKCU\\{key}"));
+                        return Err(tr!("could not remove {key}", key = format!("HKCU\\{key}")));
                     }
                 }
                 Removal::Value { key, name } => {
@@ -353,7 +364,11 @@ mod registry {
                     // SAFETY: `open` is not used again.
                     let _ = unsafe { RegCloseKey(open) };
                     if result.is_err() && result != ERROR_FILE_NOT_FOUND {
-                        return Err(format!("could not remove {name} from HKCU\\{key}"));
+                        return Err(tr!(
+                            "could not remove {name} from {key}",
+                            name = name,
+                            key = format!("HKCU\\{key}")
+                        ));
                     }
                 }
             }

@@ -86,11 +86,11 @@ pub fn mnemonic(title: &str) -> Option<char> {
 }
 
 /// The title whose mnemonic is `letter`, if one has it.
-pub fn by_mnemonic(titles: &[&str], letter: char) -> Option<usize> {
+pub fn by_mnemonic(titles: &[impl AsRef<str>], letter: char) -> Option<usize> {
     let letter = letter.to_lowercase().next()?;
     titles
         .iter()
-        .position(|title| mnemonic(title) == Some(letter))
+        .position(|title| mnemonic(title.as_ref()) == Some(letter))
 }
 
 /// One step along the bar, wrapping at both ends — what Left and Right do, in the bar and inside
@@ -228,7 +228,7 @@ mod native {
     /// or the keyboard is on.
     struct State {
         menu: Option<HMENU>,
-        titles: Vec<&'static str>,
+        titles: Vec<String>,
         popups: Vec<HMENU>,
         hot: Option<usize>,
         open: Option<usize>,
@@ -287,7 +287,7 @@ mod native {
     }
 
     /// Take a freshly built bar: its `HMENU`, and the title of each popup in it, in order.
-    pub fn install(hwnd: HWND, menu: HMENU, titles: Vec<&'static str>, popups: Vec<HMENU>) {
+    pub fn install(hwnd: HWND, menu: HMENU, titles: Vec<String>, popups: Vec<HMENU>) {
         let old = BAR.with_borrow_mut(|bar| {
             let old = bar.menu.replace(menu);
             bar.titles = titles;

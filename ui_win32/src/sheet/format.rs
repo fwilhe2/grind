@@ -15,6 +15,7 @@
 //! rows and face. Wrap and the borders are Format-menu verbs (`WrapText`, `BordersAll`) rather
 //! than strip controls.
 
+use grind_core::{tr, tr_later};
 use grind_sheet::format::{Preset, Toggle};
 use grind_sheet::locale::Locale;
 use grind_sheet::numfmt::Format;
@@ -55,21 +56,21 @@ impl Control {
     /// carries. Title case, as every command label in this shell is.
     pub fn name(self) -> &'static str {
         match self {
-            Control::Bold => "Bold",
-            Control::Italic => "Italic",
-            Control::Underline => "Underline",
-            Control::Strike => "Strikethrough",
-            Control::AlignLeft => "Align Left",
-            Control::AlignCenter => "Center",
-            Control::AlignRight => "Align Right",
-            Control::Outdent => "Decrease Indent",
-            Control::Indent => "Increase Indent",
-            Control::Color => "Text Colour",
-            Control::Background => "Cell Background",
-            Control::Number => "Number Format",
-            Control::FewerDecimals => "Decrease Decimals",
-            Control::MoreDecimals => "Increase Decimals",
-            Control::Clear => "Clear Formatting",
+            Control::Bold => tr!("Bold"),
+            Control::Italic => tr!("Italic"),
+            Control::Underline => tr!("Underline"),
+            Control::Strike => tr!("Strikethrough"),
+            Control::AlignLeft => tr!("Align Left"),
+            Control::AlignCenter => tr!("Center"),
+            Control::AlignRight => tr!("Align Right"),
+            Control::Outdent => tr!("Decrease Indent"),
+            Control::Indent => tr!("Increase Indent"),
+            Control::Color => tr!("Text Colour"),
+            Control::Background => tr!("Cell Background"),
+            Control::Number => tr!("Number Format"),
+            Control::FewerDecimals => tr!("Decrease Decimals"),
+            Control::MoreDecimals => tr!("Increase Decimals"),
+            Control::Clear => tr!("Clear Formatting"),
         }
     }
 }
@@ -106,17 +107,17 @@ pub fn toggled(style: &CellStyle, control: Control) -> Option<Option<CellStyle>>
 /// The number formats the picker offers, as (label, preset) — `grind_sheet::format::Preset`, in
 /// `grind sheet format`'s order and this window's title case.
 pub const KINDS: [(&str, Preset); 11] = [
-    ("General", Preset::General),
-    ("Number", Preset::Number),
-    ("Percent", Preset::Percent),
-    ("Currency", Preset::Currency),
-    ("Date", Preset::Date),
-    ("Date and Time", Preset::DateTime),
-    ("Time", Preset::Time),
-    ("Duration", Preset::Duration),
-    ("Fraction", Preset::Fraction),
-    ("Boolean", Preset::Boolean),
-    ("Text", Preset::Text),
+    (tr_later!("General"), Preset::General),
+    (tr_later!("Number"), Preset::Number),
+    (tr_later!("Percent"), Preset::Percent),
+    (tr_later!("Currency"), Preset::Currency),
+    (tr_later!("Date"), Preset::Date),
+    (tr_later!("Date and Time"), Preset::DateTime),
+    (tr_later!("Time"), Preset::Time),
+    (tr_later!("Duration"), Preset::Duration),
+    (tr_later!("Fraction"), Preset::Fraction),
+    (tr_later!("Boolean"), Preset::Boolean),
+    (tr_later!("Text"), Preset::Text),
 ];
 
 /// Which row of [`KINDS`] a cell formatted `format` is — where the picker opens. `None` for a

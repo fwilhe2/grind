@@ -5,6 +5,7 @@
 //! What the Details pane says over cells or a chart (`doc/native-chrome.md` §4.1): the
 //! selection's inspection as `crate::details`'s rows.
 
+use grind_core::{tr, tr_n};
 use grind_sheet::a1;
 use grind_sheet::format::Toggle;
 use grind_sheet::inspect::{Fact, Inspection, State, Subject};
@@ -19,59 +20,73 @@ pub fn rows(app: &App, sheet: &str, selection: Selection, seen: &Inspection) -> 
     let cols = || {
         let letter = grind_sheet::formula::lex::column_name;
         if start.col == end.col {
-            format!("Column {}", letter(start.col))
+            tr!("Column {column}", column = letter(start.col))
         } else {
-            format!("Columns {}:{}", letter(start.col), letter(end.col))
+            tr!(
+                "Columns {first} to {last}",
+                first = letter(start.col),
+                last = letter(end.col)
+            )
         }
     };
     let rows_title = || {
         if start.row == end.row {
-            format!("Row {}", start.row + 1)
+            tr!("Row {row}", row = start.row + 1)
         } else {
-            format!("Rows {}:{}", start.row + 1, end.row + 1)
+            tr!(
+                "Rows {first} to {last}",
+                first = start.row + 1,
+                last = end.row + 1
+            )
         }
     };
     let title = match seen.subject {
-        Subject::Cell => format!("Cell {}", a1::format(None, start)),
-        Subject::Range => format!(
-            "Cells {}:{}",
-            a1::format(None, start),
-            a1::format(None, end)
+        Subject::Cell => tr!("Cell {cell}", cell = a1::format(None, start)),
+        Subject::Range => tr!(
+            "Cells {start}:{end}",
+            start = a1::format(None, start),
+            end = a1::format(None, end)
         ),
         Subject::Columns => cols(),
         Subject::Rows => rows_title(),
-        Subject::Sheet => format!("All of {sheet}"),
-        Subject::Chart(_) => "Chart".to_owned(),
+        Subject::Sheet => tr!("All of {sheet}", sheet = sheet),
+        Subject::Chart(_) => tr!("Chart").to_owned(),
     };
     let mut out = vec![Row::Title(title)];
     let mut facts = Vec::new();
     for fact in &seen.facts {
         match fact {
             Fact::Size { cols, rows } => facts.push(Row::Field(
-                "Size",
-                format!("{} by {}", count(*cols, "column"), count(*rows, "row")),
+                tr!("Size"),
+                tr!(
+                    "{columns} by {rows}",
+                    columns = tr_n!("{count} column", "{count} columns", *cols as usize),
+                    rows = tr_n!("{count} row", "{count} rows", *rows as usize)
+                ),
             )),
-            Fact::Filled(n) => facts.push(Row::Field("Filled cells", app.display_number(*n))),
+            Fact::Filled(n) => facts.push(Row::Field(tr!("Filled cells"), app.display_number(*n))),
             Fact::Totals { sum, average } => {
-                facts.push(Row::Field("Sum", app.display_number(*sum)));
-                facts.push(Row::Field("Average", app.display_number(*average)));
+                facts.push(Row::Field(tr!("Sum"), app.display_number(*sum)));
+                facts.push(Row::Field(tr!("Average"), app.display_number(*average)));
             }
-            Fact::Formulas(n) => facts.push(Row::Field("Formulas", n.to_string())),
-            Fact::Merged => facts.push(Row::Field("Merged", "Yes".to_owned())),
-            Fact::ChartKind(kind) => facts.push(Row::Field("Kind", kind_name(*kind).to_owned())),
+            Fact::Formulas(n) => facts.push(Row::Field(tr!("Formulas"), n.to_string())),
+            Fact::Merged => facts.push(Row::Field(tr!("Merged"), tr!("Yes").to_owned())),
+            Fact::ChartKind(kind) => {
+                facts.push(Row::Field(tr!("Kind"), kind_name(*kind).to_owned()));
+            }
         }
     }
     if !facts.is_empty() {
-        out.push(Row::Section("Contents"));
+        out.push(Row::Section(tr!("Contents")));
         out.extend(facts);
     }
     if !seen.properties.is_empty() {
-        out.push(Row::Section("Formatting"));
+        out.push(Row::Section(tr!("Formatting")));
         for (toggle, state) in &seen.properties {
             let value = match state {
-                State::On => "Yes",
-                State::Off => "No",
-                State::Mixed => "Some cells",
+                State::On => tr!("Yes"),
+                State::Off => tr!("No"),
+                State::Mixed => tr!("Some cells"),
             };
             out.push(Row::Field(toggle_name(*toggle), value.to_owned()));
         }
@@ -79,35 +94,26 @@ pub fn rows(app: &App, sheet: &str, selection: Selection, seen: &Inspection) -> 
     out
 }
 
-/// `1 column`, `3 rows`.
-fn count(n: u32, noun: &str) -> String {
-    if n == 1 {
-        format!("1 {noun}")
-    } else {
-        format!("{n} {noun}s")
-    }
-}
-
 fn kind_name(kind: ChartKind) -> &'static str {
     match kind {
-        ChartKind::Bar => "Bar chart",
-        ChartKind::Line => "Line chart",
-        ChartKind::Pie => "Pie chart",
-        ChartKind::Area => "Area chart",
+        ChartKind::Bar => tr!("Bar chart"),
+        ChartKind::Line => tr!("Line chart"),
+        ChartKind::Pie => tr!("Pie chart"),
+        ChartKind::Area => tr!("Area chart"),
     }
 }
 
 /// A toggle by the Format menu's name for it.
 fn toggle_name(toggle: Toggle) -> &'static str {
     match toggle {
-        Toggle::Bold => "Bold",
-        Toggle::Italic => "Italic",
-        Toggle::Underline => "Underline",
-        Toggle::Strike => "Strikethrough",
-        Toggle::Wrap => "Wrap text",
-        Toggle::AlignStart => "Align left",
-        Toggle::AlignCenter => "Centre",
-        Toggle::AlignEnd => "Align right",
+        Toggle::Bold => tr!("Bold"),
+        Toggle::Italic => tr!("Italic"),
+        Toggle::Underline => tr!("Underline"),
+        Toggle::Strike => tr!("Strikethrough"),
+        Toggle::Wrap => tr!("Wrap text"),
+        Toggle::AlignStart => tr!("Align left"),
+        Toggle::AlignCenter => tr!("Centre"),
+        Toggle::AlignEnd => tr!("Align right"),
     }
 }
 
@@ -155,7 +161,7 @@ mod tests {
             anchor: Pos::new(0, 1),
             active: Pos::new(MAX_ROWS - 1, 2),
         };
-        assert_eq!(pane(&app, column)[0], Row::Title("Columns B:C".into()));
+        assert_eq!(pane(&app, column)[0], Row::Title("Columns B to C".into()));
     }
 
     #[test]

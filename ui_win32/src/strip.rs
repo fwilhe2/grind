@@ -14,6 +14,7 @@
 
 use crate::sheet::geom::{Rect, scale};
 use crate::theme::space;
+use grind_core::{said, tr};
 
 /// Where one control of a strip goes, and the separator before it when it starts a new group.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -69,9 +70,9 @@ pub fn lay_out(band: Rect, dpi: u32, controls: &[(f64, bool)]) -> Vec<Placed> {
 /// is `PALETTE[n - 1]`. One list for both strips; the palette's own names are the lower-case words
 /// `grind sheet style --color navy` takes.
 pub fn colour_choices() -> Vec<String> {
-    std::iter::once("Automatic".to_owned())
+    std::iter::once(tr!("Automatic").to_owned())
         .chain(grind_core::style::PALETTE.iter().map(|(name, _)| {
-            let mut chars = name.chars();
+            let mut chars = said(name).chars();
             chars
                 .next()
                 .map_or_default(|first| first.to_uppercase().chain(chars).collect())

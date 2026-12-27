@@ -39,11 +39,12 @@ a `.po` file, the core looks it up, and one client after another is moved over.
 - [x] The CLI's long help.
 - [x] The CLI's own sentences. `SENTENCES_LEFT` in `cli/src/words.rs` counts what a script reads, which stays.
 - [ ] Someone who works in German reads `po/de.po` through.
-- [ ] The language Windows and macOS are set to, for a window and for the CLI there.
+- [ ] The language macOS is set to, for its window; Windows' does. The CLI on Windows asks the system nothing: it
+      would need the `windows` crate and an `unsafe` call. In a Mac's terminal `LANG` says it.
 - [x] The sentences the core crates hand to clients. Left in English: what a function does, the syntax errors of a
       projection or a script, and what is wrong inside a damaged file.
 - [x] GNOME, both windows.
-- [ ] Windows.
+- [x] Windows. Not looked at in German: whether the longer words fit the command bar and the start screen.
 - [ ] Mac.
 - [x] Browser. Not looked at in a real one: whether the longer words fit the toolbar on a narrow window.
 - [x] Terminal.

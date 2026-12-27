@@ -10,43 +10,37 @@
 //! (over once read); a recalculation grind refused to perform is a banner (true until F9). Every
 //! sentence ends by naming the way out.
 
-/// `1 thing` / `4 things` — the whole of the pluralisation, in one place.
-fn counted(n: usize, singular: &str, plural: &str) -> String {
-    match n {
-        1 => format!("1 {singular}"),
-        n => format!("{n} {plural}"),
-    }
-}
+use grind_core::{tr, tr_later, tr_n};
 
 /// A recalculation **not** performed, because it would have replaced cached values grind cannot
 /// reproduce (`grind_sheet::Recalc::spoiled`): the document uses a function outside those
 /// implemented, so recalculating would turn a good saved number into `#NAME?`. Refusing the *edit*
 /// would make the document read-only, so the edit commits and this says what was skipped.
 pub fn recalc_skipped(spoiled: usize) -> String {
-    match spoiled {
-        1 => "1 formula uses a function this build does not have — recalculating would replace \
-              its saved value. F9 does it anyway; Ctrl+Z takes it back."
-            .to_owned(),
-        n => format!(
-            "{n} formulas use functions this build does not have — recalculating would replace \
-             their saved values. F9 does it anyway; Ctrl+Z takes it back."
-        ),
-    }
+    tr_n!(
+        "{count} formula uses a function this build does not have — recalculating would replace \
+         its saved value. F9 does it anyway; Ctrl+Z takes it back.",
+        "{count} formulas use functions this build does not have — recalculating would replace \
+         their saved values. F9 does it anyway; Ctrl+Z takes it back.",
+        spoiled
+    )
 }
 
 /// What a recalculation did, once one has been asked for.
 pub fn recalculated(changed: usize, spoiled: usize) -> String {
     if spoiled > 0 {
-        return format!(
-            "{} — Ctrl+Z takes the recalculation back.",
-            counted(spoiled, "cell became an error", "cells became errors")
+        return tr_n!(
+            "{count} cell became an error — Ctrl+Z takes the recalculation back.",
+            "{count} cells became errors — Ctrl+Z takes the recalculation back.",
+            spoiled
         );
     }
     match changed {
-        0 => "Every formula already holds what it computes.".to_owned(),
-        n => format!(
-            "{}. Ctrl+Z takes it back.",
-            counted(n, "cell recalculated", "cells recalculated")
+        0 => tr!("Every formula already holds what it computes.").to_owned(),
+        n => tr_n!(
+            "{count} cell recalculated. Ctrl+Z takes it back.",
+            "{count} cells recalculated. Ctrl+Z takes it back.",
+            n
         ),
     }
 }
@@ -55,29 +49,38 @@ pub fn recalculated(changed: usize, spoiled: usize) -> String {
 /// expression and chart range that named it — an edit reaching past what was edited — and a user
 /// who did not expect that needs to know it is one Ctrl+Z.
 pub fn references_renamed(count: usize) -> String {
-    format!(
-        "{} rewritten to follow the rename. Ctrl+Z takes it back.",
-        counted(count, "reference", "references")
+    tr_n!(
+        "{count} reference rewritten to follow the rename. Ctrl+Z takes it back.",
+        "{count} references rewritten to follow the rename. Ctrl+Z takes it back.",
+        count
     )
 }
 
 /// A formula the parser would not take. The edit stays open, which is what the sentence has to
 /// make obvious — otherwise it reads as though the cell had been stored broken.
 pub fn bad_formula(message: &str) -> String {
-    format!("Not a formula: {message}. Esc leaves the cell as it was.")
+    tr!(
+        "Not a formula: {message}. Esc leaves the cell as it was.",
+        message = message
+    )
 }
 
 /// An import that lost something: the filter's sentence, and where the whole report is.
 pub fn import_warning(warning: &str) -> String {
-    format!("{warning} File ▸ Import Report lists everything.")
+    tr!(
+        "{warning} File ▸ Import Report lists everything.",
+        warning = warning
+    )
 }
 
 /// A CSV that landed. Says **where**, because an import goes to the cursor rather than to the
 /// top-left corner, and somebody who meant the other one needs to see that in one glance.
 pub fn imported(cells: usize, at: &str) -> String {
-    format!(
-        "{} imported at {at}. Ctrl+Z takes it back.",
-        counted(cells, "cell", "cells")
+    tr_n!(
+        "{count} cell imported at {place}. Ctrl+Z takes it back.",
+        "{count} cells imported at {place}. Ctrl+Z takes it back.",
+        cells,
+        place = at
     )
 }
 
@@ -85,28 +88,41 @@ pub fn imported(cells: usize, at: &str) -> String {
 /// there is nothing to undo — exporting writes a *file* and leaves the document exactly as it
 /// was, which is the thing worth saying about it.
 pub fn exported(start: &str, end: &str, name: &str) -> String {
-    format!("{start}:{end} exported to {name}. The document is unchanged.")
+    tr!(
+        "{start}:{end} exported to {name}. The document is unchanged.",
+        start = start,
+        end = end,
+        name = name
+    )
 }
 
 /// Data ▸ Explain Formula on a cell with no formula, or one that will not parse — the same to the
 /// reader: no reading to show. A notice, since the question was about the cell this bar talks
 /// about.
 pub fn nothing_to_explain(address: &str) -> String {
-    format!("{address} holds no formula to explain. F2 opens the cell to write one.")
+    tr!(
+        "{address} holds no formula to explain. F2 opens the cell to write one.",
+        address = address
+    )
 }
 
 /// Where a find landed: which of how many, and the two keys that go on from here.
 pub fn found(index: usize, count: usize, needle: &str) -> String {
-    format!(
-        "{} of {} holding “{needle}”. F3 finds the next, Shift+F3 the previous.",
-        index + 1,
-        counted(count, "cell", "cells")
+    tr_n!(
+        "{at} of {count} cell holding “{needle}”. F3 finds the next, Shift+F3 the previous.",
+        "{at} of {count} cells holding “{needle}”. F3 finds the next, Shift+F3 the previous.",
+        count,
+        at = index + 1,
+        needle = needle
     )
 }
 
 /// A find with nothing to land on. Names the way out, which is the word itself.
 pub fn not_found(needle: &str) -> String {
-    format!("No cell holds “{needle}”. Ctrl+F asks for another word.")
+    tr!(
+        "No cell holds “{needle}”. Ctrl+F asks for another word.",
+        needle = needle
+    )
 }
 
 /// What a replace did. `refused` is the first formula it left alone and how many it left, when
@@ -114,19 +130,27 @@ pub fn not_found(needle: &str) -> String {
 /// reads as a replace that missed one.
 pub fn replaced(cells: usize, refused: Option<(&str, usize)>) -> String {
     let done = match cells {
-        0 => "Nothing replaced".to_owned(),
-        n => format!("Replaced in {}", counted(n, "cell", "cells")),
+        0 => tr!("Nothing replaced").to_owned(),
+        n => tr_n!("Replaced in {count} cell", "Replaced in {count} cells", n),
     };
-    let left = match refused {
-        None => String::new(),
-        Some((first, 1)) => format!("; {first} was left alone, since its formula would not parse"),
-        Some((first, n)) => format!(
-            "; {n} formulas were left alone, since they would not parse — the first is {first}"
+    let done = match refused {
+        None => done,
+        Some((first, 1)) => tr!(
+            "{replaced}; {place} was left alone, since its formula would not parse",
+            replaced = done,
+            place = first
+        ),
+        Some((first, n)) => tr!(
+            "{replaced}; {n} formulas were left alone, since they would not parse (first {place})",
+            replaced = done,
+            n = n,
+            place = first
         ),
     };
-    match cells {
-        0 => format!("{done}{left}."),
-        _ => format!("{done}{left}. Ctrl+Z takes it back."),
+    if cells == 0 {
+        format!("{done}.")
+    } else {
+        tr!("{done}. Ctrl+Z takes it back.", done = done)
     }
 }
 
@@ -134,149 +158,174 @@ pub fn replaced(cells: usize, refused: Option<(&str, usize)>) -> String {
 /// cell to copy *into*, and says so rather than staying silent.
 pub fn filled(cells: u64, down: bool) -> String {
     match (cells, down) {
-        (0, true) => "Select more than one row to fill down.".to_owned(),
-        (0, false) => "Select more than one column to fill right.".to_owned(),
-        (n, _) => format!(
-            "Filled {}. Ctrl+Z takes it back.",
-            counted(n as usize, "cell", "cells")
+        (0, true) => tr!("Select more than one row to fill down.").to_owned(),
+        (0, false) => tr!("Select more than one column to fill right.").to_owned(),
+        (n, _) => tr_n!(
+            "Filled {count} cell. Ctrl+Z takes it back.",
+            "Filled {count} cells. Ctrl+Z takes it back.",
+            n as usize
         ),
     }
 }
 
 /// Paste Formatting with nothing copied.
-pub const FORMAT_FIRST: &str = "Copy Formatting first, from the cells whose look you want.";
+pub const FORMAT_FIRST: &str =
+    tr_later!("Copy Formatting first, from the cells whose look you want.");
 
 /// What Formula to Value did.
 pub fn formulas_dropped(count: usize) -> String {
     match count {
-        0 => "There was no formula in the selection.".to_owned(),
-        n => format!(
-            "{} now a plain value. Ctrl+Z takes each back.",
-            match n {
-                1 => "1 formula is".to_owned(),
-                n => format!("{n} formulas are"),
-            }
+        0 => tr!("There was no formula in the selection.").to_owned(),
+        n => tr_n!(
+            "{count} formula is now a plain value. Ctrl+Z takes each back.",
+            "{count} formulas are now a plain value. Ctrl+Z takes each back.",
+            n
         ),
     }
 }
 
 /// What hiding or showing a run of rows or columns did.
 pub fn tracks_hidden(count: usize, rows: bool, hidden: bool) -> String {
-    let what = if rows {
-        counted(count, "row", "rows")
-    } else {
-        counted(count, "column", "columns")
-    };
-    match (count, hidden) {
-        (0, true) => "Those are hidden already.".to_owned(),
-        (0, false) => "Nothing there was hidden.".to_owned(),
-        (_, true) => format!("Hid {what}. Show brings {} back.", pronoun(count)),
-        (_, false) => format!("Showed {what}."),
-    }
-}
-
-fn pronoun(count: usize) -> &'static str {
-    match count {
-        1 => "it",
-        _ => "them",
+    match (count, rows, hidden) {
+        (0, _, true) => tr!("Those are hidden already.").to_owned(),
+        (0, _, false) => tr!("Nothing there was hidden.").to_owned(),
+        (n, true, true) => tr_n!(
+            "Hid {count} row. Show brings it back.",
+            "Hid {count} rows. Show brings them back.",
+            n
+        ),
+        (n, false, true) => tr_n!(
+            "Hid {count} column. Show brings it back.",
+            "Hid {count} columns. Show brings them back.",
+            n
+        ),
+        (n, true, false) => tr_n!("Showed {count} row.", "Showed {count} rows.", n),
+        (n, false, false) => tr_n!("Showed {count} column.", "Showed {count} columns.", n),
     }
 }
 
 /// What a row height or column width did.
 pub fn track_sized(count: usize, rows: bool) -> String {
-    let what = if rows {
-        counted(count, "row", "rows")
-    } else {
-        counted(count, "column", "columns")
-    };
-    match count {
-        0 => "That was the size already.".to_owned(),
-        _ => format!("Resized {what}. Ctrl+Z takes it back."),
+    match (count, rows) {
+        (0, _) => tr!("That was the size already.").to_owned(),
+        (n, true) => tr_n!(
+            "Resized {count} row. Ctrl+Z takes it back.",
+            "Resized {count} rows. Ctrl+Z takes it back.",
+            n
+        ),
+        (n, false) => tr_n!(
+            "Resized {count} column. Ctrl+Z takes it back.",
+            "Resized {count} columns. Ctrl+Z takes it back.",
+            n
+        ),
     }
 }
 
 /// A name defined over the selection.
 pub fn name_defined(name: &str, target: &str) -> String {
-    format!("“{name}” now means {target}. Use it in a formula instead of the address.")
+    tr!(
+        "“{name}” now means {target}. Use it in a formula instead of the address.",
+        name = name,
+        target = target
+    )
 }
 
 /// A conditional-format rule added; `index` is where it sits in the order rules are tried.
 pub fn rule_added(index: usize, look: &str) -> String {
-    format!(
-        "Rule {} added: {look} where the condition holds. Ctrl+Z takes it back.",
-        index + 1
+    tr!(
+        "Rule {n} added: {look} where the condition holds. Ctrl+Z takes it back.",
+        n = index + 1,
+        look = look
     )
 }
 
 /// A conditional-format rule taken away.
 pub fn rule_removed(index: usize) -> String {
-    format!("Rule {} removed. Ctrl+Z brings it back.", index + 1)
+    tr!("Rule {n} removed. Ctrl+Z brings it back.", n = index + 1)
 }
 
 /// Remove Conditional Format… on a sheet with none.
 pub fn no_rules() -> String {
-    "This sheet has no conditional formats. Format ▸ Add Conditional Format… makes one.".to_owned()
+    tr!("This sheet has no conditional formats. Format ▸ Add Conditional Format… makes one.")
+        .to_owned()
 }
 
 /// What an evaluated formula came to — said, never stored.
 pub fn evaluated(formula: &str, value: &str) -> String {
-    format!("{formula} = {value}  (nothing was stored)")
+    tr!(
+        "{formula} = {value} (nothing was stored)",
+        formula = formula,
+        value = value
+    )
 }
 
 /// [`found`] for the word processor: which of how many occurrences the selection is on.
 pub fn text_found(index: usize, count: usize, needle: &str) -> String {
-    format!(
-        "{} of {} of “{needle}”. F3 finds the next, Shift+F3 the previous.",
-        index + 1,
-        count
+    tr!(
+        "{at} of {count} of “{needle}”. F3 finds the next, Shift+F3 the previous.",
+        at = index + 1,
+        count = count,
+        needle = needle
     )
 }
 
 /// [`not_found`] for the word processor.
 pub fn text_not_found(needle: &str) -> String {
-    format!("“{needle}” is not in the document. Ctrl+F asks for another word.")
+    tr!(
+        "“{needle}” is not in the document. Ctrl+F asks for another word.",
+        needle = needle
+    )
 }
 
 /// Where F7 landed: which misspelt word of how many, and what to do about it.
 pub fn misspelt(index: usize, count: usize, word: &str) -> String {
-    format!(
-        "{} of {}: “{word}” is not in the dictionary. Pick a spelling, or F7 for the next.",
-        index + 1,
-        count
+    tr!(
+        "{at} of {count}: “{word}” is not in the dictionary. Pick a spelling, or F7 for the next.",
+        at = index + 1,
+        count = count,
+        word = word
     )
 }
 
 /// F7 over a document with nothing misspelt in it.
 pub fn none_misspelt(language: &str) -> String {
-    format!("No misspelt words — checked in {language}.")
+    tr!(
+        "No misspelt words — checked in {language}.",
+        language = language
+    )
 }
 
 /// F7, or a right click, with spelling turned off.
 pub fn spelling_off() -> String {
-    "Spelling is off. Tools ▸ Check Spelling (Shift+F7) turns it on.".to_owned()
+    tr!("Spelling is off. Tools ▸ Check Spelling (Shift+F7) turns it on.").to_owned()
 }
 
 /// Check Spelling turned off over a spreadsheet — which is remembered, and says so, since a
 /// switch that outlives the window is one somebody should know they have flipped.
 pub fn spelling_turned_off() -> String {
-    "Spelling is off in every spreadsheet until Shift+F7 turns it back on.".to_owned()
+    tr!("Spelling is off in every spreadsheet until Shift+F7 turns it back on.").to_owned()
 }
 
 /// Keep These Sizes with no fit showing.
 pub fn no_fit_to_keep() -> String {
-    "No fitted sizes to keep: View ▸ Fit on Open shows them.".to_owned()
+    tr!("No fitted sizes to keep: View ▸ Fit on Open shows them.").to_owned()
 }
 
 /// Why a document is not being checked at all (`grind_spell::Unchecked`).
 pub fn spelling_unchecked(why: &str) -> String {
-    format!("Spelling is not checked: {why}.")
+    tr!("Spelling is not checked: {why}.", why = why)
 }
 
 /// A word accepted from the spelling popup.
 pub fn accepted(word: &str, saved: Option<&str>) -> String {
-    match saved {
-        Some(path) => format!("“{word}” is in your dictionary now ({path})."),
-        None => format!("“{word}” is ignored until the window closes."),
+    if let Some(path) = saved {
+        tr!(
+            "“{word}” is in your dictionary now ({path}).",
+            word = word,
+            path = path
+        )
+    } else {
+        tr!("“{word}” is ignored until the window closes.", word = word)
     }
 }
 
@@ -284,9 +333,10 @@ pub fn accepted(word: &str, saved: Option<&str>) -> String {
 pub fn text_replaced(blocks: usize, needle: &str) -> String {
     match blocks {
         0 => text_not_found(needle),
-        n => format!(
-            "Replaced in {}. Ctrl+Z takes it back.",
-            counted(n, "paragraph", "paragraphs")
+        n => tr_n!(
+            "Replaced in {count} paragraph. Ctrl+Z takes it back.",
+            "Replaced in {count} paragraphs. Ctrl+Z takes it back.",
+            n
         ),
     }
 }
@@ -324,8 +374,8 @@ mod tests {
         );
         assert_eq!(
             replaced(0, Some(("Sheet1.B3", 2))),
-            "Nothing replaced; 2 formulas were left alone, since they would not parse — the \
-             first is Sheet1.B3."
+            "Nothing replaced; 2 formulas were left alone, since they would not parse \
+             (first Sheet1.B3)."
         );
     }
 

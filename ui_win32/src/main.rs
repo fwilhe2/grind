@@ -80,9 +80,9 @@ fn version() -> String {
 fn sniff(path: &Path) -> Result<DocumentKind, String> {
     let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
     grind_open::kind(&path.display().to_string(), &bytes).ok_or_else(|| {
-        format!(
-            "{}: not an ODF spreadsheet or text document",
-            path.display()
+        grind_core::tr!(
+            "{file}: not an ODF spreadsheet or text document",
+            file = path.display()
         )
     })
 }
@@ -122,10 +122,25 @@ fn resolve(command: Command) -> Result<Opening, String> {
     }
 }
 
+/// The language Windows itself is shown in, as a locale's name.
+#[cfg(windows)]
+fn windows_language() -> Option<String> {
+    use windows::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName};
+
+    // LOCALE_NAME_MAX_LENGTH.
+    let mut name = [0u16; 85];
+    // SAFETY: the first takes nothing, and the second writes at most the length it is given.
+    let written =
+        unsafe { LCIDToLocaleName(u32::from(GetUserDefaultUILanguage()), Some(&mut name), 0) };
+    let len = usize::try_from(written).ok()?.checked_sub(1)?;
+    Some(String::from_utf16_lossy(name.get(..len)?))
+}
+
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {
     use std::process::ExitCode;
 
+    grind_open::speak(grind_core::language_or(windows_language).as_deref());
     let argv: Vec<String> = std::env::args().skip(1).collect();
     // Whether this invocation has anybody in front of it. `--render-to` runs on machines with no
     // display and, on a CI runner, no interactive session, where a `MessageBoxW` waits for an OK
@@ -147,7 +162,7 @@ fn main() -> std::process::ExitCode {
 
     match args::parse(argv) {
         Command::Help => {
-            say(args::USAGE, false);
+            say(grind_core::said(args::USAGE), false);
             ExitCode::SUCCESS
         }
         Command::Version => {
@@ -166,7 +181,7 @@ fn main() -> std::process::ExitCode {
         },
         Command::Unregister => match assoc::unregister_self() {
             Ok(()) => {
-                say(assoc::UNREGISTERED_MESSAGE, false);
+                say(grind_core::said(assoc::UNREGISTERED_MESSAGE), false);
                 ExitCode::SUCCESS
             }
             Err(message) => {
@@ -175,7 +190,10 @@ fn main() -> std::process::ExitCode {
             }
         },
         Command::Error(message) => {
-            say(&format!("{message}\n\n{}", args::USAGE), true);
+            say(
+                &format!("{message}\n\n{}", grind_core::said(args::USAGE)),
+                true,
+            );
             ExitCode::from(2)
         }
         open @ Command::Open { .. } => match resolve(open) {

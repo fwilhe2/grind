@@ -6,6 +6,7 @@
 //! sentence stands in the code as its own key, in [`tr!`](crate::tr) or [`tr_n!`](crate::tr_n), and
 //! a program that starts in another language hands its catalogue to [`speak`].
 
+use crate::tr_later;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fmt::{Display, Write as _};
@@ -48,6 +49,31 @@ pub fn said_of<'a>(one: &'a str, many: &'a str, count: usize) -> &'a str {
         .and_then(|catalogue| catalogue.of(one))
         .and_then(|forms| forms.get(form))
         .map_or([one, many][form], String::as_str)
+}
+
+/// The keys another keyboard calls something else, a longer name before one it holds.
+const KEYS: [&str; 15] = [
+    tr_later!("Ctrl"),
+    tr_later!("Shift"),
+    tr_later!("Page Up"),
+    tr_later!("Page Down"),
+    tr_later!("Home"),
+    tr_later!("End"),
+    tr_later!("Enter"),
+    tr_later!("Escape"),
+    tr_later!("Arrows"),
+    tr_later!("Del"),
+    tr_later!("Plus"),
+    tr_later!("Up"),
+    tr_later!("Down"),
+    tr_later!("Left"),
+    tr_later!("Right"),
+];
+
+/// A shortcut as the person's keyboard spells it: `Ctrl+Shift+Z`, `Strg+Umschalt+Z`.
+#[must_use]
+pub fn said_keys(keys: &str) -> String {
+    (KEYS.iter()).fold(keys.to_owned(), |keys, name| keys.replace(name, said(name)))
 }
 
 /// `sentence` with each `{name}` replaced by its value; `{{` is a brace.
@@ -240,10 +266,6 @@ pub(crate) fn of_system(
     let (locale, name) = ["LC_ALL", "LC_MESSAGES", "LANG"]
         .into_iter()
         .find_map(get)?;
-    let spoken = |value: &str| {
-        let language = value.split(['_', '-', '.', '@']).next()?;
-        LANGUAGES.iter().find(|known| **known == language).copied()
-    };
     if matches!(locale.split('.').next(), Some("C" | "POSIX")) {
         return None;
     }
@@ -256,6 +278,23 @@ pub(crate) fn of_system(
     spoken(&locale).map(|language| (language, name))
 }
 
+/// The language of a locale's name, when there is an interface in it.
+fn spoken(locale: &str) -> Option<&'static str> {
+    let language = locale.split(['_', '-', '.', '@']).next()?;
+    LANGUAGES.iter().find(|known| **known == language).copied()
+}
+
+/// The language to speak: the setting's or a variable's, else that of the locale `platform` gives,
+/// where the system says it another way than by a variable.
+#[must_use]
+pub fn language_or(platform: impl FnOnce() -> Option<String>) -> Option<String> {
+    let settings = crate::Settings::here();
+    match settings.answer("language").source {
+        crate::Source::Default => platform().as_deref().and_then(spoken).map(str::to_owned),
+        _ => settings.value("language").map(str::to_owned),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,6 +305,14 @@ mod tests {
         msgid \"{count} row\"\nmsgid_plural \"{count} rows\"\n\
         msgstr[0] \"{count} Zeile\"\nmsgstr[1] \"{count} Zeilen\"\n\n\
         msgid \"later\"\nmsgstr \"\"\n";
+
+    #[test]
+    fn a_locales_name_has_a_language_spoken_or_not() {
+        assert_eq!(spoken("de-AT"), Some("de"));
+        assert_eq!(spoken("en"), Some("en"));
+        assert_eq!(spoken("fr-FR"), None);
+        assert_eq!(spoken(""), None);
+    }
 
     #[test]
     fn a_po_file_is_read_and_a_bad_one_refused_with_its_line() {

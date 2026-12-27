@@ -9,6 +9,7 @@
 //! channel order and GDI's.
 
 /// A page's room from the window's edge, in device-independent pixels.
+use grind_core::tr;
 pub const MARGIN: f64 = 16.0;
 
 /// The highest resolution a page is rasterised at for a printer. A printer reporting 600 dpi
@@ -50,7 +51,12 @@ pub fn title(page: usize, pages: usize, paper: &grind_core::page::PageGeometry) 
         let mm = |v: f64| (v * 10.0).round() / 10.0;
         format!("{} × {} mm", mm(paper.width), mm(paper.height))
     });
-    format!("Page {} of {pages} · {name}", page + 1)
+    tr!(
+        "Page {page} of {count} · {line}",
+        page = page + 1,
+        count = pages,
+        line = name
+    )
 }
 
 /// Pixels per point to rasterise a page for a printer reporting `dpi`.

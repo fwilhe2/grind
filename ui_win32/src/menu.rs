@@ -1746,6 +1746,43 @@ pub fn label_for(command: Command) -> Option<&'static str> {
         .find_map(|(c, label)| (c == command).then_some(label))
 }
 
+/// `label` as it is shown, in the person's language. The keyboard's letter in a translated one is the
+/// first of a word that no item before it has `taken`, else any other letter of it.
+pub fn spoken(label: &str, taken: &mut Vec<char>) -> String {
+    let (name, keys) = label.split_once('\t').unwrap_or((label, ""));
+    let plain = name.replace('&', "");
+    let words = grind_core::said(&plain);
+    let letter = crate::menubar::mnemonic(name).filter(|letter| !taken.contains(letter));
+    let shown = match letter {
+        Some(letter) if words == plain => {
+            taken.push(letter);
+            name.to_owned()
+        }
+        _ => with_mnemonic(words, taken),
+    };
+    match keys {
+        "" => shown,
+        keys => format!("{shown}\t{}", grind_core::said_keys(keys)),
+    }
+}
+
+fn with_mnemonic(words: &str, taken: &mut Vec<char>) -> String {
+    let lower = |c: char| c.to_lowercase().next().unwrap_or(c);
+    let starts = words.char_indices().filter(|(at, _)| {
+        words[..*at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric())
+    });
+    let letter = (starts.chain(words.char_indices()))
+        .find(|(_, c)| c.is_alphanumeric() && !taken.contains(&lower(*c)));
+    let Some((at, letter)) = letter else {
+        return words.to_owned();
+    };
+    taken.push(lower(letter));
+    format!("{}&{}", &words[..at], &words[at..])
+}
+
 /// Every verb in the bar with its label, submenus included, in the order a person meets them.
 fn all_verbs() -> Vec<(Command, &'static str)> {
     fn walk(items: &'static [Item], out: &mut Vec<(Command, &'static str)>) {
@@ -1772,7 +1809,14 @@ pub fn shortcuts() -> Vec<String> {
     all_verbs()
         .into_iter()
         .filter_map(|(_, label)| label.split_once('\t'))
-        .map(|(name, key)| format!("{}\t{key}", name.replace('&', "")))
+        .map(|(name, key)| {
+            let name = name.replace('&', "");
+            format!(
+                "{}\t{}",
+                grind_core::said(&name),
+                grind_core::said_keys(key)
+            )
+        })
         .collect()
 }
 
@@ -2336,6 +2380,20 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_translated_label_takes_a_letter_nothing_else_answers() {
+        let mut taken = Vec::new();
+        assert_eq!(with_mnemonic("Neue Tabelle", &mut taken), "&Neue Tabelle");
+        assert_eq!(
+            with_mnemonic("Neues Textdokument", &mut taken),
+            "Neues &Textdokument"
+        );
+        assert_eq!(with_mnemonic("Nett", &mut taken), "N&ett");
+        assert_eq!(with_mnemonic("Übernehmen", &mut taken), "&Übernehmen");
+        assert_eq!(with_mnemonic("Ten", &mut taken), "Ten");
+        assert_eq!(spoken("&Save\tCtrl+S", &mut taken), "&Save\tCtrl+S");
     }
 
     /// An accelerator has to name a verb that is really in a menu, or the menu shows a key that

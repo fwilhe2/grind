@@ -2359,8 +2359,8 @@ msgstr "Die erste Zeile benennt die Spalten"
 msgid "The first rule that holds at a cell is the one drawn."
 msgstr "Je Zelle gilt die erste Regel, die zutrifft."
 
-msgid "The language of the command line, the terminal, the GNOME windows and the browser, from their next start"
-msgstr "Die Sprache der Befehlszeile, des Terminals, der GNOME-Fenster und des Browsers, ab dem nächsten Start"
+msgid "The language of the command line, the terminal, the GNOME and Windows windows and the browser, from their next start"
+msgstr "Die Sprache der Befehlszeile, des Terminals, der GNOME- und Windows-Fenster und des Browsers, ab dem nächsten Start"
 
 msgid "The language spreadsheets are spell-checked in"
 msgstr "Die Sprache der Rechtschreibprüfung in Tabellendokumenten"
@@ -8136,6 +8136,918 @@ msgstr "Besprechungsprotokoll"
 
 msgid "Agenda, decisions, actions"
 msgstr "Themen, Beschlüsse, Aufgaben"
+
+msgid "--render-to needs a file to write"
+msgstr "--render-to braucht eine Datei zum Schreiben"
+
+msgid "unknown option {option}"
+msgstr "unbekannte Option {option}"
+
+msgid "this shell cannot read a document from stdin"
+msgstr "dieses Programm kann kein Dokument von der Standardeingabe lesen"
+
+msgid "one file at a time, and {file} is a second"
+msgstr "nur eine Datei auf einmal, und {file} ist eine zweite"
+
+msgid "--quiet only means something with --register or --unregister"
+msgstr "--quiet hat nur zusammen mit --register oder --unregister eine Bedeutung"
+
+msgid "--dark only means something with --render-to"
+msgstr "--dark hat nur zusammen mit --render-to eine Bedeutung"
+
+msgid "OpenDocument Spreadsheet or Text"
+msgstr "OpenDocument-Tabelle oder -Text"
+
+msgid "OpenDocument Presentation"
+msgstr "OpenDocument-Präsentation"
+
+msgid "{kind} (flat XML)"
+msgstr "{kind} (einzelne XML-Datei)"
+
+msgid "{kind} (package)"
+msgstr "{kind} (Paket)"
+
+msgid "Saved tape"
+msgstr "Gespeichertes Band"
+
+msgid "Long description (optional)"
+msgstr "Lange Beschreibung (freiwillig)"
+
+msgid "Something went wrong"
+msgstr "Etwas ist schiefgegangen"
+
+msgid "About Grind"
+msgstr "Über Grind"
+
+msgid "Grind is built from these components, each under its own licence:"
+msgstr "Grind besteht aus diesen Bestandteilen, jeder unter seiner eigenen Lizenz:"
+
+msgid "What came across when this document was imported, and what did not:"
+msgstr "Was beim Import dieses Dokuments übernommen wurde und was nicht:"
+
+msgid "Save changes?"
+msgstr "Änderungen speichern?"
+
+msgid "Don't Save"
+msgstr "Nicht speichern"
+
+msgid "Move &Up"
+msgstr "Nach &oben"
+
+msgid "Move &Down"
+msgstr "Nach &unten"
+
+msgid "Clear Filter"
+msgstr "Filter löschen"
+
+msgid "Open Tape…"
+msgstr "Band öffnen …"
+
+msgid "Enter: next line   ·   ↑↓: move   ·   Tab: complete   ·   Ctrl+Z: undo"
+msgstr "Eingabe: nächste Zeile   ·   ↑↓: bewegen   ·   Tab: vervollständigen   ·   Strg+Z: rückgängig"
+
+msgid "A formula without its =, as in a cell. #2 reads line 2; vat = 0.19 names a line."
+msgstr "Eine Formel ohne ihr =, wie in einer Zelle. #2 liest Zeile 2; mwst = 0,19 benennt eine Zeile."
+
+msgid "All of {sheet}"
+msgstr "Ganzes Blatt {sheet}"
+
+msgid "Filled cells"
+msgstr "Gefüllte Zellen"
+
+msgid "Some cells"
+msgstr "Einige Zellen"
+
+msgid "Decrease Decimals"
+msgstr "Weniger Nachkommastellen"
+
+msgid "Increase Decimals"
+msgstr "Mehr Nachkommastellen"
+
+msgid "Insertion point"
+msgstr "Einfügemarke"
+
+msgid "Selected text"
+msgstr "Ausgewählter Text"
+
+msgid "Table cell"
+msgstr "Tabellenzelle"
+
+msgid "Some text"
+msgstr "Teilweise"
+
+msgid "{minutes} min read"
+msgstr "{minutes} Min. Lesezeit"
+
+msgid "There is no document to save yet."
+msgstr "Es gibt noch kein Dokument zum Speichern."
+
+msgid "This is a presentation, and the suite has no application for one."
+msgstr "Das ist eine Präsentation, und dafür hat die Suite kein Programm."
+
+msgid "{variable} is set and decides {setting}."
+msgstr "{variable} ist gesetzt und bestimmt {setting}."
+
+msgid "A chart beside the table. Ctrl+Z takes it back."
+msgstr "Ein Diagramm neben der Tabelle. Strg+Z nimmt es zurück."
+
+msgid "This sheet has no chart."
+msgstr "Dieses Blatt hat kein Diagramm."
+
+msgid "{said} Ctrl+Z takes it back."
+msgstr "{said} Strg+Z nimmt es zurück."
+
+msgid "Change Chart"
+msgstr "Diagramm ändern"
+
+msgid "Could not write {file}:\n\n{error}"
+msgstr "{file} konnte nicht geschrieben werden:\n\n{error}"
+
+msgid "Row height — 2.5cm, 1in or 64pt; empty for the default:"
+msgstr "Zeilenhöhe – 2.5cm, 1in oder 64pt; leer für den Standard:"
+
+msgid "Column width — 2.5cm, 1in or 64pt; empty for the default:"
+msgstr "Spaltenbreite – 2.5cm, 1in oder 64pt; leer für den Standard:"
+
+msgid "Row Height"
+msgstr "Zeilenhöhe"
+
+msgid "A word in the formula, its address or a function it calls (empty lists all):"
+msgstr "Ein Wort aus der Formel, ihre Adresse oder eine Funktion darin (leer zeigt alle):"
+
+msgid "Nothing here is calculated, or nothing matches. A cell starting with = is."
+msgstr "Hier wird nichts berechnet, oder nichts passt. Eine Zelle, die mit = beginnt, ist eine Berechnung."
+
+msgid "Dependencies of {cell}"
+msgstr "Abhängigkeiten von {cell}"
+
+msgid "Document Locale"
+msgstr "Gebietsschema des Dokuments"
+
+msgid "A locale tag such as de-DE (empty for none):"
+msgstr "Ein Kürzel wie de-DE (leer für keines):"
+
+msgid "The document's locale is set. Ctrl+Z takes it back."
+msgstr "Das Gebietsschema des Dokuments ist festgelegt. Strg+Z nimmt es zurück."
+
+msgid "“{locale}” is not a locale — try de-DE."
+msgstr "„{locale}“ ist kein Gebietsschema – versuchen Sie de-DE."
+
+msgid "Where {address} goes: a web or mail address, or #Sheet1.A1 for a cell:"
+msgstr "Wohin {address} führt: eine Web- oder E-Mail-Adresse, oder #Sheet1.A1 für eine Zelle:"
+
+msgid "Link Cell"
+msgstr "Zelle verlinken"
+
+msgid "Windows could not open the link"
+msgstr "Windows konnte den Link nicht öffnen"
+
+msgid "What to say about {address}; empty takes the comment away:"
+msgstr "Was zu {address} zu sagen ist; leer entfernt den Kommentar:"
+
+msgid "Comment on Cell"
+msgstr "Zelle kommentieren"
+
+msgid "Define Name"
+msgstr "Namen festlegen"
+
+msgid "A name for {target}, to use in formulas instead of its address:"
+msgstr "Ein Name für {target}, der in Formeln statt der Adresse steht:"
+
+msgid "Rename which name:"
+msgstr "Welchen Namen ändern:"
+
+msgid "Rename “{name}” to:"
+msgstr "„{name}“ umbenennen in:"
+
+msgid "Inline Name"
+msgstr "Namen auflösen"
+
+msgid "Inline which name:"
+msgstr "Welchen Namen auflösen:"
+
+msgid "Delete Name"
+msgstr "Namen löschen"
+
+msgid "Delete which name:"
+msgstr "Welchen Namen löschen:"
+
+msgid "“{name}” deleted. Ctrl+Z takes it back."
+msgstr "„{name}“ gelöscht. Strg+Z nimmt es zurück."
+
+msgid "There is no name “{name}”."
+msgstr "Es gibt keinen Namen „{name}“."
+
+msgid "A formula, worked out at the active cell without storing it:"
+msgstr "Eine Formel, an der aktiven Zelle berechnet, ohne sie zu speichern:"
+
+msgid "This document has no source to show."
+msgstr "Dieses Dokument hat keinen Quelltext zum Anzeigen."
+
+msgid "No problems found."
+msgstr "Keine Probleme gefunden."
+
+msgid "Add Conditional Format"
+msgstr "Bedingtes Format hinzufügen"
+
+msgid "Draw {range} differently where this formula is true, written for its first cell:"
+msgstr "{range} anders darstellen, wo diese Formel wahr ist, geschrieben für die erste Zelle:"
+
+msgid "Draw It With"
+msgstr "Darstellen mit"
+
+msgid "Remove Conditional Format"
+msgstr "Bedingtes Format entfernen"
+
+msgid "Find in every sheet:"
+msgstr "In allen Blättern suchen:"
+
+msgid "Remove “{word}”"
+msgstr "„{word}“ entfernen"
+
+msgid "Personal Dictionary — {said}"
+msgstr "Eigenes Wörterbuch – {said}"
+
+msgid "{word} added"
+msgstr "{word} hinzugefügt"
+
+msgid "{word} removed"
+msgstr "{word} entfernt"
+
+msgid "Replace what:"
+msgstr "Was ersetzen:"
+
+msgid "Replace “{what}” with:"
+msgstr "„{what}“ ersetzen durch:"
+
+msgid "Could not read {file}:\n\n{why}"
+msgstr "{file} konnte nicht gelesen werden:\n\n{why}"
+
+msgid "Options — delimiter=semicolon locale=de-DE text formulas trim no-dates:"
+msgstr "Optionen – delimiter=semicolon locale=de-DE text formulas trim no-dates:"
+
+msgid "Name for the new sheet:"
+msgstr "Name des neuen Blatts:"
+
+msgid "New name:"
+msgstr "Neuer Name:"
+
+msgid "Delete {name}?"
+msgstr "{name} löschen?"
+
+msgid "{name} and everything on it will be deleted."
+msgstr "{name} und alles darauf wird gelöscht."
+
+msgid "No sheet is hidden."
+msgstr "Kein Blatt ist ausgeblendet."
+
+msgid "Could not save {file}:\n\n{message}"
+msgstr "{file} konnte nicht gespeichert werden:\n\n{message}"
+
+msgid "The user guide did not open:\n\n{error}"
+msgstr "Das Benutzerhandbuch ließ sich nicht öffnen:\n\n{error}"
+
+msgid "Could not open {file}:\n\n{error}"
+msgstr "{file} konnte nicht geöffnet werden:\n\n{error}"
+
+msgid "Go To"
+msgstr "Gehe zu"
+
+msgid "Address — p12, #bookmark or §2.1.3:"
+msgstr "Adresse – p12, #textmarke oder §2.1.3:"
+
+msgid "Paper, orientation and margins — e.g. a5 landscape 15mm:"
+msgstr "Papier, Ausrichtung und Ränder – etwa a5 landscape 15mm:"
+
+msgid "Find in the document:"
+msgstr "Im Dokument suchen:"
+
+msgid "Font Size"
+msgstr "Schriftgröße"
+
+msgid "Block Kind"
+msgstr "Absatzart"
+
+msgid "Put the caret beside a picture first."
+msgstr "Setzen Sie den Cursor zuerst neben ein Bild."
+
+msgid "Picture replaced; its alt text was kept. Format ▸ Picture Alt Text… changes it."
+msgstr "Bild ersetzt; sein Alternativtext blieb erhalten. Format ▸ Alternativtext des Bilds … ändert ihn."
+
+msgid "The picture has no alt text."
+msgstr "Das Bild hat keinen Alternativtext."
+
+msgid "Alt text saved."
+msgstr "Alternativtext gespeichert."
+
+msgid "A table size looks like 3x4 — rows, then columns."
+msgstr "Eine Tabellengröße sieht aus wie 3x4 – Zeilen, dann Spalten."
+
+msgid "Address (https://… or #bookmark):"
+msgstr "Adresse (https://… oder #textmarke):"
+
+msgid "There is no link here."
+msgstr "Hier ist kein Link."
+
+msgid "No footnote or endnote is cited at the caret."
+msgstr "An der Schreibmarke steht kein Verweis auf eine Fuß- oder Endnote."
+
+msgid "This note has several paragraphs; change it with grind text set."
+msgstr "Diese Anmerkung hat mehrere Absätze; ändern Sie sie mit grind text set."
+
+msgid "Bookmark name:"
+msgstr "Name der Textmarke:"
+
+msgid "#{name} moved here."
+msgstr "#{name} hierher verschoben."
+
+msgid "#{name} anchored here."
+msgstr "#{name} hier gesetzt."
+
+msgid "Style name (empty removes):"
+msgstr "Name der Vorlage (leer entfernt sie):"
+
+msgid "not UTF-8"
+msgstr "kein UTF-8"
+
+msgid "Could not write it:\n\n{error}"
+msgstr "Die Datei konnte nicht geschrieben werden:\n\n{error}"
+
+msgid "Export PDF: Document Properties"
+msgstr "PDF exportieren: Dokumenteigenschaften"
+
+msgid "The printer did not take the document."
+msgstr "Der Drucker hat das Dokument nicht angenommen."
+
+msgid "usage: grind-win32 [--sheet|--text] [file] [--render-to <bmp> [--dark]]\n       grind-win32 --register | --unregister [--quiet]\n\nOne window, both document types. Which one opens is read out of the file, not guessed\nfrom its name; with no file and no flag the window shows the welcome screen, where a\nspreadsheet, a text document or an existing file can be chosen.\n\n  --sheet          start an empty spreadsheet, skipping the welcome screen\n  --text           start an empty text document, skipping the welcome screen\n  --render-to <f>  draw one frame to a BMP and exit\n  --dark           draw that frame in the dark palette\n  --register       offer Grind in \"Open with\" for ODF and Excel files, and exit;\n                   the window does this itself when it starts, and never changes\n                   which program a double-click opens\n  --unregister     withdraw that offer, and exit\n  --quiet          with --register or --unregister: show no message, for a script;\n                   with --version: print to stderr, not a message box\n  -h, --help       this text\n  -V, --version    version and build stamp\n"
+msgstr "Aufruf: grind-win32 [--sheet|--text] [Datei] [--render-to <bmp> [--dark]]\n        grind-win32 --register | --unregister [--quiet]\n\nEin Fenster für beide Dokumentarten. Welche geöffnet wird, steht in der Datei und wird\nnicht aus ihrem Namen erraten; ohne Datei und ohne Option zeigt das Fenster die\nStartseite, auf der eine Tabelle, ein Textdokument oder eine Datei gewählt werden kann.\n\n  --sheet          mit einer leeren Tabelle beginnen, ohne die Startseite\n  --text           mit einem leeren Textdokument beginnen, ohne die Startseite\n  --render-to <f>  ein Bild in eine BMP-Datei zeichnen und beenden\n  --dark           dieses Bild in den dunklen Farben zeichnen\n  --register       Grind unter „Öffnen mit“ für ODF- und Excel-Dateien anbieten und\n                   beenden; das Fenster macht das beim Start selbst und ändert nie,\n                   welches Programm ein Doppelklick öffnet\n  --unregister     dieses Angebot zurücknehmen und beenden\n  --quiet          mit --register oder --unregister: keine Meldung, für ein Skript;\n                   mit --version: Ausgabe auf stderr statt in einem Fenster\n  -h, --help       dieser Text\n  -V, --version    Version und Stand des Quelltexts\n"
+
+msgid "OpenDocument Spreadsheet (flat)"
+msgstr "OpenDocument-Tabelle (einzelne XML-Datei)"
+
+msgid "OpenDocument Text (flat)"
+msgstr "OpenDocument-Text (einzelne XML-Datei)"
+
+msgid "Grind Projection"
+msgstr "Grind-Projektion"
+
+msgid "Excel Workbook (opened as a new ODF document)"
+msgstr "Excel-Arbeitsmappe (als neues ODF-Dokument geöffnet)"
+
+msgid "Excel Macro-Enabled Workbook (opened as a new ODF document)"
+msgstr "Excel-Arbeitsmappe mit Makros (als neues ODF-Dokument geöffnet)"
+
+msgid "Word Document (opened as a new ODF document)"
+msgstr "Word-Dokument (als neues ODF-Dokument geöffnet)"
+
+msgid "Word Macro-Enabled Document (opened as a new ODF document)"
+msgstr "Word-Dokument mit Makros (als neues ODF-Dokument geöffnet)"
+
+msgid "Comma-Separated Values (opened as a new ODF document)"
+msgstr "Durch Kommas getrennte Werte (als neues ODF-Dokument geöffnet)"
+
+msgid "Tab-Separated Values (opened as a new ODF document)"
+msgstr "Durch Tabulatoren getrennte Werte (als neues ODF-Dokument geöffnet)"
+
+msgid "Markdown (opened as a new ODF document)"
+msgstr "Markdown (als neues ODF-Dokument geöffnet)"
+
+msgid "Your work, made simple. Opens OpenDocument spreadsheets and text documents, and Excel workbooks, Word documents and CSV files by importing them into a new ODF document — never writing one back."
+msgstr "Ihre Arbeit, einfach gemacht. Öffnet Tabellen und Textdokumente im OpenDocument-Format, und Excel-Arbeitsmappen, Word-Dokumente und CSV-Dateien, indem sie in ein neues ODF-Dokument importiert werden – zurückgeschrieben werden sie nie."
+
+msgid "Grind is now offered for {extensions} — in Explorer's \"Open with\" menu and in Settings > Apps > Default apps.\n\nYour default apps are unchanged: whatever opened these files before still does."
+msgstr "Grind wird jetzt für {extensions} angeboten – im Explorer unter „Öffnen mit“ und in Einstellungen > Apps > Standard-Apps.\n\nIhre Standard-Apps bleiben unverändert: Was diese Dateien bisher geöffnet hat, öffnet sie weiterhin."
+
+msgid "Grind is no longer offered for any file type. Nothing else was changed.\n\nStarting grind-win32 again offers it again; delete the executable after this if you are removing it."
+msgstr "Grind wird für keinen Dateityp mehr angeboten. Sonst wurde nichts geändert.\n\nEin neuer Start von grind-win32 bietet es wieder an; löschen Sie danach die Programmdatei, wenn Sie Grind entfernen möchten."
+
+msgid "where is this executable? {error}"
+msgstr "wo liegt dieses Programm? {error}"
+
+msgid "could not write {key}"
+msgstr "{key} konnte nicht geschrieben werden"
+
+msgid "could not remove {key}"
+msgstr "{key} konnte nicht entfernt werden"
+
+msgid "could not remove {name} from {key}"
+msgstr "{name} konnte nicht aus {key} entfernt werden"
+
+msgid "Sort A–Z"
+msgstr "A–Z sortieren"
+
+msgid "Sort Z–A"
+msgstr "Z–A sortieren"
+
+msgid "To Values"
+msgstr "Zu Werten"
+
+msgid "Width…"
+msgstr "Breite …"
+
+msgid "Height…"
+msgstr "Höhe …"
+
+msgid "Edit…"
+msgstr "Ändern …"
+
+msgid "Table"
+msgstr "Tabelle"
+
+msgid "Bookmark…"
+msgstr "Textmarke …"
+
+msgid "Describe…"
+msgstr "Beschreiben …"
+
+msgid "Remove Link"
+msgstr "Link entfernen"
+
+msgid "Free software under the GNU Affero General Public License, version 3 or later. Help ▸ Third-Party Licences lists the components it is built from."
+msgstr "Freie Software unter der GNU Affero General Public License, Version 3 oder neuer. Hilfe ▸ Lizenzen der Fremdbestandteile zeigt, woraus sie besteht."
+
+msgid "Do you want to save the changes you made to {name}? Your changes will be lost if you don't save them."
+msgstr "Möchten Sie die Änderungen an {name} speichern? Ohne Speichern gehen sie verloren."
+
+msgid "Previous"
+msgstr "Zurück"
+
+msgid "Next"
+msgstr "Weiter"
+
+msgid "File"
+msgstr "Datei"
+
+msgid "Welcome Screen"
+msgstr "Startseite"
+
+msgid "Preferences…"
+msgstr "Einstellungen …"
+
+msgid "Exit"
+msgstr "Beenden"
+
+msgid "Subtract"
+msgstr "Subtrahieren"
+
+msgid "Multiply"
+msgstr "Multiplizieren"
+
+msgid "Divide"
+msgstr "Dividieren"
+
+msgid "Fill Across"
+msgstr "Auswahl ausfüllen"
+
+msgid "Formula to Value"
+msgstr "Formel in Wert umwandeln"
+
+msgid "Find Next"
+msgstr "Weitersuchen"
+
+msgid "Find Previous"
+msgstr "Rückwärts suchen"
+
+msgid "Replace…"
+msgstr "Ersetzen …"
+
+msgid "Go To…"
+msgstr "Gehe zu …"
+
+msgid "Outline…"
+msgstr "Gliederung …"
+
+msgid "Reset Zoom"
+msgstr "Zoom zurücksetzen"
+
+msgid "Details Pane"
+msgstr "Detailbereich"
+
+msgid "Friendly Formulas"
+msgstr "Formeln in einfachen Worten"
+
+msgid "Cell Roles"
+msgstr "Rollen der Zellen"
+
+msgid "Suggested Chart"
+msgstr "Vorgeschlagenes Diagramm"
+
+msgid "Bar Chart"
+msgstr "Balkendiagramm"
+
+msgid "Line Chart"
+msgstr "Liniendiagramm"
+
+msgid "Pie Chart"
+msgstr "Kreisdiagramm"
+
+msgid "Area Chart"
+msgstr "Flächendiagramm"
+
+msgid "Chart Preview…"
+msgstr "Diagrammvorschau …"
+
+msgid "Function…"
+msgstr "Funktion …"
+
+msgid "Font…"
+msgstr "Schriftart …"
+
+msgid "Size…"
+msgstr "Größe …"
+
+msgid "Text Colour…"
+msgstr "Textfarbe …"
+
+msgid "Highlight…"
+msgstr "Hervorhebung …"
+
+msgid "Alignment"
+msgstr "Ausrichtung"
+
+msgid "Text Rotation…"
+msgstr "Textdrehung …"
+
+msgid "Number Format…"
+msgstr "Zahlenformat …"
+
+msgid "Use 1000 Separator"
+msgstr "Tausendertrennzeichen"
+
+msgid "Currency: Euro (€)"
+msgstr "Währung: Euro (€)"
+
+msgid "Currency: US Dollar ($)"
+msgstr "Währung: US-Dollar ($)"
+
+msgid "Currency: Pound Sterling (£)"
+msgstr "Währung: Pfund Sterling (£)"
+
+msgid "More Currencies…"
+msgstr "Weitere Währungen …"
+
+msgid "Cells"
+msgstr "Zellen"
+
+msgid "Cell Background…"
+msgstr "Zellhintergrund …"
+
+msgid "All Borders"
+msgstr "Alle Rahmen"
+
+msgid "Remove Borders"
+msgstr "Rahmen entfernen"
+
+msgid "Row Height…"
+msgstr "Zeilenhöhe …"
+
+msgid "Column Width…"
+msgstr "Spaltenbreite …"
+
+msgid "Show Rows"
+msgstr "Zeilen einblenden"
+
+msgid "Show Columns"
+msgstr "Spalten einblenden"
+
+msgid "Block Kind…"
+msgstr "Absatzart …"
+
+msgid "Style Name…"
+msgstr "Name der Vorlage …"
+
+msgid "Add Conditional Format…"
+msgstr "Bedingtes Format hinzufügen …"
+
+msgid "Remove Conditional Format…"
+msgstr "Bedingtes Format entfernen …"
+
+msgid "Format as Table with Totals…"
+msgstr "Als Tabelle mit Ergebniszeile formatieren …"
+
+msgid "Change to Bar Chart"
+msgstr "In Balkendiagramm ändern"
+
+msgid "Change to Line Chart"
+msgstr "In Liniendiagramm ändern"
+
+msgid "Change to Pie Chart"
+msgstr "In Kreisdiagramm ändern"
+
+msgid "Change to Area Chart"
+msgstr "In Flächendiagramm ändern"
+
+msgid "Change Chart…"
+msgstr "Diagramm ändern …"
+
+msgid "Move Chart Here"
+msgstr "Diagramm hierher verschieben"
+
+msgid "Sheet"
+msgstr "Blatt"
+
+msgid "Add…"
+msgstr "Hinzufügen …"
+
+msgid "Hide Sheet Away"
+msgstr "Blatt ausblenden"
+
+msgid "Bring Back a Hidden Sheet…"
+msgstr "Ausgeblendetes Blatt einblenden …"
+
+msgid "Define for the Selection…"
+msgstr "Für die Auswahl festlegen …"
+
+msgid "Inline into Formulas…"
+msgstr "In Formeln auflösen …"
+
+msgid "Delete…"
+msgstr "Löschen …"
+
+msgid "Autofilter"
+msgstr "AutoFilter"
+
+msgid "Explain Formula…"
+msgstr "Formel erklären …"
+
+msgid "Evaluate…"
+msgstr "Formel auswerten …"
+
+msgid "Trace Dependencies…"
+msgstr "Abhängigkeiten verfolgen …"
+
+msgid "Document Locale…"
+msgstr "Gebietsschema des Dokuments …"
+
+msgid "Tools"
+msgstr "Extras"
+
+msgid "Next Misspelling"
+msgstr "Nächster Rechtschreibfehler"
+
+msgid "Next Grammar Finding"
+msgstr "Nächster Grammatikhinweis"
+
+msgid "Grammar Style Suggestions"
+msgstr "Stilvorschläge der Grammatikprüfung"
+
+msgid "Scratch Calculator…"
+msgstr "Rechner …"
+
+msgid "Help"
+msgstr "Hilfe"
+
+msgid "{count} formula uses a function this build does not have — recalculating would replace its saved value. F9 does it anyway; Ctrl+Z takes it back."
+msgid_plural "{count} formulas use functions this build does not have — recalculating would replace their saved values. F9 does it anyway; Ctrl+Z takes it back."
+msgstr[0] "{count} Formel benutzt eine Funktion, die grind nicht beherrscht – eine Neuberechnung würde ihren gespeicherten Wert ersetzen. F9 berechnet trotzdem; Strg+Z nimmt es zurück."
+msgstr[1] "{count} Formeln benutzen Funktionen, die grind nicht beherrscht – eine Neuberechnung würde ihre gespeicherten Werte ersetzen. F9 berechnet trotzdem; Strg+Z nimmt es zurück."
+
+msgid "{count} cell became an error — Ctrl+Z takes the recalculation back."
+msgid_plural "{count} cells became errors — Ctrl+Z takes the recalculation back."
+msgstr[0] "{count} Zelle wurde zu einem Fehler – Strg+Z nimmt die Neuberechnung zurück."
+msgstr[1] "{count} Zellen wurden zu Fehlern – Strg+Z nimmt die Neuberechnung zurück."
+
+msgid "Every formula already holds what it computes."
+msgstr "Jede Formel zeigt bereits ihr aktuelles Ergebnis."
+
+msgid "{count} cell recalculated. Ctrl+Z takes it back."
+msgid_plural "{count} cells recalculated. Ctrl+Z takes it back."
+msgstr[0] "{count} Zelle neu berechnet. Strg+Z nimmt es zurück."
+msgstr[1] "{count} Zellen neu berechnet. Strg+Z nimmt es zurück."
+
+msgid "{count} reference rewritten to follow the rename. Ctrl+Z takes it back."
+msgid_plural "{count} references rewritten to follow the rename. Ctrl+Z takes it back."
+msgstr[0] "{count} Bezug an den neuen Namen angepasst. Strg+Z nimmt es zurück."
+msgstr[1] "{count} Bezüge an den neuen Namen angepasst. Strg+Z nimmt es zurück."
+
+msgid "Not a formula: {message}. Esc leaves the cell as it was."
+msgstr "Keine Formel: {message}. Esc lässt die Zelle, wie sie war."
+
+msgid "{warning} File ▸ Import Report lists everything."
+msgstr "{warning} Datei ▸ Importbericht zeigt alles."
+
+msgid "{count} cell imported at {place}. Ctrl+Z takes it back."
+msgid_plural "{count} cells imported at {place}. Ctrl+Z takes it back."
+msgstr[0] "{count} Zelle bei {place} importiert. Strg+Z nimmt es zurück."
+msgstr[1] "{count} Zellen bei {place} importiert. Strg+Z nimmt es zurück."
+
+msgid "{start}:{end} exported to {name}. The document is unchanged."
+msgstr "{start}:{end} nach {name} exportiert. Das Dokument ist unverändert."
+
+msgid "{address} holds no formula to explain. F2 opens the cell to write one."
+msgstr "{address} enthält keine Formel zum Erklären. F2 öffnet die Zelle, um eine zu schreiben."
+
+msgid "{at} of {count} cell holding “{needle}”. F3 finds the next, Shift+F3 the previous."
+msgid_plural "{at} of {count} cells holding “{needle}”. F3 finds the next, Shift+F3 the previous."
+msgstr[0] "{at} von {count} Zelle mit „{needle}“. F3 findet die nächste, Umschalt+F3 die vorige."
+msgstr[1] "{at} von {count} Zellen mit „{needle}“. F3 findet die nächste, Umschalt+F3 die vorige."
+
+msgid "No cell holds “{needle}”. Ctrl+F asks for another word."
+msgstr "Keine Zelle enthält „{needle}“. Strg+F fragt nach einem anderen Wort."
+
+msgid "{done}. Ctrl+Z takes it back."
+msgstr "{done}. Strg+Z nimmt es zurück."
+
+msgid "Select more than one row to fill down."
+msgstr "Wählen Sie mehr als eine Zeile aus, um nach unten auszufüllen."
+
+msgid "Select more than one column to fill right."
+msgstr "Wählen Sie mehr als eine Spalte aus, um nach rechts auszufüllen."
+
+msgid "Filled {count} cell. Ctrl+Z takes it back."
+msgid_plural "Filled {count} cells. Ctrl+Z takes it back."
+msgstr[0] "{count} Zelle ausgefüllt. Strg+Z nimmt es zurück."
+msgstr[1] "{count} Zellen ausgefüllt. Strg+Z nimmt es zurück."
+
+msgid "{count} formula is now a plain value. Ctrl+Z takes each back."
+msgid_plural "{count} formulas are now a plain value. Ctrl+Z takes each back."
+msgstr[0] "{count} Formel ist jetzt ein einfacher Wert. Strg+Z nimmt es zurück."
+msgstr[1] "{count} Formeln sind jetzt einfache Werte. Strg+Z nimmt sie einzeln zurück."
+
+msgid "Those are hidden already."
+msgstr "Die sind schon ausgeblendet."
+
+msgid "Nothing there was hidden."
+msgstr "Dort war nichts ausgeblendet."
+
+msgid "Hid {count} row. Show brings it back."
+msgid_plural "Hid {count} rows. Show brings them back."
+msgstr[0] "{count} Zeile ausgeblendet. Einblenden holt sie zurück."
+msgstr[1] "{count} Zeilen ausgeblendet. Einblenden holt sie zurück."
+
+msgid "Hid {count} column. Show brings it back."
+msgid_plural "Hid {count} columns. Show brings them back."
+msgstr[0] "{count} Spalte ausgeblendet. Einblenden holt sie zurück."
+msgstr[1] "{count} Spalten ausgeblendet. Einblenden holt sie zurück."
+
+msgid "Showed {count} row."
+msgid_plural "Showed {count} rows."
+msgstr[0] "{count} Zeile eingeblendet."
+msgstr[1] "{count} Zeilen eingeblendet."
+
+msgid "Showed {count} column."
+msgid_plural "Showed {count} columns."
+msgstr[0] "{count} Spalte eingeblendet."
+msgstr[1] "{count} Spalten eingeblendet."
+
+msgid "That was the size already."
+msgstr "Das war schon die Größe."
+
+msgid "Resized {count} row. Ctrl+Z takes it back."
+msgid_plural "Resized {count} rows. Ctrl+Z takes it back."
+msgstr[0] "Größe von {count} Zeile geändert. Strg+Z nimmt es zurück."
+msgstr[1] "Größe von {count} Zeilen geändert. Strg+Z nimmt es zurück."
+
+msgid "Resized {count} column. Ctrl+Z takes it back."
+msgid_plural "Resized {count} columns. Ctrl+Z takes it back."
+msgstr[0] "Größe von {count} Spalte geändert. Strg+Z nimmt es zurück."
+msgstr[1] "Größe von {count} Spalten geändert. Strg+Z nimmt es zurück."
+
+msgid "“{name}” now means {target}. Use it in a formula instead of the address."
+msgstr "„{name}“ bedeutet jetzt {target}. Benutzen Sie den Namen in Formeln statt der Adresse."
+
+msgid "Rule {n} added: {look} where the condition holds. Ctrl+Z takes it back."
+msgstr "Regel {n} hinzugefügt: {look}, wo die Bedingung zutrifft. Strg+Z nimmt es zurück."
+
+msgid "Rule {n} removed. Ctrl+Z brings it back."
+msgstr "Regel {n} entfernt. Strg+Z holt sie zurück."
+
+msgid "This sheet has no conditional formats. Format ▸ Add Conditional Format… makes one."
+msgstr "Dieses Blatt hat keine bedingten Formate. Format ▸ Bedingtes Format hinzufügen … legt eines an."
+
+msgid "{at} of {count} of “{needle}”. F3 finds the next, Shift+F3 the previous."
+msgstr "{at} von {count} für „{needle}“. F3 findet das nächste Vorkommen, Umschalt+F3 das vorige."
+
+msgid "“{needle}” is not in the document. Ctrl+F asks for another word."
+msgstr "„{needle}“ kommt im Dokument nicht vor. Strg+F fragt nach einem anderen Wort."
+
+msgid "{at} of {count}: “{word}” is not in the dictionary. Pick a spelling, or F7 for the next."
+msgstr "{at} von {count}: „{word}“ steht nicht im Wörterbuch. Wählen Sie eine Schreibweise, oder F7 für das nächste."
+
+msgid "No misspelt words — checked in {language}."
+msgstr "Keine Rechtschreibfehler – geprüft in {language}."
+
+msgid "Spelling is off. Tools ▸ Check Spelling (Shift+F7) turns it on."
+msgstr "Die Rechtschreibprüfung ist aus. Extras ▸ Rechtschreibung prüfen (Umschalt+F7) schaltet sie ein."
+
+msgid "Spelling is off in every spreadsheet until Shift+F7 turns it back on."
+msgstr "Die Rechtschreibprüfung ist in allen Tabellendokumenten aus, bis Umschalt+F7 sie wieder einschaltet."
+
+msgid "No fitted sizes to keep: View ▸ Fit on Open shows them."
+msgstr "Keine angepassten Größen zum Übernehmen: Ansicht ▸ Beim Öffnen anpassen zeigt sie."
+
+msgid "Spelling is not checked: {why}."
+msgstr "Die Rechtschreibung wird nicht geprüft: {why}."
+
+msgid "“{word}” is in your dictionary now ({path})."
+msgstr "„{word}“ steht jetzt in Ihrem Wörterbuch ({path})."
+
+msgid "“{word}” is ignored until the window closes."
+msgstr "„{word}“ wird ignoriert, bis das Fenster geschlossen wird."
+
+msgid "Replaced in {count} paragraph. Ctrl+Z takes it back."
+msgid_plural "Replaced in {count} paragraphs. Ctrl+Z takes it back."
+msgstr[0] "In {count} Absatz ersetzt. Strg+Z nimmt es zurück."
+msgstr[1] "In {count} Absätzen ersetzt. Strg+Z nimmt es zurück."
+
+msgid "Conditional format {n} on {place}"
+msgstr "Bedingtes Format {n} auf {place}"
+
+msgid "Validation {n} on {place}"
+msgstr "Gültigkeitsregel {n} auf {place}"
+
+msgid "Chart {n} on {place}"
+msgstr "Diagramm {n} auf {place}"
+
+msgid "No"
+msgstr "Nein"
+
+msgid "Centre"
+msgstr "Zentriert"
+
+msgid "Date and Time"
+msgstr "Datum und Uhrzeit"
+
+msgid "{count} character selected"
+msgid_plural "{count} characters selected"
+msgstr[0] "{count} Zeichen ausgewählt"
+msgstr[1] "{count} Zeichen ausgewählt"
+
+msgid "{count} word selected"
+msgid_plural "{count} words selected"
+msgstr[0] "{count} Wort ausgewählt"
+msgstr[1] "{count} Wörter ausgewählt"
+
+msgid "A document opens in this window, whichever kind it is."
+msgstr "Ein Dokument öffnet sich in diesem Fenster, gleich welcher Art es ist."
+
+msgid "{what} — Ctrl+Z takes it back"
+msgstr "{what} – Strg+Z nimmt es zurück"
+
+msgid "Wrote {file}"
+msgstr "{file} geschrieben"
+
+msgid "Find a Calculation"
+msgstr "Berechnung suchen"
+
+msgid "“{from}” is “{to}” now — {count} use rewritten. Ctrl+Z takes it back."
+msgid_plural "“{from}” is “{to}” now — {count} uses rewritten. Ctrl+Z takes it back."
+msgstr[0] "„{from}“ heißt jetzt „{to}“ – {count} Stelle angepasst. Strg+Z nimmt es zurück."
+msgstr[1] "„{from}“ heißt jetzt „{to}“ – {count} Stellen angepasst. Strg+Z nimmt es zurück."
+
+msgid "“{name}” inlined — {count} use rewritten, the name is gone. Ctrl+Z takes it back."
+msgid_plural "“{name}” inlined — {count} uses rewritten, the name is gone. Ctrl+Z takes it back."
+msgstr[0] "„{name}“ eingesetzt – {count} Stelle angepasst, der Name ist gelöscht. Strg+Z nimmt es zurück."
+msgstr[1] "„{name}“ eingesetzt – {count} Stellen angepasst, der Name ist gelöscht. Strg+Z nimmt es zurück."
+
+msgid "Evaluate"
+msgstr "Formel auswerten"
+
+msgid "Zoom {percent}%."
+msgstr "Zoom {percent} %."
+
+msgid "{verb} {step}"
+msgstr "{verb}: {step}"
+
+msgid "Add a word…"
+msgstr "Wort hinzufügen …"
+
+msgid "Add a Word"
+msgstr "Wort hinzufügen"
+
+msgid "Word"
+msgstr "Wort"
+
+msgid "Size — rows × columns:"
+msgstr "Größe – Zeilen × Spalten:"
+
+msgid "Text:"
+msgstr "Text:"
+
+msgid "Imported {count} block from Markdown."
+msgid_plural "Imported {count} blocks from Markdown."
+msgstr[0] "{count} Absatz aus Markdown importiert."
+msgstr[1] "{count} Absätze aus Markdown importiert."
+
+msgid "Wrote {file} — {report}"
+msgstr "{file} geschrieben – {report}"
+
+msgid "Sent {count} page to the printer."
+msgid_plural "Sent {count} pages to the printer."
+msgstr[0] "{count} Seite an den Drucker gesendet."
+msgstr[1] "{count} Seiten an den Drucker gesendet."
+
+msgid "Page {page} of {count} · {percent}% · {line}"
+msgstr "Seite {page} von {count} · {percent} % · {line}"
+
+msgid "Up"
+msgstr "Oben"
+
+msgid "Down"
+msgstr "Unten"
+
+msgid "{file}: not an ODF spreadsheet or text document"
+msgstr "{file}: keine Tabelle und kein Textdokument im ODF-Format"
 
 # The help of the command line.
 

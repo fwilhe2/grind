@@ -19,6 +19,7 @@
 
 #![cfg(windows)]
 
+use grind_core::{said, tr};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
@@ -72,9 +73,9 @@ pub enum Answer {
 /// `spreadsheet_filters`/`text_filters` call theirs.
 fn kind_label(kind: DocumentKind) -> &'static str {
     match kind {
-        DocumentKind::Spreadsheet => "OpenDocument Spreadsheet",
-        DocumentKind::Text => "OpenDocument Text",
-        DocumentKind::Presentation => "OpenDocument Presentation",
+        DocumentKind::Spreadsheet => tr!("OpenDocument Spreadsheet"),
+        DocumentKind::Text => tr!("OpenDocument Text"),
+        DocumentKind::Presentation => tr!("OpenDocument Presentation"),
     }
 }
 
@@ -85,20 +86,23 @@ fn kind_label(kind: DocumentKind) -> &'static str {
 /// reads after `SetFileTypes` returns.
 fn open_filters() -> Vec<(Vec<u16>, Vec<u16>)> {
     let mut filters = vec![(
-        gdi::wide("OpenDocument Spreadsheet or Text"),
+        gdi::wide(tr!("OpenDocument Spreadsheet or Text")),
         gdi::wide("*.fods;*.ods;*.fodt;*.odt;*.grind"),
     )];
     // A workbook is imported as a new document (`import.rs`), so it is a filter of its own, named
     // as a person knows it, after the ODF one.
-    filters.push((gdi::wide("Excel Workbook"), gdi::wide("*.xlsx;*.xlsm")));
+    filters.push((gdi::wide(tr!("Excel Workbook")), gdi::wide("*.xlsx;*.xlsm")));
     // A Word document, imported the same way as a text document (`doc/docx-import.md`).
     filters.push((
-        gdi::wide("Word Document"),
+        gdi::wide(tr!("Word Document")),
         gdi::wide("*.docx;*.docm;*.dotx"),
     ));
     // A CSV opened here is a document of its own, like a workbook; *Import CSV* on the Data
     // menu is the one that puts the fields into the sheet already open.
-    filters.push((gdi::wide("CSV and TSV"), gdi::wide("*.csv;*.tsv;*.tab")));
+    filters.push((
+        gdi::wide(tr!("CSV and TSV")),
+        gdi::wide("*.csv;*.tsv;*.tab"),
+    ));
     // And Markdown, a text document of its own that saves as Markdown.
     filters.push((gdi::wide("Markdown"), gdi::wide("*.md;*.markdown")));
     filters
@@ -111,15 +115,15 @@ fn save_filters(kind: DocumentKind, first: Form) -> Vec<(Vec<u16>, Vec<u16>)> {
     let label = kind_label(kind);
     let mut filters = vec![
         (
-            gdi::wide(&format!("{label} (flat XML)")),
+            gdi::wide(&tr!("{kind} (flat XML)", kind = label)),
             gdi::wide(&format!("*.{}", Form::Flat.extension(kind))),
         ),
         (
-            gdi::wide(&format!("{label} (package)")),
+            gdi::wide(&tr!("{kind} (package)", kind = label)),
             gdi::wide(&format!("*.{}", Form::Package.extension(kind))),
         ),
         (
-            gdi::wide("Grind projection"),
+            gdi::wide(tr!("Grind projection")),
             gdi::wide(&format!("*.{}", Form::Projection.extension(kind))),
         ),
     ];
@@ -164,7 +168,7 @@ pub fn open_path(owner: HWND) -> Option<PathBuf> {
         let dialog: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         let _ = dialog.SetFileTypes(&specs);
-        let _ = dialog.SetTitle(PCWSTR(gdi::wide("Open").as_ptr()));
+        let _ = dialog.SetTitle(PCWSTR(gdi::wide(tr!("Open")).as_ptr()));
         dialog.Show(Some(owner)).ok()?;
         item_path(&dialog.GetResult().ok()?)
     }
@@ -173,21 +177,24 @@ pub fn open_path(owner: HWND) -> Option<PathBuf> {
 /// Insert Picture's filter: the extensions the WIC decoder (`image.rs`) reads.
 fn image_filters() -> Vec<(Vec<u16>, Vec<u16>)> {
     vec![(
-        gdi::wide("Images"),
+        gdi::wide(tr!("Images")),
         gdi::wide("*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp;*.tif;*.tiff"),
     )]
 }
 
 /// Ask for a saved tape: a spreadsheet in any of its three forms. `None` means the user cancelled.
 pub fn open_tape_path(owner: HWND) -> Option<PathBuf> {
-    let filters = vec![(gdi::wide("Saved tape"), gdi::wide("*.fods;*.ods;*.grind"))];
+    let filters = vec![(
+        gdi::wide(tr!("Saved tape")),
+        gdi::wide("*.fods;*.ods;*.grind"),
+    )];
     let specs = specs(&filters);
     // SAFETY: every buffer outlives the dialog, which is modal. **A nested message loop.**
     unsafe {
         let dialog: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         let _ = dialog.SetFileTypes(&specs);
-        let _ = dialog.SetTitle(PCWSTR(gdi::wide("Open a Saved Tape").as_ptr()));
+        let _ = dialog.SetTitle(PCWSTR(gdi::wide(tr!("Open a Saved Tape")).as_ptr()));
         dialog.Show(Some(owner)).ok()?;
         item_path(&dialog.GetResult().ok()?)
     }
@@ -202,7 +209,7 @@ pub fn open_image_path(owner: HWND) -> Option<PathBuf> {
         let dialog: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         let _ = dialog.SetFileTypes(&specs);
-        let _ = dialog.SetTitle(PCWSTR(gdi::wide("Insert Picture").as_ptr()));
+        let _ = dialog.SetTitle(PCWSTR(gdi::wide(tr!("Insert Picture")).as_ptr()));
         dialog.Show(Some(owner)).ok()?;
         item_path(&dialog.GetResult().ok()?)
     }
@@ -212,7 +219,7 @@ pub fn open_image_path(owner: HWND) -> Option<PathBuf> {
 /// called; the delimiter is read from the content.
 fn csv_filters() -> Vec<(Vec<u16>, Vec<u16>)> {
     vec![(
-        gdi::wide("Delimited text"),
+        gdi::wide(tr!("Delimited text")),
         gdi::wide("*.csv;*.tsv;*.tab;*.txt"),
     )]
 }
@@ -226,7 +233,7 @@ pub fn open_csv_path(owner: HWND) -> Option<PathBuf> {
         let dialog: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         let _ = dialog.SetFileTypes(&specs);
-        let _ = dialog.SetTitle(PCWSTR(gdi::wide("Import CSV").as_ptr()));
+        let _ = dialog.SetTitle(PCWSTR(gdi::wide(tr!("Import CSV")).as_ptr()));
         dialog.Show(Some(owner)).ok()?;
         item_path(&dialog.GetResult().ok()?)
     }
@@ -236,16 +243,16 @@ pub fn open_csv_path(owner: HWND) -> Option<PathBuf> {
 /// these two entries are the whole choice.
 pub fn save_csv_path(owner: HWND, suggested: &str) -> Option<PathBuf> {
     let kinds = [
-        ("Comma-separated values", "*.csv"),
-        ("Tab-separated values", "*.tsv"),
+        (tr!("Comma-separated values"), "*.csv"),
+        (tr!("Tab-separated values"), "*.tsv"),
     ];
-    save_one_of(owner, suggested, kinds, "csv", "Export CSV")
+    save_one_of(owner, suggested, kinds, "csv", tr!("Export CSV"))
 }
 
 /// Ask where to write a chart's picture; the name says which kind.
 pub fn save_picture_path(owner: HWND, suggested: &str) -> Option<PathBuf> {
-    let kinds = [("PNG picture", "*.png"), ("SVG drawing", "*.svg")];
-    save_one_of(owner, suggested, kinds, "png", "Export Chart")
+    let kinds = [(tr!("PNG picture"), "*.png"), (tr!("SVG drawing"), "*.svg")];
+    save_one_of(owner, suggested, kinds, "png", tr!("Export Chart"))
 }
 
 /// A save dialog offering two file types, each its name and pattern, the first chosen.
@@ -291,7 +298,7 @@ pub fn open_markdown_path(owner: HWND) -> Option<PathBuf> {
         let dialog: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         let _ = dialog.SetFileTypes(&specs);
-        let _ = dialog.SetTitle(PCWSTR(gdi::wide("Import Markdown").as_ptr()));
+        let _ = dialog.SetTitle(PCWSTR(gdi::wide(tr!("Import Markdown")).as_ptr()));
         dialog.Show(Some(owner)).ok()?;
         item_path(&dialog.GetResult().ok()?)
     }
@@ -303,13 +310,13 @@ pub fn save_markdown_path(owner: HWND, suggested: &str) -> Option<PathBuf> {
         owner,
         suggested,
         ("Markdown", "*.md", "md"),
-        "Export Markdown",
+        tr!("Export Markdown"),
     )
 }
 
 /// Ask where to write a PDF (`doc/pdf-export.md`).
 pub fn save_pdf_path(owner: HWND, suggested: &str) -> Option<PathBuf> {
-    save_one_type(owner, suggested, ("PDF", "*.pdf", "pdf"), "Export PDF")
+    save_one_type(owner, suggested, ("PDF", "*.pdf", "pdf"), tr!("Export PDF"))
 }
 
 /// A save dialog for one file type: its name, its pattern and the extension it defaults to.
@@ -1839,14 +1846,14 @@ fn paint_body(modal: &mut Modal, out: HDC, body: Rect) {
             let _font = Selected::font(out, &modal.body_font);
             gdi::line(
                 out,
-                "Alt text",
+                tr!("Alt text"),
                 rect_of(laid.title_label),
                 Across::Left,
                 theme.text,
             );
             gdi::line(
                 out,
-                "Long description (optional)",
+                tr!("Long description (optional)"),
                 rect_of(laid.description_label),
                 Across::Left,
                 theme.text,
@@ -2398,26 +2405,29 @@ fn tell(owner: HWND, title: &str, text: &str) {
             owner,
             title,
             body: Body::Message(text.to_owned()),
-            buttons: vec![(IDCANCEL.0, "Close", Role::Default)],
+            buttons: vec![(IDCANCEL.0, tr!("Close"), Role::Default)],
         },
         |_| (),
     );
 }
 
 pub fn error(owner: HWND, text: &str) {
-    tell(owner, "Something went wrong", text);
+    tell(owner, tr!("Something went wrong"), text);
 }
 
 /// Help ▸ About: what build this is, as `grind_core::build_info::describe` formats it for every
 /// client.
 pub fn about(owner: HWND) {
     let text = format!(
-        "Your work, made simple.\n\n{}\n\nhttps://github.com/fwilhe2/grind\n\n\
-         Free software under the GNU Affero General Public License, version 3 or later. \
-         Help ▸ Third-Party Licences lists the components it is built from.",
-        grind_core::build_info::describe("grind-win32", env!("CARGO_PKG_VERSION"))
+        "{}\n\n{}\n\nhttps://github.com/fwilhe2/grind\n\n{}",
+        tr!("Your work, made simple."),
+        grind_core::build_info::describe("grind-win32", env!("CARGO_PKG_VERSION")),
+        tr!(
+            "Free software under the GNU Affero General Public License, version 3 or later. \
+             Help ▸ Third-Party Licences lists the components it is built from."
+        )
     );
-    tell(owner, "About Grind", &text);
+    tell(owner, tr!("About Grind"), &text);
 }
 
 /// Help ▸ Third-Party Licences: every component this program is built from and its licence,
@@ -2429,12 +2439,13 @@ pub fn licences(owner: HWND) {
     run(
         Spec {
             owner,
-            title: "Third-Party Licences",
+            title: tr!("Third-Party Licences"),
             body: Body::Reader {
-                label: "Grind is built from these components, each under its own licence:".into(),
+                label: tr!("Grind is built from these components, each under its own licence:")
+                    .into(),
                 text,
             },
-            buttons: vec![(IDCANCEL.0, "Close", Role::Default)],
+            buttons: vec![(IDCANCEL.0, tr!("Close"), Role::Default)],
         },
         |_| (),
     );
@@ -2446,12 +2457,13 @@ pub fn import_report(owner: HWND, report: &str) {
     run(
         Spec {
             owner,
-            title: "Import Report",
+            title: tr!("Import Report"),
             body: Body::Reader {
-                label: "What came across when this document was imported, and what did not:".into(),
+                label: tr!("What came across when this document was imported, and what did not:")
+                    .into(),
                 text: report.replace('\n', "\r\n"),
             },
-            buttons: vec![(IDCANCEL.0, "Close", Role::Default)],
+            buttons: vec![(IDCANCEL.0, tr!("Close"), Role::Default)],
         },
         |_| (),
     );
@@ -2472,8 +2484,8 @@ pub fn edit_list(owner: HWND, title: &str, rows: &[String], initial: usize) -> O
                 is_multi: false,
             },
             buttons: vec![
-                (IDOK.0, "Edit…", Role::Default),
-                (IDCANCEL.0, "Close", Role::Answer),
+                (IDOK.0, tr!("Edit…"), Role::Default),
+                (IDCANCEL.0, tr!("Close"), Role::Answer),
             ],
         },
         |modal| {
@@ -2495,15 +2507,16 @@ pub fn confirm_close(owner: HWND, name: &str) -> Answer {
     let answer = run(
         Spec {
             owner,
-            title: "Save changes?",
-            body: Body::Message(format!(
+            title: tr!("Save changes?"),
+            body: Body::Message(tr!(
                 "Do you want to save the changes you made to {name}? \
-                 Your changes will be lost if you don't save them."
+                 Your changes will be lost if you don't save them.",
+                name = name
             )),
             buttons: vec![
-                (IDYES.0, "Save", Role::Default),
-                (IDNO.0, "Don't Save", Role::Answer),
-                (IDCANCEL.0, "Cancel", Role::Answer),
+                (IDYES.0, tr!("Save"), Role::Default),
+                (IDNO.0, tr!("Don't Save"), Role::Answer),
+                (IDCANCEL.0, tr!("Cancel"), Role::Answer),
             ],
         },
         |modal| modal.answer,
@@ -2526,7 +2539,7 @@ pub fn confirm(owner: HWND, title: &str, text: &str, verb: &str) -> bool {
             body: Body::Message(text.to_owned()),
             buttons: vec![
                 (IDOK.0, verb, Role::Answer),
-                (IDCANCEL.0, "Cancel", Role::Default),
+                (IDCANCEL.0, tr!("Cancel"), Role::Default),
             ],
         },
         |modal| modal.answer,
@@ -2552,8 +2565,8 @@ pub fn edit_line(owner: HWND, title: &str, label: &str, initial: &str) -> Option
                 initial: initial.to_owned(),
             },
             buttons: vec![
-                (IDOK.0, "OK", Role::Default),
-                (IDCANCEL.0, "Cancel", Role::Answer),
+                (IDOK.0, tr!("OK"), Role::Default),
+                (IDCANCEL.0, tr!("Cancel"), Role::Answer),
             ],
         },
         |modal| (modal.answer == Some(IDOK.0)).then(|| window_text(modal.control)),
@@ -2582,11 +2595,11 @@ pub fn alt_text(
     run(
         Spec {
             owner,
-            title: "Alt Text",
+            title: tr!("Alt Text"),
             body: Body::Alt(alt),
             buttons: vec![
-                (IDOK.0, "Save", Role::Default),
-                (IDCANCEL.0, "Cancel", Role::Answer),
+                (IDOK.0, tr!("Save"), Role::Default),
+                (IDCANCEL.0, tr!("Cancel"), Role::Answer),
             ],
         },
         |modal| {
@@ -2630,11 +2643,11 @@ pub fn choose_or_move(
     }
     let mut buttons = Vec::new();
     if movable {
-        buttons.push((UP, "Move &Up", Role::Answer));
-        buttons.push((DOWN, "Move &Down", Role::Answer));
+        buttons.push((UP, tr!("Move &Up"), Role::Answer));
+        buttons.push((DOWN, tr!("Move &Down"), Role::Answer));
     }
-    buttons.push((IDOK.0, "OK", Role::Default));
-    buttons.push((IDCANCEL.0, "Cancel", Role::Answer));
+    buttons.push((IDOK.0, tr!("OK"), Role::Default));
+    buttons.push((IDCANCEL.0, tr!("Cancel"), Role::Answer));
     run(
         Spec {
             owner,
@@ -2679,7 +2692,7 @@ pub fn show_list(owner: HWND, title: &str, items: &[String]) {
                 multi: Vec::new(),
                 is_multi: false,
             },
-            buttons: vec![(IDCANCEL.0, "Close", Role::Default)],
+            buttons: vec![(IDCANCEL.0, tr!("Close"), Role::Default)],
         },
         |_| (),
     );
@@ -2721,9 +2734,9 @@ pub fn choose_multi(
             // *Clear* at the leading end: removing the condition is a different kind of answer
             // from picking values.
             buttons: vec![
-                (ID_CLEAR, "Clear Filter", Role::Leading),
-                (IDOK.0, "OK", Role::Default),
-                (IDCANCEL.0, "Cancel", Role::Answer),
+                (ID_CLEAR, tr!("Clear Filter"), Role::Leading),
+                (IDOK.0, tr!("OK"), Role::Default),
+                (IDCANCEL.0, tr!("Cancel"), Role::Answer),
             ],
         },
         |modal| match modal.answer {
@@ -2767,19 +2780,22 @@ pub fn chart_preview(
     if pictures.is_empty() {
         return None;
     }
-    let names: Vec<&'static str> = pictures.iter().map(|(kind, _, _)| kind.name()).collect();
+    let names: Vec<&'static str> = pictures
+        .iter()
+        .map(|(kind, _, _)| said(kind.name()))
+        .collect();
     let mut buttons: Vec<(i32, &str, Role)> = names
         .iter()
         .enumerate()
         .map(|(i, name)| (ID_KIND + i as i32, *name, Role::Choice))
         .collect();
-    buttons.push((IDOK.0, "Insert", Role::Default));
-    buttons.push((IDCANCEL.0, "Cancel", Role::Answer));
+    buttons.push((IDOK.0, tr!("Insert"), Role::Default));
+    buttons.push((IDCANCEL.0, tr!("Cancel"), Role::Answer));
     let shown = shown.min(pictures.len() - 1);
     run(
         Spec {
             owner,
-            title: "Insert Chart",
+            title: tr!("Insert Chart"),
             body: Body::Chart {
                 pictures,
                 shown,
@@ -2821,7 +2837,7 @@ pub fn page_preview(
     run(
         Spec {
             owner,
-            title: "Print Preview",
+            title: tr!("Print Preview"),
             body: Body::Pages(Pages {
                 page: 0,
                 sizes,
@@ -2831,10 +2847,10 @@ pub fn page_preview(
                 cache: None,
             }),
             buttons: vec![
-                (ID_PREVIOUS, "Previous", Role::Leading),
-                (ID_NEXT, "Next", Role::Leading),
-                (IDOK.0, "Print…", Role::Default),
-                (IDCANCEL.0, "Close", Role::Answer),
+                (ID_PREVIOUS, tr!("Previous"), Role::Leading),
+                (ID_NEXT, tr!("Next"), Role::Leading),
+                (IDOK.0, tr!("Print…"), Role::Default),
+                (IDCANCEL.0, tr!("Close"), Role::Answer),
             ],
         },
         |modal| modal.answer == Some(IDOK.0),

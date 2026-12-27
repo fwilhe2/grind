@@ -5,6 +5,7 @@
 //! What the text pane's status bar says — a pure function: what the caret is in and how long the
 //! document is, built from numbers the core answers, nothing decided in a paint.
 
+use grind_core::{said, tr, tr_n};
 use grind_text::Counts;
 
 /// The status bar in words: what the caret is in, how long the document is and how much of it
@@ -17,21 +18,21 @@ pub fn status_line(here: &str, selected: Counts, counts: Counts) -> String {
     if !here.is_empty() {
         parts.push(here.to_owned());
     }
-    parts.push(format!(
-        "{} {}",
-        counts.words,
-        plural(counts.words, "word", "words")
-    ));
+    parts.push(tr_n!("{count} word", "{count} words", counts.words));
     if counts.reading_minutes() > 0 {
-        parts.push(format!("{} min read", counts.reading_minutes()));
+        parts.push(tr!(
+            "{minutes} min read",
+            minutes = counts.reading_minutes()
+        ));
     }
     match (selected.words, selected.characters) {
         (_, 0) => {}
-        (0, n) => parts.push(format!(
-            "{n} {} selected",
-            plural(n, "character", "characters")
+        (0, n) => parts.push(tr_n!(
+            "{count} character selected",
+            "{count} characters selected",
+            n
         )),
-        (n, _) => parts.push(format!("{n} {} selected", plural(n, "word", "words"))),
+        (n, _) => parts.push(tr_n!("{count} word selected", "{count} words selected", n)),
     }
     parts.join("  \u{00b7}  ")
 }
@@ -40,9 +41,11 @@ pub fn status_line(here: &str, selected: Counts, counts: Counts) -> String {
 pub fn describe(kind: &grind_text::BlockKind, style: Option<&str>) -> String {
     use grind_text::BlockKind;
     let name = match (kind, style) {
-        (BlockKind::Paragraph, Some(named @ ("Title" | "Subtitle"))) => return named.to_owned(),
-        (BlockKind::Paragraph, _) => "Paragraph".to_owned(),
-        (BlockKind::Heading { level }, _) => format!("Heading {level}"),
+        (BlockKind::Paragraph, Some(named @ ("Title" | "Subtitle"))) => {
+            return said(named).to_owned();
+        }
+        (BlockKind::Paragraph, _) => tr!("Paragraph").to_owned(),
+        (BlockKind::Heading { level }, _) => tr!("Heading {level}", level = level),
         (BlockKind::ListItem { depth, numbered }, _) => BlockKind::item_name(*depth, *numbered),
     };
     match style {
@@ -51,13 +54,6 @@ pub fn describe(kind: &grind_text::BlockKind, style: Option<&str>) -> String {
             grind_text::style::readable_name(style)
         ),
         None => name,
-    }
-}
-
-fn plural(n: usize, one: &'static str, many: &'static str) -> &'static str {
-    match n {
-        1 => one,
-        _ => many,
     }
 }
 

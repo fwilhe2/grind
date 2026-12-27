@@ -53,7 +53,7 @@ pub use settings::{
     config_home,
 };
 pub use window::{Remembered, recall_window, remember_window, state_file};
-pub use words::{Catalogue, fill, said, said_of, speak};
+pub use words::{Catalogue, fill, language_or, said, said_keys, said_of, speak};
 
 /// What can go wrong with an ODF document, whatever kind of document it is. Each document type's
 /// own error enum wraps this one (R8).

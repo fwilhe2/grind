@@ -86,15 +86,16 @@ mod tests {
     /// windows. They only go down.
     const HELP_LEFT: usize = 1;
     const SENTENCES_LEFT: usize = 90;
-    const WINDOWS_LEFT: usize = 167;
+    const WINDOWS_LEFT: usize = 195;
 
     /// The crates of the clients with a screen, and the ones under them that say something.
-    const WINDOWS: [&str; 5] = [
+    const WINDOWS: [&str; 6] = [
         "ui_sheet_gtk",
         "ui_text_gtk",
         "ui_tui",
         "ui_web",
         "ui_web_print",
+        "ui_win32",
     ];
     const UNDER: [&str; 10] = [
         "core", "sheet", "text", "open", "spell", "print", "ooxml", "xlsx", "docx", "grammar",
@@ -137,7 +138,7 @@ mod tests {
     }
 
     /// The string literals of `source` outside its tests, and whether each is given to `tr!` or is
-    /// the title or the group of the browser's command table, which looks them up.
+    /// a title or a group of a table that looks them up: the browser's commands, Windows' menus.
     fn literals(source: &str) -> Vec<(String, bool)> {
         let mut parts = source.split("#[cfg(test)]\nmod ");
         let mut source = parts.next().unwrap().to_owned();
@@ -173,6 +174,7 @@ mod tests {
                     }
                     '\\' => match chars.next().unwrap().1 {
                         'n' => text.push('\n'),
+                        't' => text.push_str("\\t"),
                         '\n' => {
                             let left = chars.as_str();
                             let blank = left.len() - left.trim_start().len();
@@ -193,7 +195,16 @@ mod tests {
             };
             let plural = given_to("tr_n!(");
             let one = given_to("tr!(") || given_to("tr_later!(");
-            out.push((text, plural || one || more > 0));
+            // Windows' menu labels hold the keyboard's letter and the shortcut as well.
+            let label = ["label:", "title:", "spoken("].into_iter().any(given_to);
+            if label && text.contains('&') {
+                let name = text
+                    .split_once("\\t")
+                    .map_or(text.as_str(), |(name, _)| name);
+                out.push((name.replace('&', ""), true));
+            } else {
+                out.push((text, plural || one || more > 0));
+            }
             more = if plural {
                 1
             } else if given_to("cmd(") {
@@ -252,7 +263,7 @@ mod tests {
                 if path.is_dir() {
                     collect(&path, out);
                 } else if path.extension().is_some_and(|ext| ext == "rs")
-                    && !path.ends_with("args.rs")
+                    && !path.ends_with("cli/src/args.rs")
                 {
                     out.extend(literals(&std::fs::read_to_string(path).unwrap()));
                 }
@@ -342,7 +353,8 @@ mod tests {
     fn a_literal_is_told_from_a_comment_and_a_character() {
         let source = "// \"no\"\nlet a = '\"'; f(\"one \\\n   two\"); tr!(\"a \\\"b\\\"\"); \
                       tr_n!(\"x\", \"y\", 2); include_str!(\"z\"); \
-                      cmd(\"id\", \"Go\", \"View\", \"F5\")";
+                      cmd(\"id\", \"Go\", \"View\", \"F5\"); \
+                      label: \"Go &On\\tF6\"";
         let found = literals(source);
         let found: Vec<(&str, bool)> = found.iter().map(|(t, w)| (t.as_str(), *w)).collect();
         let wanted = [
@@ -355,6 +367,7 @@ mod tests {
             ("Go", true),
             ("View", true),
             ("F5", false),
+            ("Go On", true),
         ];
         assert_eq!(found, wanted);
     }

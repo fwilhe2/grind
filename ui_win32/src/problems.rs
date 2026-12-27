@@ -9,6 +9,7 @@
 //! reads.
 
 use grind_core::lint::{Report, Severity};
+use grind_core::tr;
 
 /// One line per finding: a severity mark, then the [`Diagnostic`](grind_core::lint::Diagnostic)'s
 /// `Display` — `{at}: {severity}: {message} [{rule}]`, a compiler's shape. In `Report`'s own
@@ -27,9 +28,9 @@ pub fn trace_rows(lines: &[grind_sheet::graph::Line]) -> Vec<(String, Option<Str
     use grind_sheet::graph::{Listed, Section};
     let mut rows = Vec::new();
     for (section, heading) in [
-        (Section::Reads, "Reads"),
-        (Section::ReadBy, "Read by"),
-        (Section::Incomplete, "Possibly incomplete"),
+        (Section::Reads, tr!("Reads")),
+        (Section::ReadBy, tr!("Read by")),
+        (Section::Incomplete, tr!("Possibly incomplete")),
     ] {
         let listed: Vec<_> = lines
             .iter()
@@ -40,22 +41,34 @@ pub fn trace_rows(lines: &[grind_sheet::graph::Line]) -> Vec<(String, Option<Str
         }
         rows.push((heading.to_owned(), None));
         if listed.is_empty() {
-            rows.push(("    Nothing".to_owned(), None));
+            rows.push((format!("    {}", tr!("Nothing")), None));
         }
         for line in listed {
             let indent = "    ".repeat(line.depth + 1);
             let place = &line.place;
             let label = match &line.listed {
                 Listed::Cell(shown) => format!("{indent}{place}   {shown}"),
-                Listed::Cycle => format!("{indent}{place}   closes a cycle"),
-                Listed::Broken => format!("{indent}{place}   refers to nothing"),
+                Listed::Cycle => format!("{indent}{place}   {}", tr!("closes a cycle")),
+                Listed::Broken => format!("{indent}{place}   {}", tr!("refers to nothing")),
                 Listed::Rule(rule) => {
-                    format!("{indent}Conditional format {} on {place}", rule.number + 1)
+                    indent
+                        + &tr!(
+                            "Conditional format {n} on {place}",
+                            n = rule.number + 1,
+                            place = place
+                        )
                 }
                 Listed::Validation(rule) => {
-                    format!("{indent}Validation {} on {place}", rule.number + 1)
+                    indent
+                        + &tr!(
+                            "Validation {n} on {place}",
+                            n = rule.number + 1,
+                            place = place
+                        )
                 }
-                Listed::Chart(chart) => format!("{indent}Chart {} on {place}", chart.number + 1),
+                Listed::Chart(chart) => {
+                    indent + &tr!("Chart {n} on {place}", n = chart.number + 1, place = place)
+                }
                 Listed::Range | Listed::Reason => format!("{indent}{place}"),
             };
             let go = match &line.listed {

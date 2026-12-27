@@ -278,7 +278,7 @@ impl ContextMenu {
         button.append_child(&title)?;
         if !row.keys.is_empty() {
             let keys = self.document.create_element("kbd")?;
-            keys.set_text_content(Some(&crate::keys::spelled(row.keys)));
+            keys.set_text_content(Some(&grind_core::said_keys(row.keys)));
             button.append_child(&keys)?;
         }
         Ok(button)

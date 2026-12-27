@@ -7,7 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 # An interface in more than one language
 
 **Status:** the mechanism, the command line with its help, what the core crates say, the terminal, both GNOME
-windows and the browser are built, with German.
+windows, the Windows window and the browser are built, with German.
 What is left is `issues/interface-language.md`.
 
 By 1.0 the interface can be translated, and German is the first translation. This is about what
@@ -63,6 +63,8 @@ the English.
   command spells, as a chart's kinds and the fields of a document's properties are.
 - **The terminal's help pages** are one text each, since their columns are set by hand: a changed line is
   changed in `po/de.po` too, in both languages. The words of a command stay English.
+- **Windows' menu** marks the keyboard's letter in the English label. A translated one takes the first letter
+  of a word that nothing else in its menu answers to (`menu::spoken`), so no translator picks letters.
 - **The browser's page** is written in English, and `ui_web/src/page.rs` looks up each text and label of
   `index.html` once, as the page starts. The language is the setting's, else the browser's own. The print
   module is a program of its own and is handed the catalogue when it loads.

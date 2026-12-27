@@ -33,6 +33,7 @@
 
 #![cfg(windows)]
 
+use grind_core::{said, said_keys, tr, tr_n};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -299,7 +300,7 @@ impl Pane {
                 || path.display().to_string(),
                 |n| n.to_string_lossy().into_owned(),
             ),
-            None => "Untitled".to_owned(),
+            None => tr!("Untitled").to_owned(),
         }
     }
 
@@ -337,7 +338,7 @@ impl Pane {
                     .save_file(path, grind_core::Settings::here().document_form())
                     .map_err(|e| e.to_string())
             }
-            Pane::Welcome(_) => Err("There is no document to save yet.".to_owned()),
+            Pane::Welcome(_) => Err(tr!("There is no document to save yet.").to_owned()),
         };
         match result {
             Ok(()) => {
@@ -923,9 +924,9 @@ impl Sheet {
         if let Some(offer) = self.app.undo_offer()
             && self.offered.as_ref() != Some(&offer)
         {
-            self.say(Some(format!(
-                "{} \u{2014} Ctrl+Z takes it back",
-                offer.said
+            self.say(Some(tr!(
+                "{what} — Ctrl+Z takes it back",
+                what = offer.said
             )));
             self.offered = Some(offer);
         }
@@ -954,7 +955,7 @@ impl Sheet {
                         ink: assist::Ink::Strong,
                     },
                     assist::Piece {
-                        text: "   Tab accepts".to_owned(),
+                        text: tr!("   Tab accepts").to_owned(),
                         ink: assist::Ink::Muted,
                     },
                 ]
@@ -1432,7 +1433,7 @@ fn opened(kind: Option<DocumentKind>, path: Option<PathBuf>, theme: Theme) -> Re
         // suite has no presentation application, and saying so is better than parsing one as an
         // empty document of some other kind.
         DocumentKind::Presentation => {
-            Err("This is a presentation, and the suite has no application for one.".to_owned())
+            Err(tr!("This is a presentation, and the suite has no application for one.").to_owned())
         }
     }
 }
@@ -1514,7 +1515,7 @@ fn opened_guide(theme: Theme) -> Result<Text, String> {
         .map_err(|error| error.to_string())?;
     let mut text = text_pane(app, None, theme);
     text.imported = Some(PathBuf::from(grind_open::USER_GUIDE_NAME));
-    text.say(Some("The user guide is read-only.".to_owned()));
+    text.say(Some(tr!("The user guide is read-only.").to_owned()));
     Ok(text)
 }
 
@@ -2352,6 +2353,7 @@ unsafe fn fill_popup(
     // SAFETY: the caller's menu; every label buffer outlives the `AppendMenuW` that reads it, and
     // a submenu appended with `MF_POPUP` belongs to `popup` and is destroyed with it.
     unsafe {
+        let mut taken = Vec::new();
         for item in items {
             match item {
                 Item::Separator => {
@@ -2362,11 +2364,11 @@ unsafe fn fill_popup(
                         continue;
                     };
                     fill_popup(sub, menu::shown(items, surface), surface, checked);
-                    let label = gdi::wide(label);
+                    let label = gdi::wide(&menu::spoken(label, &mut taken));
                     let _ = AppendMenuW(popup, MF_POPUP, sub.0 as usize, PCWSTR(label.as_ptr()));
                 }
                 Item::Verb { command, label } => {
-                    let label = gdi::wide(label);
+                    let label = gdi::wide(&menu::spoken(label, &mut taken));
                     let _ = AppendMenuW(
                         popup,
                         MF_STRING,
@@ -2437,7 +2439,7 @@ fn build_menu(hwnd: HWND) {
     // string — and the bar belongs to the window from `SetMenu` until it is destroyed with it.
     unsafe {
         let Ok(bar) = CreateMenu() else { return };
-        let mut titles = Vec::new();
+        let (mut titles, mut taken) = (Vec::new(), Vec::new());
         let mut popups = Vec::new();
         let details_on = with_sheet(hwnd, |state| state.details)
             .or_else(|| with_text(hwnd, |text| text.details))
@@ -2467,9 +2469,10 @@ fn build_menu(hwnd: HWND) {
                 continue;
             };
             fill_popup(popup, menu::items_for(menu, surface), surface, &checked);
-            let title = gdi::wide(menu.title);
-            let _ = AppendMenuW(bar, MF_POPUP, popup.0 as usize, PCWSTR(title.as_ptr()));
-            titles.push(menu.title);
+            let title = menu::spoken(menu.title, &mut taken);
+            let wide = gdi::wide(&title);
+            let _ = AppendMenuW(bar, MF_POPUP, popup.0 as usize, PCWSTR(wide.as_ptr()));
+            titles.push(title);
             popups.push(popup);
         }
         // Kept rather than attached: attaching it is what would bring Windows' own bar back, and
@@ -2805,12 +2808,13 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
         let Ok(popup) = CreatePopupMenu() else {
             return;
         };
+        let mut taken = Vec::new();
         for (i, command) in commands.iter().enumerate() {
             if command.starts_group(i.checked_sub(1).map(|i| commands[i])) {
                 let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
             }
             if let Some(label) = menu::label_for(*command) {
-                let label = gdi::wide(label);
+                let label = gdi::wide(&menu::spoken(label, &mut taken));
                 let _ = AppendMenuW(
                     popup,
                     MF_STRING,
@@ -3069,7 +3073,7 @@ fn mouse_move(hwnd: HWND, lparam: LPARAM) {
                 let to = Pos::new(row, col);
                 if state.filling != Some(to) {
                     state.filling = Some(to);
-                    state.say(Some(format!("Fill to {}", a1::format(None, to))));
+                    state.say(Some(tr!("Fill to {cell}", cell = a1::format(None, to))));
                     return true;
                 }
             }
@@ -4406,13 +4410,14 @@ fn bar_more(hwnd: HWND) {
             return;
         };
         let groups = [hidden.as_slice(), secondary];
+        let mut taken = Vec::new();
         for (index, group) in groups.into_iter().filter(|g| !g.is_empty()).enumerate() {
             if index > 0 {
                 let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
             }
             for command in group {
                 if let Some(label) = menu::label_for(*command) {
-                    let label = gdi::wide(label);
+                    let label = gdi::wide(&menu::spoken(label, &mut taken));
                     let _ = AppendMenuW(
                         popup,
                         MF_STRING,
@@ -4868,7 +4873,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::FollowLink => {
             if !follow_link(hwnd) {
                 with_sheet(hwnd, |state| {
-                    state.say(Some("No link in this cell".to_owned()));
+                    state.say(Some(tr!("No link in this cell").to_owned()));
                 });
                 refresh(hwnd);
             }
@@ -5039,31 +5044,40 @@ fn preferences(hwnd: HWND) {
                         .map_or(one.value.as_str(), |(_, label)| label),
                     _ => one.value.as_str(),
                 };
-                format!("{}\t{shown}", one.about)
+                format!("{}\t{shown}", said(one.about))
             })
             .collect();
-        let Some(chosen) = dialog::edit_list(hwnd, "Preferences", &rows, at) else {
+        let Some(chosen) = dialog::edit_list(hwnd, tr!("Preferences"), &rows, at) else {
             return;
         };
         at = chosen;
         let Some(one) = all.get(chosen) else { continue };
         if let Some(variable) = &one.locked {
-            dialog::error(hwnd, &format!("{variable} is set and decides {}.", one.key));
+            dialog::error(
+                hwnd,
+                &tr!(
+                    "{variable} is set and decides {setting}.",
+                    variable = variable,
+                    setting = one.key
+                ),
+            );
             continue;
         }
         let typed = match &one.control {
             Control::Switch => Some(if one.value == "on" { "off" } else { "on" }.to_owned()),
             Control::Choice(choices) => {
-                let labels: Vec<String> = choices.iter().map(|(_, l)| (*l).to_owned()).collect();
+                let labels: Vec<String> = choices.iter().map(|(_, l)| said(l).to_owned()).collect();
                 let now = choices
                     .iter()
                     .position(|(v, _)| *v == one.value)
                     .unwrap_or(0);
-                dialog::choose(hwnd, one.about, &labels, now)
+                dialog::choose(hwnd, said(one.about), &labels, now)
                     .and_then(|i| choices.get(i))
                     .map(|(value, _)| (*value).to_owned())
             }
-            Control::Text => dialog::edit_line(hwnd, "Preferences", one.about, &one.value),
+            Control::Text => {
+                dialog::edit_line(hwnd, tr!("Preferences"), said(one.about), &one.value)
+            }
         };
         if let Some(typed) = typed
             && let Err(why) = prefer(one.key, &typed)
@@ -5086,9 +5100,9 @@ fn show_properties(hwnd: HWND) {
             .iter()
             .cloned()
             .chain(meta.read_only_rows())
-            .map(|(label, value)| format!("{label}\t{value}"))
+            .map(|(label, value)| format!("{}\t{value}", said(label)))
             .collect();
-        let Some(chosen) = dialog::edit_list(hwnd, "Document Properties", &rows, at) else {
+        let Some(chosen) = dialog::edit_list(hwnd, tr!("Document Properties"), &rows, at) else {
             return;
         };
         at = chosen;
@@ -5096,7 +5110,8 @@ fn show_properties(hwnd: HWND) {
         let Some((label, value)) = editable.get(chosen) else {
             continue;
         };
-        let Some(text) = dialog::edit_line(hwnd, "Document Properties", label, value) else {
+        let Some(text) = dialog::edit_line(hwnd, tr!("Document Properties"), said(label), value)
+        else {
             continue;
         };
         let Some(changes) = grind_core::odf::MetaChanges::one(&meta, label, &text) else {
@@ -5379,11 +5394,13 @@ fn copy_total(hwnd: HWND) {
     match number {
         Some(number) => {
             clipboard::set(hwnd, &number, None);
-            with_sheet(hwnd, |state| state.say(Some(format!("Copied {number}"))));
+            with_sheet(hwnd, |state| {
+                state.say(Some(tr!("Copied {number}", number = number)));
+            });
         }
         None => {
             with_sheet(hwnd, |state| {
-                state.say(Some("Nothing in the selection to add up".to_owned()));
+                state.say(Some(tr!("Nothing in the selection to add up").to_owned()));
             });
         }
     }
@@ -5431,7 +5448,7 @@ fn fill_down_beside(hwnd: HWND) {
     } else {
         with_sheet(hwnd, |state| {
             state.say(Some(
-                "Nothing beside the selection to fill along".to_owned(),
+                tr!("Nothing beside the selection to fill along").to_owned(),
             ));
         });
         refresh(hwnd);
@@ -5447,7 +5464,7 @@ fn insert_total(hwnd: HWND, total: grind_sheet::inspect::Total) {
                 state.selection = Selection::at(at);
                 state.say(None);
             }
-            Ok(None) => state.say(Some("Nothing in the selection to add up".to_owned())),
+            Ok(None) => state.say(Some(tr!("Nothing in the selection to add up").to_owned())),
             Err(error) => state.say(Some(error.to_string())),
         }
     });
@@ -5529,7 +5546,7 @@ fn insert_chart(hwnd: HWND, kind: Option<grind_sheet::ChartKind>) {
             },
         );
         state.say(Some(match result {
-            Ok(_) => "A chart beside the table. Ctrl+Z takes it back.".to_owned(),
+            Ok(_) => tr!("A chart beside the table. Ctrl+Z takes it back.").to_owned(),
             Err(error) => error.to_string(),
         }));
     });
@@ -5577,10 +5594,10 @@ fn preview_chart(hwnd: HWND) {
 fn set_chart_kind(hwnd: HWND, kind: grind_sheet::ChartKind) {
     with_sheet(hwnd, |state| {
         state.say(Some(match state.chart_target() {
-            None => "This sheet has no chart.".to_owned(),
+            None => tr!("This sheet has no chart.").to_owned(),
             Some(index) => {
                 match grind_sheet::verbs::set_chart_kind(&state.app, state.current, index, kind) {
-                    Ok(said) => format!("{said} Ctrl+Z takes it back."),
+                    Ok(said) => tr!("{said} Ctrl+Z takes it back.", said = said),
                     Err(why) => why,
                 }
             }
@@ -5594,18 +5611,18 @@ fn set_chart_kind(hwnd: HWND, kind: grind_sheet::ChartKind) {
 fn restyle_chart(hwnd: HWND) {
     let Some(words) = dialog::prompt(
         hwnd,
-        "Change Chart",
-        &format!("{}:", grind_sheet::verbs::CHART_HINT),
+        tr!("Change Chart"),
+        &format!("{}:", said(grind_sheet::verbs::CHART_HINT)),
         "",
     ) else {
         return;
     };
     with_sheet(hwnd, |state| {
         state.say(Some(match state.chart_target() {
-            None => "This sheet has no chart.".to_owned(),
+            None => tr!("This sheet has no chart.").to_owned(),
             Some(index) => {
                 match grind_sheet::verbs::restyle_chart(&state.app, state.current, index, &words) {
-                    Ok(said) => format!("{said} Ctrl+Z takes it back."),
+                    Ok(said) => tr!("{said} Ctrl+Z takes it back.", said = said),
                     Err(why) => why,
                 }
             }
@@ -5620,7 +5637,7 @@ fn move_chart(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let px = 1.0 / (crate::sheet::geom::mm_to_px(state.geom.dpi)(1.0) * state.geom.zoom);
         state.say(Some(match state.chart_target() {
-            None => "This sheet has no chart.".to_owned(),
+            None => tr!("This sheet has no chart.").to_owned(),
             Some(index) => match grind_sheet::verbs::move_chart(
                 &state.app,
                 state.current,
@@ -5633,7 +5650,7 @@ fn move_chart(hwnd: HWND) {
                     )
                 },
             ) {
-                Ok(said) => format!("{said} Ctrl+Z takes it back."),
+                Ok(said) => tr!("{said} Ctrl+Z takes it back.", said = said),
                 Err(why) => why,
             },
         }));
@@ -5646,7 +5663,7 @@ fn export_chart(hwnd: HWND) {
     let target = with_sheet(hwnd, |state| {
         let index = state.chart_target();
         if index.is_none() {
-            state.say(Some("This sheet has no chart.".to_owned()));
+            state.say(Some(tr!("This sheet has no chart.").to_owned()));
         }
         index.map(|index| {
             let name = grind_print::chart_name(&state.app, state.current, index);
@@ -5672,11 +5689,15 @@ fn export_chart(hwnd: HWND) {
     if let Err(error) = grind_core::atomic::write(&path, bytes) {
         return dialog::error(
             hwnd,
-            &format!("Could not write {}:\n\n{error}", path.display()),
+            &tr!(
+                "Could not write {file}:\n\n{error}",
+                file = path.display(),
+                error = error
+            ),
         );
     }
     with_sheet(hwnd, |state| {
-        state.say(Some(format!("Wrote {}", path.display())));
+        state.say(Some(tr!("Wrote {file}", file = path.display())));
     });
     refresh(hwnd);
 }
@@ -5687,9 +5708,9 @@ fn delete_chart(hwnd: HWND) {
         let target = state.chart_target();
         state.chart_selected = None;
         state.say(Some(match target {
-            None => "This sheet has no chart.".to_owned(),
+            None => tr!("This sheet has no chart.").to_owned(),
             Some(index) => match state.app.remove_chart(state.current, index) {
-                Ok(()) => grind_sheet::chart_frame::deleted_sentence("Ctrl+Z"),
+                Ok(()) => grind_sheet::chart_frame::deleted_sentence(&said_keys("Ctrl+Z")),
                 Err(error) => error.to_string(),
             },
         }));
@@ -5790,7 +5811,7 @@ fn copy_formatting(hwnd: HWND) {
 fn paste_formatting(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let Some(source) = state.format_source else {
-            state.say(Some(notice::FORMAT_FIRST.to_owned()));
+            state.say(Some(said(notice::FORMAT_FIRST).to_owned()));
             return;
         };
         let used = state.app.used_extent(state.current).unwrap_or((0, 0));
@@ -5853,11 +5874,15 @@ fn hide_tracks(hwnd: HWND, rows: bool, hidden: bool) {
 /// the default.
 fn track_size(hwnd: HWND, rows: bool) {
     let prompt = if rows {
-        "Row height — 2.5cm, 1in or 64pt; empty for the default:"
+        tr!("Row height — 2.5cm, 1in or 64pt; empty for the default:")
     } else {
-        "Column width — 2.5cm, 1in or 64pt; empty for the default:"
+        tr!("Column width — 2.5cm, 1in or 64pt; empty for the default:")
     };
-    let title = if rows { "Row Height" } else { "Column Width" };
+    let title = if rows {
+        tr!("Row Height")
+    } else {
+        tr!("Column Width")
+    };
     let Some(answer) = dialog::prompt(hwnd, title, prompt, "") else {
         return;
     };
@@ -5976,8 +6001,8 @@ fn keep_fit(hwnd: HWND) {
 fn find_calculation(hwnd: HWND) {
     let Some(word) = dialog::prompt(
         hwnd,
-        "Find a Calculation",
-        "A word in the formula, its address or a function it calls (empty lists all):",
+        tr!("Find a Calculation"),
+        tr!("A word in the formula, its address or a function it calls (empty lists all):"),
         "",
     ) else {
         return;
@@ -5995,7 +6020,7 @@ fn find_calculation(hwnd: HWND) {
     if found.is_empty() {
         with_sheet(hwnd, |state| {
             state.say(Some(
-                "Nothing here is calculated, or nothing matches. A cell starting with = is."
+                tr!("Nothing here is calculated, or nothing matches. A cell starting with = is.")
                     .to_owned(),
             ));
         });
@@ -6005,7 +6030,7 @@ fn find_calculation(hwnd: HWND) {
         .iter()
         .map(|calc| format!("{}   {} = {}", calc.address(), calc.formula, calc.value))
         .collect();
-    let Some(at) = dialog::choose(hwnd, "Calculations", &rows, 0) else {
+    let Some(at) = dialog::choose(hwnd, tr!("Calculations"), &rows, 0) else {
         return;
     };
     if let Some(calc) = found.get(at) {
@@ -6038,7 +6063,12 @@ fn trace_dependencies(hwnd: HWND) {
     let (traced, lines) = found;
     let rows = crate::problems::trace_rows(&lines);
     let labels: Vec<String> = rows.iter().map(|(label, _)| label.clone()).collect();
-    let Some(at) = dialog::choose(hwnd, &format!("Dependencies of {traced}"), &labels, 0) else {
+    let Some(at) = dialog::choose(
+        hwnd,
+        &tr!("Dependencies of {cell}", cell = traced),
+        &labels,
+        0,
+    ) else {
         return;
     };
     if let Some((_, Some(address))) = rows.get(at) {
@@ -6103,20 +6133,26 @@ fn document_locale(hwnd: HWND) {
     };
     let Some(typed) = dialog::prompt(
         hwnd,
-        "Document Locale",
-        "A locale tag such as de-DE (empty for none):",
+        tr!("Document Locale"),
+        tr!("A locale tag such as de-DE (empty for none):"),
         &now,
     ) else {
         return;
     };
     with_sheet(hwnd, |state| {
-        state.say(Some(match grind_sheet::verbs::locale(&typed) {
-            Ok(locale) => match state.app.set_locale(locale) {
-                Ok(()) => "The document's locale is set. Ctrl+Z takes it back.".to_owned(),
-                Err(error) => error.to_string(),
+        state.say(Some(
+            if let Ok(locale) = grind_sheet::verbs::locale(&typed) {
+                match state.app.set_locale(locale) {
+                    Ok(()) => tr!("The document's locale is set. Ctrl+Z takes it back.").to_owned(),
+                    Err(error) => error.to_string(),
+                }
+            } else {
+                tr!(
+                    "“{locale}” is not a locale — try de-DE.",
+                    locale = typed.trim()
+                )
             },
-            Err(_) => format!("“{}” is not a locale — try de-DE.", typed.trim()),
-        }));
+        ));
     });
     refresh(hwnd);
 }
@@ -6148,8 +6184,11 @@ fn link_cell(hwnd: HWND) {
         return;
     };
     let address = grind_sheet::a1::format(None, at);
-    let ask = format!("Where {address} goes: a web or mail address, or #Sheet1.A1 for a cell:");
-    let Some(to) = dialog::prompt(hwnd, "Link Cell", &ask, &was) else {
+    let ask = tr!(
+        "Where {address} goes: a web or mail address, or #Sheet1.A1 for a cell:",
+        address = address
+    );
+    let Some(to) = dialog::prompt(hwnd, tr!("Link Cell"), &ask, &was) else {
         return;
     };
     with_sheet(hwnd, |state| {
@@ -6172,7 +6211,7 @@ fn open_list_menu(hwnd: HWND) {
     let Some((sheet, offered)) = with_sheet(hwnd, |state| {
         let offered = validation::offered_at(&state.app, state.current, state.selection);
         if offered.is_none() {
-            state.say(Some("No list for this cell".to_owned()));
+            state.say(Some(tr!("No list for this cell").to_owned()));
         }
         let offered = offered.map(|at| {
             let cell = state.geom.cell_rect(at.row, at.col);
@@ -6237,7 +6276,12 @@ fn accept_entries(hwnd: HWND) {
     }) else {
         return;
     };
-    let Some(line) = dialog::prompt(hwnd, "Accepted Entries", validation::LINE_HELP, &was) else {
+    let Some(line) = dialog::prompt(
+        hwnd,
+        tr!("Accepted Entries"),
+        said(validation::LINE_HELP),
+        &was,
+    ) else {
         return;
     };
     with_sheet(hwnd, |state| {
@@ -6286,7 +6330,7 @@ fn follow_link(hwnd: HWND) -> bool {
             // Documented to answer 32 or less for a failure.
             if done.0 as usize <= 32 {
                 with_sheet(hwnd, |state| {
-                    state.say(Some("Windows could not open the link".to_owned()));
+                    state.say(Some(tr!("Windows could not open the link").to_owned()));
                 });
             }
         }
@@ -6306,8 +6350,11 @@ fn comment_on_cell(hwnd: HWND) {
         return;
     };
     let address = grind_sheet::a1::format(None, at);
-    let ask = format!("What to say about {address}; empty takes the comment away:");
-    let Some(text) = dialog::prompt(hwnd, "Comment on Cell", &ask, &was) else {
+    let ask = tr!(
+        "What to say about {address}; empty takes the comment away:",
+        address = address
+    );
+    let Some(text) = dialog::prompt(hwnd, tr!("Comment on Cell"), &ask, &was) else {
         return;
     };
     with_sheet(hwnd, |state| {
@@ -6331,8 +6378,11 @@ fn define_name(hwnd: HWND) {
     };
     let Some(name) = dialog::prompt(
         hwnd,
-        "Define Name",
-        &format!("A name for {target}, to use in formulas instead of its address:"),
+        tr!("Define Name"),
+        &tr!(
+            "A name for {target}, to use in formulas instead of its address:",
+            target = target
+        ),
         "",
     ) else {
         return;
@@ -6362,16 +6412,27 @@ fn ask_name(hwnd: HWND, title: &str, prompt: &str, default: &str) -> Option<Stri
 /// Sheet ▸ Names ▸ Rename… — the name and its new spelling; every formula and every other name that
 /// uses it follows (`App::rename_name`, one undo step).
 fn rename_name(hwnd: HWND) {
-    let Some(from) = ask_name(hwnd, "Rename Name", "Rename which name:", "") else {
+    let Some(from) = ask_name(hwnd, tr!("Rename Name"), tr!("Rename which name:"), "") else {
         return;
     };
-    let Some(to) = ask_name(hwnd, "Rename Name", &format!("Rename “{from}” to:"), &from) else {
+    let Some(to) = ask_name(
+        hwnd,
+        tr!("Rename Name"),
+        &tr!("Rename “{name}” to:", name = from),
+        &from,
+    ) else {
         return;
     };
     with_sheet(hwnd, |state| {
         state.say(Some(match state.app.rename_name(&from, &to) {
             Ok(uses) => {
-                format!("“{from}” is “{to}” now — {uses} use(s) rewritten. Ctrl+Z takes it back.")
+                tr_n!(
+                    "“{from}” is “{to}” now — {count} use rewritten. Ctrl+Z takes it back.",
+                    "“{from}” is “{to}” now — {count} uses rewritten. Ctrl+Z takes it back.",
+                    uses,
+                    from = from,
+                    to = to
+                )
             }
             Err(error) => error.to_string(),
         }));
@@ -6382,12 +6443,17 @@ fn rename_name(hwnd: HWND) {
 /// Sheet ▸ Names ▸ Inline into Formulas… — the name's definition written into every use, and the
 /// name dropped (`App::inline_name`, one undo step).
 fn inline_name(hwnd: HWND) {
-    let Some(name) = ask_name(hwnd, "Inline Name", "Inline which name:", "") else {
+    let Some(name) = ask_name(hwnd, tr!("Inline Name"), tr!("Inline which name:"), "") else {
         return;
     };
     with_sheet(hwnd, |state| {
         state.say(Some(match state.app.inline_name(&name) {
-            Ok(uses) => format!("“{name}” inlined — {uses} use(s) rewritten, the name is gone. Ctrl+Z takes it back."),
+            Ok(uses) => tr_n!(
+                "“{name}” inlined — {count} use rewritten, the name is gone. Ctrl+Z takes it back.",
+                "“{name}” inlined — {count} uses rewritten, the name is gone. Ctrl+Z takes it back.",
+                uses,
+                name = name
+            ),
             Err(error) => error.to_string(),
         }));
     });
@@ -6396,14 +6462,14 @@ fn inline_name(hwnd: HWND) {
 
 /// Sheet ▸ Names ▸ Delete… — the definition only; a formula that used it will say `#NAME?`.
 fn delete_name(hwnd: HWND) {
-    let Some(name) = ask_name(hwnd, "Delete Name", "Delete which name:", "") else {
+    let Some(name) = ask_name(hwnd, tr!("Delete Name"), tr!("Delete which name:"), "") else {
         return;
     };
     with_sheet(hwnd, |state| {
         state.say(Some(if state.app.clear_name(&name) {
-            format!("“{name}” deleted. Ctrl+Z takes it back.")
+            tr!("“{name}” deleted. Ctrl+Z takes it back.", name = name)
         } else {
-            format!("There is no name “{name}”.")
+            tr!("There is no name “{name}”.", name = name)
         }));
     });
     refresh(hwnd);
@@ -6414,8 +6480,8 @@ fn delete_name(hwnd: HWND) {
 fn evaluate(hwnd: HWND) {
     let Some(typed) = dialog::prompt(
         hwnd,
-        "Evaluate",
-        "A formula, worked out at the active cell without storing it:",
+        tr!("Evaluate"),
+        tr!("A formula, worked out at the active cell without storing it:"),
         "=",
     ) else {
         return;
@@ -6425,7 +6491,7 @@ fn evaluate(hwnd: HWND) {
         state.say(Some(
             match grind_sheet::verbs::evaluated(&state.app, state.current, at, &typed) {
                 Ok(value) => notice::evaluated(typed.trim(), &value),
-                Err(why) => format!("That cannot be worked out: {why}"),
+                Err(why) => tr!("That cannot be worked out: {why}", why = why),
             },
         ));
     });
@@ -6442,13 +6508,13 @@ fn show_source(hwnd: HWND) {
     };
     let rows = code::rows(&projection);
     if rows.is_empty() {
-        dialog::error(hwnd, "This document has no source to show.");
+        dialog::error(hwnd, tr!("This document has no source to show."));
         return;
     }
     let initial = current_address(hwnd)
         .and_then(|address| projection.line_of(&address))
         .unwrap_or(0);
-    let Some(line) = dialog::choose(hwnd, "Show Source", &rows, initial) else {
+    let Some(line) = dialog::choose(hwnd, tr!("Show Source"), &rows, initial) else {
         return;
     };
     if let Some(target) = projection.address_on_line(line) {
@@ -6462,11 +6528,11 @@ fn check_document(hwnd: HWND) {
         return;
     };
     if report.is_empty() {
-        dialog::error(hwnd, "No problems found.");
+        dialog::error(hwnd, tr!("No problems found."));
         return;
     }
     let rows = problems::rows(&report);
-    let Some(choice) = dialog::choose(hwnd, "Check Document", &rows, 0) else {
+    let Some(choice) = dialog::choose(hwnd, tr!("Check Document"), &rows, 0) else {
         return;
     };
     let Some(diagnostic) = report.diagnostics.get(choice) else {
@@ -6501,7 +6567,10 @@ fn zoom_to(hwnd: HWND, zoom: f64) {
     let zoom = zoom.clamp(0.25, 4.0);
     with_sheet(hwnd, |state| {
         state.geom.zoom = zoom;
-        state.say(Some(format!("Zoom {:.0}%.", zoom * 100.0)));
+        state.say(Some(tr!(
+            "Zoom {percent}%.",
+            percent = (zoom * 100.0).round()
+        )));
     });
     refresh(hwnd);
 }
@@ -6528,7 +6597,7 @@ fn toggle_friendly(hwnd: HWND) {
 fn function_list(hwnd: HWND) {
     let rows = assist::function_lines();
     let editing = with_sheet(hwnd, |state| state.mode.is_editing()).unwrap_or(false);
-    let Some(at) = dialog::choose(hwnd, "Functions", &rows, 0) else {
+    let Some(at) = dialog::choose(hwnd, tr!("Functions"), &rows, 0) else {
         return;
     };
     let Some(insert) = assist::function_insert(at, editing) else {
@@ -6577,7 +6646,7 @@ fn explain_formula(hwnd: HWND) {
         return;
     };
     let rows: Vec<String> = explained.lines().map(str::to_owned).collect();
-    dialog::show_list(hwnd, &format!("{address} explained"), &rows);
+    dialog::show_list(hwnd, &tr!("{cell} explained", cell = address), &rows);
 }
 
 /// `Pane::project`, spelled so [`with_pane`] can be handed it directly rather than a closure that
@@ -6661,7 +6730,7 @@ fn go_to_address(hwnd: HWND, address: &str) {
 /// thrown away, the list being there to read.
 fn show_shortcuts(hwnd: HWND) {
     let rows = menu::shortcuts();
-    dialog::show_list(hwnd, "Keyboard Shortcuts", &rows);
+    dialog::show_list(hwnd, tr!("Keyboard Shortcuts"), &rows);
 }
 
 /// F9. The banner reports what happened, including when nothing did — a key that appears to do
@@ -6739,7 +6808,7 @@ fn open_filter_menu(hwnd: HWND, col: u32) {
             .ok()
             .and_then(|v| v.text(filter.start.row, col).map(str::to_owned))
             .filter(|t| !t.is_empty())
-            .unwrap_or_else(|| format!("Column {}", field + 1));
+            .unwrap_or_else(|| tr!("Column {column}", column = field + 1));
         Some((field, title, values, checked))
     }))
     .flatten() else {
@@ -6791,7 +6860,7 @@ fn format_table(hwnd: HWND, totals: Option<grind_sheet::TotalsFunction>) {
         }
         if end.row <= start.row {
             return state.say(Some(
-                "Select the rows to format, including their headings".to_owned(),
+                tr!("Select the rows to format, including their headings").to_owned(),
             ));
         }
         let options = TableOptions {
@@ -6810,7 +6879,7 @@ fn format_table(hwnd: HWND, totals: Option<grind_sheet::TotalsFunction>) {
 fn choose_currency(hwnd: HWND) {
     let rows: Vec<String> = grind_sheet::numfmt::CURRENCIES
         .iter()
-        .map(|(symbol, name)| format!("{name}\t{symbol}"))
+        .map(|(symbol, name)| format!("{}\t{symbol}", said(name)))
         .collect();
     let now = with_sheet(hwnd, |state| {
         let format = state
@@ -6820,7 +6889,7 @@ fn choose_currency(hwnd: HWND) {
             .flatten();
         currency::chosen(format.as_ref())
     });
-    let picked = dialog::choose(hwnd, "Currency", &rows, now.flatten().unwrap_or(0));
+    let picked = dialog::choose(hwnd, tr!("Currency"), &rows, now.flatten().unwrap_or(0));
     if let Some(index) = picked {
         set_currency(hwnd, index);
     }
@@ -6954,9 +7023,10 @@ fn format_pick_rotation(hwnd: HWND) {
     };
     let items: Vec<String> = ROTATIONS
         .iter()
-        .map(|(_, name)| (*name).to_owned())
+        .map(|(_, name)| said(name).to_owned())
         .collect();
-    let Some(choice) = dialog::choose(hwnd, "Text Rotation", &items, initial.unwrap_or(0)) else {
+    let Some(choice) = dialog::choose(hwnd, tr!("Text Rotation"), &items, initial.unwrap_or(0))
+    else {
         return;
     };
     format_write(hwnd, |state, start, end| {
@@ -6978,7 +7048,7 @@ fn format_pick_number(hwnd: HWND) {
             .map(|(index, (label, _))| {
                 let format = format::format_for_kind(current.as_ref(), index, locale.clone());
                 let sample = state.app.shown_as(state.current, at, format.as_ref()).ok();
-                format::row_label(label, sample.as_deref())
+                format::row_label(said(label), sample.as_deref())
             })
             .collect();
         (current, items)
@@ -7100,13 +7170,18 @@ fn name_history(hwnd: HWND, popup: HMENU) {
             })
         });
     let Some((undo, redo)) = names else { return };
-    for (command, verb, name, key) in [
-        (Command::Undo, "&Undo", undo, "Ctrl+Z"),
-        (Command::Redo, "&Redo", redo, "Ctrl+Y"),
+    let mut taken = Vec::new();
+    for (command, label, name) in [
+        (Command::Undo, "&Undo\tCtrl+Z", undo),
+        (Command::Redo, "&Redo\tCtrl+Y", redo),
     ] {
-        let label = match name {
-            Some(name) => format!("{verb} {}\t{key}", name.replace('&', "&&")),
-            None => format!("{verb}\t{key}"),
+        let label = menu::spoken(label, &mut taken);
+        let label = match (name, label.split_once('\t')) {
+            (Some(name), Some((verb, key))) => {
+                let step = name.replace('&', "&&");
+                format!("{}\t{key}", tr!("{verb} {step}", verb = verb, step = step))
+            }
+            _ => label,
         };
         let wide: Vec<u16> = label.encode_utf16().chain(std::iter::once(0)).collect();
         let id = u32::from(command.id());
@@ -7205,7 +7280,7 @@ fn format_table_totals(hwnd: HWND) {
         .iter()
         .map(|f| f.label().to_owned())
         .collect();
-    let Some(picked) = dialog::choose(hwnd, "Totals row", &rows, 0) else {
+    let Some(picked) = dialog::choose(hwnd, tr!("Totals row"), &rows, 0) else {
         return;
     };
     let Some(function) = grind_sheet::TotalsFunction::ALL.get(picked).copied() else {
@@ -7230,9 +7305,10 @@ fn add_rule(hwnd: HWND) {
     let range = rule::range_hint(start, end);
     let Some(condition) = dialog::prompt(
         hwnd,
-        "Add Conditional Format",
-        &format!(
-            "Draw {range} differently where this formula is true, written for its first cell:"
+        tr!("Add Conditional Format"),
+        &tr!(
+            "Draw {range} differently where this formula is true, written for its first cell:",
+            range = range
         ),
         &rule::condition_hint(start),
     ) else {
@@ -7242,7 +7318,7 @@ fn add_rule(hwnd: HWND) {
         .iter()
         .map(|look| look.label().to_owned())
         .collect();
-    let Some(look) = dialog::choose(hwnd, "Draw It With", &looks, 0)
+    let Some(look) = dialog::choose(hwnd, tr!("Draw It With"), &looks, 0)
         .and_then(|picked| Look::ALL.get(picked).copied())
     else {
         return;
@@ -7287,7 +7363,8 @@ fn remove_rule(hwnd: HWND) {
         with_sheet(hwnd, |state| state.say(Some(notice::no_rules())));
         return refresh(hwnd);
     }
-    let Some(picked) = dialog::choose(hwnd, "Remove Conditional Format", &rows, initial) else {
+    let Some(picked) = dialog::choose(hwnd, tr!("Remove Conditional Format"), &rows, initial)
+    else {
         return;
     };
     with_sheet(hwnd, |state| {
@@ -7308,7 +7385,8 @@ fn find(hwnd: HWND) {
     let Some(offered) = with_sheet(hwnd, |state| state.needle.clone()) else {
         return;
     };
-    let Some(needle) = dialog::prompt(hwnd, "Find", "Find in every sheet:", &offered) else {
+    let Some(needle) = dialog::prompt(hwnd, tr!("Find"), tr!("Find in every sheet:"), &offered)
+    else {
         return;
     };
     if needle.is_empty() {
@@ -7408,7 +7486,7 @@ fn text_spelling_language(hwnd: HWND) {
     let settings = grind_spell::Setting::ALL;
     let items: Vec<String> = settings.iter().map(|s| s.label().to_owned()).collect();
     let selected = settings.iter().position(|s| *s == current).unwrap_or(0);
-    let Some(choice) = dialog::choose(hwnd, "Spelling Language", &items, selected) else {
+    let Some(choice) = dialog::choose(hwnd, tr!("Spelling Language"), &items, selected) else {
         return;
     };
     with_text(hwnd, |text| text.set_spelling(settings[choice]));
@@ -7447,16 +7525,21 @@ fn spelling_menu(
             let label = gdi::wide(label);
             let _ = AppendMenuW(popup, flags, usize::from(id), PCWSTR(label.as_ptr()));
         };
+        let mut taken = Vec::new();
         if word.is_some() {
             for (i, word) in offers.iter().enumerate() {
                 append(MF_STRING, menu::SPELLING_FIRST_ID + i as u16, word);
             }
             if offers.is_empty() {
-                append(MF_STRING | MF_GRAYED, 0, "No Suggestions");
+                append(MF_STRING | MF_GRAYED, 0, tr!("No Suggestions"));
             }
             let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
-            append(MF_STRING, ignore, "&Ignore All");
-            append(MF_STRING, add, "&Add to Dictionary");
+            append(MF_STRING, ignore, &menu::spoken("&Ignore All", &mut taken));
+            append(
+                MF_STRING,
+                add,
+                &menu::spoken("&Add to Dictionary", &mut taken),
+            );
             if !commands.is_empty() {
                 let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
             }
@@ -7466,7 +7549,7 @@ fn spelling_menu(
                 let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
             }
             if let Some(label) = menu::label_for(*command) {
-                append(MF_STRING, command.id(), label);
+                append(MF_STRING, command.id(), &menu::spoken(label, &mut taken));
             }
         }
         let result = TrackPopupMenuEx(
@@ -7695,7 +7778,7 @@ fn sheet_spelling_language(hwnd: HWND) {
     let settings = grind_spell::Setting::ALL;
     let items: Vec<String> = settings.iter().map(|s| s.label().to_owned()).collect();
     let selected = settings.iter().position(|s| *s == current).unwrap_or(0);
-    let Some(choice) = dialog::choose(hwnd, "Spelling Language", &items, selected) else {
+    let Some(choice) = dialog::choose(hwnd, tr!("Spelling Language"), &items, selected) else {
         return;
     };
     with_sheet(hwnd, |state| state.set_spelling(settings[choice]));
@@ -7724,22 +7807,18 @@ fn personal_dictionary(hwnd: HWND) {
     let mut said = None;
     loop {
         let words = personal::words();
-        let mut items = vec!["Add a word…".to_owned()];
-        items.extend(
-            words
-                .iter()
-                .map(|word| format!("Remove \u{201c}{word}\u{201d}")),
-        );
+        let mut items = vec![tr!("Add a word…").to_owned()];
+        items.extend(words.iter().map(|word| tr!("Remove “{word}”", word = word)));
         let title = match &said {
-            Some(said) => format!("Personal Dictionary \u{2014} {said}"),
-            None => "Personal Dictionary".to_owned(),
+            Some(said) => tr!("Personal Dictionary — {said}", said = said),
+            None => tr!("Personal Dictionary").to_owned(),
         };
         let Some(picked) = dialog::choose(hwnd, &title, &items, 0) else {
             break;
         };
         said = Some(match picked {
             0 => {
-                let Some(typed) = dialog::prompt(hwnd, "Add a Word", "Word", "") else {
+                let Some(typed) = dialog::prompt(hwnd, tr!("Add a Word"), tr!("Word"), "") else {
                     continue;
                 };
                 match personal::word(&typed)
@@ -7751,7 +7830,7 @@ fn personal_dictionary(hwnd: HWND) {
                     }) {
                     Ok(word) => {
                         tell(&word, true);
-                        format!("{word} added")
+                        tr!("{word} added", word = word)
                     }
                     Err(why) => why,
                 }
@@ -7761,7 +7840,7 @@ fn personal_dictionary(hwnd: HWND) {
                 match personal::remove(word) {
                     Ok(_) => {
                         tell(word, false);
-                        format!("{word} removed")
+                        tr!("{word} removed", word = word)
                     }
                     Err(why) => why.to_string(),
                 }
@@ -7818,7 +7897,7 @@ fn text_next_grammar(hwnd: HWND) {
         let (_, at) = grind_text::caret::ordered(text.editor.anchor, text.editor.caret);
         let Some(index) = grind_text::find::step(&carets, at, grind_text::find::Towards::Next)
         else {
-            text.say(Some("No grammar findings".to_owned()));
+            text.say(Some(tr!("No grammar findings").to_owned()));
             return None;
         };
         let flag = all[index].clone();
@@ -7877,19 +7956,20 @@ fn grammar_popup(hwnd: HWND, at: POINT, flag: grind_text::grammar::Flag, command
         let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
         for (i, with) in offers.iter().enumerate() {
             let label = if with.is_empty() {
-                format!("Remove \u{201c}{covered}\u{201d}")
+                tr!("Remove “{covered}”", covered = covered)
             } else {
                 with.clone()
             };
             append(MF_STRING, menu::GRAMMAR_FIRST_ID + i as u16, &label);
         }
-        append(MF_STRING, ignore, "&Ignore Rule");
+        let mut taken = Vec::new();
+        append(MF_STRING, ignore, &menu::spoken("&Ignore Rule", &mut taken));
         if !commands.is_empty() {
             let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
         }
         for command in commands {
             if let Some(label) = menu::label_for(*command) {
-                append(MF_STRING, command.id(), label);
+                append(MF_STRING, command.id(), &menu::spoken(label, &mut taken));
             }
         }
         let result = TrackPopupMenuEx(
@@ -7909,7 +7989,7 @@ fn grammar_popup(hwnd: HWND, at: POINT, flag: grind_text::grammar::Flag, command
             let rule = flag.finding.rule;
             with_text(hwnd, |text| {
                 text.set_grammar(|g| g.ignored.push(rule.clone()));
-                text.say(Some(format!("{rule} is ignored")));
+                text.say(Some(tr!("{rule} is ignored", rule = rule)));
             });
             text_refresh(hwnd);
         }
@@ -7950,14 +8030,18 @@ fn replace(hwnd: HWND) {
     let Some(offered) = with_sheet(hwnd, |state| state.needle.clone()) else {
         return;
     };
-    let Some(what) = dialog::prompt(hwnd, "Replace", "Replace what:", &offered) else {
+    let Some(what) = dialog::prompt(hwnd, tr!("Replace"), tr!("Replace what:"), &offered) else {
         return;
     };
     if what.is_empty() {
         return;
     }
-    let Some(with) = dialog::prompt(hwnd, "Replace", &format!("Replace “{what}” with:"), "")
-    else {
+    let Some(with) = dialog::prompt(
+        hwnd,
+        tr!("Replace"),
+        &tr!("Replace “{what}” with:", what = what),
+        "",
+    ) else {
         return;
     };
     with_sheet(hwnd, |state| {
@@ -8001,7 +8085,11 @@ fn import_csv(hwnd: HWND, with_options: bool) {
         Err(why) => {
             return dialog::error(
                 hwnd,
-                &format!("Could not read {}:\n\n{why}", path.display()),
+                &tr!(
+                    "Could not read {file}:\n\n{why}",
+                    file = path.display(),
+                    why = why
+                ),
             );
         }
     };
@@ -8010,8 +8098,8 @@ fn import_csv(hwnd: HWND, with_options: bool) {
     let words = if with_options {
         match dialog::prompt(
             hwnd,
-            "Import CSV",
-            "Options — delimiter=semicolon locale=de-DE text formulas trim no-dates:",
+            tr!("Import CSV"),
+            tr!("Options — delimiter=semicolon locale=de-DE text formulas trim no-dates:"),
             "",
         ) {
             Some(words) => words,
@@ -8053,7 +8141,7 @@ fn export_csv(hwnd: HWND) {
             .as_deref()
             .and_then(std::path::Path::file_stem)
             .map(|stem| stem.to_string_lossy().into_owned());
-        format!("{}.csv", stem.unwrap_or_else(|| "Untitled".to_owned()))
+        format!("{}.csv", stem.unwrap_or_else(|| tr!("Untitled").to_owned()))
     })
     .unwrap_or_else(|| "Untitled.csv".to_owned());
     let Some(path) = dialog::save_csv_path(hwnd, &suggested) else {
@@ -8065,7 +8153,7 @@ fn export_csv(hwnd: HWND) {
         if start == end {
             let (rows, cols) = state.app.used_extent(state.current).unwrap_or((0, 0));
             if rows == 0 || cols == 0 {
-                return Err("There is nothing in this sheet to export".to_owned());
+                return Err(tr!("There is nothing in this sheet to export").to_owned());
             }
             (start, end) = (Pos::new(0, 0), Pos::new(rows - 1, cols - 1));
         }
@@ -8089,7 +8177,11 @@ fn export_csv(hwnd: HWND) {
     if let Err(error) = grind_core::atomic::write(&path, text) {
         return dialog::error(
             hwnd,
-            &format!("Could not write {}:\n\n{error}", path.display()),
+            &tr!(
+                "Could not write {file}:\n\n{error}",
+                file = path.display(),
+                error = error
+            ),
         );
     }
     with_sheet(hwnd, |state| {
@@ -8215,8 +8307,12 @@ fn sheet_add(hwnd: HWND) {
     let Some(suggested) = with_sheet(hwnd, |state| state.app.fresh_sheet_name()) else {
         return;
     };
-    let Some(name) = dialog::prompt(hwnd, "Add Sheet", "Name for the new sheet:", &suggested)
-    else {
+    let Some(name) = dialog::prompt(
+        hwnd,
+        tr!("Add Sheet"),
+        tr!("Name for the new sheet:"),
+        &suggested,
+    ) else {
         return;
     };
     let refused = with_sheet(hwnd, |state| match state.app.add_sheet(&name) {
@@ -8244,7 +8340,7 @@ fn sheet_rename(hwnd: HWND) {
     }) else {
         return;
     };
-    let Some(name) = dialog::prompt(hwnd, "Rename Sheet", "New name:", &current) else {
+    let Some(name) = dialog::prompt(hwnd, tr!("Rename Sheet"), tr!("New name:"), &current) else {
         return;
     };
     let refused = with_sheet(hwnd, |state| match state.app.rename_sheet(sheet, &name) {
@@ -8279,9 +8375,9 @@ fn sheet_delete(hwnd: HWND) {
     // the core holds and a shell restates is a rule with two spellings.
     if !dialog::confirm(
         hwnd,
-        &format!("Delete {name}?"),
-        &format!("{name} and everything on it will be deleted."),
-        "Delete",
+        &tr!("Delete {name}?", name = name),
+        &tr!("{name} and everything on it will be deleted.", name = name),
+        tr!("Delete"),
     ) {
         return;
     }
@@ -8334,11 +8430,11 @@ fn sheet_unhide(hwnd: HWND) {
         return;
     };
     if hidden.is_empty() {
-        dialog::error(hwnd, "No sheet is hidden.");
+        dialog::error(hwnd, tr!("No sheet is hidden."));
         return;
     }
     let names: Vec<String> = hidden.iter().map(|(_, name)| name.clone()).collect();
-    let Some(chosen) = dialog::choose(hwnd, "Show Sheet", &names, 0) else {
+    let Some(chosen) = dialog::choose(hwnd, tr!("Show Sheet"), &names, 0) else {
         return;
     };
     let Some(&(sheet, _)) = hidden.get(chosen) else {
@@ -8412,7 +8508,8 @@ fn save_as(hwnd: HWND) -> bool {
     // A document with a path keeps its name and form; a new or imported one takes the setting's.
     let form = grind_core::Settings::here().document_form();
     let suggested = path.unwrap_or_else(|| {
-        let name = suggested.map_or_else(|| "Untitled".to_owned(), |p| p.display().to_string());
+        let name =
+            suggested.map_or_else(|| tr!("Untitled").to_owned(), |p| p.display().to_string());
         PathBuf::from(grind_open::save_name(&name, kind, form))
     });
     let Some(path) = dialog::save_path(hwnd, &suggested, kind, form) else {
@@ -8430,7 +8527,11 @@ fn write(hwnd: HWND, path: &Path) -> bool {
     if let Some(message) = failed {
         dialog::error(
             hwnd,
-            &format!("Could not save {}:\n\n{message}", path.display()),
+            &tr!(
+                "Could not save {file}:\n\n{message}",
+                file = path.display(),
+                message = message
+            ),
         );
         false
     } else {
@@ -8911,7 +9012,10 @@ fn open_user_guide(hwnd: HWND) {
     let theme = with_pane(hwnd, |pane| pane.theme()).unwrap_or_else(theme::current);
     match opened_guide(theme) {
         Ok(text) => adopt(hwnd, Pane::Text(Box::new(text))),
-        Err(error) => dialog::error(hwnd, &format!("The user guide did not open:\n\n{error}")),
+        Err(error) => dialog::error(
+            hwnd,
+            &tr!("The user guide did not open:\n\n{error}", error = error),
+        ),
     }
 }
 
@@ -8946,7 +9050,11 @@ fn open_at(hwnd: HWND, path: PathBuf) {
         }
         Err(error) => dialog::error(
             hwnd,
-            &format!("Could not open {}:\n\n{error}", path.display()),
+            &tr!(
+                "Could not open {file}:\n\n{error}",
+                file = path.display(),
+                error = error
+            ),
         ),
     }
 }
@@ -8976,7 +9084,14 @@ fn drop_path(hwnd: HWND, path: PathBuf) {
     let bytes = match std::fs::read(&path) {
         Ok(bytes) => bytes,
         Err(error) => {
-            dialog::error(hwnd, &format!("Could not read {}: {error}", path.display()));
+            dialog::error(
+                hwnd,
+                &tr!(
+                    "Could not read {file}: {error}",
+                    file = path.display(),
+                    error = error
+                ),
+            );
             return;
         }
     };
@@ -10095,8 +10210,12 @@ fn text_toggle_names(hwnd: HWND) {
 /// Go to an address — `p12`, `#intro` or `§2.1.3` — in a modal prompt, since this pane owns no
 /// child control for a box; `loc::parse` and `App::resolve_caret` are the calls.
 fn text_go_to(hwnd: HWND) {
-    let Some(address) = dialog::prompt(hwnd, "Go To", "Address — p12, #bookmark or §2.1.3:", "")
-    else {
+    let Some(address) = dialog::prompt(
+        hwnd,
+        tr!("Go To"),
+        tr!("Address — p12, #bookmark or §2.1.3:"),
+        "",
+    ) else {
         return;
     };
     let outcome = with_text(hwnd, |text| {
@@ -10130,8 +10249,8 @@ fn text_page_setup(hwnd: HWND) {
     );
     let Some(words) = dialog::prompt(
         hwnd,
-        "Page Setup",
-        "Paper, orientation and margins — e.g. a5 landscape 15mm:",
+        tr!("Page Setup"),
+        tr!("Paper, orientation and margins — e.g. a5 landscape 15mm:"),
         offered.trim(),
     ) else {
         return;
@@ -10155,7 +10274,8 @@ fn text_find(hwnd: HWND) {
     let Some(offered) = with_text(hwnd, |text| text.needle.clone()) else {
         return;
     };
-    let Some(needle) = dialog::prompt(hwnd, "Find", "Find in the document:", &offered) else {
+    let Some(needle) = dialog::prompt(hwnd, tr!("Find"), tr!("Find in the document:"), &offered)
+    else {
         return;
     };
     if needle.is_empty() {
@@ -10205,14 +10325,18 @@ fn text_replace(hwnd: HWND) {
     let Some(offered) = with_text(hwnd, |text| text.needle.clone()) else {
         return;
     };
-    let Some(what) = dialog::prompt(hwnd, "Replace", "Replace what:", &offered) else {
+    let Some(what) = dialog::prompt(hwnd, tr!("Replace"), tr!("Replace what:"), &offered) else {
         return;
     };
     if what.is_empty() {
         return;
     }
-    let Some(with) = dialog::prompt(hwnd, "Replace", &format!("Replace “{what}” with:"), "")
-    else {
+    let Some(with) = dialog::prompt(
+        hwnd,
+        tr!("Replace"),
+        &tr!("Replace “{what}” with:", what = what),
+        "",
+    ) else {
         return;
     };
     with_text(hwnd, |text| {
@@ -10234,7 +10358,7 @@ fn text_outline(hwnd: HWND) {
     let block = loop {
         let headings = with_text(hwnd, |text| text.app.outline()).unwrap_or_default();
         if headings.is_empty() {
-            dialog::error(hwnd, "This document has no headings.");
+            dialog::error(hwnd, tr!("This document has no headings."));
             return;
         }
         let items: Vec<String> = headings
@@ -10244,7 +10368,7 @@ fn text_outline(hwnd: HWND) {
                 format!("{indent}{}  {}", heading.address(), heading.text)
             })
             .collect();
-        match dialog::choose_or_move(hwnd, "Outline", &items, initial, true) {
+        match dialog::choose_or_move(hwnd, tr!("Outline"), &items, initial, true) {
             Some(dialog::Chosen::Row(row)) => match headings.get(row) {
                 Some(heading) => break heading.index,
                 None => return,
@@ -10349,7 +10473,7 @@ const FONT_CHOICES: [&str; 8] = [
 /// *Font* — `dialog::choose` over [`FONT_CHOICES`], [`grind_text::format::DEFAULT`] first.
 fn text_pick_family(hwnd: HWND) {
     let style = with_text(hwnd, |text| text_style_here(text)).unwrap_or_default();
-    let mut items: Vec<String> = std::iter::once(grind_text::format::DEFAULT.to_owned())
+    let mut items: Vec<String> = std::iter::once(said(grind_text::format::DEFAULT).to_owned())
         .chain(FONT_CHOICES.iter().map(|name| (*name).to_owned()))
         .collect();
     if let Some(current) = style.font_family.as_deref()
@@ -10362,7 +10486,7 @@ fn text_pick_family(hwnd: HWND) {
         .as_deref()
         .and_then(|current| items.iter().position(|item| item == current))
         .unwrap_or(0);
-    let Some(choice) = dialog::choose(hwnd, "Font", &items, initial) else {
+    let Some(choice) = dialog::choose(hwnd, tr!("Font"), &items, initial) else {
         return;
     };
     let value = (choice != 0).then(|| items[choice].clone());
@@ -10379,7 +10503,7 @@ fn text_pick_size(hwnd: HWND) {
         .as_deref()
         .and_then(|current| items.iter().position(|item| item == current))
         .unwrap_or(0);
-    let Some(choice) = dialog::choose(hwnd, "Font Size", &items, initial) else {
+    let Some(choice) = dialog::choose(hwnd, tr!("Font Size"), &items, initial) else {
         return;
     };
     let value = (choice != 0).then(|| items[choice].clone());
@@ -10398,9 +10522,9 @@ fn text_pick_color(hwnd: HWND, highlight: bool) {
     let items = crate::strip::colour_choices();
     let initial = crate::strip::colour_row(current.as_deref());
     let title = if highlight {
-        "Highlight"
+        tr!("Highlight")
     } else {
-        "Text Colour"
+        tr!("Text Colour")
     };
     let Some(choice) = dialog::choose(hwnd, title, &items, initial) else {
         return;
@@ -10481,14 +10605,14 @@ fn text_block_kind_dialog(hwnd: HWND) {
     let items: Vec<String> = kinds
         .iter()
         .map(|kind| match kind {
-            grind_text::BlockKind::Paragraph => "Paragraph".to_owned(),
-            grind_text::BlockKind::Heading { level } => format!("Heading {level}"),
+            grind_text::BlockKind::Paragraph => tr!("Paragraph").to_owned(),
+            grind_text::BlockKind::Heading { level } => tr!("Heading {level}", level = level),
             grind_text::BlockKind::ListItem { depth, numbered } => {
                 grind_text::BlockKind::item_name(*depth, *numbered)
             }
         })
         .collect();
-    let Some(choice) = dialog::choose(hwnd, "Block Kind", &items, 0) else {
+    let Some(choice) = dialog::choose(hwnd, tr!("Block Kind"), &items, 0) else {
         return;
     };
     let Some(kind) = kinds.get(choice).cloned() else {
@@ -10512,7 +10636,14 @@ fn insert_picture_from(hwnd: HWND, path: &Path) {
     let data = match std::fs::read(path) {
         Ok(data) => data,
         Err(error) => {
-            dialog::error(hwnd, &format!("Could not read {}: {error}", path.display()));
+            dialog::error(
+                hwnd,
+                &tr!(
+                    "Could not read {file}: {error}",
+                    file = path.display(),
+                    error = error
+                ),
+            );
             return;
         }
     };
@@ -10559,7 +10690,9 @@ fn picture_here(hwnd: HWND) -> Option<(Caret, grind_text::ImageView)> {
 fn text_replace_picture(hwnd: HWND) {
     let Some((at, image)) = picture_here(hwnd) else {
         with_text(hwnd, |text| {
-            text.say(Some("Put the caret beside a picture first.".to_owned()));
+            text.say(Some(
+                tr!("Put the caret beside a picture first.").to_owned(),
+            ));
         });
         refresh(hwnd);
         return;
@@ -10570,7 +10703,14 @@ fn text_replace_picture(hwnd: HWND) {
     let data = match std::fs::read(&path) {
         Ok(data) => data,
         Err(error) => {
-            dialog::error(hwnd, &format!("Could not read {}: {error}", path.display()));
+            dialog::error(
+                hwnd,
+                &tr!(
+                    "Could not read {file}: {error}",
+                    file = path.display(),
+                    error = error
+                ),
+            );
             return;
         }
     };
@@ -10580,7 +10720,7 @@ fn text_replace_picture(hwnd: HWND) {
         // Alt text that said what the old picture showed may not say what this one does.
         if done.is_ok() && image.title.is_some() {
             text.say(Some(
-                "Picture replaced; its alt text was kept. Format ▸ Picture Alt Text… changes it."
+                tr!("Picture replaced; its alt text was kept. Format ▸ Picture Alt Text… changes it.")
                     .to_owned(),
             ));
         }
@@ -10599,7 +10739,9 @@ fn text_replace_picture(hwnd: HWND) {
 fn text_alt_text(hwnd: HWND) {
     let Some((at, image)) = picture_here(hwnd) else {
         with_text(hwnd, |text| {
-            text.say(Some("Put the caret beside a picture first.".to_owned()));
+            text.say(Some(
+                tr!("Put the caret beside a picture first.").to_owned(),
+            ));
         });
         refresh(hwnd);
         return;
@@ -10616,9 +10758,9 @@ fn text_alt_text(hwnd: HWND) {
         let done = grind_text::picture::set_alt(&text.app, at, &title, &description);
         if done.is_ok() {
             text.say(Some(if title.trim().is_empty() {
-                "The picture has no alt text.".to_owned()
+                tr!("The picture has no alt text.").to_owned()
             } else {
-                "Alt text saved.".to_owned()
+                tr!("Alt text saved.").to_owned()
             }));
         }
         done
@@ -10634,12 +10776,19 @@ fn text_alt_text(hwnd: HWND) {
 /// the table below the caret's block, the caret on its first cell. Prompt first, borrow second:
 /// the dialog runs a nested message loop (decision 7).
 fn text_insert_table(hwnd: HWND) {
-    let Some(answer) = dialog::prompt(hwnd, "Insert Table", "Size — rows × columns:", "3x3")
-    else {
+    let Some(answer) = dialog::prompt(
+        hwnd,
+        tr!("Insert Table"),
+        tr!("Size — rows × columns:"),
+        "3x3",
+    ) else {
         return;
     };
     let Some((rows, columns)) = grind_text::table::parse_size(&answer) else {
-        return dialog::error(hwnd, "A table size looks like 3x4 — rows, then columns.");
+        return dialog::error(
+            hwnd,
+            tr!("A table size looks like 3x4 — rows, then columns."),
+        );
     };
     let outcome = with_text(hwnd, |text| {
         grind_text::table::insert_below(&text.app, text.editor.caret.block, rows, columns).map(
@@ -10701,8 +10850,8 @@ fn text_link(hwnd: HWND) {
     };
     let Some(answer) = dialog::prompt(
         hwnd,
-        "Link",
-        "Address (https://… or #bookmark):",
+        tr!("Link"),
+        tr!("Address (https://… or #bookmark):"),
         href.as_deref().unwrap_or(""),
     ) else {
         return;
@@ -10731,7 +10880,7 @@ fn text_unlink(hwnd: HWND) {
     let outcome = with_text(hwnd, |text| {
         let (from, to) = text_span(text);
         let Some((from, to)) = text.app.link_span(from, to)? else {
-            text.say(Some("There is no link here.".to_owned()));
+            text.say(Some(tr!("There is no link here.").to_owned()));
             return Ok(());
         };
         text.app.set_link(from, to, None).map(|_| ())
@@ -10745,8 +10894,12 @@ fn text_unlink(hwnd: HWND) {
 
 /// Insert ▸ Footnote… and Endnote… — the note's text, cited at the caret.
 fn text_insert_note(hwnd: HWND, endnote: bool) {
-    let title = if endnote { "Endnote" } else { "Footnote" };
-    let Some(note) = dialog::prompt(hwnd, title, "Text:", "") else {
+    let title = if endnote {
+        tr!("Endnote")
+    } else {
+        tr!("Footnote")
+    };
+    let Some(note) = dialog::prompt(hwnd, title, tr!("Text:"), "") else {
         return;
     };
     let outcome = with_text(hwnd, |text| {
@@ -10765,17 +10918,17 @@ fn text_insert_note(hwnd: HWND, endnote: bool) {
 fn text_edit_note(hwnd: HWND) {
     let Some(Some((mark, initial))) = with_text(hwnd, |text| text.app.note_near(text.editor.caret))
     else {
-        dialog::error(hwnd, "No footnote or endnote is cited at the caret.");
+        dialog::error(hwnd, tr!("No footnote or endnote is cited at the caret."));
         return;
     };
     if initial.contains('\n') {
         dialog::error(
             hwnd,
-            "This note has several paragraphs; change it with grind text set.",
+            tr!("This note has several paragraphs; change it with grind text set."),
         );
         return;
     }
-    let Some(note) = dialog::edit_line(hwnd, "Note", "Text:", &initial) else {
+    let Some(note) = dialog::edit_line(hwnd, tr!("Note"), tr!("Text:"), &initial) else {
         return;
     };
     match with_text(hwnd, |text| text.app.set_note_text(mark, note.trim())) {
@@ -10788,7 +10941,7 @@ fn text_edit_note(hwnd: HWND) {
 /// Insert ▸ Bookmark Here… — a name, then `App::set_bookmark` at the caret's block. The name
 /// overlay goes on, so the anchor can be seen.
 fn text_bookmark(hwnd: HWND) {
-    let Some(name) = dialog::prompt(hwnd, "Bookmark", "Bookmark name:", "") else {
+    let Some(name) = dialog::prompt(hwnd, tr!("Bookmark"), tr!("Bookmark name:"), "") else {
         return;
     };
     let name = name.trim().trim_start_matches('#').to_owned();
@@ -10801,9 +10954,9 @@ fn text_bookmark(hwnd: HWND) {
             .map(|moved| {
                 text.show_names = true;
                 let said = if moved {
-                    format!("#{name} moved here.")
+                    tr!("#{name} moved here.", name = name)
                 } else {
-                    format!("#{name} anchored here.")
+                    tr!("#{name} anchored here.", name = name)
                 };
                 text.say(Some(said));
             })
@@ -10833,8 +10986,8 @@ fn text_paragraph_style(hwnd: HWND) {
     };
     let Some(name) = dialog::prompt(
         hwnd,
-        "Paragraph Style",
-        "Style name (empty removes):",
+        tr!("Paragraph Style"),
+        tr!("Style name (empty removes):"),
         &current,
     ) else {
         return;
@@ -10875,13 +11028,17 @@ fn text_import_markdown(hwnd: HWND) {
     };
     let markdown = match std::fs::read(&path)
         .map_err(|error| error.to_string())
-        .and_then(|bytes| String::from_utf8(bytes).map_err(|_| "not UTF-8".to_owned()))
+        .and_then(|bytes| String::from_utf8(bytes).map_err(|_| tr!("not UTF-8").to_owned()))
     {
         Ok(markdown) => markdown,
         Err(why) => {
             return dialog::error(
                 hwnd,
-                &format!("Could not read {}:\n\n{why}", path.display()),
+                &tr!(
+                    "Could not read {file}:\n\n{why}",
+                    file = path.display(),
+                    why = why
+                ),
             );
         }
     };
@@ -10892,7 +11049,11 @@ fn text_import_markdown(hwnd: HWND) {
             Ok(count) => {
                 text.place(Caret { block, offset: 0 }, false);
                 text.caret_on = true;
-                text.say(Some(format!("Imported {count} block(s) from Markdown.")));
+                text.say(Some(tr_n!(
+                    "Imported {count} block from Markdown.",
+                    "Imported {count} blocks from Markdown.",
+                    count
+                )));
             }
             Err(error) => text.say(Some(error.to_string())),
         }
@@ -10911,7 +11072,7 @@ fn text_export_markdown(hwnd: HWND) {
             .or(text.imported.as_deref())
             .and_then(Path::file_stem)
             .map(|stem| stem.to_string_lossy().into_owned());
-        format!("{}.md", stem.unwrap_or_else(|| "Untitled".to_owned()))
+        format!("{}.md", stem.unwrap_or_else(|| tr!("Untitled").to_owned()))
     })
     .unwrap_or_else(|| "Untitled.md".to_owned());
     let Some(path) = dialog::save_markdown_path(hwnd, &suggested) else {
@@ -10937,7 +11098,9 @@ fn text_export_markdown(hwnd: HWND) {
     };
     let said = match exported.save(&path) {
         Ok(said) => said,
-        Err(error) => return dialog::error(hwnd, &format!("Could not write it:\n\n{error}")),
+        Err(error) => {
+            return dialog::error(hwnd, &tr!("Could not write it:\n\n{error}", error = error));
+        }
     };
     with_text(hwnd, |text| {
         text.say(Some(said));
@@ -10953,10 +11116,13 @@ fn export_pdf(hwnd: HWND) {
     let choices = grind_print::Properties::CHOICES;
     let labels: Vec<String> = choices.iter().map(|c| c.label().to_owned()).collect();
     let initial = choices.iter().position(|c| *c == remembered).unwrap_or(0);
-    let Some(properties) =
-        dialog::choose(hwnd, "Export PDF: Document Properties", &labels, initial)
-            .and_then(|at| choices.get(at).copied())
-    else {
+    let Some(properties) = dialog::choose(
+        hwnd,
+        tr!("Export PDF: Document Properties"),
+        &labels,
+        initial,
+    )
+    .and_then(|at| choices.get(at).copied()) else {
         return;
     };
     let stem = document_stem(hwnd);
@@ -10990,12 +11156,20 @@ fn export_pdf(hwnd: HWND) {
     if let Err(error) = grind_core::atomic::write(&path, bytes) {
         return dialog::error(
             hwnd,
-            &format!("Could not write {}:\n\n{error}", path.display()),
+            &tr!(
+                "Could not write {file}:\n\n{error}",
+                file = path.display(),
+                error = error
+            ),
         );
     }
     say(
         hwnd,
-        format!("Wrote {} — {}", path.display(), report.summary()),
+        tr!(
+            "Wrote {file} — {report}",
+            file = path.display(),
+            report = report.summary()
+        ),
     );
 }
 
@@ -11006,7 +11180,7 @@ fn document_stem(hwnd: HWND) -> String {
         .as_deref()
         .and_then(Path::file_stem)
         .map_or_else(
-            || "Untitled".to_owned(),
+            || tr!("Untitled").to_owned(),
             |stem| stem.to_string_lossy().into_owned(),
         )
 }
@@ -11143,9 +11317,13 @@ fn print(hwnd: HWND) {
     say(
         hwnd,
         if printed {
-            format!("Sent {} page(s) to the printer.", doc.pages.len())
+            tr_n!(
+                "Sent {count} page to the printer.",
+                "Sent {count} pages to the printer.",
+                doc.pages.len()
+            )
         } else {
-            "The printer did not take the document.".to_owned()
+            tr!("The printer did not take the document.").to_owned()
         },
     );
 }
@@ -11343,11 +11521,12 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
         state.app.counts(),
     );
     if let Some(spot) = grind_print::place::locate(shown.set(), state.editor.caret) {
-        status = format!(
-            "Page {} of {} \u{00b7} {}% \u{00b7} {status}",
-            spot.page + 1,
-            shown.set().pages.len(),
-            (state.zoom * 100.0).round()
+        status = tr!(
+            "Page {page} of {count} · {percent}% · {line}",
+            page = spot.page + 1,
+            count = shown.set().pages.len(),
+            percent = (state.zoom * 100.0).round(),
+            line = status
         );
     }
     let style = text_style_here(state);

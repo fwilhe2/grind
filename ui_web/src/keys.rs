@@ -8,7 +8,7 @@
 
 use crate::about::escape;
 use crate::command::Command;
-use grind_core::{said, tr, tr_later};
+use grind_core::{said, said_keys, tr, tr_later};
 use std::fmt::Write as _;
 
 /// The keys the palette itself answers, over either pane.
@@ -69,28 +69,6 @@ const PAGE: &[(&str, &str)] = &[
     ("Ctrl+0 … Ctrl+3", tr_later!("Paragraph, Heading 1 to 3")),
 ];
 
-/// The keys that are called something else on another keyboard.
-const NAMED: [&str; 11] = [
-    tr_later!("Ctrl"),
-    tr_later!("Shift"),
-    tr_later!("Page Up"),
-    tr_later!("Page Down"),
-    tr_later!("Home"),
-    tr_later!("End"),
-    tr_later!("Enter"),
-    tr_later!("Escape"),
-    tr_later!("Arrows"),
-    tr_later!("Del"),
-    tr_later!("Plus"),
-];
-
-/// A shortcut as the person's keyboard spells it: `Ctrl+Shift+Z`, `Strg+Umschalt+Z`.
-pub fn spelled(keys: &str) -> String {
-    NAMED
-        .iter()
-        .fold(keys.to_owned(), |keys, name| keys.replace(name, said(name)))
-}
-
 /// The dialog's content for a pane: its moves (`grid`), then the table's rows that have a key.
 pub fn html(table: &[Command], grid: bool) -> String {
     let moves = if grid { GRID } else { PAGE };
@@ -113,7 +91,7 @@ pub fn html(table: &[Command], grid: bool) -> String {
         let _ = write!(
             out,
             "<tr><th><kbd>{}</kbd></th><td>{}</td></tr>",
-            escape(&spelled(keys)),
+            escape(&said_keys(keys)),
             escape(said(what))
         );
     }
