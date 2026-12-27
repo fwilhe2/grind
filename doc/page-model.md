@@ -127,7 +127,9 @@ same engine and the same raster (§2.1), laid out as one page without an end.
   "Page n of N". A document with footnotes keeps its pages; a Markdown file has none that the
   model holds.
 * **Every edit lays the whole document out again**, where paper is set from the change (§3). Copied
-  bands make the drawing cheap; the layout is what a very long file would feel.
+  bands make the drawing cheap; the layout is what a very long file would feel. A letter typed into
+  the user guide's Markdown (1,060 blocks, 45 pages) takes 6 ms, and into five of it one after the
+  other 33 ms, where paper takes 0.5 and 1.5 ms (release build, 4 cores, 2026-12-27).
 
 ---
 
