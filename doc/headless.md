@@ -69,3 +69,47 @@ would show the original.
 
 CI runs all three against each build of the component, with a damaged document and one that needs more
 memory than it may have (`.github/scripts/wasi-smoke.sh`).
+
+## Compared with LibreOffice
+
+`soffice --headless --convert-to pdf letter.docx` does this work too, and reads many more formats than
+`grind`. If you have it installed and trust the documents, it may be all you need. Measured on
+2026-12-27, `grind` 0.10.1-dev and Wasmtime 51.0.1 against LibreOffice 26.8.3 from the image pinned in
+`ci/libreoffice-image`:
+
+| | `grind` | `grind`, WASI component | LibreOffice |
+|---|---|---|---|
+| Installed | 43 MiB, one file | 42 MiB, and Wasmtime's 66 | 423 MiB, 157 Debian packages |
+| Starting, and doing nothing | 2 ms | 7 ms | 93 ms |
+| A letter, `.docx` to PDF | 0.03 s, 13 MiB | 0.05 s, 43 MiB | 0.29 s, 190 MiB |
+| 20 letters | 0.48 s | 0.75 s | 0.87 s, in one process |
+| A guide of 46 pages, `.docx` to PDF | 0.25 s, 55 MiB | 0.70 s, 75 MiB | 1.5 s, 253 MiB |
+| A workbook of 500,000 cells, `.xlsx` to CSV | 2.2 s, 232 MiB | 5.1 s, 252 MiB | **1.3 s, 212 MiB** |
+
+- **LibreOffice is faster on the large workbook.** `grind` imports it into an OpenDocument file first
+  and reads that again to export it, about a second each.
+- **A new container is a new profile**: LibreOffice's first run makes one, and the letter then takes
+  0.47 s. The component has to be compiled once, which took 7 s and is not in the table.
+- **What each can reach.** LibreOffice and the native `grind` run with your rights: every file you can
+  read, and the network. Neither used them for a linked picture: given an `.fodt` whose picture is
+  a file elsewhere or an address on a web server, both left it out and asked the server for nothing.
+  That is how the programs behave, not something that stops them if a document finds a fault in them. The
+  component is stopped: it has the folder it was given and no network.
+
+Each time is the median of three to seven runs, one after another in one container, on four cores of an
+i7-1165G7 with 4 GB of memory; the memory is the largest process's peak. LibreOffice's size is that of
+`libreoffice-writer-nogui` and `libreoffice-calc-nogui` with what they depend on, beyond Debian's base
+system; its times are those of the image's ordinary packages. The letter is `docx/tests/data/sample.docx`, the workbook
+`xlsx/tests/data/corpus/scale/large-sheet.xlsx`, and the guide `doc/user-guide.fodt`, which LibreOffice
+saved as `.docx`. The commands:
+
+```sh
+soffice --headless --convert-to pdf --outdir out letter.docx      # and guide.docx, or all 20 letters at once
+soffice --headless --convert-to csv --outdir out large-sheet.xlsx
+
+grind text import letter.docx letter.fodt && grind text export-pdf letter.fodt letter.pdf
+grind sheet import large-sheet.xlsx large.fods && grind sheet export-csv large.fods > large.csv
+
+wasmtime compile -o grind.cwasm grind.wasm                        # then the same two lines with
+wasmtime run --allow-precompiled --dir . grind.cwasm …            #   this for `grind`
+```

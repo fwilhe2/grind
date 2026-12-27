@@ -158,6 +158,9 @@ on 2026-12-26 with Wasmtime 51.0.1:
 - **A file that is saved again gets default permissions.** WASI cannot copy them, so a file only
   you could read may become readable by others on the computer. Keep such files in a folder that is
   closed itself.
+- **A PDF uses only the fonts built into `grind`**, because the component cannot see the ones installed
+  on the computer. It is the PDF the native binary writes with `--bundled-fonts`, byte for byte. A
+  character those fonts lack prints as an empty box.
 - **It is slower**: measured on 2026-12-14, importing a workbook of 500,000 cells took 2.5 s, and
   1.5 s with the native binary. Both wrote the same bytes.
 
