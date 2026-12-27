@@ -122,14 +122,14 @@ Exit status:
      does not parse, a sheet that does not exist; also a script that stopped with an error
   2  the command line itself: an unknown command or flag, a missing argument
   3  a file named on the command line cannot be read, or is not a document the command opens
-  4  a check ran and failed: lint found an error, a test failed, a --strict import would lose
-     something
+  4  a check ran and failed: lint found an error, a test failed, a --strict import or
+     export would lose something
   diff --exit-code exits 1 when the documents differ, as git diff does, and merge when both
   versions changed the same thing.
 
   With --format json, a failure is one JSON object on standard error:
     {\"error\":{\"kind\":\"refused\",\"message\":\"…\"},\"exit\":1}
-  kind is refused, script, usage or unreadable; a script's failure adds
+  kind is refused, script, usage, unreadable or lossy; a script's failure adds
   \"at\":{\"file\":…,\"line\":…,\"column\":…}."
 )]
 pub(crate) struct Cli {

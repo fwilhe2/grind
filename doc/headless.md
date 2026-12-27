@@ -23,6 +23,9 @@ compiles for several seconds, so it is worth it only for documents you do not tr
 
 - **Exit statuses**: `grind --help` lists them. 0 is success, and a file that cannot be read is not
   the same as a command that is wrong.
+- **An Excel or Word file is exported as it is**: `grind sheet export-csv book.xlsx`,
+  `grind text export-pdf letter.docx letter.pdf`. What did not come across is a warning on standard error,
+  and with `--strict` exit status 4 and no output.
 - **`--format json`** before the command makes its answer one to parse. Messages for people can change
   with a release and with the language; `GRIND_LANGUAGE=en` keeps them in English.
 - **Settings from the environment**: every setting has a variable ([`settings.md`](settings.md)), so a
@@ -81,13 +84,15 @@ memory than it may have (`.github/scripts/wasi-smoke.sh`).
 |---|---|---|---|
 | Installed | 43 MiB, one file | 42 MiB, and Wasmtime's 66 | 423 MiB, 157 Debian packages |
 | Starting, and doing nothing | 2 ms | 7 ms | 93 ms |
-| A letter, `.docx` to PDF | 0.03 s, 13 MiB | 0.05 s, 43 MiB | 0.29 s, 190 MiB |
-| 20 letters | 0.48 s | 0.75 s | 0.87 s, in one process |
-| A guide of 46 pages, `.docx` to PDF | 0.25 s, 55 MiB | 0.70 s, 75 MiB | 1.5 s, 253 MiB |
-| A workbook of 500,000 cells, `.xlsx` to CSV | 2.2 s, 232 MiB | 5.1 s, 252 MiB | **1.3 s, 212 MiB** |
+| A letter, `.docx` to PDF | 0.01 s, 17 MiB | 0.05 s, 43 MiB | 0.29 s, 190 MiB |
+| 20 letters | 0.23 s | 0.75 s | 0.87 s, in one process |
+| A guide of 46 pages, `.docx` to PDF | 0.17 s, 55 MiB | 0.70 s, 75 MiB | 1.5 s, 253 MiB |
+| A workbook of 500,000 cells, `.xlsx` to CSV | 0.71 s, 69 MiB | 5.1 s, 252 MiB | 1.1 s, 210 MiB |
 
-- **LibreOffice is faster on the large workbook.** `grind` imports it into an OpenDocument file first
-  and reads that again to export it, about a second each.
+- **The component's times are of two commands**, an import into an ODF file and an export of that, which is
+  what it took before `grind` exported an Office file directly. They are to be measured again.
+- **Much of LibreOffice's time for a letter is starting.** Each of the 20 after the first takes it about
+  30 ms. A service that keeps it running does not pay for the start every time.
 - **A new container is a new profile**: LibreOffice's first run makes one, and the letter then takes
   0.47 s. The component has to be compiled once, which took 7 s and is not in the table.
 - **What each can reach.** LibreOffice and the native `grind` run with your rights: every file you can
@@ -107,9 +112,10 @@ saved as `.docx`. The commands:
 soffice --headless --convert-to pdf --outdir out letter.docx      # and guide.docx, or all 20 letters at once
 soffice --headless --convert-to csv --outdir out large-sheet.xlsx
 
-grind text import letter.docx letter.fodt && grind text export-pdf letter.fodt letter.pdf
-grind sheet import large-sheet.xlsx large.fods && grind sheet export-csv large.fods > large.csv
+grind text export-pdf letter.docx letter.pdf
+grind sheet export-csv large-sheet.xlsx --out large.csv
 
-wasmtime compile -o grind.cwasm grind.wasm                        # then the same two lines with
-wasmtime run --allow-precompiled --dir . grind.cwasm …            #   this for `grind`
+wasmtime compile -o grind.cwasm grind.wasm
+wasmtime run --allow-precompiled --dir . grind.cwasm text import letter.docx letter.fodt
+wasmtime run --allow-precompiled --dir . grind.cwasm text export-pdf letter.fodt letter.pdf
 ```

@@ -6,8 +6,9 @@
 use super::{
     Cli, DocumentKind, Failure, Path, Report, Say, TextApp, TextCommand, as_read_report, as_saved,
     at, finish_text, fonts, kebab, lines, lint_options, lint_report, open_text, open_text_checked,
-    pdf_properties, project_report, read_stdin_if_dash, read_text_file_or_stdin, report, rule_list,
-    show_path, spell_language, text_document, text_lines,
+    open_text_to_export, pdf_properties, project_report, read_stdin_if_dash,
+    read_text_file_or_stdin, report, rule_list, show_path, spell_language, text_document,
+    text_lines,
 };
 use grind_core::tr;
 
@@ -167,12 +168,12 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
         TextCommand::ResizeImage(args) => run_resize_image(args, cli),
         TextCommand::MoveImage(args) => run_move_image(args, cli),
         TextCommand::ImportMd(args) => run_import_md(args, cli),
-        TextCommand::ExportPdf(args) => run_export_pdf(args),
+        TextCommand::ExportPdf(args) => run_export_pdf(args, cli),
         TextCommand::Pages(args) => run_pages(args),
         TextCommand::Locate(args) => run_locate(args),
         TextCommand::Hit(args) => run_hit(args),
         TextCommand::Preview(args) => run_preview(args),
-        TextCommand::ExportMd(args) => run_export_md(args),
+        TextCommand::ExportMd(args) => run_export_md(args, cli),
         TextCommand::Table(args) => run_table(args, cli),
         TextCommand::TableHeader(args) => run_table_header(args, cli),
         TextCommand::TableWidth(args) => run_table_width(args, cli),
@@ -583,7 +584,7 @@ fn run_import_md(args: &verb::ImportMd, cli: &Cli) -> Result<Report, Failure> {
     finish_text(&app, cli, file, true)
 }
 
-fn run_export_pdf(args: &verb::ExportPdf) -> Result<Report, Failure> {
+fn run_export_pdf(args: &verb::ExportPdf, cli: &Cli) -> Result<Report, Failure> {
     let verb::ExportPdf {
         file,
         out,
@@ -591,8 +592,9 @@ fn run_export_pdf(args: &verb::ExportPdf) -> Result<Report, Failure> {
         title,
         bundled_fonts,
         without_properties,
+        strict,
     } = args;
-    let app = open_text(file)?;
+    let (app, import) = open_text_to_export(file, Some(out), *strict, cli)?;
     let title = title.clone().or_else(|| {
         file.file_stem()
             .map(|stem| stem.to_string_lossy().into_owned())
@@ -605,7 +607,7 @@ fn run_export_pdf(args: &verb::ExportPdf) -> Result<Report, Failure> {
     grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
     let (bytes, report) = grind_print::export(&app, fonts(&app, *bundled_fonts), &options)?;
     crate::write::bytes(out, &bytes)?;
-    Ok(Report::Pdf(report::PdfReport::new(show_path(out), &report)))
+    Ok(Report::Pdf(report::PdfReport::new(show_path(out), &report)).with(import))
 }
 
 fn run_pages(args: &verb::Pages) -> Result<Report, Failure> {
@@ -730,16 +732,17 @@ fn run_preview(args: &verb::Preview) -> Result<Report, Failure> {
     text_lines(vec![show_path(out)])
 }
 
-fn run_export_md(args: &verb::ExportMd) -> Result<Report, Failure> {
+fn run_export_md(args: &verb::ExportMd, cli: &Cli) -> Result<Report, Failure> {
     let verb::ExportMd {
         file,
         range,
         out,
         images_dir,
         inline_images,
+        strict,
     } = args;
     use grind_text::commonmark::Pictures;
-    let app = open_text(file)?;
+    let (app, import) = open_text_to_export(file, out.as_deref(), *strict, cli)?;
     let blocks = match range {
         Some(range) => span(&app, range)?,
         None => 0..app.block_count(),
@@ -753,7 +756,7 @@ fn run_export_md(args: &verb::ExportMd) -> Result<Report, Failure> {
     let exported = app
         .export_markdown(blocks, &pictures)
         .map_err(|e| e.to_string())?;
-    if let Some(path) = out {
+    let report = if let Some(path) = out {
         crate::write::nobody_has_open(path)?;
         exported.save(path)?;
         let mut written = vec![show_path(path)];
@@ -782,7 +785,8 @@ fn run_export_md(args: &verb::ExportMd) -> Result<Report, Failure> {
                 .map(str::to_owned)
                 .collect(),
         )
-    }
+    }?;
+    Ok(report.with(import))
 }
 
 fn run_table(args: &verb::Table, cli: &Cli) -> Result<Report, Failure> {

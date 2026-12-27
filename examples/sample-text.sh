@@ -473,6 +473,8 @@ say "import: a Word document becomes an ODF document"
 "$GRIND" text import --strict --force "$here/../docx/tests/data/sample.docx" "$out/imported.fodt"
 text outline "$out/imported.fodt"
 "$GRIND" lint "$out/imported.fodt"
+# To export a Word document there is no need for that file.
+"$GRIND" text export-pdf --strict "$here/../docx/tests/data/sample.docx" "$out/from-word.pdf"
 
 # --- spelling ----------------------------------------------------------------------------------
 # `doc/spelling.md`. One language per document — the one named, else the one it states, else the

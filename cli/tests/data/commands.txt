@@ -227,6 +227,7 @@ grind sheet export-csv --delimiter <…>
 grind sheet export-csv --formulas
 grind sheet export-csv --quote <…>
 grind sheet export-csv --quote-all
+grind sheet export-csv --strict
 grind sheet export-csv -o --out <…>
 grind sheet export-pdf
 grind sheet export-pdf 1: <FILE> (required)
@@ -234,6 +235,7 @@ grind sheet export-pdf 2: <OUT> (required)
 grind sheet export-pdf --bundled-fonts
 grind sheet export-pdf --paper <…>
 grind sheet export-pdf --sheet <…>
+grind sheet export-pdf --strict
 grind sheet export-pdf --title <…>
 grind sheet export-pdf --without-properties
 grind sheet extend
@@ -558,11 +560,13 @@ grind text export-md 2: <RANGE>
 grind text export-md --images-dir <…>
 grind text export-md --inline-images
 grind text export-md --out <…>
+grind text export-md --strict
 grind text export-pdf
 grind text export-pdf 1: <FILE> (required)
 grind text export-pdf 2: <OUT> (required)
 grind text export-pdf --bundled-fonts
 grind text export-pdf --paper <…>
+grind text export-pdf --strict
 grind text export-pdf --title <…>
 grind text export-pdf --without-properties
 grind text find

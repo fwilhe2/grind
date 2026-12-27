@@ -115,9 +115,14 @@ fn unread(file: &Path, error: &std::io::Error) -> String {
 
 /// Open a text document, refusing one that is not.
 fn open_text(file: &Path) -> Result<TextApp, Failure> {
+    open_text_bytes(file, &document_bytes(file)?)
+}
+
+fn open_text_bytes(file: &Path, bytes: &[u8]) -> Result<TextApp, Failure> {
     let app = TextApp::new();
-    app.open_file(file)
-        .map_err(|e| Failure::unreadable(format!("{}: {e}", file.display())))?;
+    let pictures = grind_text::commonmark::beside(file);
+    app.open_markdown(&file.display().to_string(), bytes, &pictures)
+        .map_err(|e| unopened(file, e))?;
     warn_if(app.is_cut_short(), file);
     Ok(app)
 }
@@ -1032,11 +1037,106 @@ fn kind(style: Style) -> numfmt::Kind {
     }
 }
 
+/// The bytes of `file`, read once: it can be a pipe.
+fn document_bytes(file: &Path) -> Result<Vec<u8>, Failure> {
+    std::fs::read(file).map_err(|e| unopened(file, grind_core::Error::from(e)))
+}
+
+/// `file` is not a document this command opens, and why.
+fn unopened(file: &Path, why: impl std::fmt::Display) -> Failure {
+    Failure::unreadable(format!("{}: {why}", file.display()))
+}
+
+/// Say what importing `file` lost, if anything: with `--strict` as the failure, otherwise on standard
+/// error — or in the report, where that is JSON.
+fn say_lost(warning: Option<String>, strict: bool, cli: &Cli) -> Result<(), Failure> {
+    match warning {
+        Some(why) if strict => Err(Failure {
+            kind: failure::Kind::Lossy,
+            message: why,
+            at: None,
+        }),
+        Some(why) => {
+            if matches!(cli.format, report::Format::Text) {
+                eprintln!("grind: {why}");
+            }
+            Ok(())
+        }
+        None => Ok(()),
+    }
+}
+
+/// [`load`] for a command that writes no spreadsheet, so it takes an Excel workbook too. That one is
+/// imported in memory, and `out` is where its report says it went.
+fn load_to_export(
+    file: &Path,
+    out: Option<&Path>,
+    strict: bool,
+    cli: &Cli,
+) -> Result<(App, Option<report::Imported>), Failure> {
+    let bytes = document_bytes(file)?;
+    if !grind_xlsx::sniff(&bytes) {
+        return Ok((load_bytes(file, &bytes, cli)?, None));
+    }
+    let (document, read) = grind_xlsx::import_bytes(&bytes).map_err(|e| unopened(file, e))?;
+    say_lost(read.warning(&file_name(file)), strict, cli)?;
+    let import = report::ImportReport::new(
+        &show_path(file),
+        &out.map_or_else(|| "-".to_owned(), show_path),
+        &document,
+        &read,
+        true,
+        strict,
+    );
+    let app = App::new();
+    app.open_document(document).say()?;
+    Ok((app, Some(report::Imported::Sheet(Box::new(import)))))
+}
+
+/// [`open_text`] for a command that writes no text document, so it takes a Word document too, as
+/// [`load_to_export`] does a workbook.
+fn open_text_to_export(
+    file: &Path,
+    out: Option<&Path>,
+    strict: bool,
+    cli: &Cli,
+) -> Result<(TextApp, Option<report::Imported>), Failure> {
+    let bytes = document_bytes(file)?;
+    if !grind_docx::sniff(&bytes) {
+        return Ok((open_text_bytes(file, &bytes)?, None));
+    }
+    let (document, read) = grind_docx::import_bytes(&bytes).map_err(|e| unopened(file, e))?;
+    say_lost(read.warning(&file_name(file)), strict, cli)?;
+    let import = report::TextImportReport::new(
+        &show_path(file),
+        &out.map_or_else(|| "-".to_owned(), show_path),
+        &document,
+        &read,
+        true,
+        strict,
+    );
+    let app = TextApp::new();
+    app.open_document(document).say()?;
+    Ok((app, Some(report::Imported::Text(Box::new(import)))))
+}
+
+/// A path's last part, for a sentence about the file.
+fn file_name(file: &Path) -> String {
+    file.file_name()
+        .unwrap_or(file.as_os_str())
+        .to_string_lossy()
+        .into_owned()
+}
+
 /// Open the document and, if a session file was named, resume its history.
 fn load(file: &Path, cli: &Cli) -> Result<App, Failure> {
+    load_bytes(file, &document_bytes(file)?, cli)
+}
+
+fn load_bytes(file: &Path, bytes: &[u8], cli: &Cli) -> Result<App, Failure> {
     let app = App::new();
-    app.open_file(file)
-        .map_err(|e| Failure::unreadable(format!("{}: {e}", file.display())))?;
+    app.open_bytes(&file.display().to_string(), bytes)
+        .map_err(|e| unopened(file, e))?;
     warn_if(app.is_cut_short(), file);
     if let Some(path) = &cli.session
         && path.exists()

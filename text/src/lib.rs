@@ -889,7 +889,15 @@ impl App {
         read_only: bool,
         resolve: &commonmark::Resolve<'_>,
     ) -> Result<()> {
-        let doc = open_with(name, bytes, resolve)?;
+        self.hold(open_with(name, bytes, resolve)?, read_only)
+    }
+
+    /// Hold a document already read — an import's, which never was a file of ours.
+    pub fn open_document(&self, doc: Document) -> Result<()> {
+        self.hold(doc, false)
+    }
+
+    fn hold(&self, doc: Document, read_only: bool) -> Result<()> {
         self.write(false, |state| {
             state.doc = doc;
             state.undo.clear();

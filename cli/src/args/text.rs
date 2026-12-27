@@ -125,6 +125,9 @@ pub(crate) enum TextCommand {
     /// or in --images-dir — named for its content, so an unchanged document exports to unchanged
     /// files. --inline-images puts them in the Markdown as `data:` URIs instead, which is what
     /// stdout gets unless --images-dir is given.
+    ///
+    /// A Word document (.docx) is read as `grind text import` reads it, with no file in between;
+    /// what did not come across is said on standard error.
     ExportMd(ExportMd),
 
     /// Give a picture its alternative text — what a screen reader says and markdown's `![alt]`
@@ -154,6 +157,9 @@ pub(crate) enum TextCommand {
     /// an empty box.
     /// Paper is ISO 216 only: `a4`, `a5`, `a3-landscape`, …. The same document always writes
     /// the same bytes.
+    ///
+    /// A Word document (.docx) is read as `grind text import` reads it, with no file in between;
+    /// what did not come across is said on standard error.
     ExportPdf(ExportPdf),
 
     /// List the pages the document prints on: where each begins and ends
@@ -559,6 +565,10 @@ pub(crate) struct ExportMd {
     /// Put the pictures in the markdown as data: URIs rather than files beside it
     #[arg(long)]
     pub(crate) inline_images: bool,
+    /// For a Word document: fail with status 4, and write nothing, if anything in it did not come
+    /// across
+    #[arg(long)]
+    pub(crate) strict: bool,
 }
 
 #[derive(Args)]
@@ -614,6 +624,10 @@ pub(crate) struct ExportPdf {
     /// or language, and a fixed date
     #[arg(long, conflicts_with = "title")]
     pub(crate) without_properties: bool,
+    /// For a Word document: fail with status 4, and write nothing, if anything in it did not come
+    /// across
+    #[arg(long)]
+    pub(crate) strict: bool,
 }
 
 #[derive(Args)]

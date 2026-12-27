@@ -51,20 +51,22 @@ Decisions:
 
 ## To do
 
-- [ ] Take decisions 2 and 3.
-- [ ] CLI: one function that opens a file for reading only, ODF or Office, used by these four commands.
+- [x] Take decisions 2 and 3: `--strict` is on all four, `info` and `chart-export` stay ODF only.
+- [x] CLI: one function that opens a file for reading only, ODF or Office, used by these four commands.
       Every command that saves keeps refusing an Office file.
-- [ ] Tests in `cli/tests/cli.rs`: each command gives the same bytes from the Office file as from the ODF
+- [x] Tests in `cli/tests/cli.rs`: each command gives the same bytes from the Office file as from the ODF
       file `import` makes of it; a lossy file warns on standard error; a damaged one exits with 3.
-- [ ] `cli/tests/data/commands.txt` and `po/de.po`, if `--strict` or a new sentence is added.
-- [ ] Measure the large workbook again. About 0.7 s is expected and not measured: half of the import,
-      which `doc/craft-corpus.md` found to be reading, and the CSV itself.
-- [ ] `doc/headless.md`: the new figures, and the table above, so that it compares the same step on both
-      sides. Its commands become one line each.
-- [ ] `examples/headless/` uses the one command where it only exports; `batch.sh` also asks `info`, and
+- [x] `cli/tests/data/commands.txt` and `po/de.po`, if `--strict` or a new sentence is added.
+- [x] Measure the large workbook again: 0.71 s and 69 MiB, against 1.81 s and 232 MiB in two steps and
+      LibreOffice's 1.07 s, on the same day in the same container.
+- [x] `doc/headless.md`: the new figures, one command on each side, which leaves the table above nothing to
+      add. Its commands are one line each.
+- [x] `examples/headless/` uses the one command where it only exports; `batch.sh` also asks `info`, and
       `pull-request.yml` runs `lint`, so those keep their import. A line in `examples/sample-sheet.sh` and
       `sample-text.sh`.
-- [ ] `CHANGELOG.md`, *Changes*; the user guide's section on importing, via `grind text`.
+- [x] `CHANGELOG.md`, *Changes*; the user guide's section on importing, via `grind text`.
+- [ ] The component's column in `doc/headless.md`, with one command. It wants a build of the component, which
+      runs out of memory on a computer with 4 GB: take the one CI makes (`artifacts.yml`, `wasi`).
 
 ## Caveats
 

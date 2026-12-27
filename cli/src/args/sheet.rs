@@ -124,6 +124,9 @@ pub(crate) enum Command {
     ///
     /// A field is quoted only when leaving it bare would change what a reader sees — it holds
     /// the delimiter, a quote, a line break, or padding whitespace.
+    ///
+    /// An Excel workbook (.xlsx) is read as `grind sheet import` reads it, with no file in between;
+    /// what did not come across is said on standard error.
     ExportCsv(ExportCsv),
 
     /// Export the spreadsheet as a PDF, ready to print
@@ -136,6 +139,9 @@ pub(crate) enum Command {
     ///
     /// A PDF/A-2b file, on A4 unless the file or `--paper` says otherwise. Paper is ISO 216 only:
     /// `a4`, `a5`, `a3-landscape`, …. The same document always writes the same bytes.
+    ///
+    /// An Excel workbook (.xlsx) is read as `grind sheet import` reads it, with no file in between;
+    /// what did not come across is said on standard error.
     ExportPdf(ExportPdf),
 
     /// Replicate one cell across a rectangle — extend a calculation the way a drag handle
@@ -765,6 +771,10 @@ pub(crate) struct ExportCsv {
     /// Write formulas where a cell has one, instead of what they computed
     #[arg(long)]
     pub(crate) formulas: bool,
+    /// For an Excel workbook: fail with status 4, and write nothing, if anything in it did not come
+    /// across
+    #[arg(long)]
+    pub(crate) strict: bool,
 }
 
 #[derive(Args)]
@@ -789,6 +799,10 @@ pub(crate) struct ExportPdf {
     /// or language, and a fixed date
     #[arg(long, conflicts_with = "title")]
     pub(crate) without_properties: bool,
+    /// For an Excel workbook: fail with status 4, and write nothing, if anything in it did not come
+    /// across
+    #[arg(long)]
+    pub(crate) strict: bool,
 }
 
 #[derive(Args)]

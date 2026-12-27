@@ -51,6 +51,12 @@ pub enum Report {
     TextImport(Box<TextImportReport>),
     /// What `grind text export-pdf` wrote (`doc/pdf-export.md`).
     Pdf(PdfReport),
+    /// An export that read an Excel workbook or a Word document: its own report, and the import's.
+    Imported {
+        #[serde(flatten)]
+        report: Exported,
+        import: Imported,
+    },
     /// `grind licences --list`: one row per third-party component (`doc/third-party.md`).
     Components(Vec<ComponentReport>),
     /// What `grind init` wrote, kept and set (`doc/init.md`).
@@ -358,6 +364,22 @@ pub struct ImportReport {
     /// a refusal — in a spreadsheet such a namespace guards a feature rather than the cell
     /// values, and cell values are what an import is for.
     pub must_understand: Vec<String>,
+}
+
+/// The reports an export makes.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum Exported {
+    Text(TextReport),
+    Pdf(PdfReport),
+}
+
+/// What an export says of the file it imported to read it.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum Imported {
+    Sheet(Box<ImportReport>),
+    Text(Box<TextImportReport>),
 }
 
 /// `grind text import`'s report — [`ImportReport`]'s twin for Word, and part of the output for
@@ -844,6 +866,16 @@ impl LintReport {
 }
 
 impl Report {
+    /// This report, with the import's beside it when what was exported had to be imported first.
+    pub fn with(self, import: Option<Imported>) -> Report {
+        let (report, import) = match (self, import) {
+            (Report::Text(text), Some(import)) => (Exported::Text(text), import),
+            (Report::Pdf(pdf), Some(import)) => (Exported::Pdf(pdf), import),
+            (report, _) => return report,
+        };
+        Report::Imported { report, import }
+    }
+
     /// Whether the command found something that should fail a script. `lint` does on an
     /// error-severity finding, `test` on a failed test, and `sheet import --strict` on any loss; every other report here
     /// is the result of an operation that either worked or returned an `Err`, and a no-op is a
@@ -960,7 +992,11 @@ impl Report {
                     println!("{key}\t{value}");
                 }
             }
-            Report::Text(text) => {
+            Report::Text(text)
+            | Report::Imported {
+                report: Exported::Text(text),
+                ..
+            } => {
                 for line in &text.lines {
                     println!("{line}");
                 }
@@ -1007,7 +1043,11 @@ impl Report {
                     println!("{}\t{}\t{}\t{}", c.name, c.version, c.licence, c.source);
                 }
             }
-            Report::Pdf(pdf) => {
+            Report::Pdf(pdf)
+            | Report::Imported {
+                report: Exported::Pdf(pdf),
+                ..
+            } => {
                 println!("{}", pdf.summary);
                 println!("{}", pdf.output);
             }

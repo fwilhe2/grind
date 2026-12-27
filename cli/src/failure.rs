@@ -15,7 +15,7 @@ pub(crate) const REFUSED: u8 = 1;
 /// clap's own status for a command line it cannot parse.
 pub(crate) const USAGE: u8 = 2;
 pub(crate) const UNREADABLE: u8 = 3;
-/// `lint` found an error, a `grind test` failed, or a `--strict` import would lose something.
+/// `lint` found an error, a `grind test` failed, or a `--strict` import or export would lose something.
 pub(crate) const CHECK_FAILED: u8 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -31,6 +31,8 @@ pub(crate) enum Kind {
     Script,
     /// The command line itself: an unknown command or flag, a missing argument.
     Usage,
+    /// `--strict`, and an Excel workbook or a Word document that did not come across whole.
+    Lossy,
 }
 
 #[derive(Debug, Serialize)]
@@ -65,6 +67,7 @@ impl Failure {
             Kind::Refused | Kind::Script => REFUSED,
             Kind::Unreadable => UNREADABLE,
             Kind::Usage => USAGE,
+            Kind::Lossy => CHECK_FAILED,
         }
     }
 

@@ -2940,6 +2940,127 @@ fn a_strict_import_refuses_a_lossy_conversion() {
     assert!(!std::path::Path::new(&lossy).exists(), "and writes nothing");
 }
 
+/// An Excel workbook and a Word document export in one command, to the bytes that importing them
+/// first gives.
+#[test]
+fn an_office_file_exports_as_its_import_does() {
+    let dir = Sandbox::new("export-office");
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    // Named alike, for the title a PDF takes from its file.
+    let direct = dir.path("direct");
+    let first = dir.path("imported");
+    std::fs::create_dir_all(&direct).unwrap();
+    std::fs::create_dir_all(&first).unwrap();
+    for (kind, sample, office, odf) in [
+        ("sheet", "xlsx/tests/data/sample.xlsx", "a.xlsx", "a.fods"),
+        (
+            "sheet",
+            "xlsx/tests/data/corpus/document/pivot-table.xlsx",
+            "b.xlsx",
+            "b.fods",
+        ),
+        ("text", "docx/tests/data/sample.docx", "c.docx", "c.fodt"),
+        ("text", "docx/tests/data/picture.docx", "d.docx", "d.fodt"),
+        (
+            "text",
+            "docx/tests/data/table-of-contents.docx",
+            "e.docx",
+            "e.fodt",
+        ),
+    ] {
+        let office = direct.join(office);
+        let odf = first.join(odf);
+        std::fs::copy(format!("{root}/{sample}"), &office).unwrap();
+        ok_top(&[kind, "import", &s(&office), &s(&odf)]);
+        let plain = if kind == "sheet" {
+            "export-csv"
+        } else {
+            "export-md"
+        };
+        assert_eq!(
+            ok_top(&[kind, plain, &s(&office)]),
+            ok_top(&[kind, plain, &s(&odf)]),
+            "{sample} {plain}"
+        );
+        let pdf = |file: &Path| {
+            let out = file.with_extension("pdf");
+            ok_top(&[kind, "export-pdf", &s(file), &s(&out), "--bundled-fonts"]);
+            std::fs::read(out).unwrap()
+        };
+        assert!(pdf(&office) == pdf(&odf), "{sample}");
+        // Read and left alone.
+        assert!(
+            std::fs::read(&office).unwrap() == std::fs::read(format!("{root}/{sample}")).unwrap()
+        );
+    }
+}
+
+/// What an export's import lost is said beside the output, never in it, and `--strict` makes it the
+/// failure.
+#[test]
+fn an_export_says_what_an_office_file_lost() {
+    let dir = Sandbox::new("export-lossy");
+    let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../xlsx/tests/data");
+    let book = format!("{data}/corpus/document/pivot-table.xlsx");
+    let said = grind(&["sheet", "export-csv", &book]);
+    assert_eq!(said.status.code(), Some(0));
+    let stderr = String::from_utf8_lossy(&said.stderr);
+    assert!(stderr.contains("pivot table"), "{stderr}");
+    assert!(!String::from_utf8_lossy(&said.stdout).contains("pivot table"));
+
+    let json = grind(&["--format", "json", "sheet", "export-csv", &book]);
+    assert!(json.stderr.is_empty(), "{json:?}");
+    let report = String::from_utf8(json.stdout).unwrap();
+    assert!(report.contains("\"lines\":["), "{report}");
+    assert_eq!(field(&report, "lossless"), "false");
+
+    let pdf = dir.path("book.pdf");
+    let strict = grind(&[
+        "--format",
+        "json",
+        "sheet",
+        "export-pdf",
+        &book,
+        &s(&pdf),
+        "--strict",
+    ]);
+    assert_eq!(strict.status.code(), Some(4), "{strict:?}");
+    assert!(strict.stdout.is_empty(), "{strict:?}");
+    let stderr = String::from_utf8_lossy(&strict.stderr);
+    assert_eq!(field(&stderr, "kind"), "lossy", "{stderr}");
+    assert!(!pdf.exists(), "and writes nothing");
+
+    let clean = format!("{data}/sample.xlsx");
+    let strict = grind(&["sheet", "export-csv", &clean, "--strict"]);
+    assert_eq!(strict.status.code(), Some(0), "{strict:?}");
+    assert!(strict.stderr.is_empty(), "{strict:?}");
+}
+
+/// Only what exports takes an Office file: a damaged one is unreadable, one of the other kind too,
+/// and a command that saves refuses it and leaves it as it was.
+#[test]
+fn an_office_file_is_read_and_never_written() {
+    let dir = Sandbox::new("export-office-refused");
+    let data = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let sample = std::fs::read(format!("{data}/xlsx/tests/data/sample.xlsx")).unwrap();
+    let damaged = dir.path("damaged.xlsx");
+    std::fs::write(&damaged, &sample[..sample.len() / 2]).unwrap();
+    let book = dir.path("book.xlsx");
+    std::fs::write(&book, &sample).unwrap();
+    let letter = format!("{data}/docx/tests/data/sample.docx");
+    for args in [
+        ["sheet", "export-csv", &s(&damaged)].as_slice(),
+        &["sheet", "export-csv", &letter],
+        &["text", "export-md", &s(&book)],
+        &["sheet", "set", &s(&book), "A1", "1"],
+        &["sheet", "recalc", &s(&book)],
+    ] {
+        let refused = grind(args);
+        assert_eq!(refused.status.code(), Some(3), "{args:?}: {refused:?}");
+    }
+    assert!(std::fs::read(&book).unwrap() == sample);
+}
+
 /// `grind text import` (`doc/docx-import.md`): a Word document becomes an ODF text document
 /// that every other verb reads. The vendored sample is the oracle's Word conversion of
 /// `examples/sample-text.sh`'s own document, so what it holds is known without opening it.

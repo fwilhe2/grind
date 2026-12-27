@@ -7,8 +7,9 @@ use super::{
     Align, App, Cell, CellStyle, CellValue, CellsReport, Cli, Command, DocumentKind, Failure,
     Overlays, PasteOp, Path, Pos, RecalcMode, Report, Say, Shown, Style, TextReport, VAlign, a1,
     as_read_report, as_saved, check_spelling, column_name, finish, fit, kebab, kind, lines,
-    lint_options, lint_report, load, numfmt, pdf_properties, project_report, read_stdin_if_dash,
-    read_text_file_or_stdin, report, rule_list, show_path, spell_language, style, text_lines,
+    lint_options, lint_report, load, load_to_export, numfmt, pdf_properties, project_report,
+    read_stdin_if_dash, read_text_file_or_stdin, report, rule_list, show_path, spell_language,
+    style, text_lines,
 };
 use grind_core::{tr, tr_n};
 use std::fmt::Write as _;
@@ -434,8 +435,9 @@ fn run_export_csv(args: &verb::ExportCsv, cli: &Cli) -> Result<Report, Failure> 
         crlf,
         bom,
         formulas,
+        strict,
     } = args;
-    let app = load(file, cli)?;
+    let (app, import) = load_to_export(file, out.as_deref(), *strict, cli)?;
     // A sheet with nothing in it has no rectangle at all, and its export is an empty
     // file rather than one blank line — `used_extent` reports 0×0 and the arithmetic
     // below would otherwise clamp that to the single cell A1.
@@ -462,7 +464,7 @@ fn run_export_csv(args: &verb::ExportCsv, cli: &Cli) -> Result<Report, Failure> 
     } else {
         app.export_csv(sheet, start, end, &options).say()?
     };
-    match out {
+    let report = match out {
         Some(path) => {
             crate::write::bytes(path, &csv)?;
             text_lines(vec![show_path(path)])
@@ -478,7 +480,8 @@ fn run_export_csv(args: &verb::ExportCsv, cli: &Cli) -> Result<Report, Failure> 
                 .map(str::to_owned)
                 .collect(),
         ),
-    }
+    }?;
+    Ok(report.with(import))
 }
 
 fn run_fill(args: &verb::Fill, cli: &Cli) -> Result<Report, Failure> {
@@ -2106,8 +2109,9 @@ fn run_export_pdf(args: &verb::ExportPdf, cli: &Cli) -> Result<Report, Failure> 
         title,
         bundled_fonts,
         without_properties,
+        strict,
     } = args;
-    let app = load(file, cli)?;
+    let (app, import) = load_to_export(file, Some(out), *strict, cli)?;
     let only = sheet.as_deref().map(|name| a1::sheet(&app, name));
     let only = only.transpose().say()?;
     let title = title.clone().or_else(|| {
@@ -2126,7 +2130,7 @@ fn run_export_pdf(args: &verb::ExportPdf, cli: &Cli) -> Result<Report, Failure> 
     };
     let (bytes, report) = grind_print::export_sheets(&app, fonts, &options, only)?;
     crate::write::bytes(out, &bytes)?;
-    Ok(Report::Pdf(report::PdfReport::new(show_path(out), &report)))
+    Ok(Report::Pdf(report::PdfReport::new(show_path(out), &report)).with(import))
 }
 
 fn run_chart_reshape(args: &verb::ChartReshape, cli: &Cli) -> Result<Report, Failure> {

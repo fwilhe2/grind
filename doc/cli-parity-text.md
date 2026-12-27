@@ -217,6 +217,8 @@ had no width and therefore no lines.
 - `open_read_only` — `grind user-guide <file>` writes the document every shell's Help opens
   this way. The CLI needs no read-only mode: every command that does not edit leaves the file
   as it was
+- `open_document` — `grind text export-pdf letter.docx out.pdf` and `export-md`, which hold what the Word
+  import read without a file in between
 - `take_over` — not exposed: `open_bytes` with the slow half already done in an `App` of a
   worker thread's own, so that a window can hold what was read. An invocation has no thread to
   keep free

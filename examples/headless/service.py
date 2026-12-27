@@ -18,7 +18,7 @@ In the environment, with what holds without them:
 
   GRIND_WASI=grind-wasi  the command that runs the sandbox
   MAX_UPLOAD=20          megabytes a document may have
-  TIMEOUT=60             seconds a step may compute
+  TIMEOUT=60             seconds a conversion may compute
   MEMORY=1024            megabytes it may use
   AT_ONCE=2              documents converted at the same time; one more is told to come back
 """
@@ -38,15 +38,14 @@ TIMEOUT = os.environ.get("TIMEOUT", "60")
 MEMORY = os.environ.get("MEMORY", "1024")
 FREE = threading.BoundedSemaphore(int(os.environ.get("AT_ONCE", "2")))
 
-# What grind is told for each kind of document. The names are ours: one from outside can look like an
-# option, or like a path.
-STEPS = {
-    "docx": [["text", "import", "in.docx", "out.fodt"], ["text", "export-pdf", "out.fodt", "out.pdf"]],
-    "xlsx": [["sheet", "import", "in.xlsx", "out.fods"], ["sheet", "export-pdf", "out.fods", "out.pdf"]],
-    "odt": [["text", "export-pdf", "in.odt", "out.pdf"]],
-    "fodt": [["text", "export-pdf", "in.fodt", "out.pdf"]],
-    "ods": [["sheet", "export-pdf", "in.ods", "out.pdf"]],
-    "fods": [["sheet", "export-pdf", "in.fods", "out.pdf"]],
+# Which half of grind reads each kind of document. An Excel or a Word file is imported on the way.
+KINDS = {
+    "docx": "text",
+    "odt": "text",
+    "fodt": "text",
+    "xlsx": "sheet",
+    "ods": "sheet",
+    "fods": "sheet",
 }
 
 
@@ -56,27 +55,28 @@ class Refused(Exception):
 
 def convert(folder: pathlib.Path, extension: str) -> bytes:
     """The PDF of `in.EXTENSION` in `folder`, which is all that grind sees."""
-    for step in STEPS[extension]:
-        try:
-            run = subprocess.run(
-                [GRIND, "--timeout", TIMEOUT, "--memory", MEMORY, *step],
-                cwd=folder,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                # `--timeout` counts what grind computes. This is for everything else, the first run's
-                # download and compilation included.
-                timeout=float(TIMEOUT) + 120,
-            )
-        except subprocess.TimeoutExpired:
-            raise Refused(504, "the conversion took too long") from None
-        if run.returncode == 125:
-            print(run.stderr.decode(errors="replace"), file=sys.stderr)
-            raise Refused(500, "the converter did not start")
-        if run.returncode == 134:
-            raise Refused(422, "the document needs more time or memory than it may have")
-        if run.returncode != 0:
-            raise Refused(422, "the document cannot be converted")
+    # The names are ours: one from outside can look like an option, or like a path.
+    command = [KINDS[extension], "export-pdf", f"in.{extension}", "out.pdf"]
+    try:
+        run = subprocess.run(
+            [GRIND, "--timeout", TIMEOUT, "--memory", MEMORY, *command],
+            cwd=folder,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            # `--timeout` counts what grind computes. This is for everything else, the first run's
+            # download and compilation included.
+            timeout=float(TIMEOUT) + 120,
+        )
+    except subprocess.TimeoutExpired:
+        raise Refused(504, "the conversion took too long") from None
+    if run.returncode == 125:
+        print(run.stderr.decode(errors="replace"), file=sys.stderr)
+        raise Refused(500, "the converter did not start")
+    if run.returncode == 134:
+        raise Refused(422, "the document needs more time or memory than it may have")
+    if run.returncode != 0:
+        raise Refused(422, "the document cannot be converted")
     # Whatever ran in the sandbox wrote this file, so a link in its place is not followed.
     with open(os.open(folder / "out.pdf", os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)), "rb") as pdf:
         return pdf.read()
@@ -103,8 +103,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def answer(self) -> bytes:
         extension = self.path.rpartition(".")[2].lower()
-        if extension not in STEPS:
-            raise Refused(415, "the address has to end in one of: ." + " .".join(STEPS))
+        if extension not in KINDS:
+            raise Refused(415, "the address has to end in one of: ." + " .".join(KINDS))
         length = self.headers.get("Content-Length", "")
         if not (length.isascii() and length.isdigit()):
             raise Refused(411, "say how long the document is")

@@ -924,6 +924,8 @@ sheet view "$out/imported.fods" B3 --formulas
 # And it is an ODF document from that moment on: every other verb takes it, and the
 # workbook is never consulted again.
 "$GRIND" lint "$out/imported.fods"
+# To export a workbook there is no need for that file.
+"$GRIND" sheet export-csv --strict "$here/../xlsx/tests/data/sample.xlsx"
 
 # It is an ordinary document from here on: it lints, it projects, every verb takes it.
 say "the generated document is a document like any other"

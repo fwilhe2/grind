@@ -50,6 +50,9 @@ lands, and the release workflow publishes the section as it stands.
   windows and `:accept` in the terminal set such a rule, change it or take it away. Selecting a cell
   shows the rule's help text, and an entry that is refused stays open to be corrected.
 - Importing an Excel workbook keeps its data validation. It dropped the rules.
+- An Excel workbook is exported in one command, `grind sheet export-csv` or `export-pdf`, and a Word
+  document with `grind text export-pdf` or `export-md`. It had to be imported into a file first. What
+  did not come across is said as a warning, or with `--strict` fails the command.
 - On Linux and in the terminal, a crash or a power cut no longer takes your unsaved work with it. The
   next start offers it, and you go on with it or discard it. It is kept readable by you alone, apart
   from the document, which is still written only when you save.

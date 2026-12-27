@@ -158,7 +158,8 @@ keeps event data from becoming shell code.
     grind text import inbox/letter.docx letter.odt
 ```
 
-Nothing is fetched and no macro runs.
+Nothing is fetched and no macro runs. To export one there is no need to import it first:
+`grind sheet export-csv figures.xlsx` and `grind text export-pdf letter.docx letter.pdf` work as they are.
 
 ### Markdown to a printed document
 
