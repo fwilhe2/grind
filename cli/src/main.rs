@@ -387,8 +387,8 @@ fn status() -> u8 {
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     // A script that asks for JSON is answered in English, whoever runs it.
     let settings = grind_spell::preference::settings();
-    let language = settings.value("language");
-    let cli = match words::parse(&args, language.filter(|_| !failure::wants_json(&args))) {
+    let language = grind_open::language().filter(|_| !failure::wants_json(&args));
+    let cli = match words::parse(&args, language.as_deref()) {
         Ok(cli) => cli,
         Err(e) if e.use_stderr() && failure::wants_json(&args) => {
             failure::usage(&e).print(Format::Json);

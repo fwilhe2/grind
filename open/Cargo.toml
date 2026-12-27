@@ -20,5 +20,9 @@ grind-text = { path = "../text" }
 grind-xlsx = { path = "../xlsx" }
 grind-docx = { path = "../docx" }
 
+[target.'cfg(windows)'.dependencies]
+# The language Windows is shown in, for the command line and the terminal as much as the window.
+windows = { version = "0.101", features = ["Win32_Globalization"] }
+
 [dev-dependencies]
 zip = { version = "9", default-features = false, features = ["deflate", "unreserved"] }

@@ -74,7 +74,7 @@ fn usage() -> String {
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> ExitCode {
-    grind_open::speak(grind_core::Settings::here().value("language"));
+    grind_open::speak(grind_open::language().as_deref());
     let mut kind: Option<DocumentKind> = None;
     let mut path: Option<PathBuf> = None;
     let mut tape = false;

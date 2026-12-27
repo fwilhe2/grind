@@ -39,8 +39,8 @@ a `.po` file, the core looks it up, and one client after another is moved over.
 - [x] The CLI's own sentences. `SENTENCES_LEFT` in `cli/src/words.rs` counts what a script reads, which stays.
 - [ ] Someone who works in German reads `po/de.po` through.
 - [x] The language macOS and Windows are set to, for their windows.
-- [ ] Decide whether the CLI on Windows asks Windows for its language: it would need the `windows` crate and an
-      `unsafe` call. In a Mac's terminal `LANG` says it.
+- [x] The CLI and the terminal on Windows ask Windows for its language (`grind_open::language`). In a Mac's
+      terminal `LANG` says it.
 - [x] The sentences the core crates hand to clients. Left in English: what a function does, the syntax errors of a
       projection or a script, and what is wrong inside a damaged file.
 - [x] GNOME, both windows.

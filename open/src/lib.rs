@@ -27,6 +27,30 @@ pub use recovery::{
 
 pub use grind_text::commonmark::{Resolve, beside, nowhere};
 
+/// The language to speak: the setting's or a variable's, else the one Windows itself is shown in.
+#[must_use]
+pub fn language() -> Option<String> {
+    #[cfg(windows)]
+    return grind_core::language_or(windows_language);
+    #[cfg(not(windows))]
+    grind_core::language_or(|| None)
+}
+
+/// The language Windows itself is shown in, as a locale's name.
+#[cfg(windows)]
+#[expect(unsafe_code, reason = "Windows says its language by no safe call")]
+fn windows_language() -> Option<String> {
+    use windows::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName};
+
+    // LOCALE_NAME_MAX_LENGTH.
+    let mut name = [0u16; 85];
+    // SAFETY: the first takes nothing, and the second writes at most the length it is given.
+    let written =
+        unsafe { LCIDToLocaleName(u32::from(GetUserDefaultUILanguage()), Some(&mut name), 0) };
+    let len = usize::try_from(written).ok()?.checked_sub(1)?;
+    Some(String::from_utf16_lossy(name.get(..len)?))
+}
+
 /// Say everything in `language` from now on, as the setting `language` names it. `false` for
 /// English, which is what the code says already.
 pub fn speak(language: Option<&str>) -> bool {
