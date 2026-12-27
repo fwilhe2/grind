@@ -63,8 +63,10 @@ Decisions:
 - [x] `artifacts.yml`, `wasi-registry` job: push `grind-wasi:dev` on main, pull it back by digest, compare it
       byte for byte with the component the `wasi` job tested, attest.
 - [x] `release.yml`, `wasi-registry` job: the same for `grind-wasi:<version>` and `:latest`; a dry run skips it.
-- [ ] See both run: main's next push, then a dry run of the release, since its permissions changed.
-- [ ] After the first push, make the `grind-wasi` package public and check that it is linked to the
+- [x] See main's push run, and a dry run of the release, since its permissions changed.
+- [ ] See the release's own `wasi-registry` job run, which a dry run skips: at the next release,
+      `grind-wasi:<version>` and `:latest` exist and are one digest.
+- [x] After the first push, make the `grind-wasi` package public and check that it is linked to the
       repository. This is a one-time step in the package settings, done by the owner.
 - [x] `doc/wasi.md`, "From a registry"; `CLAUDE.md`; the user guide; `CHANGELOG.md`.
 

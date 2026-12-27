@@ -28,13 +28,13 @@ features: a step done here ticks its box there in the same commit.
 ## To do
 
 - [x] Push main (`6d95a989`).
-- [ ] That push's `artifacts` run is green, `wasi-registry` included: it pushes `grind-wasi:dev`, pulls it
+- [x] That push's `artifacts` run is green, `wasi-registry` included: it pushes `grind-wasi:dev`, pulls it
       back, compares it and attests it.
-- [ ] Make the package public, once that job has pushed it: GitHub, the `grind-wasi` package, Package
+- [x] Make the package public, once that job has pushed it: GitHub, the `grind-wasi` package, Package
       settings, Change visibility. Check there that it is linked to the repository. Then, logged out of
       ghcr.io, `wkg oci pull ghcr.io/fwilhe2/grind-wasi:dev -o grind.wasm` works, and so does
       `gh attestation verify oci://ghcr.io/fwilhe2/grind-wasi:dev -R fwilhe2/grind`.
-- [ ] Actions → Release with `dry_run`, once main's checks have passed: it is green to the end. This
+- [x] Actions → Release with `dry_run`: it is green to the end (run 52089169923, on `bfa8ab72`). This
       checks the changed permissions. It skips the release's own `wasi-registry` job.
 - [ ] At the next real release: `grind-wasi:<version>` and `:latest` exist and are one digest.
 - [ ] On Windows, with File ▸ Open rather than a file named on the command line:
