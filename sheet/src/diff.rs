@@ -229,7 +229,7 @@ fn compare(was: &Sheet, now: &Sheet) -> Changed {
         .collect();
     out.restyled = ranges(restyled);
 
-    let parts: [(&'static str, bool); 12] = [
+    let parts: [(&'static str, bool); 15] = [
         ("merges", was.merges().ne(now.merges())),
         ("conditional formats", was.rules() != now.rules()),
         (
@@ -248,6 +248,9 @@ fn compare(was: &Sheet, now: &Sheet) -> Changed {
             "hidden rows",
             was.manually_hidden_rows().ne(now.manually_hidden_rows()),
         ),
+        ("frozen rows and columns", was.frozen() != now.frozen()),
+        ("hidden or shown", was.hidden() != now.hidden()),
+        ("what is printed", was.print() != now.print()),
     ];
     out.also = parts
         .into_iter()

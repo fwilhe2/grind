@@ -9,8 +9,10 @@
 use std::path::PathBuf;
 
 use grind_sheet::model::{CellValue, Pos};
+use grind_sheet::rule::Rule;
 use grind_sheet::style::CellStyle;
-use grind_sheet::{App, Clash, Form, Outcome, RecalcMode, Side};
+use grind_sheet::validation::{Accepts, Validation};
+use grind_sheet::{App, Checkbox, Clash, Comment, Filter, Form, Outcome, RecalcMode, Side};
 
 /// An edit, and what a failure calls it.
 type Named = (&'static str, fn(&App));
@@ -413,4 +415,461 @@ fn an_ordinary_edit_of_any_document_is_no_clash() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// One thing about a sheet, as each side may set it.
+struct Thing {
+    /// Where and what a clash about it says it is.
+    says: (&'static str, &'static str),
+    one: fn(&App),
+    other: fn(&App),
+    none: fn(&App),
+}
+
+fn at(address: &str) -> Pos {
+    let reference = grind_sheet::a1::parse(address).unwrap();
+    grind_sheet::a1::resolve(&App::new(), &reference).unwrap().1
+}
+
+fn styled(app: &App, address: &str, style: CellStyle) {
+    app.set_style(0, at(address), at(address), Some(style))
+        .unwrap();
+}
+
+fn formatted(app: &App, decimals: u8) {
+    use grind_sheet::numfmt::{Kind, preset};
+    let format = preset(Kind::Percentage, decimals, false, "");
+    app.set_format(0, at("B1"), at("B1"), Some(format)).unwrap();
+}
+
+fn commented(app: &App, text: &str) {
+    let comment = Comment {
+        text: text.to_owned(),
+        author: None,
+        date: None,
+        shown: false,
+    };
+    app.set_comment(0, at("A2"), Some(comment)).unwrap();
+}
+
+fn ticked(app: &App, label: &str) {
+    let checkbox = Checkbox {
+        link: None,
+        checked: true,
+        name: None,
+        label: Some(label.to_owned()),
+    };
+    app.set_checkbox(0, at("D1"), Some(checkbox)).unwrap();
+}
+
+fn ruled(app: &App, condition: &str) {
+    let red = CellStyle {
+        color: Some("#ff0000".into()),
+        ..Default::default()
+    };
+    let rule = Rule::over(at("B1"), at("B3"), condition, red);
+    app.set_rules(0, vec![rule]).unwrap();
+}
+
+fn accepting(app: &App, entries: [&str; 2]) {
+    let accepts = Accepts::OneOf(entries.map(str::to_owned).to_vec());
+    let rule = Validation::over(at("A1"), at("A3"), accepts);
+    app.set_validation(0, rule).unwrap();
+}
+
+fn filtered(app: &App, end: &str) {
+    let filter = Filter {
+        name: "list".to_owned(),
+        start: at("A1"),
+        end: at(end),
+        contains_header: true,
+        buttons: true,
+        keep: std::collections::BTreeMap::default(),
+    };
+    app.set_filter(0, Some(filter)).unwrap();
+}
+
+fn charted(app: &App, x: &str, end: &str) {
+    let shape = None;
+    let spec = app.suggest_chart(0, at("A1"), at(end), shape).unwrap().spec;
+    app.add_chart(0, &spec, x, "1cm", "8cm", "5cm").unwrap();
+}
+
+/// Everything a merge carries that is not what a cell holds (`doc/merge.md`).
+const THINGS: &[Thing] = &[
+    Thing {
+        says: ("Sheet1.B1", "number format"),
+        one: |a| formatted(a, 1),
+        other: |a| formatted(a, 2),
+        none: |a| {
+            a.set_format(0, at("B1"), at("B1"), None).unwrap();
+        },
+    },
+    Thing {
+        says: ("Sheet1.B2", "look"),
+        one: |a| {
+            let mut borders: [Option<String>; 4] = Default::default();
+            borders[3] = Some("0.5pt solid #000000".into());
+            let style = CellStyle {
+                font_weight: Some("bold".into()),
+                borders,
+                ..Default::default()
+            };
+            styled(a, "B2", style);
+        },
+        other: |a| {
+            let style = CellStyle {
+                background: Some("#ffff00".into()),
+                ..Default::default()
+            };
+            styled(a, "B2", style);
+        },
+        none: |a| {
+            a.set_style(0, at("B2"), at("B2"), None).unwrap();
+        },
+    },
+    Thing {
+        says: ("Sheet1.D1", "checkbox"),
+        one: |a| ticked(a, "Paid"),
+        other: |a| ticked(a, "Sent"),
+        none: |a| a.set_checkbox(0, at("D1"), None).unwrap(),
+    },
+    Thing {
+        says: ("Sheet1.A2", "comment"),
+        one: |a| commented(a, "Too much"),
+        other: |a| commented(a, "Too little"),
+        none: |a| a.set_comment(0, at("A2"), None).unwrap(),
+    },
+    Thing {
+        says: ("Sheet1.A3", "link"),
+        one: |a| a.set_link(0, at("A3"), Some("#Sheet1.B1"), None).unwrap(),
+        other: |a| a.set_link(0, at("A3"), Some("#Sheet1.B2"), None).unwrap(),
+        none: |a| a.set_link(0, at("A3"), None, None).unwrap(),
+    },
+    Thing {
+        says: ("column B on Sheet1", "width"),
+        one: |a| {
+            a.set_col_width(0, 1..2, Some("4cm".into())).unwrap();
+        },
+        other: |a| {
+            a.set_col_width(0, 1..2, Some("5cm".into())).unwrap();
+        },
+        none: |a| {
+            a.set_col_width(0, 1..2, None).unwrap();
+        },
+    },
+    Thing {
+        says: ("row 2 on Sheet1", "height"),
+        one: |a| {
+            a.set_row_height(0, 1..2, Some("1cm".into())).unwrap();
+        },
+        other: |a| {
+            a.set_row_height(0, 1..2, Some("2cm".into())).unwrap();
+        },
+        none: |a| {
+            a.set_row_height(0, 1..2, None).unwrap();
+        },
+    },
+    Thing {
+        says: ("Sheet1", "conditional formats"),
+        one: |a| ruled(a, "[.B1]>100"),
+        other: |a| ruled(a, "[.B1]>500"),
+        none: |a| a.set_rules(0, Vec::new()).unwrap(),
+    },
+    Thing {
+        says: ("Sheet1", "validation"),
+        one: |a| accepting(a, ["Rent", "Food"]),
+        other: |a| accepting(a, ["Rent", "Fuel"]),
+        none: |a| a.clear_validation(0, at("A1"), at("A3")).unwrap(),
+    },
+    Thing {
+        says: ("Sheet1", "filter"),
+        one: |a| filtered(a, "B3"),
+        other: |a| filtered(a, "B4"),
+        none: |a| a.set_filter(0, None).unwrap(),
+    },
+    Thing {
+        says: ("Sheet1", "frozen rows and columns"),
+        one: |a| a.set_frozen(0, 1, 0).unwrap(),
+        other: |a| a.set_frozen(0, 2, 1).unwrap(),
+        none: |a| a.set_frozen(0, 0, 0).unwrap(),
+    },
+    Thing {
+        says: ("name total", "name"),
+        one: |a| a.set_name("total", "[$Sheet1.$B$4]").unwrap(),
+        other: |a| a.set_name("total", "[$Sheet1.$B$3]").unwrap(),
+        none: |a| assert!(a.clear_name("total")),
+    },
+];
+
+/// That `merged` is `expected`, by everything a comparison of two documents looks at.
+fn same(merged: &[u8], expected: &[u8], what: &str) {
+    let left = open(merged).diff(&open(expected));
+    assert!(left.is_empty(), "{what}: {left:?}");
+}
+
+fn elsewhere(app: &App) {
+    enter(app, (5, 0), "Phone");
+}
+
+/// Each thing, set by one side, by both alike, and by each its own way.
+#[test]
+fn whatever_one_side_sets_arrives_and_what_both_set_is_asked_about() {
+    let base = small();
+    for Thing {
+        says, one, other, ..
+    } in THINGS
+    {
+        let what = says.1;
+        let (a, b) = (edited(&base, one), edited(&base, other));
+        for (x, y) in [(&base, &a), (&base, &b), (&a, &b)] {
+            assert!(!open(x).diff(&open(y)).is_empty(), "{what} is not compared");
+        }
+        let far = edited(&base, elsewhere);
+        let both = edited(&a, elsewhere);
+        for (mine, theirs) in [(&a, &far), (&far, &a)] {
+            let (outcome, merged) = merge(&base, mine, theirs, None);
+            assert_eq!(outcome.clashes, [], "{what}");
+            same(&merged, &both, what);
+        }
+
+        let (outcome, merged) = merge(&base, &a, &a, None);
+        assert!(outcome.settled && !outcome.changed, "{what}");
+        assert_eq!(merged, a, "{what}");
+
+        let (outcome, merged) = merge(&base, &a, &b, None);
+        assert!(!outcome.settled, "{what}");
+        assert_eq!(merged, b, "{what}");
+        let [clash] = &outcome.clashes[..] else {
+            panic!("{what}: {:?}", outcome.clashes)
+        };
+        assert_eq!((&*clash.at, &*clash.what), *says);
+        assert!(!clash.mine.is_empty() && !clash.theirs.is_empty(), "{what}");
+        assert_ne!(clash.mine, clash.theirs, "{what}: both read alike");
+        for (side, chosen) in [(Side::Mine, &a), (Side::Theirs, &b)] {
+            let (outcome, merged) = merge(&base, &a, &b, Some(side));
+            assert!(outcome.settled, "{what}");
+            same(&merged, chosen, what);
+        }
+    }
+}
+
+/// Each thing, taken away by one side while the other works elsewhere or changes it.
+#[test]
+fn whatever_one_side_takes_away_goes() {
+    for Thing {
+        says,
+        one,
+        other,
+        none,
+    } in THINGS
+    {
+        let what = says.1;
+        let base = edited(&small(), one);
+        let gone = edited(&base, none);
+        assert!(!open(&base).diff(&open(&gone)).is_empty(), "{what} stays");
+        let far = edited(&base, elsewhere);
+        for (mine, theirs) in [(&gone, &far), (&far, &gone)] {
+            let (outcome, merged) = merge(&base, mine, theirs, None);
+            assert_eq!(outcome.clashes, [], "{what}");
+            same(&merged, &edited(&gone, elsewhere), what);
+        }
+        let changed = edited(&base, other);
+        for (mine, theirs) in [(&gone, &changed), (&changed, &gone)] {
+            let (outcome, merged) = merge(&base, mine, theirs, None);
+            if what == "height" {
+                // Without one a row is as high as its content, and a height set by hand goes
+                // before that.
+                assert_eq!(outcome.clashes, []);
+                same(&merged, &changed, what);
+                continue;
+            }
+            assert_eq!(outcome.clashes.len(), 1, "{what}: {outcome:?}");
+            let (_, merged) = merge(&base, mine, theirs, Some(Side::Mine));
+            same(&merged, mine, what);
+            let (_, merged) = merge(&base, mine, theirs, Some(Side::Theirs));
+            same(&merged, theirs, what);
+        }
+    }
+}
+
+/// Yes or no has no third answer: both sides changing it agree.
+#[test]
+fn hiding_and_showing_merge() {
+    let two = edited(&small(), |app| {
+        app.add_sheet("More").unwrap();
+    });
+    let hidings: [Named; 3] = [
+        ("column", |a| {
+            a.set_col_hidden(0, 1..2, true).unwrap();
+        }),
+        ("row", |a| {
+            a.set_row_hidden(0, 2..3, true).unwrap();
+        }),
+        ("sheet", |a| a.set_sheet_hidden(1, true).unwrap()),
+    ];
+    for (what, hide) in hidings {
+        let hidden = edited(&two, hide);
+        assert!(!open(&two).diff(&open(&hidden)).is_empty(), "{what}");
+        for (base, changed) in [(&two, &hidden), (&hidden, &two)] {
+            let far = edited(base, elsewhere);
+            let both = edited(changed, elsewhere);
+            for (mine, theirs) in [(changed, &far), (&far, changed)] {
+                let (outcome, merged) = merge(base, mine, theirs, None);
+                assert_eq!(outcome.clashes, [], "{what}");
+                same(&merged, &both, what);
+            }
+        }
+    }
+}
+
+/// What a sheet prints is one side's work like any other: it arrives, or it is asked about.
+#[test]
+fn what_a_sheet_prints_is_not_lost() {
+    let base = small();
+    let mine = edited(&base, |app| {
+        app.set_print_ranges(0, vec![(at("A1"), at("B3"))]).unwrap();
+        app.set_repeated_rows(0, Some((0, 0))).unwrap();
+    });
+    let theirs = edited(&base, elsewhere);
+    let printed = |bytes: &[u8]| open(bytes).printing(0).unwrap();
+    for (a, b) in [(&mine, &theirs), (&theirs, &mine)] {
+        let (_, merged) = merge(&base, a, b, Some(Side::Mine));
+        assert_eq!(
+            format!("{:?}", printed(&merged)),
+            format!("{:?}", printed(&mine))
+        );
+        assert_eq!(value(&merged, 5, 0), CellValue::Text("Phone".into()));
+    }
+    let (outcome, _) = merge(&base, &mine, &theirs, None);
+    assert!(outcome.clashes.is_empty() || !outcome.settled);
+}
+
+#[test]
+fn charts_are_known_again_and_merged() {
+    let base = edited(&small(), |app| {
+        charted(app, "1cm", "B2");
+        charted(app, "12cm", "B3");
+    });
+    let places = |bytes: &[u8]| -> Vec<String> {
+        let mut at: Vec<String> = (open(bytes).charts(0).unwrap().iter())
+            .map(|chart| chart.x.clone())
+            .collect();
+        at.sort();
+        at
+    };
+    let titled = |app: &App, index: usize, title: &str| {
+        let end = at(["B2", "B3"][index]);
+        let mut spec = app.suggest_chart(0, at("A1"), end, None).unwrap().spec;
+        spec.title = Some(title.to_owned());
+        app.edit_chart(0, index, &spec).unwrap();
+    };
+    let titles = |bytes: &[u8]| -> Vec<Option<String>> {
+        let charts = open(bytes).charts(0).unwrap();
+        charts.iter().map(|chart| chart.title.clone()).collect()
+    };
+    let first = edited(&base, |app| titled(app, 0, "Two"));
+    let second = edited(&base, |app| titled(app, 1, "Three"));
+    for (a, b) in [(&first, &second), (&second, &first)] {
+        let (outcome, merged) = merge(&base, a, b, None);
+        assert_eq!(outcome.clashes, []);
+        assert_eq!(
+            titles(&merged),
+            [Some("Two".to_owned()), Some("Three".to_owned())]
+        );
+    }
+
+    let again = edited(&base, |app| titled(app, 0, "Zwei"));
+    let (outcome, _) = merge(&base, &first, &again, None);
+    let [clash] = &outcome.clashes[..] else {
+        panic!("{outcome:?}")
+    };
+    assert_eq!((&*clash.at, &*clash.what), ("chart 1 on Sheet1", "chart"));
+    let (_, merged) = merge(&base, &first, &again, Some(Side::Mine));
+    assert_eq!(titles(&merged), [Some("Two".to_owned()), None]);
+
+    // The first is taken out here, and the second, now the first, is changed there.
+    let gone = edited(&base, |app| app.remove_chart(0, 0).unwrap());
+    for (a, b) in [(&gone, &second), (&second, &gone)] {
+        let (outcome, merged) = merge(&base, a, b, None);
+        assert_eq!(outcome.clashes, []);
+        assert_eq!(titles(&merged), [Some("Three".to_owned())]);
+        assert_eq!(places(&merged), ["12cm"]);
+    }
+    for (a, b) in [(&gone, &first), (&first, &gone)] {
+        let (outcome, _) = merge(&base, a, b, None);
+        assert_eq!(outcome.clashes.len(), 1);
+        for side in [Side::Mine, Side::Theirs] {
+            let (_, merged) = merge(&base, a, b, Some(side));
+            let chosen = if side == Side::Mine { a } else { b };
+            assert_eq!(places(&merged), places(chosen));
+            let mut now = titles(&merged);
+            let mut then = titles(chosen);
+            now.sort();
+            then.sort();
+            assert_eq!(now, then);
+        }
+    }
+
+    // Both put one in: both are kept, and one put in alike by both is one.
+    let new = edited(&base, |app| charted(app, "20cm", "B3"));
+    let newer = edited(&base, |app| charted(app, "25cm", "B2"));
+    let (one_way, other_way) = (
+        merge(&base, &new, &newer, None),
+        merge(&base, &newer, &new, None),
+    );
+    for (outcome, merged) in [&one_way, &other_way] {
+        assert_eq!(outcome.clashes, []);
+        assert_eq!(places(merged), ["12cm", "1cm", "20cm", "25cm"]);
+    }
+    let order = |bytes: &[u8]| -> Vec<String> {
+        let charts = open(bytes).charts(0).unwrap();
+        charts.iter().map(|chart| chart.x.clone()).collect()
+    };
+    assert_eq!(order(&one_way.1), order(&other_way.1));
+    let same_and_more = edited(&new, |app| charted(app, "25cm", "B2"));
+    let (_, merged) = merge(&base, &same_and_more, &new, None);
+    assert_eq!(places(&merged), ["12cm", "1cm", "20cm", "25cm"]);
+}
+
+#[test]
+fn merged_ranges_that_overlap_are_one_question() {
+    let base = small();
+    let mine = edited(&base, |app| {
+        app.merge(0, at("A6"), at("B7")).unwrap();
+        enter(app, (5, 0), "wide");
+    });
+    let theirs = edited(&base, |app| {
+        app.merge(0, at("B7"), at("C8")).unwrap();
+        enter(app, (6, 1), "deep");
+    });
+    let (outcome, _) = merge(&base, &mine, &theirs, None);
+    let [clash] = &outcome.clashes[..] else {
+        panic!("{outcome:?}")
+    };
+    assert_eq!((&*clash.at, &*clash.what), ("Sheet1.A6:C8", "cells"));
+    assert_eq!(clash.mine, ["merged A6:B7", "A6: \"wide\""]);
+    assert_eq!(clash.theirs, ["merged B7:C8", "B7: \"deep\""]);
+    for (side, chosen) in [(Side::Mine, &mine), (Side::Theirs, &theirs)] {
+        let (_, merged) = merge(&base, &mine, &theirs, Some(side));
+        same(&merged, chosen, "merged cells");
+        assert_eq!(
+            open(&merged).merges(0).unwrap(),
+            open(chosen).merges(0).unwrap()
+        );
+    }
+
+    // Merged in the base, taken apart by one side and filled in by it.
+    let apart = edited(&mine, |app| {
+        app.unmerge(0, at("A6"), at("B7")).unwrap();
+        enter(app, (6, 1), "apart");
+    });
+    let far = edited(&mine, |app| enter(app, (0, 1), "9"));
+    for (a, b) in [(&apart, &far), (&far, &apart)] {
+        let (outcome, merged) = merge(&mine, a, b, None);
+        assert_eq!(outcome.clashes, []);
+        assert_eq!(open(&merged).merges(0).unwrap(), []);
+        assert_eq!(value(&merged, 6, 1), CellValue::Text("apart".into()));
+        assert_eq!(value(&merged, 0, 1), CellValue::Number(9.0));
+    }
 }

@@ -353,3 +353,186 @@ fn a_merge_is_one_undo_step() {
     assert!(app.undo());
     assert_eq!(texts(&app.save_bytes(Form::Flat).unwrap()), texts(&before));
 }
+
+fn paragraph(app: &App, before: &str, text: &str) {
+    let place = at(app, before);
+    app.insert(place, BlockKind::Paragraph, text).unwrap();
+}
+
+/// A document of single paragraphs, each its own unit.
+fn lines() -> Vec<u8> {
+    let app = App::new();
+    let text = "Alpha\n\nBeta\n\nGamma\n\nDelta\n\nEpsilon\n\nZeta\n";
+    app.import_markdown(0, text, &commonmark::nowhere).unwrap();
+    let last = app.block_count() - 1;
+    if app
+        .get_viewport(last..last + 1)
+        .iter()
+        .all(|b| b.text.is_empty())
+    {
+        app.delete(last..last + 1).unwrap();
+    }
+    app.save_bytes(Form::Flat).unwrap()
+}
+
+#[test]
+fn a_block_both_moved_is_asked_about_and_goes_where_it_is_settled() {
+    let base = lines();
+    let to = |place: usize| {
+        edited(&base, |app| {
+            let from = at(app, "Beta");
+            app.move_blocks(from..from + 1, place).unwrap();
+        })
+    };
+    let (mine, theirs) = (to(4), to(6));
+    assert_eq!(texts(&theirs)[5], "Beta");
+
+    // Moved by one side, with the other at work elsewhere.
+    let far = edited(&base, |app| append(app, "Zeta", "!"));
+    for (a, b) in [(&mine, &far), (&far, &mine)] {
+        let (outcome, merged) = merge(&base, a, b, None);
+        assert_eq!(outcome.clashes, []);
+        assert_eq!(
+            texts(&merged),
+            texts(&edited(&mine, |app| append(app, "Zeta", "!")))
+        );
+    }
+    // Moved alike by both.
+    let (outcome, merged) = merge(&base, &mine, &mine, None);
+    assert!(outcome.settled && !outcome.changed);
+    assert_eq!(merged, mine);
+
+    let (outcome, merged) = merge(&base, &mine, &theirs, None);
+    let [clash] = &outcome.clashes[..] else {
+        panic!("{outcome:?}")
+    };
+    assert_eq!(clash.what, "place");
+    assert_eq!(clash.mine, ["after: Delta"]);
+    assert_eq!(clash.theirs, ["after: Zeta"]);
+    assert_eq!(merged, theirs, "nothing changes while a clash is open");
+    for (side, chosen) in [(Side::Mine, &mine), (Side::Theirs, &theirs)] {
+        let (outcome, merged) = merge(&base, &mine, &theirs, Some(side));
+        assert!(outcome.settled);
+        assert_eq!(texts(&merged), texts(chosen));
+    }
+}
+
+#[test]
+fn a_block_moved_by_one_side_and_taken_out_by_the_other_is_asked_about() {
+    let base = lines();
+    let moved = edited(&base, |app| {
+        app.move_blocks(1..2, 4).unwrap();
+    });
+    let gone = edited(&base, |app| {
+        app.delete(1..2).unwrap();
+    });
+    for (a, b) in [(&moved, &gone), (&gone, &moved)] {
+        let (outcome, _) = merge(&base, a, b, None);
+        assert_eq!(outcome.clashes.len(), 1, "{outcome:?}");
+        for (side, chosen) in [(Side::Mine, a), (Side::Theirs, b)] {
+            let (_, merged) = merge(&base, a, b, Some(side));
+            assert_eq!(texts(&merged), texts(chosen));
+        }
+    }
+}
+
+#[test]
+fn the_page_and_the_properties_merge_as_the_text_does() {
+    use grind_core::odf::MetaChanges;
+    let base = lines();
+    let paged = |width: f64| {
+        edited(&base, |app| {
+            let mut page = grind_core::page::PageGeometry::a4();
+            page.width = width;
+            app.set_page(page).unwrap();
+        })
+    };
+    let titled = |title: &str| {
+        edited(&base, |app| {
+            let changes = MetaChanges {
+                title: Some(title.to_owned()),
+                ..Default::default()
+            };
+            app.set_meta(&changes).unwrap();
+        })
+    };
+    let width = |bytes: &[u8]| open(bytes).page().map(|page| page.width.round());
+    let title = |bytes: &[u8]| open(bytes).meta().title;
+    let far = edited(&base, |app| append(app, "Zeta", "!"));
+
+    let (page, name) = (paged(100.0), titled("Plan"));
+    for side in [&page, &name] {
+        for (a, b) in [(side, &far), (&far, side)] {
+            let (outcome, merged) = merge(&base, a, b, None);
+            assert_eq!(outcome.clashes, []);
+            assert_eq!(width(&merged), width(side));
+            assert_eq!(title(&merged), title(side));
+            assert!(texts(&merged).contains(&"Zeta!".to_owned()));
+        }
+    }
+    let (outcome, merged) = merge(&base, &page, &name, None);
+    assert_eq!(outcome.clashes, []);
+    assert_eq!(width(&merged), width(&page));
+    assert_eq!(title(&merged).as_deref(), Some("Plan"));
+
+    let (other_page, other_name) = (paged(120.0), titled("Notes"));
+    for (a, b, at, what) in [
+        (&page, &other_page, "document", "page setup"),
+        (&name, &other_name, "document properties", "title"),
+    ] {
+        let (outcome, _) = merge(&base, a, b, None);
+        let [clash] = &outcome.clashes[..] else {
+            panic!("{what}: {outcome:?}")
+        };
+        assert_eq!((&*clash.at, &*clash.what), (at, what));
+        assert_ne!(clash.mine, clash.theirs);
+        for (side, chosen) in [(Side::Mine, a), (Side::Theirs, b)] {
+            let (_, merged) = merge(&base, a, b, Some(side));
+            assert_eq!(width(&merged), width(chosen), "{what}");
+            assert_eq!(title(&merged), title(chosen), "{what}");
+        }
+    }
+}
+
+/// `lines` with Beta and Gamma in a section.
+fn sectioned() -> Vec<u8> {
+    let text = String::from_utf8(lines()).unwrap();
+    let tag = |said: &str| {
+        let inside = text.find(said).unwrap();
+        text[..inside].rfind("<text:p").unwrap()
+    };
+    let (from, to) = (tag(">Beta<"), tag(">Delta<"));
+    format!(
+        "{}<text:section text:name=\"Terms\">{}</text:section>{}",
+        &text[..from],
+        &text[from..to],
+        &text[to..]
+    )
+    .into_bytes()
+}
+
+#[test]
+fn a_paragraph_goes_into_the_section_it_was_written_in_or_is_asked_about() {
+    let base = sectioned();
+    let mine = edited(&base, |app| paragraph(app, "Gamma", "Beta and a half"));
+    let theirs = edited(&base, |app| append(app, "Zeta", "!"));
+    let inside = |bytes: &[u8], said: &str| {
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+        let from = text.find("<text:section").expect("a section");
+        let to = text.find("</text:section>").expect("its end");
+        text[from..to].contains(said)
+    };
+    assert!(inside(&mine, "Beta and a half"));
+    let (outcome, merged) = merge(&base, &mine, &theirs, None);
+    assert_eq!(outcome.clashes, []);
+    assert!(inside(&merged, "Beta and a half"));
+    assert!(!inside(&merged, "Zeta!"));
+
+    // A section only mine has: not lost without a word.
+    let (plain, far) = (lines(), edited(&lines(), |app| append(app, "Zeta", "!")));
+    let (outcome, _) = merge(&plain, &base, &far, None);
+    assert!(!outcome.settled, "{outcome:?}");
+    let (_, merged) = merge(&plain, &base, &far, Some(Side::Mine));
+    assert!(inside(&merged, "Gamma"));
+    assert!(texts(&merged).contains(&"Zeta!".to_owned()));
+}

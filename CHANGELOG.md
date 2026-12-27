@@ -129,6 +129,11 @@ lands, and the release workflow publishes the section as it stands.
   as a plain-text `.grind` file that opens again.
 - The list of a large library on `grind serve` appears faster: documents that have not changed are not
   read again.
+- `grind diff` says when rows or columns were frozen, a sheet was hidden or shown, or what a sheet prints
+  was changed. It said that nothing had changed.
+- Formatting a cell a second time in a spreadsheet that declares no namespace for formatting, as a small one
+  made by grind may, keeps what else its style says, such as cell protection, and writes a style other
+  programs understand.
 
 ## 0.10.0 — 2026-12-25
 

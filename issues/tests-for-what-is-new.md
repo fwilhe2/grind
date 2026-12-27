@@ -37,7 +37,7 @@ was still green for them. The numbers above are from the three shards that repor
 Work down the list below, what can lose data first. The files with their current lines:
 
 - Not run: `scripts/coverage.sh --html`, or the `coverage-report` artifact of the last `coverage.yml` run.
-- Not noticed: the `mutants-report` artifact of run 52121392575, the same week on 16 shards. One file again:
+- Not noticed: the `mutants-report` artifact of the last `mutants.yml` run. One file again:
   `scripts/mutants.sh all grind-print --file print/src/sheet/body.rs -j 2`.
 
 Each miss gets one of three answers: a test that says what the code is for, simpler code in which the change
@@ -61,30 +61,39 @@ Decisions:
 
 The report first, since the rest is read from it:
 
-- [ ] `scripts/mutants.sh` gathers its lists when it is stopped as well (a `trap`), and `mutants.yml` says in
+- [x] `scripts/mutants.sh` gathers its lists when it is stopped as well (a `trap`), and `mutants.yml` says in
       the summary which shards were cut short and how many changes were not tried.
-- [ ] `mutants.yml` takes its shard count from the number of changes (`cargo mutants --list` with the same
+- [x] `mutants.yml` takes its shard count from the number of changes (`cargo mutants --list` with the same
       diff in `plan`), at most 450 a shard: 1,350 took between 88 minutes and more than 270.
-- [ ] `plan` works out the base once and hands it to every shard: `7 days ago` is counted anew in a rerun, so
+- [x] `plan` works out the base once and hands it to every shard: `7 days ago` is counted anew in a rerun, so
       a shard run again tries a slice of another diff.
-- [ ] A failed download does not lose a shard: `runner-retry.yml` covers `mutants` and a 403, or the install is
+- [x] A failed download does not lose a shard: `runner-retry.yml` covers `mutants` and a 403, or the install is
       tried a second time in the job.
-- [ ] Run 52121392575 read, and each file of it with more than five misses added below.
+- [ ] A whole week's run read, and each file of it with more than five misses added below. Run 52121392575
+      was cancelled half an hour in.
 
 What can lose data:
 
-- [ ] `sheet/tests/merged.rs`: charts (moved, changed, new on both sides, taken out on one), column widths,
+- [x] `sheet/tests/merged.rs`: charts (moved, changed, new on both sides, taken out on one), column widths,
       row heights and hidden rows.
-- [ ] `sheet/tests/merged.rs`: number format, look, checkbox, comment, link, conditional format, validation,
+- [x] `sheet/tests/merged.rs`: number format, look, checkbox, comment, link, conditional format, validation,
       filter, frozen rows and hidden sheet, each in the four cases.
-- [ ] `sheet/tests/merged.rs`: merged ranges and arrays that overlap between the two sides.
-- [ ] `text/tests/merged.rs`: a block both moved, page setup, properties, and a paragraph brought into a section
+- [x] `sheet/tests/merged.rs`: merged ranges and arrays that overlap between the two sides.
+- [x] `text/tests/merged.rs`: a block both moved, page setup, properties, and a paragraph brought into a section
       the other side does not have.
 - [ ] `core/src/odf/unread.rs`: its misses answered, `carried_elsewhere` with an entry of each kind.
 - [ ] `open/src/recovery.rs`: `is_stale`, `is_of`, `left_behind` and the wait in `keep`; `recovery_folder` in
       `.cargo/mutants.toml`.
 - [ ] `text/src/app/table_lines.rs` (14) and `text/src/app/structure.rs` (7): widths and spans after rows and
       columns go in and come out.
+
+- [x] Found by the merge tests and fixed: a cell formatted twice in a file binding no `fo:` got its automatic style
+      as a parent, and `grind diff` did not see frozen lines, a hidden sheet or what is printed.
+- [ ] A file binding `style:` or `fo:` to another prefix loses what the model does not read of a cell's style when the
+      cell is formatted (`adopt_bases` in `sheet/src/odf/write.rs`): patch with the file's own prefixes, or
+      refuse with `Error::WouldLose`.
+- [ ] What a sheet prints is asked about as something a merge cannot carry, though the model reads it: carried
+      with `Action::SetPrint`, one side's print range just arrives.
 
 What comes out wrong on paper:
 

@@ -2424,6 +2424,15 @@ fn effective(sheet: &Sheet, pos: Pos) -> Option<&Format> {
     }
 }
 
+/// The style a restyled cell had.
+enum Base {
+    /// One of `office:styles`: the new style's parent.
+    Named,
+    /// An automatic style: the new style is patched from its element, where that can be read as
+    /// this writer spells one.
+    Automatic(Option<String>),
+}
+
 /// How one cell is written — pooled as one `style:style` (§5.3); a cell with nothing gets no
 /// `table:style-name`:
 ///
@@ -2456,9 +2465,8 @@ struct Pool<'a> {
     /// keeps all of its old style but the conditions.
     bases: Vec<(String, bool)>,
     based: HashMap<&'a str, HashMap<Pos, usize>>,
-    /// Each base's element, when it is one of the file's own automatic styles — what a new
-    /// style is patched from. `None` for a named style, which a new one takes as its parent.
-    base_elements: Vec<Option<String>>,
+    /// What each of `bases` is in the file.
+    base_elements: Vec<Base>,
     /// The cells a changed rule restyles, by sheet name.
     restyled: HashMap<&'a str, &'a BTreeSet<Pos>>,
     /// [`Scope::ruled_columns`] by sheet name, each style as an index into `bases`.
@@ -2759,18 +2767,23 @@ impl<'a> Pool<'a> {
     /// Read each base's element out of the file this document came from.
     fn adopt_bases(&mut self, source: &[u8]) {
         // The patch spells attributes as LibreOffice and this writer both do; a file binding
-        // `style:` or `fo:` to other prefixes gets styles of this writer's own instead.
+        // `style:` or `fo:` to other prefixes gets styles of this writer's own instead. One that
+        // binds no `fo:` has it declared by the save that needs it.
         let standard = envelope::prefix_for(source, STYLE).as_deref() == Some("style")
-            && envelope::prefix_for(source, FO).as_deref() == Some("fo");
+            && envelope::prefix_for(source, FO).is_none_or(|prefix| prefix == "fo");
         self.base_elements = self
             .bases
             .iter()
-            .map(|(base, _)| {
-                let range = envelope::automatic_style_range(source, "table-cell", base)?;
-                let element = std::str::from_utf8(&source[range]).ok()?.to_owned();
-                Some(element)
-            })
-            .map(|element| element.filter(|_| standard))
+            .map(
+                |(base, _)| match envelope::automatic_style_range(source, "table-cell", base) {
+                    None => Base::Named,
+                    Some(range) => Base::Automatic(
+                        (std::str::from_utf8(&source[range]).ok())
+                            .filter(|_| standard)
+                            .map(str::to_owned),
+                    ),
+                },
+            )
             .collect();
     }
 
@@ -2886,7 +2899,10 @@ impl<'a> Pool<'a> {
                 let patched = self
                     .base_elements
                     .get(*base)
-                    .and_then(Option::as_deref)
+                    .and_then(|base| match base {
+                        Base::Automatic(element) => element.as_deref(),
+                        Base::Named => None,
+                    })
                     .and_then(|element| {
                         let renamed = ("style:name", Some(name.as_str()));
                         if self.bases[*base].1 {
@@ -2914,9 +2930,10 @@ impl<'a> Pool<'a> {
                 None => String::new(),
             };
             // A cell that pointed at a *named* style keeps it as the new style's parent, as
-            // LibreOffice writes one.
+            // LibreOffice writes one. An automatic style is never a parent (ODF 1.4 part 3,
+            // `style:parent-style-name`).
             let parent =
-                match base.filter(|b| self.base_elements.get(*b).is_some_and(Option::is_none)) {
+                match base.filter(|b| matches!(self.base_elements.get(*b), Some(Base::Named))) {
                     Some(b) => format!(" style:parent-style-name=\"{}\"", esc(&self.bases[b].0)),
                     None => String::new(),
                 };
