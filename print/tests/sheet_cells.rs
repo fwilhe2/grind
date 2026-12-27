@@ -27,6 +27,16 @@ const PAD: f32 = 0.35 * 72.0 / 25.4;
 /// for a number, or nothing. A style is the cell, paragraph and text properties its name has in
 /// `styles`. The page prints `shows` and has `layout`'s attributes.
 fn sheet(styles: &[(&str, &str)], cells: &str, shows: &str, layout: &str) -> App {
+    open(&source(styles, cells, shows, layout))
+}
+
+fn open(source: &str) -> App {
+    let app = App::new();
+    app.open_bytes("test.fods", source.as_bytes()).unwrap();
+    app
+}
+
+fn source(styles: &[(&str, &str)], cells: &str, shows: &str, layout: &str) -> String {
     let mut named = String::new();
     for (name, says) in styles {
         let _ = write!(
@@ -62,12 +72,9 @@ fn sheet(styles: &[(&str, &str)], cells: &str, shows: &str, layout: &str) -> App
             r#"<table:table-row table:style-name="ro">{cells}</table:table-row>"#
         );
     }
-    let source = format!(
+    format!(
         r#"<?xml version="1.0" encoding="UTF-8"?><office:document {NAMES} office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:automatic-styles><style:style style:name="co" style:family="table-column"><style:table-column-properties style:column-width="1in"/></style:style><style:style style:name="ro" style:family="table-row"><style:table-row-properties style:row-height="0.5in" style:use-optimal-row-height="false"/></style:style><style:style style:name="ta" style:family="table" style:master-page-name="Default"><style:table-properties table:display="true"/></style:style>{named}<style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin="1in" style:print="{shows}" {layout}/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1"/></office:master-styles><office:body><office:spreadsheet><table:table table:name="S" table:style-name="ta"><table:table-column table:style-name="co" table:number-columns-repeated="26"/>{rows}</table:table></office:spreadsheet></office:body></office:document>"#
-    );
-    let app = App::new();
-    app.open_bytes("test.fods", source.as_bytes()).unwrap();
-    app
+    )
 }
 
 fn setter() -> Typesetter {
@@ -725,4 +732,238 @@ fn a_scaled_and_centred_page_is_scaled_from_its_corner() {
     near(one.size, 5.0, "half of 10 pt");
     near(two.x - one.x, WIDE / 2.0, "a column");
     near(one.x, left + PAD / 2.0, "the first cell");
+}
+
+/// How many columns and how much height print, by the gridlines round them.
+fn grid(app: &App) -> (f32, f32) {
+    let drawn = lines(&page(app));
+    let ([_, top, right, bottom], ..) = drawn.last().expect("a grid");
+    ((right - MARGIN) / WIDE, bottom - top)
+}
+
+/// A sheet prints as far as anything on it shows, and text that runs on counts as far as it goes.
+#[test]
+fn a_sheet_prints_as_far_as_anything_shows() {
+    // 194 pt and its padding is two columns more to one side, and one to each of two.
+    let long = "twenty-eight letters and a little more of them";
+    let wrapping = r#"<style:table-cell-properties fo:wrap-option="wrap"/>"#;
+    let framed = r#"<style:table-cell-properties fo:border="1pt solid #000000"/>"#;
+    let styles = [
+        ("l", LEFT),
+        ("c", CENTER),
+        ("r", RIGHT),
+        ("w", wrapping),
+        ("b", framed),
+    ];
+    let wide = {
+        let ops = page(&sheet(&styles, &format!("l:{long}|||"), "", ""));
+        said(&ops, long).wide
+    };
+    assert!((190.0..210.0).contains(&wide), "{wide}");
+    for (cells, cols, rows) in [
+        (":a".to_owned(), 1.0, 1.0),
+        (format!("l:{long}"), 3.0, 1.0),
+        (format!("|c:{long}"), 3.0, 1.0),
+        (format!("|r:{long}"), 2.0, 1.0),
+        (format!("w:{long}"), 1.0, 1.0),
+        ("l:=123456789012345".to_owned(), 1.0, 1.0),
+        // Looked for from the right: an empty cell with a look, and one with none.
+        (":a|||\n||b:|".to_owned(), 3.0, 2.0),
+        (format!("l:{long}|:x||"), 2.0, 1.0),
+    ] {
+        let app = sheet(&styles, &cells, "grid", "");
+        let is = grid(&app);
+        near(is.0, cols, &format!("the columns of {cells}"));
+        near(is.1, rows * HIGH, &format!("the rows of {cells}"));
+    }
+    let app = sheet(&styles, &format!("l:{long}\n:a"), "grid", "");
+    app.merge(0, Pos::new(0, 0), Pos::new(1, 0)).unwrap();
+    assert_eq!(
+        grid(&app),
+        (1.0, 2.0 * HIGH),
+        "merged text has its own cells"
+    );
+    let app = sheet(&styles, ":a|||\n|||", "grid", "");
+    app.set_checkbox(0, Pos::new(1, 2), Some(Checkbox::default()))
+        .unwrap();
+    assert_eq!(grid(&app), (3.0, 2.0 * HIGH), "a checkbox");
+}
+
+/// The rows below a sheet's last are 256 twips high, and there are as many as a chart needs.
+#[test]
+fn a_chart_prints_with_the_cells_under_it() {
+    let below = 256.0 / 20.0;
+    let mut spec = Spec::new(ChartKind::Bar);
+    spec.series = vec![("A1:A1".to_owned(), None)];
+    for (height, rows) in [
+        // Up to the edge of the first row and one point over it; and 256 pt down.
+        ("0.5in", 0.0),
+        ("37pt", 1.0),
+        ("256pt", 18.0),
+    ] {
+        let app = sheet(&[], ":=1", "grid charts", "");
+        app.add_chart(0, &spec, "0in", "0in", "2in", height)
+            .unwrap();
+        let (cols, tall) = grid(&app);
+        near(cols, 2.0, height);
+        near(tall, HIGH + rows * below, height);
+    }
+}
+
+/// A range the file states prints whole, empty cells and all; of a whole column as far as there
+/// is anything.
+#[test]
+fn a_stated_range_prints_whole() {
+    let with = |range: &str| {
+        let named = r#"table:name="S""#;
+        let source = source(&[], ":a|:b\n:c|:d\n:e|:f", "grid", "");
+        open(&source.replace(named, &format!(r#"{named} table:print-ranges="S.{range}""#)))
+    };
+    let below = 256.0 / 20.0;
+    let (cols, tall) = grid(&with("A1:S.B9"));
+    near(cols, 2.0, "columns");
+    near(tall, 3.0 * HIGH + 6.0 * below, "nine rows");
+    assert_eq!(grid(&with("B1:S.B1048576")), (1.0, 3.0 * HIGH));
+    assert_eq!(grid(&with("A2:S.XFD2")), (2.0, HIGH));
+    // Wider than all it measures by itself, on paper three metres wide.
+    let source = source(&[], ":a", "grid", "")
+        .replace(
+            r#"table:name="S""#,
+            r#"table:name="S" table:print-ranges="S.A1:S.CV1""#,
+        )
+        .replace(r#"table:number-columns-repeated="26""#, "")
+        .replace(r#"fo:page-width="21cm""#, r#"fo:page-width="300cm""#);
+    // One of an inch and 99 of the 1280 twips a column with no width has.
+    near(
+        grid(&open(&source)).0 * WIDE,
+        WIDE + 99.0 * 64.0,
+        "a hundred columns",
+    );
+}
+
+/// Letters and numbers take their room from the cells, and at a scale as much less.
+#[test]
+fn headings_leave_less_room_for_cells() {
+    // 6.27 in between the margins: six columns, and five beside the numbers.
+    let ends = |cells: usize, shows: &str, layout: &str| {
+        let app = sheet(&[], &vec![":x"; cells].join("|"), shows, layout);
+        let pages = pages(&app);
+        let texts = pages[0]
+            .iter()
+            .filter(|op| matches!(op, Op::Text { text, .. } if text == "x"));
+        texts.count()
+    };
+    assert_eq!(ends(9, "", ""), 6);
+    assert_eq!(ends(9, "headers", ""), 5);
+    let half = r#"style:scale-to="50%""#;
+    assert_eq!(ends(20, "", half), 12);
+    assert_eq!(ends(20, "headers", half), 12);
+    let more = r#"style:scale-to="47%""#;
+    assert_eq!(ends(20, "", more), 13);
+    assert_eq!(ends(20, "headers", more), 12);
+}
+
+/// A row nobody sized is as high as its text needs on paper.
+#[test]
+fn a_row_with_no_height_of_its_own_fits_its_wrapped_text() {
+    let wrapping = r#"<style:table-cell-properties fo:wrap-option="wrap"/>"#;
+    let cells = "w:wrapped behaviour throughout\n:next";
+    let source = source(&[("w", wrapping)], cells, "", "").replace(r#" table:style-name="ro""#, "");
+    let ops = page(&open(&source));
+    let (ascent, tall) = line(10.0);
+    let [first, last, next] = ["wrapped", "throughout", "next"].map(|word| said(&ops, word));
+    near(last.y - first.y, 2.0 * tall, "three lines");
+    assert_eq!(clip_of(&ops, "wrapped"), None);
+    // Three lines and 26 twips, to a whole twip; then a row of 256 with its text at the bottom.
+    let high = (60.0 * tall + 26.0).ceil() / 20.0;
+    let below = 256.0 / 20.0 - PAD - tall + ascent;
+    near(next.y, MARGIN + high + below, "the row after it");
+}
+
+/// A sheet on another page style starts with its first page, at 1 or where its layout says
+/// (`doc/ods-format.md` §3.8).
+#[test]
+fn another_page_style_starts_with_its_own_first_page() {
+    let footer = r#"<style:footer-style><style:header-footer-properties fo:min-height="0.5in"/></style:footer-style>"#;
+    let numbered = |tag: &str, word: &str| {
+        format!(
+            "<style:{tag}><text:p>{word}<text:page-number>1</text:page-number></text:p></style:{tag}>"
+        )
+    };
+    let other = format!(
+        r#"<style:master-page style:name="Other" style:page-layout-name="pm1">{}{}</style:master-page></office:master-styles>"#,
+        numbered("footer", "Page "),
+        numbered("footer-first", "First ")
+    );
+    let two = "|||||:x||\n||||||:y";
+    let source = source(&[], two, "", "");
+    let start = source.find("<table:table ").unwrap();
+    let end = source.find("</office:spreadsheet>").unwrap();
+    let second = source[start..end]
+        .replace(r#"table:name="S""#, r#"table:name="T""#)
+        .replace(r#""ta""#, r#""tb""#);
+    let style = r#"<style:style style:name="tb" style:family="table" style:master-page-name="Other"/><style:page-layout "#;
+    let source = source
+        .replace(
+            "</office:spreadsheet>",
+            &format!("{second}</office:spreadsheet>"),
+        )
+        .replace("<style:page-layout ", style)
+        .replace(
+            "</style:page-layout>",
+            &format!("{footer}</style:page-layout>"),
+        )
+        .replace("</office:master-styles>", &other);
+    for (first, said) in [
+        ("", ["", "", "First 1", "Page 2"]),
+        (
+            r#"style:first-page-number="continue""#,
+            ["", "", "First 3", "Page 4"],
+        ),
+        (
+            r#"style:first-page-number="8""#,
+            ["", "", "First 8", "Page 9"],
+        ),
+    ] {
+        let source = source.replace(
+            "<style:page-layout-properties ",
+            &format!("<style:page-layout-properties {first} "),
+        );
+        let made = pages(&open(&source));
+        assert_eq!(made.len(), 4);
+        let footers: Vec<String> = (made.iter())
+            .map(|ops| {
+                let texts = ops.iter().filter_map(|op| match op {
+                    Op::Text { text, .. } if text != "x" && text != "y" => Some(text.as_str()),
+                    _ => None,
+                });
+                texts.collect()
+            })
+            .collect();
+        assert_eq!(footers, said);
+    }
+}
+
+/// Paper asked for lies down where the file's page does, or where it was asked to.
+#[test]
+fn paper_lies_as_the_file_or_the_asker_says() {
+    use grind_core::page::PageGeometry;
+    let a5 = PageGeometry::paper("a5").unwrap();
+    let size = |layout: &str, paper: PageGeometry| {
+        let source = source(&[], ":a", "", "")
+            .replace(r#"fo:page-width="21cm" fo:page-height="29.7cm""#, layout);
+        let options = Options {
+            paper: Some(paper),
+            ..Options::default()
+        };
+        let doc = typeset_sheets(&open(&source), &setter(), &options, None).unwrap();
+        doc.pages[0].width > doc.pages[0].height
+    };
+    let upright = r#"fo:page-width="21cm" fo:page-height="29.7cm""#;
+    let lying = r#"fo:page-width="29.7cm" fo:page-height="21cm""#;
+    let square = r#"fo:page-width="20cm" fo:page-height="20cm""#;
+    assert!(!size(upright, a5));
+    assert!(size(lying, a5));
+    assert!(!size(square, a5));
+    assert!(size(upright, a5.turned(true)));
 }

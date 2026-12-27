@@ -1979,7 +1979,8 @@ mod tests {
     }
 
     /// Whatever the page's height, every line is on one page, inside it, and no two lines of a
-    /// column share a place.
+    /// column share a place; it is in the box of its cell, and the boxes of a column are one under
+    /// the other from where the table starts on the page to where every column of it ends.
     #[test]
     fn cells_over_several_rows_lose_no_line_on_any_page() {
         type Spanned<'a> = (&'a [&'a [usize]], &'a [(u32, u32)]);
@@ -1993,8 +1994,12 @@ mod tests {
             (&[&[20, 1], &[0, 1], &[4, 1], &[0, 6]], &[(0, 1), (2, 3)]),
             (&[&[1, 1], &[7, 1], &[0, 1], &[0, 1]], &[(1, 3)]),
         ];
-        for (rows, spans) in tables {
+        for ((rows, spans), before) in (tables.into_iter()).flat_map(|t| [(t, 0), (t, 2)]) {
             let app = spanned(rows, spans);
+            if before > 0 {
+                app.insert(0, BlockKind::Paragraph, &self::lines(before))
+                    .unwrap();
+            }
             let viewport = app.get_viewport(0..app.block_count());
             let whole = cut(&app, 1000.0, &TIGHT);
             for (height, headings) in (1..24).flat_map(|height| [(height, 0), (height, 1)]) {
@@ -2016,17 +2021,36 @@ mod tests {
                         if !piece.repeat {
                             lines[piece.index].extend(piece.lines.clone());
                         }
-                        let column = viewport.get(piece.index).unwrap().cell.as_ref();
+                        let cell = viewport.get(piece.index).unwrap().cell.as_ref();
+                        let column = cell.map_or(0, |cell| cell.column);
                         for line in 0..piece.lines.len() {
                             let at = piece.top + line as f64;
                             // Headings as tall as the page push a line past its end.
                             let end = height.max(head + 1.0);
                             assert!(at >= 0.0 && at < end, "{at} of {height}: {rows:?}");
-                            let place = (column.unwrap().column, at as usize);
+                            let place = (column, at as usize);
                             assert!(!taken.contains(&place), "{place:?} of {height}: {rows:?}");
                             taken.push(place);
                         }
+                        let (top, bottom) = (piece.top, piece.top + piece.lines.len() as f64);
+                        let holds = |c: &CellBox| {
+                            c.left == piece.left && c.top <= top && c.bottom() >= bottom
+                        };
+                        assert!(
+                            cell.is_none() || page.cells.iter().any(holds),
+                            "{piece:?} is in no box of {height}: {rows:?}"
+                        );
                     }
+                    let ends = [0.0, 5.0].map(|left| {
+                        let column = page.cells.iter().filter(|c| c.left == left);
+                        let mut column: Vec<_> = column.map(|c| (c.top, c.bottom())).collect();
+                        column.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                        for two in column.windows(2) {
+                            assert_eq!(two[0].1, two[1].0, "{column:?} of {height}: {rows:?}");
+                        }
+                        Some((column.first()?.0, column.last()?.1))
+                    });
+                    assert_eq!(ends[0], ends[1], "of {height}: {rows:?}");
                 }
                 for piece in &whole[0].pieces {
                     let all: Vec<_> = piece.lines.clone().collect();

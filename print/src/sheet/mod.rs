@@ -344,14 +344,14 @@ fn tracks(
     let print = &printing.print;
     let (used_rows, used_cols) = app.used_extent(sheet)?;
     let stated = |end: fn(&Pos) -> u32, max: u32| {
-        let ends = print.ranges.iter().map(move |(_, to)| end(to) + 1);
-        ends.filter(move |end| *end < max).max().unwrap_or(0)
+        let ends = print.ranges.iter().map(move |(_, to)| end(to));
+        ends.filter(move |end| *end < max - 1).max().unwrap_or(0)
     };
     let sized = |sizes: Vec<(u32, String)>| -> Vec<(u32, u32)> {
         let size = |(line, size): (u32, String)| Some((line, twips(length_mm(&size)?.max(0.0))));
         sizes.into_iter().filter_map(size).collect()
     };
-    // Enough lines past the last for a chart, or text, to reach over.
+    // Enough lines past the last for a chart, or text, to reach over, and that line itself.
     let beyond = |axis: usize, default: u32| {
         let ends = charts.iter().map(|chart| chart.at[axis] + chart.size[axis]);
         ends.max().unwrap_or(0) / default + 1
@@ -361,7 +361,7 @@ fn tracks(
         COLUMN;
         used_cols
             .max(stated(|to| to.col, grind_sheet::MAX_COLS))
-            .max(print.repeat_cols.map_or(0, |(_, last)| last + 1))
+            .max(print.repeat_cols.map_or(0, |(_, last)| last))
             .saturating_add(beyond(0, COLUMN).max(64))
             .min(grind_sheet::MAX_COLS) as usize
     ];
@@ -380,7 +380,7 @@ fn tracks(
         ROW;
         used_rows
             .max(stated(|to| to.row, grind_sheet::MAX_ROWS))
-            .max(print.repeat_rows.map_or(0, |(_, last)| last + 1))
+            .max(print.repeat_rows.map_or(0, |(_, last)| last))
             .saturating_add(beyond(1, ROW))
             .min(grind_sheet::MAX_ROWS) as usize
     ];
