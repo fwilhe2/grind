@@ -109,3 +109,8 @@ Decisions:
 - Out of scope: proving code correct (Anneal, Kani, Verus, Creusot). Looked at on the same day;
   what grind most needs to know is whether it agrees with ODF and LibreOffice, which no proof about
   the code says.
+- Decided against: [Parrot](https://github.com/ghassan-gaidi/parrot) 1.2.0, looked at on 2026-12-27.
+  Its mutation testing of a diff has no way to pass the tests to skip, the profile or `tested_by`.
+  Its static rules for weak tests gave 303 findings over the whole tree; of 55 read, one was a
+  loose test (`an_entry_cannot_be_typed_into`, tightened since). The rest were mostly checks made in a
+  helper, `assert!` on a yes or no, and tests that the same input gives the same result twice.

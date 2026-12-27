@@ -25,6 +25,8 @@ additional_cargo_test_args = [
 # read the machine they run on, which a test cannot pin down. An entry naming a line stops
 # matching when the line moves, and the change is reported again.
 exclude_re = [
+    # Kani's proofs, under `#[cfg(kani)]`: `cargo test` never compiles them, so no test can fail.
+    "proofs::",
     # The process id, the desktop's locale, the account's name in /etc/passwd, and the person's
     # own settings file.
     "replace this_process -> ",

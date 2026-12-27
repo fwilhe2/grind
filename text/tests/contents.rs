@@ -137,7 +137,13 @@ fn a_table_is_written_as_an_index_and_read_back_as_one() {
 fn an_entry_cannot_be_typed_into() {
     let app = outline();
     app.insert_contents(0, 1, "Contents").unwrap();
-    assert!(app.set_text(1, "edited").is_err() || texts(&app)[1] != "edited");
+    let before = texts(&app);
+    let refused = app.set_text(1, "edited").unwrap_err().to_string();
+    assert!(
+        refused.starts_with("p2 is an entry of a table of contents"),
+        "{refused}"
+    );
+    assert_eq!(texts(&app), before);
 }
 
 /// Replace All leaves the table alone: it is made again from the headings.
