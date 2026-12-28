@@ -1429,6 +1429,19 @@ mod tests {
         );
         assert_eq!(look.lost, []);
 
+        // The mixed dashes of the medium weight stay medium.
+        for name in ["mediumDashDot", "mediumDashDotDot", "slantDashDot"] {
+            let look = of(&format!(
+                r#"<border><top style="{name}">{red}</top></border>"#
+            ));
+            assert_eq!(
+                look.style.unwrap().borders[2].as_deref(),
+                Some("1.76pt dashed #ff0000"),
+                "{name}"
+            );
+            assert_eq!(look.lost, [Appearance::BorderPattern], "{name}");
+        }
+
         // Its solid fill is the background colour, and the other only where there is none.
         let fill = |inside: &str| {
             let look = of(&format!("<fill><patternFill{inside}</patternFill></fill>"));
