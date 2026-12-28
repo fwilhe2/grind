@@ -6,6 +6,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Contributing
 
+[`doc/how-it-is-built.md`](doc/how-it-is-built.md) is how a change is made and what checks it.
+
 ## The clean-room rule
 
 This project implements ODF from the OASIS specifications. It is **not** a port of

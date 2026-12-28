@@ -13,11 +13,11 @@ interoperability — without its UX and without its feature surface. LO matters 
 it is **the leading implementation of ODF**, and ODF fidelity is the product. Two pieces of
 groundwork already exist and decide most of the shape:
 
-- **`/home/florian/code/github.com/fwilhe2/editor`** — a working Shared Core / Native Shell
+- **[fwilhe2/editor](https://github.com/fwilhe2/editor)** — a working Shared Core / Native Shell
   prototype. One Rust core, six shells, plus `doc/shared-core-native-shell.md`, which is a
   written-down architecture with rules, an order of work, and known traps. This project is
   that guide applied to a document type that actually justifies it.
-- **`ODS_CLEAN_ROOM_SPEC.md`** (this repo root, 635 lines) — a clean-room ODS read/write
+- **`doc/ods-format.md`** — a clean-room ODS read/write
   spec derived from the OASIS RNG schema plus *cited, never copied* observations of LO's
   filter source. It covers packaging, the content model, styles, number formats, minimal
   templates, and — most valuably — LO's tolerant-reading architecture (§8–9).
@@ -369,7 +369,7 @@ own, and one that has to land before anything types into the core.
 
 ### Phase 0 — Specs in hand, harness standing (small)
 
-Download **ODF 1.4 Part 4** next to the Part 3 RNG. Re-read `ODS_CLEAN_ROOM_SPEC.md`
+Download **ODF 1.4 Part 4** next to the Part 3 RNG. Re-read `doc/ods-format.md`
 §§1–10 with code in mind. Stand up the repo and workspace, and **Loop A's runner as a stub
 that fails** — harness before code, so progress is measurable from the first commit.
 
@@ -558,7 +558,7 @@ taste, a gate.
 ## First commit
 
 New repo. Workspace with `core/` and `cli/`. `CONTRIBUTING.md` with the clean-room rule.
-`ODS_CLEAN_ROOM_SPEC.md` copied in as `doc/ods-format.md`, ODF 1.4 Part 4 downloaded
+`doc/ods-format.md` in place, ODF 1.4 Part 4 downloaded
 alongside it. Loop A's runner, pointed at this checkout's `sc/qa/unit/data/`, failing on all
 320 files.
 
