@@ -5126,7 +5126,8 @@ mod tests {
         )
     }
 
-    /// An edit in a session leaves what it changes to the loop, and both are one undo step.
+    /// Until every formula has been calculated once, an edit leaves what it changes to the loop;
+    /// after that what depends on it is there at once. Either way both are one undo step.
     #[test]
     fn an_edit_is_recalculated_by_the_loop_and_undone_with_it() {
         let mut app = app().deferring();
@@ -5147,14 +5148,18 @@ mod tests {
             app.recalculated(done);
             assert!(app.take_recalculation().is_none(), "paid");
         };
-        for (at, text) in [(0, "2"), (1, "=A1*3")] {
+        for (at, text) in [(0, "2"), (1, "=A1*3"), (0, "5")] {
             enter(&mut app, at, text);
-            settle(&mut app);
         }
-        enter(&mut app, 0, "5");
         assert_eq!(value(&app, 1), "6", "the edit itself waits for nothing");
         settle(&mut app);
         assert_eq!(value(&app, 1), "15");
+        press(&mut app, KeyCode::Char('u'));
+        assert_eq!([value(&app, 0), value(&app, 1)], ["2", "6"]);
+
+        enter(&mut app, 0, "7");
+        assert_eq!(value(&app, 1), "21");
+        assert!(app.take_recalculation().is_none(), "nothing is owed");
         press(&mut app, KeyCode::Char('u'));
         assert_eq!([value(&app, 0), value(&app, 1)], ["2", "6"]);
 
