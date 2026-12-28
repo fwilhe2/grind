@@ -101,32 +101,33 @@ memory than it may have (`.github/scripts/wasi-smoke.sh`).
 
 `soffice --headless --convert-to pdf letter.docx` does this work too, and reads many more formats than
 `grind`. If you have it installed and trust the documents, it may be all you need. Measured on
-2026-12-27, `grind` 0.10.1-dev and Wasmtime 51.0.1 against LibreOffice 26.8.3 from the image pinned in
+2026-12-28, `grind` 0.11.1-dev and Wasmtime 52.0.1 against LibreOffice 26.8.3 from the image pinned in
 `ci/libreoffice-image`:
 
 | | `grind` | `grind`, WASI component | LibreOffice |
 |---|---|---|---|
-| Installed | 43 MiB, one file | 42 MiB, and Wasmtime's 66 | 423 MiB, 157 Debian packages |
-| Starting, and doing nothing | 2 ms | 7 ms | 93 ms |
-| A letter, `.docx` to PDF | 0.01 s, 17 MiB | 0.05 s, 43 MiB | 0.29 s, 190 MiB |
-| 20 letters | 0.23 s | 0.75 s | 0.87 s, in one process |
-| A guide of 46 pages, `.docx` to PDF | 0.17 s, 55 MiB | 0.70 s, 75 MiB | 1.5 s, 253 MiB |
-| A workbook of 500,000 cells, `.xlsx` to CSV | 0.71 s, 69 MiB | 5.1 s, 252 MiB | 1.1 s, 210 MiB |
+| Installed | 43 MiB, one file | 38 MiB, and Wasmtime's 66 | 423 MiB, 157 Debian packages |
+| Starting, and doing nothing | 3 ms | 7 ms | 0.19 s |
+| A letter, `.docx` to PDF | 0.01 s, 19 MiB | 0.02 s, 46 MiB | 0.46 s, 187 MiB |
+| 20 letters | 0.29 s | 0.36 s | 1.0 s, in one process |
+| A guide of 46 pages, `.docx` to PDF | 0.30 s, 58 MiB | 0.48 s, 75 MiB | 2.0 s, 250 MiB |
+| A workbook of 500,000 cells, `.xlsx` to CSV | 1.3 s, 73 MiB | 2.2 s, 86 MiB | 1.8 s, 209 MiB |
 
-- **The component's times are of two commands**, an import into an ODF file and an export of that, which is
-  what it took before `grind` exported an Office file directly. They are to be measured again.
+- **The large workbook is the one the component takes longer over** than LibreOffice, in less than half the
+  memory.
 - **Much of LibreOffice's time for a letter is starting.** Each of the 20 after the first takes it about
   30 ms. A service that keeps it running does not pay for the start every time.
 - **A new container is a new profile**: LibreOffice's first run makes one, and the letter then takes
-  0.47 s. The component has to be compiled once, which took 7 s and is not in the table.
+  0.6 to 0.9 s. The component has to be compiled once, which took 9 s and 609 MiB, makes a file of 67 MiB,
+  and is not in the table.
 - **What each can reach.** LibreOffice and the native `grind` run with your rights: every file you can
   read, and the network. Neither used them for a linked picture: given an `.fodt` whose picture is
   a file elsewhere or an address on a web server, both left it out and asked the server for nothing.
   That is how the programs behave, not something that stops them if a document finds a fault in them. The
   component is stopped: it has the folder it was given and no network.
 
-Each time is the median of three to seven runs, one after another in one container, on four cores of an
-i7-1165G7 with 4 GB of memory; the memory is the largest process's peak. LibreOffice's size is that of
+Each time is the median of three rounds, and in a round of five to seven runs, one after another in a
+container with four cores of an i7-8565U and 4 GB of memory; the memory is the largest process's peak. LibreOffice's size is that of
 `libreoffice-writer-nogui` and `libreoffice-calc-nogui` with what they depend on, beyond Debian's base
 system; its times are those of the image's ordinary packages. The letter is `docx/tests/data/sample.docx`, the workbook
 `xlsx/tests/data/corpus/scale/large-sheet.xlsx`, and the guide `doc/user-guide.fodt`, which LibreOffice
@@ -140,6 +141,6 @@ grind text export-pdf letter.docx letter.pdf
 grind sheet export-csv large-sheet.xlsx --out large.csv
 
 wasmtime compile -o grind.cwasm grind.wasm
-wasmtime run --allow-precompiled --dir . grind.cwasm text import letter.docx letter.fodt
-wasmtime run --allow-precompiled --dir . grind.cwasm text export-pdf letter.fodt letter.pdf
+wasmtime run --allow-precompiled --dir . grind.cwasm text export-pdf letter.docx letter.pdf
+wasmtime run --allow-precompiled --dir . grind.cwasm sheet export-csv large-sheet.xlsx --out large.csv
 ```
