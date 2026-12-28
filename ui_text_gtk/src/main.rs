@@ -1323,8 +1323,14 @@ impl Ui {
         } else {
             self.app.redo()
         };
-        if let Some(blocks) = self.app.touched().filter(|_| stepped) {
+        if !stepped {
+            return;
+        }
+        if let Some(blocks) = self.app.touched() {
             self.doc.flash(blocks);
+        }
+        if let Some(caret) = self.app.landed() {
+            self.doc.go_to(caret);
         }
     }
 

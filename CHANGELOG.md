@@ -31,6 +31,8 @@ lands, and the release workflow publishes the section as it stands.
 
 - In the browser with `grind serve`, renaming, saving or deleting a document right after another of
   these is no longer refused with “Still busy with the server” while the list of documents loads.
+- Undo and redo in a text document put the caret where the text changed. After a redo it could stand one letter
+  short of the end.
 
 ## 0.11.0 — 2026-12-28
 

@@ -565,10 +565,14 @@ impl Editor {
         }
     }
 
-    /// Undo or redo, and the caret put back somewhere real afterwards.
+    /// Undo or redo, and the caret where the change was ([`App::landed`]), or failing that
+    /// somewhere real.
     pub fn history(&mut self, app: &App, undo: bool) -> bool {
         self.end_composing(app);
         let done = if undo { app.undo() } else { app.redo() };
+        if let Some(caret) = app.landed().filter(|_| done) {
+            self.caret = caret;
+        }
         self.clamp(app);
         self.anchor = self.caret;
         self.resume = None;
@@ -1136,6 +1140,26 @@ mod tests {
         );
         assert!(page.history(&app, true));
         assert_eq!(page.caret, at(0, 0), "clamped into the one block left");
+    }
+
+    #[test]
+    fn an_undo_and_a_redo_put_the_caret_where_the_change_was() {
+        let app = app(&["one two", "three"]);
+        let mut page = Editor::default();
+        page.place(at(0, 3), false);
+        page.type_text(&app, "s").unwrap();
+        page.place(at(1, 5), false);
+        assert!(page.history(&app, true));
+        assert_eq!(page.caret, at(0, 3), "the letter gone");
+        assert!(page.history(&app, false));
+        assert_eq!(page.caret, at(0, 4), "after the letter that came back");
+
+        let mut bold = crate::CharStyle::default();
+        bold.set_bold(true);
+        app.set_char_style(at(0, 0), at(0, 3), &bold).unwrap();
+        page.place(at(1, 2), false);
+        assert!(page.history(&app, true));
+        assert_eq!(page.caret, at(1, 2), "no text changed, so it stays");
     }
 
     #[test]

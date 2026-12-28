@@ -1024,7 +1024,11 @@ impl App {
             when_nothing_happened.to_owned()
         };
         self.touched = self.core.touched().filter(|_| changed);
-        // History moves blocks around underneath the caret, so put it somewhere that exists.
+        // Where the change was, or at least somewhere that exists: history moves blocks around
+        // underneath the caret.
+        if let Some(caret) = self.core.landed().filter(|_| changed) {
+            self.caret = caret;
+        }
         self.clamp_caret();
     }
 

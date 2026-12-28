@@ -678,6 +678,8 @@ struct State {
     read_only: bool,
     /// The blocks the last change wrote, kept only when it was an undo or a redo ([`App::touched`]).
     touched: Option<Range<usize>>,
+    /// Where typing would go on after that undo or redo ([`App::landed`]).
+    landed: Option<Caret>,
 }
 
 impl State {
@@ -796,6 +798,7 @@ impl App {
                 .and_then(|(index, _)| Some((*index, state.doc.blocks.get(*index)?.clone())));
             state.uncompose();
             state.touched = None;
+            state.landed = None;
             let result = f(&mut state);
             if let (Err(_), Some((index, block))) = (&result, composed)
                 && let Some(slot) = state.doc.blocks.get_mut(index)
@@ -1895,6 +1898,7 @@ impl App {
             Ok(match state.doc.apply(action) {
                 Some(inverse) => {
                     state.touched = inverse.landed();
+                    state.landed = inverse.caret(&state.doc);
                     state.redo.push(inverse);
                     true
                 }
@@ -1913,6 +1917,7 @@ impl App {
             Ok(match state.doc.apply(action) {
                 Some(inverse) => {
                     state.touched = inverse.landed();
+                    state.landed = inverse.caret(&state.doc);
                     state.undo.push(inverse);
                     true
                 }
@@ -1931,6 +1936,12 @@ impl App {
         let empty = |blocks: &[Block]| blocks.iter().all(Block::is_empty);
         let nothing = state.doc.blocks.get(blocks.clone()).is_some_and(empty);
         Some(blocks.start.saturating_sub(usize::from(nothing))..blocks.end)
+    }
+
+    /// Where the caret goes after an undo or a redo that changed one block's text: the end of what
+    /// changed. `None` for any other step, which leaves the caret where it is.
+    pub fn landed(&self) -> Option<Caret> {
+        self.state.read().unwrap().landed
     }
 
     /// What [`App::undo`] would take back, as a menu names it after *Undo* — `Typing`.

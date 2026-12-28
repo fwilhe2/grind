@@ -160,6 +160,31 @@ impl Action {
                 .reduce(|a, b| a.start.min(b.start)..a.end.max(b.end)),
         }
     }
+
+    /// The end of the text that replacing one block changed, read off this inverse and the
+    /// document as the step left it.
+    pub(crate) fn caret(&self, doc: &Document) -> Option<crate::Caret> {
+        let Self::SetBlock { index, block } = self else {
+            return None;
+        };
+        let was: Vec<char> = block.text().chars().collect();
+        let now: Vec<char> = doc.blocks.get(*index)?.text().chars().collect();
+        if was == now {
+            return None;
+        }
+        let alike = was.iter().zip(&now).take_while(|(a, b)| a == b).count();
+        // A letter counts once: `aa` made of `a` grew at its end.
+        let after = was[alike..]
+            .iter()
+            .rev()
+            .zip(now[alike..].iter().rev())
+            .take_while(|(a, b)| a == b)
+            .count();
+        Some(crate::Caret {
+            block: *index,
+            offset: now.len() - after,
+        })
+    }
 }
 
 impl Document {

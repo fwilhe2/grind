@@ -198,6 +198,8 @@ had no width and therefore no lines.
 - `redo_name` — the same, as `redo:` and the `redo` field
 - `touched` — not exposed: it is where a window lights up what an undo brought back, and the
   CLI draws nothing; `grind diff` says what changed between two files
+- `landed` — not exposed: it is where a window puts its caret after an undo or a redo, and the CLI has
+  no caret to put anywhere
 
 ## Documents
 
