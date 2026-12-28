@@ -37,15 +37,18 @@ heading a line is under: `CLAUDE.md`, *Conventions*, has the questions that deci
 
 1. Read `## Unreleased`: it is published as it stands. The `/prepare-release` skill goes through
    the lines, their headings and the rest of what a release wants checked.
-2. Push, and let main's checks pass. The workflow waits for the ones still running and refuses if
-   one failed.
+2. Push, and let main's checks pass. The workflow waits for the ones still running, runs one that
+   failed or was cancelled again, up to four attempts in all, and refuses if it still fails. Push
+   nothing while it waits: a main that has moved on is refused too.
 3. Run the workflow, first with `dry_run` if a workflow it calls has changed. A dry run does not
    wait for main's checks: it warns about those that failed or are still running, and goes on.
 
 It then sets the version, tags it, and starts the next `-dev` with an empty `## Unreleased`.
 
-- **A build failed after the tag was pushed:** re-run the failed jobs, which build from the tag. A
-  new run would release the version after it and leave this one a draft.
+- **A build failed after the tag was pushed:** *Runner retry* runs the failed jobs again by itself,
+  up to three times, and up to nine when all they lacked was a runner or the network. Only when it
+  has given up is it yours: `gh run rerun <run> --failed`, which builds from the tag. A new run would
+  release the version after it and leave this one a draft.
 - **A second release straight after the first** is refused until something is pushed: no checks ran
   on the commit the workflow itself made.
 - **A version that went out wrong** is put right by the next release, never by moving its tag.

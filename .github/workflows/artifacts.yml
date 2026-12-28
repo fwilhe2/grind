@@ -921,7 +921,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        # A release ships macos-15's, and main's run has checked the same code on both.
+        os: ${{ fromJSON(inputs.ref && '["macos-15"]' || '["macos-15", "macos-26"]') }}
     runs-on: ${{ matrix.os }}
     # A GUI process that puts an alert up waits for a click; every step in the script is bounded,
     # and this is the bound on all of them.
