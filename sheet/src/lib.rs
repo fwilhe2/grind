@@ -3305,6 +3305,19 @@ pub fn read_bytes(_name: &str, bytes: &[u8]) -> Result<Document> {
     odf::read(bytes)
 }
 
+/// [`read_bytes`] for a thread that has more to do than read, such as a browser page's only one:
+/// `pause` is awaited every so often, and ends at once or when the thread is ready to go on.
+pub async fn read_bytes_in_turns(
+    name: &str,
+    bytes: &[u8],
+    pause: &mut impl AsyncFnMut(),
+) -> Result<Document> {
+    if grind_core::projection::is_projection(bytes).is_some() {
+        return read_bytes(name, bytes);
+    }
+    odf::read_in_turns(bytes, pause).await
+}
+
 /// Serialise a document. See [`Form`].
 pub fn write_bytes(doc: &Document, form: Form) -> Result<Vec<u8>> {
     let bytes = odf::write(doc, form)?;

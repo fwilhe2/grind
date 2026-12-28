@@ -37,8 +37,31 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
     }
 }
 
+/// [`read`] for a thread that has more to do (`context::parse_in_turns`).
+pub async fn read_in_turns(bytes: &[u8], pause: &mut impl AsyncFnMut()) -> Result<Document> {
+    let content = package::content_xml(bytes)?;
+    let mut builder = before_body(bytes, &content);
+    pause().await;
+    match context::parse_in_turns(content, Box::new(read::Root), &mut builder, pause).await {
+        Ok(()) => Ok(after_body(builder)),
+        Err(grind_core::Error::CutShort) => read(bytes),
+        Err(error) => Err(error.into()),
+    }
+}
+
 /// [`read`], its body from `content`: the flat document or the package's `content.xml`.
 fn read_content(bytes: &[u8], content: &[u8]) -> Result<Document> {
+    let mut builder = before_body(bytes, content);
+    context::parse(
+        std::io::Cursor::new(content),
+        Box::new(read::Root),
+        &mut builder,
+    )?;
+    Ok(after_body(builder))
+}
+
+/// What the body is read into, knowing already what the other parts say.
+fn before_body(bytes: &[u8], content: &[u8]) -> read::Builder {
     let mut builder = read::Builder::new();
     // Kept so a chart's `xlink:href` can be resolved against the archive it came from — a
     // package stores one as its own part rather than inline (`doc/chart-format.md`).
@@ -71,18 +94,17 @@ fn read_content(bytes: &[u8], content: &[u8]) -> Result<Document> {
             &mut builder,
         );
     }
-    context::parse(
-        std::io::Cursor::new(content),
-        Box::new(read::Root),
-        &mut builder,
-    )?;
+    builder
+}
+
+fn after_body(mut builder: read::Builder) -> Document {
     let locale = builder.doc.locale.clone();
     let chart_parts = std::mem::take(&mut builder.chart_parts);
     if let Some(source) = builder.doc.source.as_deref_mut() {
         source.locale = locale;
         source.chart_parts = chart_parts;
     }
-    Ok(builder.doc)
+    builder.doc
 }
 
 /// Serialise a document in the requested physical form.

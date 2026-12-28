@@ -257,82 +257,128 @@ pub fn mend(bytes: &[u8]) -> Vec<u8> {
     whole
 }
 
+/// How many events are read before a thread with more to do is asked whether it wants a turn.
+const TURN: usize = 1024;
+
 /// Drive `root` over the XML in `input`, mutating `sink`. Input that ends before its elements do is
 /// read as far as it goes, and then [`Error::CutShort`].
 pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut S) -> Result<()> {
-    // Read it all up front rather than streaming: every caller already holds the whole part in
-    // memory (a `content.xml` out of a zip, or a flat document's bytes), and [`repair_utf8`]
-    // has to see a whole sequence at a time to know whether it is broken.
-    let mut input_bytes = Vec::new();
-    input.read_to_end(&mut input_bytes)?;
-    repair_utf8(&mut input_bytes);
+    let mut bytes = Vec::new();
+    input.read_to_end(&mut bytes)?;
+    repair_utf8(&mut bytes);
+    let mut parsing = Parsing::new(&bytes, root);
+    while parsing.event(sink)? {}
+    parsing.finish(sink)
+}
 
-    let mut reader = NsReader::from_reader(input_bytes.as_slice());
-    let config = reader.config_mut();
-    config.trim_text(false);
-    // Entity expansion is off by default in quick-xml, so the billion-laughs class of
-    // attack does not apply. Depth is bounded below.
-
-    let mut stack: Vec<Box<dyn Context<S>>> = vec![root];
-    // Positions as indices into `input_bytes`, a byte-order mark included (`xml::bom_len`).
-    let shift = super::xml::bom_len(&input_bytes);
-    let mut names = Names::default();
-    let mut name = Name::new(Ns::Other, "");
-    let mut attrs = Attrs::default();
-
+/// [`parse`] for a thread that has more to do than read: `pause` is awaited every so often, and
+/// ends at once or when the thread is ready to go on.
+pub async fn parse_in_turns<S>(
+    mut input: Vec<u8>,
+    root: Box<dyn Context<S>>,
+    sink: &mut S,
+    pause: &mut impl AsyncFnMut(),
+) -> Result<()> {
+    repair_utf8(&mut input);
+    let mut parsing = Parsing::new(&input, root);
     loop {
+        for _ in 0..TURN {
+            if !parsing.event(sink)? {
+                return parsing.finish(sink);
+            }
+        }
+        pause().await;
+    }
+}
+
+/// XML being read, between two of its events.
+struct Parsing<'a, S> {
+    reader: NsReader<&'a [u8]>,
+    /// The whole part, since [`repair_utf8`] sees a whole sequence at a time.
+    input: &'a [u8],
+    /// Positions are indices into `input`, a byte-order mark included (`xml::bom_len`).
+    shift: usize,
+    stack: Vec<Box<dyn Context<S>>>,
+    names: Names,
+    name: Name,
+    attrs: Attrs,
+}
+
+impl<'a, S> Parsing<'a, S> {
+    fn new(input: &'a [u8], root: Box<dyn Context<S>>) -> Self {
+        let mut reader = NsReader::from_reader(input);
+        // Entity expansion is off by default in quick-xml, so the billion-laughs class of
+        // attack does not apply. Depth is bounded in `event`.
+        reader.config_mut().trim_text(false);
+        Self {
+            reader,
+            input,
+            shift: super::xml::bom_len(input),
+            stack: vec![root],
+            names: Names::default(),
+            name: Name::new(Ns::Other, ""),
+            attrs: Attrs::default(),
+        }
+    }
+
+    /// Read one event; whether there may be another.
+    fn event(&mut self, sink: &mut S) -> Result<bool> {
         // Where this event begins, for [`Attrs::span`]. `buffer_position` after a read points
         // just past the event, so the previous one's end is this one's start — and because
         // `trim_text` is off, the whitespace between two elements arrives as its own `Text`
         // event rather than being folded into the next element's span.
-        let from = reader.buffer_position() as usize + shift;
-        let event = match reader.read_event() {
+        let from = self.reader.buffer_position() as usize + self.shift;
+        let event = match self.reader.read_event() {
             Ok(event) => event,
-            Err(e) if stack.len() > 1 && breaks_off(&e, &input_bytes[from..]) => break,
+            Err(e) if self.stack.len() > 1 && breaks_off(&e, &self.input[from..]) => {
+                return Ok(false);
+            }
             Err(e) => return Err(Error::Xml(e.to_string())),
         };
-        let span = from..reader.buffer_position() as usize + shift;
+        let span = from..self.reader.buffer_position() as usize + self.shift;
 
         match event {
             Event::Start(e) => {
-                if stack.len() >= MAX_DEPTH {
+                if self.stack.len() >= MAX_DEPTH {
                     return Err(Error::Xml(format!(
                         "element nesting deeper than {MAX_DEPTH}"
                     )));
                 }
-                names.enter(&e, stack.len());
-                names.element(&reader, &e, &mut name);
-                names.attributes(&reader, &e, &mut attrs);
-                attrs.span = span;
-                let child = stack
+                self.names.enter(&e, self.stack.len());
+                self.names.element(&self.reader, &e, &mut self.name);
+                self.names.attributes(&self.reader, &e, &mut self.attrs);
+                self.attrs.span = span;
+                let child = self
+                    .stack
                     .last_mut()
                     .expect("stack never empties")
-                    .start_child(&name, &attrs, sink)
+                    .start_child(&self.name, &self.attrs, sink)
                     .unwrap_or_else(|| Box::new(Ignore));
-                stack.push(child);
+                self.stack.push(child);
             }
             // `<table:table-cell/>` — start and end in one event, and by far the most
             // common element in a sheet.
             Event::Empty(e) => {
-                names.enter(&e, stack.len());
-                names.element(&reader, &e, &mut name);
-                names.attributes(&reader, &e, &mut attrs);
-                attrs.span = span;
-                if let Some(mut child) = stack
+                self.names.enter(&e, self.stack.len());
+                self.names.element(&self.reader, &e, &mut self.name);
+                self.names.attributes(&self.reader, &e, &mut self.attrs);
+                self.attrs.span = span;
+                if let Some(mut child) = self
+                    .stack
                     .last_mut()
                     .expect("stack never empties")
-                    .start_child(&name, &attrs, sink)
+                    .start_child(&self.name, &self.attrs, sink)
                 {
                     child.end(sink);
                 }
-                names.leave(stack.len());
+                self.names.leave(self.stack.len());
             }
             Event::End(_) => {
                 // Guard the root: a stray close tag must not empty the stack.
-                if stack.len() > 1 {
-                    let mut done = stack.pop().expect("checked len");
+                if self.stack.len() > 1 {
+                    let mut done = self.stack.pop().expect("checked len");
                     done.end(sink);
-                    names.leave(stack.len());
+                    self.names.leave(self.stack.len());
                 }
             }
             Event::Text(t) => {
@@ -341,7 +387,7 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
                 // in here at all: the parser hands each one over as its own `GeneralRef`.
                 let text = t.xml10_content();
                 if !text.is_empty() {
-                    stack
+                    self.stack
                         .last_mut()
                         .expect("stack never empties")
                         .text(&text, sink);
@@ -356,7 +402,7 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
                     Err(_) => None,
                 };
                 if let Some(text) = resolved {
-                    stack
+                    self.stack
                         .last_mut()
                         .expect("stack never empties")
                         .text(&text, sink);
@@ -364,29 +410,28 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
             }
             Event::CData(t) => {
                 // CDATA is verbatim by definition: no entity references inside it.
-                stack
+                self.stack
                     .last_mut()
                     .expect("stack never empties")
                     .text(&t.into_inner(), sink);
             }
-            Event::Eof => break,
+            Event::Eof => return Ok(false),
             _ => {}
         }
+        Ok(true)
     }
 
-    // Close anything the document left open rather than discarding its content.
-    let cut_short = stack.len() > 1;
-    while stack.len() > 1 {
-        let mut done = stack.pop().expect("checked len");
-        done.end(sink);
+    /// Close anything the document left open rather than discarding its content.
+    fn finish(mut self, sink: &mut S) -> Result<()> {
+        let cut_short = self.stack.len() > 1;
+        while let Some(mut open) = self.stack.pop() {
+            open.end(sink);
+        }
+        if cut_short {
+            return Err(Error::CutShort);
+        }
+        Ok(())
     }
-    if let Some(mut root) = stack.pop() {
-        root.end(sink);
-    }
-    if cut_short {
-        return Err(Error::CutShort);
-    }
-    Ok(())
 }
 
 /// Character data as ODF reads it (Part 3 §6.1.2): a run of white space is one space, none where
