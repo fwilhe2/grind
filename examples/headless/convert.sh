@@ -12,7 +12,7 @@
 #
 # A document that cannot be converted is listed at the end, the others are still converted, and the
 # exit status is 1. What an Excel or a Word file loses on the way is a warning; add `--strict` to the
-# `grind` commands below to make it a failure. Those files need a grind newer than 0.10.0.
+# `grind` commands below to make it a failure.
 #
 # This is for documents you trust. For other people's there is `batch.sh`, which runs grind in a sandbox.
 

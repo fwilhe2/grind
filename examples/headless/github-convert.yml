@@ -7,7 +7,7 @@
 #
 # A document that cannot be converted fails the job, after the others are converted and kept. What an Excel
 # or a Word file loses on the way is a warning in the log; add `--strict` to the `grind` commands to make
-# it a failure. Those files need a grind newer than 0.10.0.
+# it a failure.
 #
 # This is for documents you trust. For a pull request from a stranger there is `pull-request.yml`.
 name: Convert documents
