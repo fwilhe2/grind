@@ -2624,6 +2624,10 @@ fn window_text(hwnd: HWND) -> String {
 /// Say something and wait to be dismissed — `MessageBoxW`'s job, in this shell's own surface so
 /// that it follows the theme and reads like every other dialog here.
 fn tell(owner: HWND, title: &str, text: &str) {
+    if crate::drive::playing() {
+        crate::drive::complain(text);
+        return;
+    }
     run(
         Spec {
             owner,

@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Typing, a format from the keyboard, undo and a save on the page.
+type First words
+key return
+type second
+key ctrl+z
+key ctrl+y
+key shift+home
+key ctrl+b
+snap typed
+menu File/Save

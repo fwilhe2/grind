@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Every menu opens from the keyboard and closes again, and so do dialogs of each kind.
+key alt+f
+snap file
+key escape
+key escape
+key alt+e
+key escape
+key escape
+key alt+v
+key escape
+key escape
+key alt+i
+key escape
+key escape
+key alt+o
+key escape
+key escape
+key alt+s
+key escape
+key escape
+key alt+d
+key escape
+key escape
+key alt+t
+snap tools
+key escape
+key escape
+key alt+h
+key escape
+key escape
+menu Tools/Languages…
+snap languages
+key escape
+menu Tools/Personal Dictionary…
+key escape
+menu Help/Third-Party Licences
+key escape
+type still here
+key return
+save

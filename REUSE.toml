@@ -333,6 +333,12 @@ path = ["cli/templates/**", "open/starters/**"]
 SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
 SPDX-License-Identifier = "CC0-1.0"
 
+# The empty documents the Windows shell's drive types into: fixtures, on the fixtures' terms.
+[[annotations]]
+path = ["ui_win32/drive/empty.fods", "ui_win32/drive/empty.fodt"]
+SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
+SPDX-License-Identifier = "CC0-1.0"
+
 # The VS Code extension's manifests, grammar and language configuration (doc/init.md I6). JSON
 # has no comments, so these are declared rather than annotated; `package-lock.json` is npm's
 # record of the dependency tree, as `Cargo.lock` is cargo's.

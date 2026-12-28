@@ -1199,6 +1199,36 @@ DISPLAY=:99 scripts/run.sh win32 &
 DISPLAY=:99 import -window root /tmp/shot.png     # python-xlib + XTEST drives the mouse
 ```
 
+### The drive
+
+`grind-win32 FILE --drive SCRIPT --out DIR` plays a script of keys, clicks and menu items into the
+real window and exits, non-zero when something went wrong. `artifacts.yml` runs the scripts of
+`ui_win32/drive/` on x64 and arm64 Windows, with the binary it just built, and uploads what each
+left (`grind-win32-drive-*`): the pictures, the transcript, the document. The language is the Mac
+drive's (`ui_mac/src/script.rs`), less the steps only a Mac has.
+
+The script runs on a thread of its own and posts what a keyboard and a mouse would. A dialog or an
+open menu runs a message loop inside the window's own, so a script played by the window would stop
+there; a thread beside it goes on.
+
+What fails a run:
+
+- the window has something to say in a box, which goes to standard error instead;
+- a message arrived while the window's state was borrowed, and was dropped (`borrow_pane`). A cell's
+  text is not dropped with it: that message is posted again;
+- a dialog is still open at the end, or the window has not answered for 30 seconds;
+- the saved document does not have what the script typed, or the title still has its `*`.
+  `.github/scripts/win32-drive.sh` checks this one.
+
+Its failures are warnings, not a red job, until it has run clean for a month. Under Wine the same
+scripts are a quick look and no evidence. There the main window's pictures are black, since Direct2D's
+surface cannot be read back from the screen; `import -window root` sees it.
+
+```sh
+DISPLAY=:99 RUN=wine .github/scripts/win32-drive.sh \
+    target/x86_64-pc-windows-msvc/debug/grind-win32.exe /tmp/drive
+```
+
 From W2 there is a second, quieter way in, and it needs no display at all — which makes it the
 faster loop for anything about *drawing* rather than about input. Since W10 it draws **either
 palette**, which is the only way to look at the dark one without a Windows machine set to dark:

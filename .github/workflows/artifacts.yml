@@ -505,10 +505,10 @@ jobs:
       # fine on a developer machine and on this runner, and fails on a clean install with a
       # missing-DLL dialog. So the import table is read back and checked rather than trusted.
       #
-      # The binary is never *run* here. It is a GUI-subsystem application whose argument
+      # The binary is not *run* here. It is a GUI-subsystem application whose argument
       # errors go into a message box, and a message box on a headless runner waits forever.
-      # (`--render-to` below is the one exception, and `main.rs` is the other half of that:
-      # that flag means nobody is watching, so every message goes to stderr instead.)
+      # (`--render-to` and `--drive` below are the exceptions: with either, nobody is watching,
+      # and every message goes to stderr instead.)
       - name: Check the executable depends on nothing but Windows
         shell: pwsh
         run: |
@@ -766,6 +766,34 @@ jobs:
             one.bmp
             text-one.bmp
           if-no-files-found: error
+
+      # Keys, clicks and menus played into the real window (`doc/windows-shell.md`, "The drive").
+      # `continue-on-error` until it has run clean for a month: a runner's desktop can fail it for
+      # reasons that are not ours, and a release must not wait on that. Its outcome is an
+      # annotation either way.
+      - name: Drive the window
+        id: drive
+        continue-on-error: true
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          .github/scripts/win32-drive.sh target/release/grind-win32.exe drive | tee drive.log || {
+            echo "::warning title=The Windows drive failed ($ARCH)::$(grep -v '^step' drive.log | tail -n 5 | tr '\n' ' ')"
+            exit 1
+          }
+          echo "::notice title=The Windows drive ($ARCH)::every script played, every document holds what was typed"
+        env:
+          ARCH: ${{ matrix.arch }}
+
+      - name: Upload the drive's pictures and transcripts
+        if: always() && steps.drive.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: grind-win32-drive-${{ matrix.arch }}
+          path: |
+            drive
+            !drive/settings
+          if-no-files-found: ignore
 
       - name: Install cargo-bloat
         run: cargo install cargo-bloat --locked

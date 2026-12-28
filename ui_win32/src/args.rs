@@ -13,6 +13,13 @@ use std::path::PathBuf;
 
 use grind_core::DocumentKind;
 
+/// A drive: the script to play, and where its pictures go.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Drive {
+    pub script: PathBuf,
+    pub out: PathBuf,
+}
+
 /// What the process was asked to do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -30,6 +37,8 @@ pub enum Command {
         /// any machine — and lets the dark palette be looked at without a Windows machine set to
         /// dark.
         dark: bool,
+        /// `--drive <script> --out <dir>`: play a script into the window and exit.
+        drive: Option<Drive>,
     },
     Help,
     Version,
@@ -46,6 +55,7 @@ pub enum Command {
 /// What `--help` prints, and what the message box shows when there is no console.
 pub const USAGE: &str = grind_core::tr_later!(
     "usage: grind-win32 [--sheet|--text] [file] [--render-to <bmp> [--dark]]
+                   [--drive <script> --out <dir>]
        grind-win32 --register | --unregister [--quiet]
 
 One window, both document types. Which one opens is read out of the file, not guessed
@@ -56,6 +66,8 @@ spreadsheet, a text document or an existing file can be chosen.
   --text           start an empty text document, skipping the welcome screen
   --render-to <f>  draw one frame to a BMP and exit
   --dark           draw that frame in the dark palette
+  --drive <s>      open a window, play the script's keys and clicks into it, and exit
+  --out <dir>      where a drive's pictures are written
   --register       offer Grind in \"Open with\" for ODF and Excel files, and exit;
                    the window does this itself when it starts, and never changes
                    which program a double-click opens
@@ -73,6 +85,8 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Command {
     let mut path: Option<PathBuf> = None;
     let mut render_to: Option<PathBuf> = None;
     let mut dark = false;
+    let mut script: Option<PathBuf> = None;
+    let mut out: Option<PathBuf> = None;
     let mut quiet = false;
     let mut args = args.into_iter();
 
@@ -90,6 +104,14 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Command {
                 None => return Command::Error(tr!("--render-to needs a file to write").into()),
             },
             "--dark" => dark = true,
+            "--drive" => match args.next() {
+                Some(path) => script = Some(PathBuf::from(path)),
+                None => return Command::Error(tr!("--drive needs a script to replay").into()),
+            },
+            "--out" => match args.next() {
+                Some(dir) => out = Some(PathBuf::from(dir)),
+                None => return Command::Error(tr!("--out needs a directory").into()),
+            },
             other if other.starts_with("--") => {
                 return Command::Error(tr!("unknown option {option}", option = other));
             }
@@ -120,11 +142,25 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Command {
         // silently did nothing there would read as this shell failing to honour it.
         return Command::Error(tr!("--dark only means something with --render-to").into());
     }
+    let drive = match (script, out) {
+        (Some(script), Some(out)) => Some(Drive { script, out }),
+        (Some(_), None) => return Command::Error(tr!("--drive needs --out <dir>").into()),
+        (None, Some(_)) => {
+            return Command::Error(tr!("--out only means something with --drive").into());
+        }
+        (None, None) => None,
+    };
+    if drive.is_some() && render_to.is_some() {
+        return Command::Error(
+            tr!("a render draws without a window and a drive needs one; ask for one").into(),
+        );
+    }
     Command::Open {
         kind,
         path,
         render_to,
         dark,
+        drive,
     }
 }
 
@@ -219,6 +255,26 @@ mod tests {
         let (_, path, render) = open(&["book.fods", "--render-to", "shot.bmp"]);
         assert_eq!(path, Some(PathBuf::from("book.fods")));
         assert_eq!(render, Some(PathBuf::from("shot.bmp")));
+    }
+
+    #[test]
+    fn a_drive_names_its_script_and_where_its_pictures_go() {
+        let Command::Open { drive, .. } =
+            parse_str(&["b.fods", "--drive", "a.drive", "--out", "o"])
+        else {
+            panic!("expected an open");
+        };
+        let wanted = Drive {
+            script: "a.drive".into(),
+            out: "o".into(),
+        };
+        assert_eq!(drive, Some(wanted));
+        assert_matches!(parse_str(&["--drive", "a.drive"]), Command::Error(_));
+        assert_matches!(parse_str(&["--out", "o"]), Command::Error(_));
+        assert_matches!(
+            parse_str(&["--drive", "a", "--out", "b", "--render-to", "c.bmp"]),
+            Command::Error(_)
+        );
     }
 
     #[test]

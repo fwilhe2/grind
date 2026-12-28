@@ -2197,6 +2197,32 @@ pub fn shown(list: &'static [Item], surface: Surface) -> Vec<Item> {
     items
 }
 
+/// The verb a script's `menu` names on this surface, by the titles from the bar down as they read
+/// in English, with neither the underlined letter's mark nor the key.
+pub fn find(path: &[String], surface: Surface) -> Result<Command, String> {
+    let reads = |label: &str, title: &str| {
+        label.split('\t').next().unwrap_or(label).replace('&', "") == title
+    };
+    let missing = |title: &str| format!("no menu item {title}");
+    let (first, rest) = path.split_first().ok_or_else(|| missing(""))?;
+    let menu = (MENUS.iter())
+        .find(|menu| reads(menu.title, first))
+        .ok_or_else(|| missing(first))?;
+    let mut items = items_for(menu, surface);
+    for title in rest {
+        let found = items.into_iter().find(|item| match item {
+            Item::Verb { label, .. } | Item::Sub { label, .. } => reads(label, title),
+            Item::Separator => false,
+        });
+        match found {
+            Some(Item::Verb { command, .. }) => return Ok(command),
+            Some(Item::Sub { items: sub, .. }) => items = shown(sub, surface),
+            _ => return Err(missing(title)),
+        }
+    }
+    Err(format!("{} is a menu", path.join("/")))
+}
+
 /// Whether a menu has anything left to show on this surface — a menu whose every verb
 /// [`items_for`] dropped contributes nothing to the bar rather than an empty popup with only its
 /// title.
@@ -2216,6 +2242,23 @@ mod tests {
             .into_iter()
             .map(|(command, _)| command)
             .collect()
+    }
+
+    #[test]
+    fn a_script_finds_a_verb_by_its_english_titles() {
+        let sheet = Surface::Document(grind_core::DocumentKind::Spreadsheet);
+        let text = Surface::Document(grind_core::DocumentKind::Text);
+        let look = |path: &str, surface| {
+            let path: Vec<String> = path.split('/').map(str::to_owned).collect();
+            find(&path, surface)
+        };
+        assert_eq!(look("Tools/Languages…", sheet), Ok(Command::Languages));
+        assert_eq!(
+            look("File/New from Starter/Monthly Budget", text),
+            Ok(Command::NewFromBudget)
+        );
+        assert!(look("Data", sheet).is_err(), "a menu is not a verb");
+        assert!(look("Tools/Nothing", sheet).is_err());
     }
 
     /// The verbs a surface sees in one menu, submenus opened, in order.

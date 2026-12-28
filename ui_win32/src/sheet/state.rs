@@ -149,9 +149,11 @@ fn editing(mode: Mode, key: Key, mods: Mods) -> Outcome {
                 _ => Dir::Down,
             }))
         }
-        // Everything else belongs to the editor: its caret, its selection, its own undo. That
-        // includes Ctrl+S — a verb this shell would rather not run in the middle of a
-        // half-typed formula, which is one keystroke away from being stored.
+        // Saving stores the text first, and does not save when it will not store.
+        Key::Char('S') if mods.ctrl => {
+            menu::accelerator(key, mods).map_or(Outcome::Passthrough, Outcome::Do)
+        }
+        // Everything else belongs to the editor: its caret, its selection, its own undo.
         _ => Outcome::Passthrough,
     }
 }
@@ -330,11 +332,14 @@ mod tests {
         );
     }
 
-    /// While editing, a shortcut belongs to the editor rather than to the window. Saving in the
-    /// middle of a half-typed formula would store the *old* cell and look like a lost keystroke.
+    /// While editing, a shortcut belongs to the editor rather than to the window, but for saving.
     #[test]
     fn editing_keeps_the_keys_the_editor_needs() {
-        for key in [Key::Char('S'), Key::Char('A'), Key::Char('Z')] {
+        assert_eq!(
+            on_key(Mode::Edit, Key::Char('S'), ctrl()),
+            Outcome::Do(Command::Save)
+        );
+        for key in [Key::Char('A'), Key::Char('Z')] {
             assert_eq!(
                 on_key(Mode::Edit, key, ctrl()),
                 Outcome::Passthrough,

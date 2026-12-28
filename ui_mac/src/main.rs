@@ -79,6 +79,7 @@ mod png;
 mod prompt;
 #[cfg(target_os = "macos")]
 mod render;
+mod script;
 mod sheet;
 #[cfg(target_os = "macos")]
 mod sidebar;

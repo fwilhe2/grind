@@ -273,7 +273,8 @@ a frame is a function of its command line alone.
   the saved document** through the CLI (`grind sheet view`, `grind lint`, `grind sheet project`),
   which is what makes a drive a test rather than a picture. The PNGs are for a person to look at.
 
-The script parser is portable (`drive.rs`) and tested on Linux. Only the replay needs a Mac.
+The script parser is portable (`script.rs`, which the Windows shell's drive reads its scripts with
+too) and tested on Linux. Only the replay (`drive.rs`) needs a Mac.
 
 ### 10. Accessibility: a floor, then `accesskit_macos`
 
@@ -343,7 +344,8 @@ ui_mac/
     places.rs code.rs   *   the sidebar's rows and the source pane's lines (M8)
     tools.rs            *   the toolbar as data (M7)
     plist.rs            *   Info.plist, generated from the same table of types the tests read (M10)
-    drive.rs           [~]  the drive-script parser, and its replay (M2)
+    script.rs          [x]  the drive-script parser, shared with ui_win32
+    drive.rs           [~]  a script's replay (M2)
     ops.rs              *   a frame as a list of things to draw, for either pane (M2, M6)
     sheet/{geom,paint,select,state,search}.rs  *   the portable half of the grid, over the hoists
     text/{geom,face,state,input,paint}.rs      *   the portable half of the page (M6)

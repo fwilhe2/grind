@@ -780,13 +780,7 @@ pub mod find {
 }
 
 /// The modifier keys of a key equivalent.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Mods {
-    pub command: bool,
-    pub shift: bool,
-    pub option: bool,
-    pub control: bool,
-}
+pub use crate::script::Mods;
 
 /// ⌘ alone, which is most of them.
 pub const CMD: Mods = Mods {

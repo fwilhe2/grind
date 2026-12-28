@@ -86,7 +86,7 @@ mod tests {
     /// windows. They only go down.
     const HELP_LEFT: usize = 1;
     const SENTENCES_LEFT: usize = 89;
-    const WINDOWS_LEFT: usize = 279;
+    const WINDOWS_LEFT: usize = 249;
 
     /// The crates of the clients with a screen, and the ones under them that say something.
     const WINDOWS: [&str; 7] = [
@@ -276,7 +276,10 @@ mod tests {
                 } else if path.extension().is_some_and(|ext| ext == "rs")
                     && !path.ends_with("cli/src/args.rs")
                 {
-                    out.extend(literals(&std::fs::read_to_string(path).unwrap()));
+                    let found = literals(&std::fs::read_to_string(&path).unwrap());
+                    // A drive speaks to whoever wrote its script, in the script's language.
+                    let drive = path.ends_with("drive.rs") || path.ends_with("script.rs");
+                    out.extend(found.into_iter().filter(|(_, wrapped)| *wrapped || !drive));
                 }
             }
         }

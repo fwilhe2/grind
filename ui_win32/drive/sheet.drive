@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# A cell typed and left in each way there is keeps what was typed. A cell is about 60 by 20.
+click 10,5
+type 11
+click 10,45
+snap clicked
+type 22
+key tab
+type 33
+key return
+key f5
+type A5
+key return
+type 44
+# Left through the name box, above the grid, which takes the keyboard from the open edit.
+click 10,-40
+type A7
+key return
+type 55
+key ctrl+s
+snap saved

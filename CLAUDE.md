@@ -167,6 +167,8 @@ cargo test   -p grind-win32                                # the portable half, 
 scripts/run.sh win32                                       # link with cargo-xwin, run under Wine
                                                            #   (arm64 Windows on an arm64 host)
 env -u DISPLAY wine target/x86_64-pc-windows-msvc/debug/grind-win32.exe book.fods --render-to /tmp/f.bmp
+RUN=wine .github/scripts/win32-drive.sh target/x86_64-pc-windows-msvc/debug/grind-win32.exe /tmp/drive
+                                                           # ui_win32/drive/'s scripts, played into the window
 ```
 
 `cargo build --target x86_64-pc-windows-msvc` fails here; that is expected (no MSVC). **Run Wine

@@ -4,60 +4,15 @@
 
 //! `--drive`'s script — parsed and checked with no Mac (decision 9). A drive opens a real window
 //! and replays synthesized events through `NSApp.sendEvent`, so each takes a real key's path: key
-//! equivalents and the menu bar, the responder chain, `interpretKeyEvents:`. The parser is
-//! portable and all here; only the replay (`app.rs`) needs AppKit, so a mistaken script fails on
-//! its line before a runner spends a minute launching.
-//!
-//! One step a line; `#` starts a comment; blank lines are nothing.
-//!
-//! ```text
-//! key cmd+b            a key, with its modifiers
-//! type Total           text, a character at a time
-//! click 120,40         a click where the grid shows that point, from its top left cell
-//! menu Format/Bold     a menu item, by its titles
-//! wait 0.5             let the run loop turn for that many seconds
-//! snap bold            the window as `bold.png` in the output directory
-//! save                 File ▸ Save, and wait for it to land
-//! mark ´               an input method's marked text, as `setMarkedText:` hands it over
-//! commit é             an input method's commit, as `insertText:replacementRange:`
-//! sidebar Data.C3      the sidebar row whose title holds this, chosen as a click chooses it
-//! a11y                 what the key view tells VoiceOver, read back in-process and printed
-//! ```
+//! equivalents and the menu bar, the responder chain, `interpretKeyEvents:`. The script's language
+//! is `script.rs`'s; here are its keys as AppKit has them, and the replay.
 //!
 //! `mark` and `commit` call the key view's `NSTextInputClient` methods directly, as an input
 //! method does: the runner has none to select, so this proves the protocol, not the experience.
 //! The transcript and assertions on the saved document through the CLI make it a test; the
 //! snapshots are for a person.
 
-use crate::menu::Mods;
-
-/// One step of a drive.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Step {
-    Key(Stroke),
-    /// Typed text, one key event per character.
-    Type(String),
-    /// A click in the grid view, in points from its top left.
-    Click {
-        x: f64,
-        y: f64,
-    },
-    /// A menu item, by the titles from the menu bar down.
-    Menu(Vec<String>),
-    Wait(f64),
-    /// A snapshot of the window, under this name.
-    Snap(String),
-    Save,
-    /// Marked text, all of it the input method's selection's end — what a dead key leaves.
-    Mark(String),
-    /// Text an input method commits.
-    Commit(String),
-    /// The sidebar row whose title holds this text, chosen.
-    Sidebar(String),
-    /// The key view's accessibility attributes and the grid's last announcement, printed as an
-    /// `a11y:` line — decision 10's floor, asserted rather than hoped for.
-    Accessibility,
-}
+use crate::script::{Key, Mods};
 
 /// A key and its modifiers, as `NSEvent` wants them: the characters it produces and the
 /// hardware key code of an ANSI keyboard.
@@ -90,6 +45,13 @@ const NAMED: &[(&str, &str, u16)] = &[
     ("f3", "\u{f706}", 0x63),
     ("f4", "\u{f707}", 0x76),
     ("f5", "\u{f708}", 0x60),
+    ("f6", "\u{f709}", 0x61),
+    ("f7", "\u{f70a}", 0x62),
+    ("f8", "\u{f70b}", 0x64),
+    ("f9", "\u{f70c}", 0x65),
+    ("f10", "\u{f70d}", 0x6d),
+    ("f11", "\u{f70e}", 0x67),
+    ("f12", "\u{f70f}", 0x6f),
 ];
 
 /// The ANSI keyboard's letters, digits and punctuation with their `kVK_ANSI_` codes.
@@ -162,93 +124,21 @@ pub fn stroke_for(c: char) -> Stroke {
     }
 }
 
-/// `cmd+shift+z`, `left`, `f2`, `a` — modifiers joined with `+`, the key last.
-fn parse_key(spec: &str) -> Result<Stroke, String> {
-    let mut mods = Mods::default();
-    let mut parts: Vec<&str> = spec.split('+').collect();
-    let key = parts.pop().filter(|key| !key.is_empty()).ok_or("no key")?;
-    for part in parts {
-        match part.to_ascii_lowercase().as_str() {
-            "cmd" | "command" => mods.command = true,
-            "shift" => mods.shift = true,
-            "opt" | "option" | "alt" => mods.option = true,
-            "ctrl" | "control" => mods.control = true,
-            other => return Err(format!("`{other}` is not a modifier")),
-        }
+/// What AppKit is told of a script's `key`.
+pub fn stroke(key: &Key) -> Stroke {
+    let named = NAMED.iter().find(|(name, ..)| *name == key.name);
+    let (characters, code) = match named {
+        Some((_, characters, code)) => ((*characters).to_owned(), *code),
+        None => (
+            key.name.clone(),
+            key.name.chars().next().map_or(0, |c| stroke_for(c).code),
+        ),
+    };
+    Stroke {
+        mods: key.mods,
+        characters,
+        code,
     }
-    let lower = key.to_ascii_lowercase();
-    if let Some((_, characters, code)) = NAMED.iter().find(|(name, ..)| *name == lower) {
-        return Ok(Stroke {
-            mods,
-            characters: (*characters).to_owned(),
-            code: *code,
-        });
-    }
-    let mut chars = key.chars();
-    match (chars.next(), chars.next()) {
-        (Some(c), None) => Ok(Stroke {
-            mods,
-            ..stroke_for(c)
-        }),
-        _ => Err(format!("`{key}` is not a key")),
-    }
-}
-
-/// A script, parsed — or the first line that is not a step, 1-based, and why.
-pub fn parse(script: &str) -> Result<Vec<Step>, (usize, String)> {
-    let mut steps = Vec::new();
-    for (index, line) in script.lines().enumerate() {
-        let line = line
-            .split_once('#')
-            .map_or(line, |(before, _)| before)
-            .trim();
-        if line.is_empty() {
-            continue;
-        }
-        let fail = |message: String| (index + 1, message);
-        let (verb, rest) = line.split_once(' ').unwrap_or((line, ""));
-        let rest = rest.trim();
-        let step = match verb {
-            "key" => Step::Key(parse_key(rest).map_err(fail)?),
-            "type" if !rest.is_empty() => Step::Type(rest.to_owned()),
-            "click" => {
-                let (x, y) = rest
-                    .split_once(',')
-                    .and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)))
-                    .ok_or_else(|| fail(format!("`{rest}` is not a point like 120,40")))?;
-                Step::Click { x, y }
-            }
-            "menu" if !rest.is_empty() => Step::Menu(
-                rest.split('/')
-                    .map(|title| title.trim().to_owned())
-                    .collect(),
-            ),
-            "wait" => Step::Wait(
-                rest.parse::<f64>()
-                    .ok()
-                    .filter(|seconds| (0.0..=60.0).contains(seconds))
-                    .ok_or_else(|| fail(format!("`{rest}` is not a number of seconds")))?,
-            ),
-            "snap" if is_name(rest) => Step::Snap(rest.to_owned()),
-            "snap" => return Err(fail(format!("`{rest}` is not a snapshot name"))),
-            "save" if rest.is_empty() => Step::Save,
-            "mark" if !rest.is_empty() => Step::Mark(rest.to_owned()),
-            "commit" if !rest.is_empty() => Step::Commit(rest.to_owned()),
-            "sidebar" if !rest.is_empty() => Step::Sidebar(rest.to_owned()),
-            "a11y" if rest.is_empty() => Step::Accessibility,
-            other => return Err(fail(format!("`{other}` is not a step"))),
-        };
-        steps.push(step);
-    }
-    Ok(steps)
-}
-
-/// A snapshot's name becomes a file name, so it is letters, digits, `-` and `_` only.
-fn is_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 #[cfg(target_os = "macos")]
@@ -293,9 +183,10 @@ mod mac {
         NSDate, NSDefaultRunLoopMode, NSDictionary, NSPoint, NSProcessInfo, NSRange, NSString,
     };
 
-    use super::{Step, Stroke, parse, stroke_for};
+    use super::{Stroke, stroke, stroke_for};
     use crate::args::Drive;
     use crate::document::Document;
+    use crate::script::{Step, parse};
     use crate::text::input::NOT_FOUND;
 
     /// Let the run loop turn for `seconds`, dispatching whatever arrives — how a drive waits for
@@ -688,7 +579,7 @@ mod mac {
         );
         for (at, step) in steps.iter().enumerate() {
             let done = match step {
-                Step::Key(stroke) => key(&app, stroke),
+                Step::Key(named) => key(&app, &stroke(named)),
                 Step::Type(text) => text.chars().try_for_each(|c| key(&app, &stroke_for(c))),
                 Step::Click { x, y } => click(&app, document, *x, *y),
                 Step::Menu(path) => menu(&app, path),
@@ -729,58 +620,22 @@ mod mac {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu::{CMD, SHIFT_CMD};
-
-    #[test]
-    fn a_script_is_one_step_a_line() {
-        let script = "\
-            # make the label bold\n\
-            click 120,40\n\
-            key cmd+b\n\
-            \n\
-            type Total   # and retype it\n\
-            menu Format/Bold\n\
-            wait 0.5\n\
-            snap bold\n\
-            save\n";
-        let steps = parse(script).unwrap();
-        assert_eq!(steps.len(), 7);
-        assert_eq!(steps[0], Step::Click { x: 120.0, y: 40.0 });
-        assert_eq!(
-            steps[1],
-            Step::Key(Stroke {
-                mods: CMD,
-                characters: "b".into(),
-                code: 0x0b
-            })
-        );
-        assert_eq!(steps[2], Step::Type("Total".into()));
-        assert_eq!(steps[3], Step::Menu(vec!["Format".into(), "Bold".into()]));
-        assert_eq!(steps[4], Step::Wait(0.5));
-        assert_eq!(steps[5], Step::Snap("bold".into()));
-        assert_eq!(steps[6], Step::Save);
-    }
+    use crate::menu::SHIFT_CMD;
+    use crate::script::{self, Step};
 
     #[test]
     fn named_keys_are_the_characters_appkit_reports() {
-        let Ok(Step::Key(left)) = parse("key left").map(|mut s| s.remove(0)) else {
-            panic!()
+        let pressed = |line: &str| match script::parse(line).unwrap().remove(0) {
+            Step::Key(key) => stroke(&key),
+            other => panic!("{other:?}"),
         };
+        let left = pressed("key left");
         assert_eq!((left.characters.as_str(), left.code), ("\u{f702}", 0x7b));
-        let Ok(Step::Key(undo)) = parse("key cmd+shift+z").map(|mut s| s.remove(0)) else {
-            panic!()
-        };
-        assert_eq!(undo.mods, SHIFT_CMD);
-        assert_eq!(undo.code, 0x06);
-    }
-
-    #[test]
-    fn an_input_method_marks_and_commits() {
-        assert_eq!(
-            parse("mark \u{b4}\ncommit \u{e9}").unwrap(),
-            [Step::Mark("\u{b4}".into()), Step::Commit("\u{e9}".into())]
-        );
-        assert_eq!(stroke_for(' ').code, 0x31, "the space bar");
+        let undo = pressed("key cmd+shift+z");
+        assert_eq!((undo.mods, undo.code), (SHIFT_CMD, 0x06));
+        for name in script::NAMED {
+            assert!(NAMED.iter().any(|(known, ..)| known == name), "{name}");
+        }
     }
 
     #[test]
@@ -788,36 +643,11 @@ mod tests {
         let stroke = stroke_for('T');
         assert!(stroke.mods.shift);
         assert_eq!((stroke.characters.as_str(), stroke.code), ("T", 0x11));
+        assert_eq!(stroke_for(' ').code, 0x31, "the space bar");
         assert_eq!(
             stroke_for('€').code,
             0,
             "no ANSI key, and AppKit reads the text"
         );
-    }
-
-    /// A mistake fails on its own line, before a runner launches anything.
-    #[test]
-    fn a_mistake_names_its_line() {
-        assert_eq!(parse("key cmd+b\nclick here").unwrap_err().0, 2);
-        assert_eq!(parse("frobnicate").unwrap_err().0, 1);
-        assert!(parse("key hyper+b").unwrap_err().1.contains("modifier"));
-        assert!(parse("key banana").is_err());
-        assert!(parse("wait forever").is_err());
-        assert!(
-            parse("wait 600").is_err(),
-            "a drive is not allowed to sleep"
-        );
-        assert!(parse("snap ../escape").is_err(), "a name, not a path");
-        assert!(parse("save now").is_err());
-        assert!(parse("type").is_err());
-        assert!(parse("mark").is_err(), "marked text is some text");
-        assert!(parse("sidebar").is_err(), "a row is named by some text");
-        assert_eq!(parse("a11y").unwrap(), [Step::Accessibility]);
-        assert!(parse("a11y now").is_err());
-        assert_eq!(
-            parse("sidebar Data.C3").unwrap(),
-            [Step::Sidebar("Data.C3".into())]
-        );
-        assert_eq!(parse("# only a comment\n\n").unwrap(), vec![]);
     }
 }

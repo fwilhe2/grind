@@ -56,20 +56,20 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EN_KILLFOCUS, ES_AUTOHSCROLL, GetCursorPos, GetMessageW, GetParent, GetWindowTextLengthW,
     GetWindowTextW, HMENU, IDC_ARROW, IDC_SIZEALL, IDC_SIZENESW, IDC_SIZENS, IDC_SIZENWSE,
     IDC_SIZEWE, KillTimer, LoadCursorW, MF_BYCOMMAND, MF_CHECKED, MF_GRAYED, MF_POPUP,
-    MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, MoveWindow, PostMessageW, PostQuitMessage,
-    RegisterClassW, SB_BOTTOM, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP,
-    SB_THUMBPOSITION, SB_THUMBTRACK, SB_TOP, SB_VERT, SCROLLINFO, SCROLLINFO_MASK, SIF_PAGE,
-    SIF_POS, SIF_RANGE, SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_SHOW, SWP_FRAMECHANGED,
-    SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetCursor, SetTimer, SetWindowPos, SetWindowTextW,
-    ShowWindow, SystemParametersInfoW, TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_RIGHTBUTTON,
-    TrackPopupMenuEx, TranslateMessage, WHEEL_DELTA, WM_APP, WM_CHAR, WM_CLOSE, WM_COMMAND,
-    WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED, WM_DROPFILES,
-    WM_ERASEBKGND, WM_HSCROLL, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT,
-    WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE,
-    WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE,
-    WM_SYSKEYDOWN, WM_TIMER, WM_VSCROLL, WNDCLASSW, WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW,
-    WS_VSCROLL,
+    MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, MoveWindow, PM_REMOVE, PeekMessageW, PostMessageW,
+    PostQuitMessage, RegisterClassW, SB_BOTTOM, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN,
+    SB_PAGEUP, SB_THUMBPOSITION, SB_THUMBTRACK, SB_TOP, SB_VERT, SCROLLINFO, SCROLLINFO_MASK,
+    SIF_PAGE, SIF_POS, SIF_RANGE, SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_SHOW,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetCursor, SetTimer,
+    SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, TPM_LEFTBUTTON, TPM_RETURNCMD,
+    TPM_RIGHTBUTTON, TrackPopupMenuEx, TranslateMessage, WHEEL_DELTA, WM_APP, WM_CHAR, WM_CLOSE,
+    WM_COMMAND, WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED,
+    WM_DROPFILES, WM_ERASEBKGND, WM_HSCROLL, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION,
+    WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP, WM_KEYDOWN, WM_KILLFOCUS,
+    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE,
+    WM_SIZE, WM_SYSKEYDOWN, WM_TIMER, WM_VSCROLL, WNDCLASSW, WS_CHILD, WS_HSCROLL,
+    WS_OVERLAPPEDWINDOW, WS_VSCROLL,
 };
 // Focus and mouse capture are Windows' input API rather than its window-management one, which
 // is where its own metadata puts them.
@@ -1759,8 +1759,12 @@ pub fn render(
 
 /// Open a window on a document and pump messages until it closes. `path` is `None` for a new,
 /// empty document of `kind`; `kind` is `None` when nobody named a document, which opens the
-/// welcome screen.
-pub fn run(kind: Option<DocumentKind>, path: Option<PathBuf>) -> Result<(), String> {
+/// welcome screen. `drive` is a script to play into it.
+pub fn run(
+    kind: Option<DocumentKind>,
+    path: Option<PathBuf>,
+    drive: Option<crate::args::Drive>,
+) -> Result<(), String> {
     // Before *any* window exists: per-monitor v2 cannot be set once a window has been created, and
     // asking late fails silently and leaves a system-DPI-aware window, stretched and blurry at
     // 150%. Best-effort, since it also fails when a manifest set an awareness already.
@@ -1823,6 +1827,9 @@ pub fn run(kind: Option<DocumentKind>, path: Option<PathBuf>) -> Result<(), Stri
         let _ = ShowWindow(hwnd, SW_MAXIMIZE);
         recall_window(hwnd);
         let _ = UpdateWindow(hwnd);
+        if let Some(drive) = drive {
+            crate::drive::start(hwnd, drive);
+        }
 
         // `GetMessageW` has three answers, not two: positive for a message, zero for `WM_QUIT`,
         // and **-1 for an error** — on a destroyed window, say. `.as_bool()` is true for -1, so
@@ -1884,6 +1891,7 @@ fn with_pane<T>(hwnd: HWND, f: impl FnOnce(&mut Pane) -> T) -> Option<T> {
 fn borrow_pane<T>(hwnd: HWND, f: impl FnOnce(&mut Pane) -> T) -> Option<T> {
     STATE.with(|slot| {
         let Ok(mut slot) = slot.try_borrow_mut() else {
+            crate::drive::reentered();
             debug_assert!(
                 false,
                 "a message re-entered the window while its state was borrowed"
@@ -1895,6 +1903,11 @@ fn borrow_pane<T>(hwnd: HWND, f: impl FnOnce(&mut Pane) -> T) -> Option<T> {
             _ => None,
         }
     })
+}
+
+/// Whether this message arrived inside a call that has the window's state.
+fn state_borrowed() -> bool {
+    STATE.with(|slot| slot.try_borrow_mut().is_err())
 }
 
 /// The same, for a handler that only means anything to the spreadsheet — `None` when the window
@@ -1909,7 +1922,32 @@ fn with_text<T>(hwnd: HWND, f: impl FnOnce(&mut Text) -> T) -> Option<T> {
     with_pane(hwnd, |pane| pane.text_mut().map(f)).flatten()
 }
 
+/// Where a script's clicks are counted from: the document's top left corner, in the client area.
+pub fn document_corner(hwnd: HWND) -> (i32, i32) {
+    with_pane(hwnd, |pane| match pane {
+        Pane::Sheet(sheet) => {
+            let geom = &sheet.geom;
+            let corner = geom.cell_rect(geom.first_row, geom.first_col);
+            (corner.x as i32, corner.y as i32)
+        }
+        Pane::Text(text) => {
+            let body = text.page.body();
+            (body.x as i32, body.y as i32)
+        }
+        Pane::Welcome(_) => (0, 0),
+    })
+    .unwrap_or_default()
+}
+
+/// What the window shows, for the menus it has.
+pub fn surface(hwnd: HWND) -> menu::Surface {
+    with_pane(hwnd, |pane| pane.surface()).unwrap_or(menu::Surface::Welcome)
+}
+
 extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if let Some(answer) = crate::drive::message(message, wparam, lparam, hwnd) {
+        return answer;
+    }
     match message {
         WM_NCCREATE => {
             STATE.with_borrow_mut(|slot| {
@@ -2148,6 +2186,14 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
                 // The editor lost it, which is *not* the same answer: a half-typed cell that
                 // vanishes because the user clicked elsewhere is lost work, and every
                 // spreadsheet commits instead.
+                (_, EN_KILLFOCUS, ID_EDITOR) if state_borrowed() => {
+                    crate::drive::reentered();
+                    // Later rather than never: it carries what was typed.
+                    // SAFETY: the message as it came, posted to this window.
+                    unsafe {
+                        let _ = PostMessageW(Some(hwnd), message, wparam, lparam);
+                    }
+                }
                 (_, EN_KILLFOCUS, ID_EDITOR) => commit_edit(hwnd, None),
                 // An in-cell edit is mirrored on the drawn formula bar as it is typed, so the
                 // strip — and only the strip — is repainted per keystroke.
@@ -8539,6 +8585,23 @@ fn save_as(hwnd: HWND) -> bool {
 /// close going ahead would lose it. Which form is written is `Form::from_path`'s answer to the
 /// chosen extension, inside `grind_sheet::write_file`.
 fn write(hwnd: HWND, path: &Path) -> bool {
+    // An edit stored just before has posted that the document changed, which must not arrive after
+    // the save and mark it changed again.
+    // SAFETY: a live local; nothing is borrowed while the message is dispatched.
+    unsafe {
+        let mut waiting = MSG::default();
+        while PeekMessageW(
+            &raw mut waiting,
+            Some(hwnd),
+            WM_DOC_CHANGED,
+            WM_DOC_CHANGED,
+            PM_REMOVE,
+        )
+        .as_bool()
+        {
+            DispatchMessageW(&raw const waiting);
+        }
+    }
     // No "Saved" banner: the title's `*` clearing is the confirmation.
     let failed = with_pane(hwnd, |pane| pane.save_file(path).err()).flatten();
     if let Some(message) = failed {

@@ -41,11 +41,15 @@ mod menubar;
 // The modals' geometry — ContentDialog's anatomy, and fitting one to the screen.
 mod commandbar;
 mod details;
+mod drive;
 mod filter_list;
 mod modal;
 mod notice;
 mod opening;
 mod problems;
+// The Mac shell's file: one language for both shells' scripts.
+#[path = "../../ui_mac/src/script.rs"]
+mod script;
 mod sheet;
 // The format strip both panes draw — its layout portable, its painting `cfg(windows)`.
 mod strip;
@@ -99,17 +103,11 @@ type Opening = (
     Option<(std::path::PathBuf, bool)>,
 );
 
-fn resolve(command: Command) -> Result<Opening, String> {
-    let Command::Open {
-        kind,
-        path,
-        render_to,
-        dark,
-    } = command
-    else {
-        unreachable!("help, version and errors are handled before this")
-    };
-    let render = render_to.map(|target| (target, dark));
+fn resolve(
+    kind: Option<DocumentKind>,
+    path: Option<std::path::PathBuf>,
+    render: Option<(std::path::PathBuf, bool)>,
+) -> Result<Opening, String> {
     match &path {
         // A file decides for itself; the flag only gets to disagree, and disagreeing is an
         // error rather than an override.
@@ -128,18 +126,22 @@ fn resolve(command: Command) -> Result<Opening, String> {
 fn main() -> std::process::ExitCode {
     use std::process::ExitCode;
 
-    grind_open::speak(grind_open::language().as_deref());
     let argv: Vec<String> = std::env::args().skip(1).collect();
-    // Whether this invocation has anybody in front of it. `--render-to` runs on machines with no
+    let driven = argv.iter().any(|arg| arg == "--drive");
+    // A script names menu items by their English titles.
+    let language = (!driven).then(grind_open::language).flatten();
+    grind_open::speak(language.as_deref());
+    // Whether this invocation has anybody in front of it. `--render-to` and `--drive` run on machines with no
     // display and, on a CI runner, no interactive session, where a `MessageBoxW` waits for an OK
     // that can never be clicked — one mis-quoted argument timed a job out after twenty minutes of
     // silence. So the headless path reports through [`say`], including the argument errors decided
     // before the flag is parsed, which is why this asks the raw command line.
     // `--quiet` is an installer's `--register` or a release check's `--version`, with nobody to
     // click either.
-    let headless = argv
-        .iter()
-        .any(|arg| arg == "--render-to" || arg == "--quiet");
+    let headless = driven
+        || argv
+            .iter()
+            .any(|arg| arg == "--render-to" || arg == "--quiet");
     let say = |text: &str, error: bool| {
         if headless {
             console_line(text);
@@ -184,7 +186,13 @@ fn main() -> std::process::ExitCode {
             );
             ExitCode::from(2)
         }
-        open @ Command::Open { .. } => match resolve(open) {
+        Command::Open {
+            kind,
+            path,
+            render_to,
+            dark,
+            drive,
+        } => match resolve(kind, path, render_to.map(|to| (to, dark))) {
             Err(message) => {
                 say(&message, true);
                 ExitCode::FAILURE
@@ -204,8 +212,10 @@ fn main() -> std::process::ExitCode {
             // opens when this copy is not already offered (`assoc.rs`). A render is a CI step and
             // leaves the registry alone.
             Ok((kind, path, None)) => {
-                assoc::offer();
-                match win::run(kind, path) {
+                if drive.is_none() {
+                    assoc::offer();
+                }
+                match win::run(kind, path, drive) {
                     Ok(()) => ExitCode::SUCCESS,
                     Err(message) => {
                         say(&message, true);
@@ -278,7 +288,7 @@ fn main() -> std::process::ExitCode {
             eprintln!("grind-win32: {message}\n\n{}", args::USAGE);
             ExitCode::from(2)
         }
-        open @ Command::Open { .. } => match resolve(open) {
+        Command::Open { kind, path, .. } => match resolve(kind, path, None) {
             Err(message) => {
                 eprintln!("grind-win32: {message}");
                 ExitCode::FAILURE
@@ -307,13 +317,8 @@ fn main() -> std::process::ExitCode {
 mod tests {
     use super::*;
 
-    fn open(path: Option<&str>, kind: Option<DocumentKind>) -> Command {
-        Command::Open {
-            kind,
-            path: path.map(std::path::PathBuf::from),
-            render_to: None,
-            dark: false,
-        }
+    fn open(path: Option<&str>, kind: Option<DocumentKind>) -> Result<Opening, String> {
+        resolve(kind, path.map(std::path::PathBuf::from), None)
     }
 
     /// The version block is named with the literal `1`, never `VS_VERSION_INFO`.
@@ -342,17 +347,17 @@ mod tests {
     /// No file and no flag is **no document**: the welcome screen.
     #[test]
     fn an_empty_invocation_names_no_document() {
-        assert_eq!(resolve(open(None, None)).unwrap(), (None, None, None));
+        assert_eq!(open(None, None).unwrap(), (None, None, None));
     }
 
     #[test]
     fn the_flag_decides_when_there_is_no_file() {
         assert_eq!(
-            resolve(open(None, Some(DocumentKind::Text))).unwrap(),
+            open(None, Some(DocumentKind::Text)).unwrap(),
             (Some(DocumentKind::Text), None, None)
         );
         assert_eq!(
-            resolve(open(None, Some(DocumentKind::Spreadsheet))).unwrap(),
+            open(None, Some(DocumentKind::Spreadsheet)).unwrap(),
             (Some(DocumentKind::Spreadsheet), None, None)
         );
     }
@@ -370,7 +375,7 @@ mod tests {
                 .expect("a default document writes");
         std::fs::write(&lying, bytes).unwrap();
 
-        let (kind, ..) = resolve(open(Some(lying.to_str().unwrap()), None)).unwrap();
+        let (kind, ..) = open(Some(lying.to_str().unwrap()), None).unwrap();
         assert_eq!(
             kind,
             Some(DocumentKind::Text),
@@ -384,7 +389,7 @@ mod tests {
     fn a_missing_file_is_reported_rather_than_invented() {
         // Opening fails on a missing file rather than starting an empty document, so a typo
         // cannot silently create one.
-        let error = resolve(open(Some("no-such-file-here.fods"), None)).unwrap_err();
+        let error = open(Some("no-such-file-here.fods"), None).unwrap_err();
         assert!(error.contains("no-such-file-here.fods"), "{error}");
     }
 
@@ -395,7 +400,7 @@ mod tests {
         let junk = dir.join("notes.fods");
         std::fs::write(&junk, b"this is not a document at all").unwrap();
 
-        let error = resolve(open(Some(junk.to_str().unwrap()), None)).unwrap_err();
+        let error = open(Some(junk.to_str().unwrap()), None).unwrap_err();
         assert!(error.contains("not an ODF"), "{error}");
 
         std::fs::remove_dir_all(&dir).ok();
