@@ -37,6 +37,8 @@ lands, and the release workflow publishes the section as it stands.
   that way the title no longer says that the document has unsaved changes.
 - In the Windows app, closing the window, starting a new document or opening another in the middle of typing
   the first change into a cell lost what was typed without asking. It now asks whether to save.
+- In the GNOME spreadsheet, closing the window or opening another document in the middle of typing the first change
+  into a cell lost what was typed without asking. It now asks. Ctrl+S in the middle of typing now saves the cell too.
 - Undo and redo in a text document put the caret where the text changed. After a redo it could stand one letter
   short of the end.
 

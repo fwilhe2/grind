@@ -307,7 +307,10 @@ struct Ui {
     imported: RefCell<Option<String>>,
     /// The full report of the import the open document came from; `None` for one that was not.
     import_report: RefCell<Option<String>>,
+    /// Whether there is something to save, as of the last change heeded: see [`Ui::settle`].
     dirty: Cell<bool>,
+    /// The changes the core has told of and the window has not heeded.
+    changes: async_channel::Receiver<()>,
     recovery: recovery::Recovery,
     /// Set by a load, and consumed by the change it is about to cause — opening a document
     /// notifies like any other change, and it must not leave the new one marked as modified.
@@ -316,6 +319,8 @@ struct Ui {
     opening: Cell<bool>,
     /// A recalculation is running on a worker thread (`recalc_in_background`).
     recalculating: Cell<bool>,
+    /// A file to write once that is done, or it would hold results from before the last edit.
+    write_after: RefCell<Option<PathBuf>>,
     /// The actions `set_busy` switched off, to switch back on.
     parked: RefCell<Vec<gio::SimpleAction>>,
     /// The widget that had the keyboard when `set_busy` shut the page — an insensitive widget
@@ -490,6 +495,11 @@ impl Ui {
         window.add_breakpoint(narrow_layout(&split, &format_bar, &top_slot, &bottom_slot));
 
         let remembered = grind_spell::preference::load(grind_core::DocumentKind::Spreadsheet);
+        // The bridge. `Observer` is `Send + Sync` and a widget is neither, so what crosses
+        // is a token; the window does the reading, *after* the mutation that sent it has
+        // released the lock.
+        let (sender, changes) = async_channel::unbounded::<()>();
+        app.set_observer(Arc::new(Bridge(sender)));
         let ui = Rc::new(Self {
             app: app.clone(),
             window,
@@ -516,10 +526,12 @@ impl Ui {
             path: RefCell::new(path),
             tape: RefCell::new(None),
             dirty: Cell::new(false),
+            changes,
             recovery: recovery::Recovery::new(grind_open::copy_sheet(app.clone())),
             loading: Cell::new(false),
             opening: Cell::new(false),
             recalculating: Cell::new(false),
+            write_after: RefCell::new(None),
             parked: RefCell::new(Vec::new()),
             refocus: RefCell::new(None),
             imported: RefCell::new(None),
@@ -598,11 +610,6 @@ impl Ui {
             }
         ));
 
-        // The bridge. `Observer` is `Send + Sync` and a widget is neither, so what crosses
-        // is a token; the local future does the reading, *after* the mutation that sent it
-        // has released the lock.
-        let (sender, receiver) = async_channel::unbounded::<()>();
-        self.app.set_observer(Arc::new(Bridge(sender)));
         // An edit's ripple is a recalculation of the whole document, which for a big one is
         // minutes: it is owed rather than done inside the edit, and paid for here, off this
         // thread, with the window still drawn (`recalc_in_background`).
@@ -611,27 +618,8 @@ impl Ui {
             #[strong(rename_to = ui)]
             self,
             async move {
-                while receiver.recv().await.is_ok() {
-                    // Drain: N changes are one repaint, which is what keeps a recalculation
-                    // of a thousand cells from queueing a thousand frames.
-                    while receiver.try_recv().is_ok() {}
-                    let opened = ui.loading.get();
-                    ui.dirty.set(!ui.loading.replace(false));
-                    if !opened {
-                        ui.recovery.edited(&ui.name(), ui.path.borrow().as_deref());
-                    }
-                    ui.refresh();
-                    ui.grid.invalidate();
-                    // A document just opened is checked in its own language; one being edited
-                    // may still be deciding what its language is.
-                    if opened {
-                        ui.check_spelling(false);
-                    } else {
-                        ui.reconsider_spelling();
-                    }
-                    if ui.app.take_recalc_owed() {
-                        ui.recalc_in_background(true, false);
-                    }
+                while ui.changes.recv().await.is_ok() {
+                    ui.heed_changes();
                 }
             }
         ));
@@ -1395,6 +1383,10 @@ impl Ui {
             }
             ui.refresh();
             ui.grid.invalidate();
+            let path = ui.write_after.take();
+            if let Some(path) = path {
+                ui.write(&path);
+            }
         });
     }
 
@@ -1438,9 +1430,51 @@ impl Ui {
         }
     }
 
+    /// Take in what has changed. N changes are one repaint, which is what keeps a recalculation
+    /// of a thousand cells from queueing a thousand frames.
+    fn heed_changes(self: &Rc<Self>) {
+        while self.changes.try_recv().is_ok() {}
+        let opened = self.loading.replace(false);
+        self.dirty.set(!opened);
+        if !opened {
+            self.recovery
+                .edited(&self.name(), self.path.borrow().as_deref());
+        }
+        self.refresh();
+        self.grid.invalidate();
+        // A document just opened is checked in its own language; one being edited
+        // may still be deciding what its language is.
+        if opened {
+            self.check_spelling(false);
+        } else {
+            self.reconsider_spelling();
+        }
+        if self.app.take_recalc_owed() {
+            self.recalc_in_background(true, false);
+        }
+    }
+
+    /// [`Ui::heed_changes`], when there is one.
+    fn heed_waiting(self: &Rc<Self>) {
+        if !self.changes.is_empty() {
+            self.heed_changes();
+        }
+    }
+
+    /// Store the cell being typed and heed the change, after which `dirty` is right. `false` when
+    /// the cell stays open, because it cannot be stored as it is.
+    fn settle(self: &Rc<Self>) -> bool {
+        self.grid.commit(None);
+        self.heed_waiting();
+        !self.grid.is_editing()
+    }
+
     // --- files ---
 
     fn save(self: &Rc<Self>) {
+        if !self.settle() {
+            return self.closing.set(false);
+        }
         let path = self.path.borrow().clone();
         match path {
             Some(path) => self.write(&path),
@@ -1449,6 +1483,11 @@ impl Ui {
     }
 
     fn write(self: &Rc<Self>, path: &Path) {
+        self.heed_waiting();
+        if self.recalculating.get() {
+            *self.write_after.borrow_mut() = Some(path.to_owned());
+            return;
+        }
         self.app
             .set_anonymous(grind_core::Person::remembered().anonymous);
         match self
@@ -1478,6 +1517,9 @@ impl Ui {
     }
 
     fn save_as(self: &Rc<Self>) {
+        if !self.settle() {
+            return self.closing.set(false);
+        }
         let form = grind_core::Settings::here().document_form();
         let dialog = gtk::FileDialog::builder()
             .title(tr!("Save As"))
@@ -2970,15 +3012,27 @@ impl Ui {
     /// Ask before throwing work away. `then` runs when there is nothing to lose, or once
     /// the user has said so.
     fn confirm_discard(self: &Rc<Self>, then: impl Fn() + 'static) {
-        if !self.dirty.get() {
+        if self.settle() && !self.dirty.get() {
             then();
             return;
         }
-        unsaved::discard(&self.window, then);
+        let ui = self.clone();
+        unsaved::discard(&self.window, move || {
+            ui.give_up();
+            then();
+        });
+    }
+
+    /// The work goes: with it the cell being typed and a save that was waiting.
+    fn give_up(&self) {
+        self.grid.cancel_edit();
+        self.write_after.take();
     }
 
     fn confirm_close(self: &Rc<Self>) -> glib::Propagation {
-        if !self.dirty.get() || self.closing.get() {
+        // A save still waiting for a recalculation has not happened: ask again, to offer Discard.
+        let saved = self.closing.get() && self.write_after.borrow().is_none();
+        if saved || (self.settle() && !self.dirty.get()) {
             self.recovery.close();
             return glib::Propagation::Proceed;
         }
@@ -2998,6 +3052,7 @@ impl Ui {
                 #[strong(rename_to = ui)]
                 self,
                 move || {
+                    ui.give_up();
                     ui.dirty.set(false);
                     ui.window.close();
                 }
@@ -4634,6 +4689,31 @@ mod recovery_tests {
         application.run_with_args::<&str>(&[]);
     }
 
+    /// `then` over a window, in a process of its own: GTK keeps to the thread that began it.
+    pub fn in_a_process(test: &str, then: impl Fn(Rc<Ui>) + 'static) {
+        const CHILD: &str = "GRIND_TEST_WINDOW";
+        const NO_DISPLAY: i32 = 77;
+        if std::env::var_os(CHILD).is_some() {
+            if gtk::init().is_err() || adw::init().is_err() {
+                std::process::exit(NO_DISPLAY);
+            }
+            return with_window(then);
+        }
+        let home = std::env::temp_dir().join(concat!(env!("CARGO_PKG_NAME"), "-window"));
+        let ended = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test, "--nocapture"])
+            .env(CHILD, "1")
+            .env("XDG_STATE_HOME", &home)
+            .env("XDG_CONFIG_HOME", &home)
+            .env("XDG_DATA_HOME", &home)
+            .status()
+            .unwrap();
+        if ended.code() == Some(NO_DISPLAY) {
+            return eprintln!("skipped: no display");
+        }
+        assert!(ended.success());
+    }
+
     #[test]
     fn a_window_killed_after_an_edit_finds_the_work_again() {
         recovery::tests::killed_and_recovered(
@@ -4661,6 +4741,51 @@ mod recovery_tests {
                     });
                 });
                 assert!(recovered.get());
+            },
+        );
+    }
+}
+
+#[cfg(test)]
+mod closing_tests {
+    use super::*;
+
+    /// A cell still being typed is work like any other: a close asks about it and a save has it.
+    #[test]
+    fn a_cell_being_typed_is_asked_about_and_saved() {
+        recovery_tests::in_a_process(
+            "closing_tests::a_cell_being_typed_is_asked_about_and_saved",
+            |ui| {
+                let typed = || ui.app.input_text(0, Pos::new(0, 0)).unwrap();
+                ui.grid.begin_with("4711");
+                assert!(!ui.dirty.get());
+                assert_eq!(ui.confirm_close(), glib::Propagation::Stop);
+                assert!(ui.dirty.get());
+                assert_eq!(typed(), "4711");
+
+                let path = grind_open::recovery_folder()
+                    .unwrap()
+                    .with_file_name("typed.fods");
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                *ui.path.borrow_mut() = Some(path.clone());
+                ui.app.set_formula(0, Pos::new(0, 1), "=[.A1]*2").unwrap();
+                ui.grid.begin_with("4712");
+                ui.save();
+                while ui.recalculating.get() {
+                    glib::MainContext::default().iteration(true);
+                }
+                while glib::MainContext::default().iteration(false) {}
+                assert!(!ui.dirty.get(), "the save is the last word");
+                let saved = std::fs::read_to_string(&path).unwrap();
+                assert!(saved.contains("\"4712\""));
+                assert!(saved.contains("\"9424\""), "with what depends on it");
+
+                ui.grid.begin_with("=SUM(B2");
+                ui.save();
+                assert!(ui.grid.is_editing(), "what is no formula stays open");
+                assert_eq!(ui.confirm_close(), glib::Propagation::Stop);
+                assert_eq!(typed(), "4712");
+                ui.window.destroy();
             },
         );
     }
