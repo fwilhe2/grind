@@ -260,6 +260,26 @@ long number widened its column rather than being cut at it. The table is given t
 `###` — `hash_overflowing`, measured once the rows are in the page, over
 `grind_sheet::numfmt::overflow` (`doc/feature-matrix.md` §5).
 
+## Read aloud
+
+The sheet's `<table id="grid">` holds the keyboard and has `role="grid"`, so its rows and cells are what a
+screen reader reads, not a description of a picture. `aria-activedescendant` names the active cell,
+written only when it is another one, since writing it is what makes a reader speak.
+
+- **Places**: `aria-rowindex` and `aria-colindex` are the sheet's own row and column, out of
+  1,048,576 and 16,384, because only what is on screen is in the page.
+- **Headings**: a column's letter is a column heading called after the sheet's own, "B, Amount", which
+  stays true when that row has been scrolled away. The row is the last frozen one, else a filter's,
+  else the first where it reads as headings (`grind_sheet::place::Headings`); a row's number is called
+  after the first column while that is frozen.
+- **About a cell**: `aria-description` says what marks and colours show: a formula, the comment, links,
+  what may be typed, findings, a role (`grind_sheet::place::about`).
+- **A number drawn as `###`** has the number for its label.
+
+`smoke.js` reads these attributes. Chromium's own accessibility tree was read on 2026-12-28 and holds
+them; nobody has listened to it with a screen reader. While a cell is typed in, the keyboard is in the
+formula bar, and the assist band above the grid is not announced.
+
 ## Opening a large file
 
 The page has one thread, and what holds it for seconds looks like a page that has crashed. The two

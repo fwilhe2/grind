@@ -290,10 +290,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
          the formula bar rather than a popover, so focus never leaves the `<input>`. -->
     <div id="assist" class="bar assist" hidden></div>
 
-    <!-- tabindex, because a div holds no keyboard otherwise and every key this
-         shell claims arrives here. -->
-    <main id="surface" class="surface" tabindex="0" hidden>
-      <table class="grid">
+    <!-- tabindex, because a table holds no keyboard otherwise: every key this shell claims
+         arrives at it, and a screen reader follows its aria-activedescendant. -->
+    <main id="surface" class="surface" hidden>
+      <table id="grid" class="grid" role="grid" tabindex="0" aria-multiselectable="true"
+        aria-rowcount="1048576" aria-colcount="16384">
         <colgroup id="cols"></colgroup>
         <thead>
           <tr id="head-row"></tr>

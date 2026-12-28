@@ -86,7 +86,7 @@ mod tests {
     /// windows. They only go down.
     const HELP_LEFT: usize = 1;
     const SENTENCES_LEFT: usize = 89;
-    const WINDOWS_LEFT: usize = 249;
+    const WINDOWS_LEFT: usize = 248;
 
     /// The crates of the clients with a screen, and the ones under them that say something.
     const WINDOWS: [&str; 7] = [

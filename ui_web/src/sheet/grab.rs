@@ -191,7 +191,7 @@ impl Ui {
                 now: *start,
             }));
         }
-        self.dom.surface.focus()?;
+        self.dom.focus_grid()?;
         Ok(true)
     }
 

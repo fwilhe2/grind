@@ -2626,6 +2626,9 @@ msgstr "gerade eben"
 msgid "labels"
 msgstr "Beschriftungen"
 
+msgid "formula"
+msgstr "Formel"
+
 msgid "named {name}"
 msgstr "benannt {name}"
 
@@ -9112,12 +9115,6 @@ msgstr "{file}: keine Tabelle und kein Textdokument im ODF-Format"
 
 msgid "{place}, empty"
 msgstr "{place}, leer"
-
-msgid ". Comment: "
-msgstr ". Kommentar: "
-
-msgid ". Link to "
-msgstr ". Link zu "
 
 msgid "Which language spelling is checked in"
 msgstr "In welcher Sprache die Rechtschreibung geprüft wird"

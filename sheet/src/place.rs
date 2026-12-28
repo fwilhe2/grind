@@ -2,11 +2,12 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Where a selection is, as a name box and a status bar say it, and where a typed place points —
-//! the name box's other half. Everything resolves through [`crate::a1`].
+//! Where a selection is, as a name box, a status bar and a screen reader say it, and where a typed
+//! place points — the name box's other half. Everything resolves through [`crate::a1`].
 
 use crate::nav::Selection;
-use crate::{App, Pos, a1, summary};
+use crate::view::Overlays;
+use crate::{App, Pos, Viewports, a1, summary};
 use grind_core::tr;
 
 /// What the name box shows for a selection: what it is called, or where its active cell is.
@@ -206,6 +207,122 @@ fn strip_brackets(expression: &str) -> &str {
         .strip_prefix('[')
         .and_then(|rest| rest.strip_suffix(']'))
         .unwrap_or(expression)
+}
+
+/// The row that names the columns and the column that names the rows, where the sheet has them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Headings {
+    pub row: Option<u32>,
+    pub col: Option<u32>,
+}
+
+impl Headings {
+    /// The last frozen row, else a filter's, else the first where it reads as one; the first
+    /// frozen column.
+    #[must_use]
+    pub fn of(app: &App, sheet: usize) -> Headings {
+        let (rows, cols) = app.frozen(sheet).unwrap_or_default();
+        let row = rows
+            .checked_sub(1)
+            .or_else(|| {
+                let filter = app.filter(sheet).ok()??;
+                filter.contains_header.then_some(filter.start.row)
+            })
+            .or_else(|| app.first_row_is_header(sheet).then_some(0));
+        Headings {
+            row,
+            col: (cols > 0).then_some(0),
+        }
+    }
+
+    /// What column `col` is called: `B, Amount`, or its letter alone.
+    #[must_use]
+    pub fn column(self, app: &App, sheet: usize, col: u32) -> String {
+        let letter = crate::formula::lex::column_name(col);
+        called(app, sheet, letter, self.row.map(|row| Pos::new(row, col)))
+    }
+
+    /// What row `row` is called: `5, Rent`, or its number alone.
+    #[must_use]
+    pub fn row(self, app: &App, sheet: usize, row: u32) -> String {
+        let number = (row + 1).to_string();
+        called(app, sheet, number, self.col.map(|col| Pos::new(row, col)))
+    }
+}
+
+fn called(app: &App, sheet: usize, place: String, heading: Option<Pos>) -> String {
+    let text = heading.and_then(|at| {
+        let view = app
+            .get_viewport(sheet, at.row..at.row + 1, at.col..at.col + 1)
+            .ok()?;
+        view.text(at.row, at.col).map(str::to_owned)
+    });
+    match text.filter(|text| !text.trim().is_empty()) {
+        Some(text) => format!("{place}, {text}"),
+        None => place,
+    }
+}
+
+/// What there is to know about the cell at `at` besides its text, a sentence each: that a formula
+/// made it, its comment, its links, what its rule tells whoever types, and with an overlay on what
+/// that shows in colour.
+#[must_use]
+pub fn about(app: &App, sheet: usize, view: &Viewports, at: Pos) -> Vec<String> {
+    let mut said = Vec::new();
+    if let Some(role) = view.role(at.row, at.col) {
+        said.push(grind_core::said(role.name()).to_owned());
+    } else if app
+        .formula(sheet, at)
+        .is_ok_and(|formula| formula.is_some())
+    {
+        said.push(tr!("formula").to_owned());
+    }
+    if let Some(name) = view.name_at(at.row, at.col) {
+        said.push(tr!("named {name}", name = name));
+    }
+    if let Some(comment) = view.comment(at.row, at.col) {
+        said.push(tr!("Comment: {text}", text = comment.text));
+    }
+    for link in view.links(at.row, at.col) {
+        said.push(tr!("Link to {address}", address = link.href));
+    }
+    said.extend(help(app, sheet, at));
+    for finding in view.findings(at.row, at.col) {
+        said.push(finding.message.clone());
+    }
+    said
+}
+
+/// What a move to `selection`'s active cell says, for a grid whose cells a screen reader cannot
+/// visit: where it is, what it shows — "empty" rather than silence — and [`about`] it.
+#[must_use]
+pub fn announcement(app: &App, sheet: usize, selection: Selection, overlays: Overlays) -> String {
+    let at = selection.active;
+    let place = a1::format(None, at);
+    let Ok(view) = app.get_viewports(
+        sheet,
+        std::slice::from_ref(&(at.row..at.row + 1)),
+        std::slice::from_ref(&(at.col..at.col + 1)),
+        overlays,
+    ) else {
+        return place;
+    };
+    let text = view.text(at.row, at.col).filter(|text| !text.is_empty());
+    let mut said = text.map_or_else(
+        || tr!("{place}, empty", place = place),
+        |text| format!("{place}, {text}"),
+    );
+    let name = Some(name_box(app, sheet, selection)).filter(|name| *name != place);
+    let mut more: Vec<String> = (name.iter())
+        .map(|name| tr!("named {name}", name = name))
+        .collect();
+    more.extend(about(app, sheet, &view, at));
+    more.dedup();
+    for more in more {
+        said.push_str(". ");
+        said.push_str(&more);
+    }
+    said
 }
 
 #[cfg(test)]
@@ -412,5 +529,55 @@ mod tests {
             active: Pos::new(2, 1),
         };
         assert_eq!(note(&app, 0, wide), None);
+    }
+
+    fn table() -> App {
+        let app = App::new();
+        for (row, cells) in [["Item", "Amount"], ["Rent", "900"], ["Food", "=[.B2]/2"]]
+            .iter()
+            .enumerate()
+        {
+            for (col, text) in cells.iter().enumerate() {
+                let at = Pos::new(row as u32, col as u32);
+                app.enter(0, at, text, RecalcMode::Document).unwrap();
+            }
+        }
+        app
+    }
+
+    fn at(row: u32, col: u32) -> Selection {
+        Selection {
+            anchor: Pos::new(row, col),
+            active: Pos::new(row, col),
+        }
+    }
+
+    #[test]
+    fn a_column_and_a_row_are_called_after_their_headings() {
+        let app = table();
+        let found = Headings::of(&app, 0);
+        assert_eq!((found.row, found.col), (Some(0), None), "the first row");
+        assert_eq!(found.column(&app, 0, 1), "B, Amount");
+        assert_eq!(found.column(&app, 0, 2), "C", "nothing above it");
+        assert_eq!(found.row(&app, 0, 1), "2");
+
+        app.set_frozen(0, 2, 1).unwrap();
+        let frozen = Headings::of(&app, 0);
+        assert_eq!((frozen.row, frozen.col), (Some(1), Some(0)), "the last");
+        assert_eq!(frozen.column(&app, 0, 1), "B, 900");
+        assert_eq!(frozen.row(&app, 0, 2), "3, Food");
+
+        assert_eq!(Headings::of(&App::new(), 0), Headings::default());
+    }
+
+    #[test]
+    fn a_move_says_where_it_went_and_what_is_there() {
+        let app = table();
+        let none = Overlays::NONE;
+        assert_eq!(announcement(&app, 0, at(1, 1), none), "B2, 900");
+        assert_eq!(announcement(&app, 0, at(2, 1), none), "B3, 450. formula");
+        assert_eq!(announcement(&app, 0, at(5, 5), none), "F6, empty");
+        app.set_name("rent", "[$Sheet1.$B$2]").unwrap();
+        assert_eq!(announcement(&app, 0, at(1, 1), none), "B2, 900. named rent");
     }
 }

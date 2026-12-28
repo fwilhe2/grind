@@ -450,8 +450,8 @@ document's decision about its own paper and is drawn as it is. The arithmetic is
 `grind_core::color`, shared with the Windows shell's theme, and a test sweeps the palette in both
 schemes.
 
-The accessibility floor, stated honestly: `AccessibleRole::Grid` plus an accessible
-description announcing the active cell on move. A custom-drawn grid is otherwise
+The accessibility floor, stated honestly: `AccessibleRole::Grid` plus an announcement of the active
+cell on each move, in `grind_sheet::place`'s words. A custom-drawn grid is otherwise
 invisible to assistive technology; full grid a11y is a future milestone of its own,
 recorded here rather than pretended.
 

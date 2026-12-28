@@ -29,6 +29,8 @@ lands, and the release workflow publishes the section as it stands.
   the next start, or when the file is opened again.
 - Opening a large spreadsheet, Excel, Word or CSV file in the browser no longer freezes the page: a dialog says what
   is opening, and Cancel leaves everything as it was.
+- A screen reader can read a spreadsheet in the browser: every cell with its row and column, the heading the column
+  has, whether a formula made it, its comment and what is selected. A number too wide for its column is read in full.
 - `grind-wasi --wasm` also runs a component that was compiled before, so its first run is as fast as the others.
 
 ### Fixes

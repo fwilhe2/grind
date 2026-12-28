@@ -918,7 +918,7 @@ impl Pane {
 
     /// Say where the cursor went and what the cell shows — the accessibility floor's grid half.
     fn announce(&self, selection: Selection) {
-        let said = crate::a11y::grid_announcement(
+        let said = grind_sheet::place::announcement(
             &self.app,
             self.sheet.get(),
             selection,

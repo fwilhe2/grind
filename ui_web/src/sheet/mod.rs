@@ -31,6 +31,7 @@ use grind_sheet::formula::{display, lex};
 use grind_sheet::look::{self, Align, VAlign};
 use grind_sheet::nav::{self, Selection};
 use grind_sheet::numfmt::{self, Kind};
+use grind_sheet::place::Headings;
 use grind_sheet::style::{CellStyle, EDGES};
 use grind_sheet::{App, CellValue, ChartKind, Filter, Form, Pos, RecalcMode, a1, csv, validation};
 use wasm_bindgen::prelude::*;
@@ -85,6 +86,11 @@ struct Sizing {
     now: f64,
 }
 
+/// The id of a cell's element.
+fn cell_id(pos: Pos) -> String {
+    format!("cell-{}", grind_sheet::a1::format(None, pos))
+}
+
 /// How near a header's right edge a press is taken as grabbing it, in CSS pixels.
 const EDGE_GRAB: f64 = 5.0;
 
@@ -92,8 +98,10 @@ const EDGE_GRAB: f64 = 5.0;
 /// the document's name — is [`crate::Shell`]'s, the same whichever document is open.
 struct Dom {
     document: Document,
-    /// The scrolling box, and the thing that holds the keyboard.
+    /// The scrolling box.
     surface: HtmlElement,
+    /// The table in it, which holds the keyboard: what a screen reader reads as the grid.
+    grid: HtmlElement,
     /// The `<colgroup>`: where a document's own column widths land.
     cols: Element,
     head: Element,
@@ -134,10 +142,18 @@ struct Dom {
 }
 
 impl Dom {
+    /// Give the grid the keyboard; scrolling is this shell's own, never the browser's.
+    fn focus_grid(&self) -> Result<(), JsValue> {
+        let options = web_sys::FocusOptions::new();
+        options.set_prevent_scroll(true);
+        self.grid.focus_with_options(&options)
+    }
+
     fn find(document: &Document) -> Result<Self, JsValue> {
         Ok(Dom {
             document: document.clone(),
             surface: element(document, "surface")?,
+            grid: element(document, "grid")?,
             cols: element(document, "cols")?,
             head: element(document, "head-row")?,
             body: element(document, "body")?,
@@ -176,6 +192,8 @@ pub struct Ui {
     pending: Arc<AtomicBool>,
     /// Counted by the observer: what [`Ui::grown`] is keyed on.
     changes: Arc<AtomicU64>,
+    /// [`Ui::headings`], for a count of `changes` and a sheet.
+    headings: Cell<Option<((u64, usize), Headings)>>,
     /// The rows a cell's content grows (`grind_sheet::autoheight`), for a count of `changes` and a
     /// sheet — measured once per change, not per frame.
     grown: RefCell<Option<Grown>>,
@@ -264,6 +282,7 @@ impl Ui {
             dom: Dom::find(document)?,
             pending,
             changes,
+            headings: Cell::new(None),
             grown: RefCell::new(None),
             sheet: Cell::new(0),
             touched: Cell::new(None),
@@ -308,7 +327,7 @@ impl Ui {
         if self.editing.get() {
             return self.dom.formula.focus();
         }
-        self.dom.surface.focus()
+        self.dom.focus_grid()
     }
 
     /// A document arrived: into the core, and the presentation state a new one resets.
@@ -483,16 +502,13 @@ impl Ui {
         // (`hash_overflowing`).
         let total: f64 = shown.iter().map(|&col| widths.size(col)).sum();
         // The width alone: the table's style also carries the zoom (`zoom_to`).
-        if let Some(table) = self
-            .dom
-            .cols
-            .parent_element()
-            .and_then(|table| table.dyn_into::<HtmlElement>().ok())
-        {
-            table
-                .style()
-                .set_property("width", &format!("calc(3.5rem + {total:.1}px)"))?;
-        }
+        self.dom
+            .grid
+            .style()
+            .set_property("width", &format!("calc(3.5rem + {total:.1}px)"))?;
+        let name = self.app.sheet_name(sheet).unwrap_or_default();
+        self.dom.grid.set_attribute("aria-label", &name)?;
+        let headings = self.headings();
 
         // Column headers. Rebuilt with the body, because a horizontal scroll
         // changes which letters are over which cells.
@@ -519,6 +535,9 @@ impl Ui {
                 )?;
             }
             cell.set_attribute("data-col", &col.to_string())?;
+            cell.set_attribute("role", "columnheader")?;
+            cell.set_attribute("aria-colindex", &(col + 1).to_string())?;
+            cell.set_attribute("aria-label", &headings.column(&self.app, sheet, col))?;
             if frozen_cols > 0 && col + 1 == frozen_cols {
                 cell.class_list().add_1("frozen-right")?;
             }
@@ -539,6 +558,7 @@ impl Ui {
         let commented: Vec<Pos> = viewport.comment_marks().map(|(pos, _)| pos).collect();
         for &row in &rows {
             let line = self.dom.document.create_element("tr")?;
+            line.set_attribute("aria-rowindex", &(row + 1).to_string())?;
             if hidden.contains(&row) {
                 // Drawn at no height rather than left out: the rows around it keep their
                 // addresses, and the run reads as a fold rather than as a gap.
@@ -553,6 +573,8 @@ impl Ui {
                 "head row"
             });
             header.set_attribute("data-row", &row.to_string())?;
+            header.set_attribute("role", "rowheader")?;
+            header.set_attribute("aria-label", &headings.row(&self.app, sheet, row))?;
             if frozen_rows > 0 && row + 1 == frozen_rows {
                 header.class_list().add_1("frozen-below")?;
             }
@@ -593,11 +615,15 @@ impl Ui {
                     cell.set_attribute("rowspan", &down.to_string())?;
                 }
                 let active = pos == selection.active;
-                cell.set_class_name(match (active, selection.contains(pos.row, pos.col)) {
+                let selected = active || selection.contains(pos.row, pos.col);
+                cell.set_class_name(match (active, selected) {
                     (true, _) => "cell active",
                     (_, true) => "cell selected",
                     _ => "cell",
                 });
+                cell.set_id(&cell_id(pos));
+                cell.set_attribute("aria-colindex", &(pos.col + 1).to_string())?;
+                cell.set_attribute("aria-selected", if selected { "true" } else { "false" })?;
                 cell.set_attribute("data-row", &pos.row.to_string())?;
                 cell.set_attribute("data-col", &pos.col.to_string())?;
                 // Trace dependencies: solid what the traced cell reads, dashed what reads it,
@@ -727,6 +753,7 @@ impl Ui {
                 if pos == selection.rect().1 && !editing {
                     let handle = self.dom.document.create_element("span")?;
                     handle.set_class_name("fill-handle");
+                    handle.set_attribute("aria-hidden", "true")?;
                     handle
                         .set_attribute("title", tr!("Drag to fill; double-click to fill down"))?;
                     cell.append_child(&handle)?;
@@ -762,6 +789,13 @@ impl Ui {
                 }
                 if !said.is_empty() {
                     cell.set_attribute("title", &said.join("\n"))?;
+                }
+                // In words what the marks and colours show, and only where there may be some.
+                if active || !text.is_empty() || !said.is_empty() {
+                    let about = grind_sheet::place::about(&self.app, sheet, &viewport, pos);
+                    if !about.is_empty() {
+                        cell.set_attribute("aria-description", &about.join(". "))?;
+                    }
                 }
                 if overlays.names {
                     if let Some(name) = viewport.name_at(row, col)
@@ -808,11 +842,39 @@ impl Ui {
         }
         hash_overflowing(&numbers)?;
         spill(&texts)?;
+        self.name_active(selection.active)?;
 
         self.render_charts(&widths, &heights)?;
         self.render_list_button()?;
         self.render_tabs()?;
         self.render_chrome(&selection)?;
+        Ok(())
+    }
+
+    /// The sheet's headings, found again only after a change: finding them may read every row.
+    fn headings(&self) -> Headings {
+        let key = (self.changes.load(Ordering::SeqCst), self.sheet.get());
+        if let Some((found, headings)) = self.headings.get()
+            && found == key
+        {
+            return headings;
+        }
+        let headings = Headings::of(&self.app, self.sheet.get());
+        self.headings.set(Some((key, headings)));
+        headings
+    }
+
+    /// Say which cell the grid's keys are at, while it is on screen. Written only when it is
+    /// another: a screen reader takes it as a move.
+    fn name_active(&self, active: Pos) -> Result<(), JsValue> {
+        let id = cell_id(active);
+        let grid = &self.dom.grid;
+        if self.dom.document.get_element_by_id(&id).is_none() {
+            return grid.remove_attribute("aria-activedescendant");
+        }
+        if grid.get_attribute("aria-activedescendant").as_ref() != Some(&id) {
+            grid.set_attribute("aria-activedescendant", &id)?;
+        }
         Ok(())
     }
 
@@ -990,6 +1052,7 @@ impl Ui {
     fn corner(&self) -> Result<Element, JsValue> {
         let corner = self.dom.document.create_element("th")?;
         corner.set_class_name("head corner");
+        corner.set_attribute("aria-hidden", "true")?;
         Ok(corner)
     }
 
@@ -1011,6 +1074,9 @@ impl Ui {
             });
             tab.set_attribute("type", "button")?;
             tab.set_attribute("data-sheet", &index.to_string())?;
+            if index == self.sheet.get() {
+                tab.set_attribute("aria-current", "true")?;
+            }
             tab.set_text_content(Some(&name));
             self.dom.tabs.append_child(&tab)?;
         }
@@ -1772,7 +1838,7 @@ impl Ui {
             self.freeze_offering.set(false);
         }
         self.set_selection(Selection::at(pos));
-        let _ = self.dom.surface.focus();
+        let _ = self.dom.focus_grid();
         self.set_message(tr!(
             "{at} of {count} · F3 next, Shift+F3 previous",
             at = index + 1,
@@ -2004,7 +2070,7 @@ impl Ui {
                     anchor: end,
                     active: start,
                 });
-                let _ = self.dom.surface.focus();
+                let _ = self.dom.focus_grid();
             }
             Err(error) => self.set_message(error.to_string()),
         }
@@ -3411,7 +3477,7 @@ impl Ui {
     pub fn close_filter_menu(&self) {
         if !self.dom.list_menu.hidden() {
             self.dom.list_menu.set_hidden(true);
-            let _ = self.dom.surface.focus();
+            let _ = self.dom.focus_grid();
         }
         if self.filter_open.take().is_some() {
             self.dom.filter_menu.set_hidden(true);
@@ -3638,7 +3704,7 @@ impl Ui {
         if let Err(error) = self.app.set_filter(self.sheet.get(), Some(next)) {
             self.set_message(error.to_string());
         }
-        let _ = self.dom.surface.focus();
+        let _ = self.dom.focus_grid();
     }
 
     /// Every motion is `grind_sheet::nav`'s — the rule the GNOME, Windows and Mac grids share —
@@ -3936,7 +4002,7 @@ impl Ui {
     /// nowhere.
     fn end_edit(&self) -> Result<(), JsValue> {
         self.editing.set(false);
-        self.dom.surface.focus()?;
+        self.dom.focus_grid()?;
         self.request_repaint();
         self.refresh_assist()
     }
@@ -4043,7 +4109,7 @@ impl Ui {
             }
             self.dragging.set(Some(Drag::Cols));
             self.set_selection(whole);
-            return self.dom.surface.focus();
+            return self.dom.focus_grid();
         }
         if let Some(head) = target.closest("th.head.row")?
             && let Some(row) = attribute(&head, "data-row")
@@ -4057,7 +4123,7 @@ impl Ui {
             }
             self.dragging.set(Some(Drag::Rows));
             self.set_selection(whole);
-            return self.dom.surface.focus();
+            return self.dom.focus_grid();
         }
         // A filter button beats the cell under it, for the same reason the fill handle would:
         // it sits over the corner of a cell that is also a click target for selecting it.
@@ -4109,7 +4175,7 @@ impl Ui {
             if let Err(error) = self.app.toggle_checkbox(self.sheet.get(), pos) {
                 self.set_message(error.to_string());
             }
-            return self.dom.surface.focus();
+            return self.dom.focus_grid();
         }
         let (Some(row), Some(col)) = (attribute(&cell, "data-row"), attribute(&cell, "data-col"))
         else {
@@ -4137,7 +4203,7 @@ impl Ui {
                 anchor,
                 active: pos,
             });
-            self.dom.surface.focus()?;
+            self.dom.focus_grid()?;
             if (event.ctrl_key() || event.meta_key()) && self.follow_link(pos) {
                 // The press is spent: the button comes up over another tab or another cell.
                 self.dragging.set(None);
@@ -4925,7 +4991,7 @@ fn wire_filter_menu(ui: &Rc<Ui>) -> Result<(), JsValue> {
                 "Escape" => {
                     event.prevent_default();
                     keys.close_filter_menu();
-                    let _ = keys.dom.surface.focus();
+                    let _ = keys.dom.focus_grid();
                 }
                 "Enter" if searching => {
                     event.prevent_default();
@@ -5041,6 +5107,8 @@ fn hash_overflowing(cells: &[(web_sys::Element, Vec<String>)]) -> Result<(), JsV
             continue;
         }
         cell.class_list().remove_1("tight")?;
+        // What is heard is the number, whatever there is room to show of it.
+        cell.set_attribute("aria-label", &cell.text_content().unwrap_or_default())?;
         if narrower.iter().any(|shorter| {
             cell.set_text_content(Some(shorter));
             cell.scroll_width() <= client

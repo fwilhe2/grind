@@ -89,8 +89,9 @@ ones.
 | Assertable headless output | stdout | `--render-to` PNG | `--render-to` PNG | `TestBackend` | `smoke.js` (jsdom) | `--render-to` BMP | `--render-to` PNG, `--drive` |
 | `.deb` + `.rpm` | ● | ● | ● | ● | — | — | — ⁷ |
 | Runs in a sandbox that sees only the folders granted (`doc/wasi.md`) | ● ʷˢⁱ | — | — | — | — | — | — |
-| Accessibility floor | — ᵍ | announce | announce | terminal | ARIA labels | system caret | text area, announce |
+| Accessibility floor | — ᵍ | announce | announce | terminal | ARIA grid of cells ᵃʳ | system caret | text area, announce |
 
+ᵃʳ The sheet's table is a grid a screen reader can walk (`doc/web-shell.md`, "Read aloud"); the text pages have labels only. What a cell says is `grind_sheet::place`'s in every window.
 ᵐᵏ Formatting Markdown cannot say — underline, colour, highlight, size, font, page setup, bookmarks — is refused by the core (`Error::Unsayable`), so the CLI and the terminal report it; the Linux word processor hides those buttons, the browser hides its underline, colour and highlight tools, Windows greys the menu items and the Mac disables them (type-checked, not yet run). Saving under a `.md` name writes Markdown, any other name ODF; the windows' Save As dialogs list both.
 ᵐᵖ The terminal's column is continuous for every document; a `.md` still has the rules between the printed pages and the page number.
 ʷˢⁱ As a WASI component, under Wasmtime, without `serve` and `lsp`. The Flatpaks of the two GTK windows have a sandbox of their own (`doc/flatpak.md`), and the browser page is always in one.

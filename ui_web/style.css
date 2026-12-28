@@ -1124,6 +1124,7 @@ input[type="text"] {
 }
 
 .grid {
+  outline: none;
   border-collapse: collapse;
   table-layout: fixed;
   /* The width the columns add up to, never the width of the surface. An auto-width

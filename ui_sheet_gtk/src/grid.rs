@@ -27,7 +27,7 @@ use std::sync::Arc;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
-use grind_sheet::{App, Pos, a1};
+use grind_sheet::{App, Pos};
 use gtk::{gio, glib};
 use libadwaita::subclass::prelude::ObjectSubclassIsExt;
 
@@ -4303,7 +4303,7 @@ mod imp {
             self.selection.set(selection);
             self.refresh_buffer();
             self.scroll_into_view(selection.active);
-            self.announce_active_cell(selection.active);
+            self.announce_active_cell(selection);
             self.obj().queue_draw();
             for hook in self.on_selection.borrow().iter() {
                 hook(selection);
@@ -4311,61 +4311,22 @@ mod imp {
         }
 
         /// The a11y floor (`doc/sheet-shell.md`): a custom-drawn grid has no other way to tell
-        /// assistive technology the selection moved, so every move speaks the cell's address
-        /// and, if it has one, its display text.
-        fn announce_active_cell(&self, pos: Pos) {
+        /// assistive technology the selection moved, so every move speaks.
+        fn announce_active_cell(&self, selection: Selection) {
             let Some(app) = self.app.borrow().clone() else {
                 return;
-            };
-            let address = a1::format(None, pos);
-            // The overlays are read here too, and that is `doc/view-modes.md` §4.6 rather
-            // than a nicety: a mode whose entire output is colour has to say what it is
-            // showing out loud, or it is a feature only some people have.
-            let overlays = self.overlays.get();
-            let message = match app.get_viewport_with(
-                self.sheet.get(),
-                pos.row..pos.row + 1,
-                pos.col..pos.col + 1,
-                overlays,
-            ) {
-                Ok(viewport) => {
-                    let mut message = match viewport.text(pos.row, pos.col) {
-                        Some(text) if !text.is_empty() => format!("{address}: {text}"),
-                        _ => address,
-                    };
-                    if let Some(role) = viewport.role(pos.row, pos.col) {
-                        message.push_str(", ");
-                        message.push_str(grind_core::said(role.name()));
-                    }
-                    if let Some(name) = viewport.name_at(pos.row, pos.col) {
-                        message.push_str(", ");
-                        message.push_str(&tr!("named {name}", name = name));
-                    }
-                    if let Some(comment) = viewport.comment(pos.row, pos.col) {
-                        message.push_str(". ");
-                        message.push_str(&tr!("Comment: {text}", text = comment.text));
-                    }
-                    for link in viewport.links(pos.row, pos.col) {
-                        message.push_str(". ");
-                        message.push_str(&tr!("Link to {address}", address = link.href));
-                    }
-                    if let Some(help) = grind_sheet::place::help(&app, self.sheet.get(), pos) {
-                        message.push_str(". ");
-                        message.push_str(&help);
-                    }
-                    for finding in viewport.findings(pos.row, pos.col) {
-                        message.push_str(". ");
-                        message.push_str(&finding.message);
-                    }
-                    message
-                }
-                Err(_) => address,
             };
             if !crate::theme::heard(&*self.obj()) {
                 return;
             }
+            let said = grind_sheet::place::announcement(
+                &app,
+                self.sheet.get(),
+                selection,
+                self.overlays.get(),
+            );
             self.obj()
-                .announce(&message, gtk::AccessibleAnnouncementPriority::Medium);
+                .announce(&said, gtk::AccessibleAnnouncementPriority::Medium);
         }
 
         pub fn anchor_beside(&self, start: Pos, end: Pos) -> (String, String) {

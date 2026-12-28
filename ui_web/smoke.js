@@ -1231,7 +1231,7 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("the arrows walk it", document.activeElement.dataset.command, "palette.open");
   contextMenu.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   check("Escape closes it", contextMenu.hidden, true);
-  check("and gives the grid the keyboard back", document.activeElement.id, "surface");
+  check("and gives the grid the keyboard back", document.activeElement.id, "grid");
 
   // Rows and columns: Insert in the tool row, the arrow on a header, and Alt+Shift with an arrow.
   await press_button("s-insert");
@@ -1733,29 +1733,29 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await command("New spreadsheet");
   const where = () => [byId("address").value, document.activeElement.id];
   await keyboard("Tab");
-  check("Tab on a cell moves right", where(), ["B1", "surface"]);
+  check("Tab on a cell moves right", where(), ["B1", "grid"]);
   await keyboard("Shift+Tab");
-  check("Shift+Tab back", where(), ["A1", "surface"]);
+  check("Shift+Tab back", where(), ["A1", "grid"]);
   await keyboard("Enter");
-  check("Enter on a cell moves down", where(), ["A2", "surface"]);
+  check("Enter on a cell moves down", where(), ["A2", "grid"]);
   await keyboard("Shift+Enter");
-  check("Shift+Enter up", where(), ["A1", "surface"]);
+  check("Shift+Enter up", where(), ["A1", "grid"]);
   await keyboard("Escape");
-  check("Escape on a cell does nothing", where(), ["A1", "surface"]);
+  check("Escape on a cell does nothing", where(), ["A1", "grid"]);
 
   await keyboard("a", "b", "Tab", "1", "Tab", "Tab", "2", "Enter");
-  check("Enter after a run of Tabs starts the next row", where(), ["A2", "surface"]);
+  check("Enter after a run of Tabs starts the next row", where(), ["A2", "grid"]);
   await keyboard("c", "ArrowLeft", "Escape");
-  check("Escape drops what was typed", [...where(), shown()], ["A2", "surface", ""]);
+  check("Escape drops what was typed", [...where(), shown()], ["A2", "grid", ""]);
   await keyboard("ArrowRight", "Enter");
-  check("an arrow ends the run", where(), ["B3", "surface"]);
+  check("an arrow ends the run", where(), ["B3", "grid"]);
   await goTo("B1");
   check("each Tab stored its cell", shown(), "1");
   await goTo("D1");
   check("the last one too", shown(), "2");
   await goTo("A1");
   await keyboard("F2", "c", "Enter");
-  check("Enter stores an edit F2 opened", where(), ["A2", "surface"]);
+  check("Enter stores an edit F2 opened", where(), ["A2", "grid"]);
 
   // The formula bar clicked into: its keys are the cell's text, not the grid's.
   await goTo("A1");
@@ -1764,32 +1764,32 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await keyboard("d");
   check("typing in the bar adds to the cell", byId("formula").value, "abcd");
   await keyboard("Escape");
-  check("Escape there drops it", [...where(), shown()], ["A1", "surface", "abc"]);
+  check("Escape there drops it", [...where(), shown()], ["A1", "grid", "abc"]);
   byId("formula").focus();
   byId("formula").setSelectionRange(3, 3);
   await keyboard("d", "Enter");
-  check("Enter there stores it and moves down", where(), ["A2", "surface"]);
+  check("Enter there stores it and moves down", where(), ["A2", "grid"]);
   byId("formula").focus();
   await keyboard("Tab");
-  check("Tab there moves right", where(), ["B2", "surface"]);
+  check("Tab there moves right", where(), ["B2", "grid"]);
   byId("formula").focus();
   await press_button("s-bold");
   await keyboard("Enter");
-  check("a button pressed from the bar gives the grid its keys back", where(), ["B3", "surface"]);
+  check("a button pressed from the bar gives the grid its keys back", where(), ["B3", "grid"]);
   await goTo("A1");
   check("and the bar's entry is stored", shown(), "abcd");
 
   // The address box: what it says is selected, so an address typed replaces it.
   byId("address").focus();
   await keyboard("C", "3", "Enter");
-  check("an address typed is gone to", where(), ["C3", "surface"]);
+  check("an address typed is gone to", where(), ["C3", "grid"]);
   byId("address").focus();
   await keyboard("9", "Escape");
-  check("Escape puts the address back", where(), ["C3", "surface"]);
+  check("Escape puts the address back", where(), ["C3", "grid"]);
   await keyboard("x");
   byId("address").focus();
   await keyboard("E", "5", "Enter");
-  check("going elsewhere during an edit", [...where(), shown()], ["E5", "surface", ""]);
+  check("going elsewhere during an edit", [...where(), shown()], ["E5", "grid", ""]);
   await goTo("C3");
   check("stores it where it was typed", shown(), "x");
   await keyboard("=", "S", "U", "M", "(", "1");
@@ -1800,13 +1800,40 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await press_button("undo");
   check("a formula that will not parse stays open", [document.activeElement.id, byId("formula").value], ["formula", "=SUM(1"]);
   await keyboard("Escape", "Escape");
-  check("until Escape drops it", [...where(), shown()], ["C3", "surface", "x"]);
+  check("until Escape drops it", [...where(), shown()], ["C3", "grid", "x"]);
   byId("formula").focus();
   byId("formula").dispatchEvent(
     new dom.window.KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true })
   );
   check("an input method's Enter is its own", document.activeElement.id, "formula");
   await keyboard("Escape");
+
+  // What a screen reader is given: the table is the grid, and says which cell the keys are at.
+  await command("New spreadsheet");
+  for (const line of [["Item", "Amount"], ["Rent", "900"], ["Food", "=B2/2"]]) {
+    await keyboard(...line[0], "Tab", ...line[1], "Enter");
+  }
+  // Room for more than the active cell, which jsdom lays nothing out for.
+  for (const side of ["clientWidth", "clientHeight"]) {
+    Object.defineProperty(byId("surface"), side, { value: 600, configurable: true });
+  }
+  await goTo("B2");
+  const grid = byId("grid");
+  const followed = () => byId(grid.getAttribute("aria-activedescendant"));
+  const aria = (element, ...names) => names.map((name) => element.getAttribute(`aria-${name}`));
+  check("the sheet is a grid by its name", [grid.getAttribute("role"), ...aria(grid, "label", "multiselectable")],
+    ["grid", "Sheet1", "true"]);
+  check("which says where the keys are", [followed().id, followed().textContent, ...aria(followed().closest("tr"), "rowindex"), ...aria(followed(), "colindex", "selected")],
+    ["cell-B2", "900", "2", "2", "true"]);
+  check("a column is called after its heading", aria(document.querySelector('th[data-col="1"]'), "label"), ["B, Amount"]);
+  await keyboard("Shift+ArrowDown");
+  check("a move is followed, and what is selected is said",
+    [followed().id, ...["B2", "B3", "B4"].map((cell) => aria(byId(`cell-${cell}`), "selected")[0])],
+    ["cell-B3", "true", "true", "false"]);
+  check("and a cell a formula made says so", aria(followed(), "description"), ["formula"]);
+  check("the sheet shown is the current tab", aria(document.querySelector("#tabs .current"), "current"), ["true"]);
+  delete byId("surface").clientWidth;
+  delete byId("surface").clientHeight;
 
   await command("New text document");
   check("and a new text document replaces that", byId("page").hidden, false);
