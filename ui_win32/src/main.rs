@@ -59,6 +59,9 @@ mod text;
 mod theme;
 mod welcome;
 
+#[cfg(windows)]
+mod recovery;
+
 mod clipboard;
 #[cfg(windows)]
 mod dialog;

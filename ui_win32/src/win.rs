@@ -64,12 +64,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, TPM_LEFTBUTTON, TPM_RETURNCMD,
     TPM_RIGHTBUTTON, TrackPopupMenuEx, TranslateMessage, WHEEL_DELTA, WM_APP, WM_CHAR, WM_CLOSE,
     WM_COMMAND, WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED,
-    WM_DROPFILES, WM_ERASEBKGND, WM_HSCROLL, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION,
-    WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP, WM_KEYDOWN, WM_KILLFOCUS,
-    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE,
-    WM_SIZE, WM_SYSKEYDOWN, WM_TIMER, WM_VSCROLL, WNDCLASSW, WS_CHILD, WS_HSCROLL,
-    WS_OVERLAPPEDWINDOW, WS_VSCROLL,
+    WM_DROPFILES, WM_ENDSESSION, WM_ERASEBKGND, WM_HSCROLL, WM_IME_COMPOSITION,
+    WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP,
+    WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS,
+    WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_TIMER, WM_VSCROLL, WNDCLASSW,
+    WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VSCROLL,
 };
 // Focus and mouse capture are Windows' input API rather than its window-management one, which
 // is where its own metadata puts them.
@@ -106,6 +106,7 @@ use crate::menubar;
 use crate::notice;
 use crate::opening;
 use crate::problems;
+use crate::recovery::{self, Recovery};
 use crate::sheet::assist;
 use crate::sheet::bar;
 use crate::sheet::currency;
@@ -285,6 +286,40 @@ impl Pane {
         }
     }
 
+    /// The document was edited: it is unsaved, and its recovery copy is due.
+    fn edited(&mut self) {
+        self.set_dirty(true);
+        let (name, path) = (self.document_name(), self.path());
+        match self {
+            Pane::Sheet(sheet) => {
+                let app = &sheet.app;
+                let copier = || grind_open::copy_sheet(app.clone());
+                sheet.recovery.edited(&name, path.as_deref(), copier);
+            }
+            Pane::Text(text) => {
+                let app = &text.app;
+                let copier = || grind_open::copy_text(app.clone());
+                text.recovery.edited(&name, path.as_deref(), copier);
+            }
+            Pane::Welcome(_) => {}
+        }
+    }
+
+    fn recovery(&mut self) -> Option<&mut Recovery> {
+        match self {
+            Pane::Sheet(sheet) => Some(&mut sheet.recovery),
+            Pane::Text(text) => Some(&mut text.recovery),
+            Pane::Welcome(_) => None,
+        }
+    }
+
+    /// The document is saved or given up, so there is nothing to recover.
+    fn let_go(&mut self) {
+        if let Some(recovery) = self.recovery() {
+            recovery.let_go();
+        }
+    }
+
     fn dirty(&self) -> bool {
         match self {
             Pane::Sheet(sheet) => sheet.dirty,
@@ -358,6 +393,7 @@ impl Pane {
                     Pane::Welcome(_) => {}
                 }
                 self.set_dirty(false);
+                self.let_go();
                 Ok(())
             }
             Err(error) => Err(error),
@@ -391,7 +427,8 @@ impl Welcome {
 
 /// Everything the *spreadsheet* pane owns.
 struct Sheet {
-    app: grind_sheet::App,
+    app: Arc<grind_sheet::App>,
+    recovery: Recovery,
     /// Where the last paint put the sheet tabs (`sheet::tabs`) — what a click on the status bar
     /// is tested against, so a tab is exactly as clickable as it looks. A `RefCell` because the
     /// paint borrows the state immutably.
@@ -1023,7 +1060,8 @@ struct Focus {
 }
 
 struct Text {
-    app: grind_text::App,
+    app: Arc<grind_text::App>,
+    recovery: Recovery,
     /// The blocks the last undo or redo wrote, and when, lit while they fade ([`FLASH_TIMER`]).
     touched: Option<(std::ops::Range<usize>, std::time::Instant)>,
     path: Option<PathBuf>,
@@ -1450,7 +1488,8 @@ fn opened(kind: Option<DocumentKind>, path: Option<PathBuf>, theme: Theme) -> Re
         (Some(kind), Some(path)) => {
             let read = opening::read(&path, kind)
                 .map_err(|error| format!("{}: {error}", path.display()))?;
-            Ok(shown(read, path, theme))
+            let saves_to = read.imported.is_none().then_some(path);
+            Ok(shown(read, saves_to, theme))
         }
         (Some(DocumentKind::Spreadsheet), None) => Ok(Pane::Sheet(Box::new(new_sheet(theme)?))),
         (Some(DocumentKind::Text), None) => {
@@ -1462,10 +1501,9 @@ fn opened(kind: Option<DocumentKind>, path: Option<PathBuf>, theme: Theme) -> Re
     }
 }
 
-/// The pane over what was read from `path`.
-fn shown(read: opening::Read, path: PathBuf, theme: Theme) -> Pane {
-    // An import is unsaved, with no path for Save to write over.
-    let saves_to = read.imported.is_none().then_some(path);
+/// The pane over what was read. An import has no `saves_to`: it is unsaved, with no file for Save
+/// to write over.
+fn shown(read: opening::Read, saves_to: Option<PathBuf>, theme: Theme) -> Pane {
     match read.document {
         opening::Document::Sheet(app) => {
             Pane::Sheet(Box::new(shown_sheet(*app, saves_to, read.imported, theme)))
@@ -1541,7 +1579,8 @@ fn opened_guide(theme: Theme) -> Result<Text, String> {
 /// A text pane over a document already read, its spelling and grammar checked.
 fn text_pane(app: grind_text::App, path: Option<PathBuf>, theme: Theme) -> Text {
     let mut text = Text {
-        app,
+        app: Arc::new(app),
+        recovery: Recovery::default(),
         touched: None,
         imported: None,
         path,
@@ -1637,7 +1676,8 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
     let remembered = grind_spell::preference::load(DocumentKind::Spreadsheet);
     let first = app.first_shown_sheet();
     let mut sheet = Sheet {
-        app,
+        app: Arc::new(app),
+        recovery: Recovery::default(),
         touched: None,
         tabs: std::cell::RefCell::new(Vec::new()),
         path,
@@ -1778,7 +1818,7 @@ pub fn run(
     // that never opens a file dialog pays for one `CoInitializeEx`.
     let _com = Com::new();
 
-    let state = opened(kind, path, theme::current())?;
+    let state = opened(kind, path.clone(), theme::current())?;
 
     let class = gdi::wide(CLASS_NAME);
     let title = gdi::wide(&state.title());
@@ -1830,6 +1870,7 @@ pub fn run(
         if let Some(drive) = drive {
             crate::drive::start(hwnd, drive);
         }
+        offer_recovery(hwnd, path.as_deref());
 
         // `GetMessageW` has three answers, not two: positive for a message, zero for `WM_QUIT`,
         // and **-1 for an error** — on a destroyed window, say. `.as_bool()` is true for -1, so
@@ -2207,7 +2248,7 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
         WM_DOC_CHANGED => {
             with_sheet(hwnd, |state| state.inspected.replace(None));
             let title = with_pane(hwnd, |pane| {
-                pane.set_dirty(true);
+                pane.edited();
                 pane.title()
             });
             if let Some(title) = title {
@@ -2314,6 +2355,14 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
                 );
             }
             refresh(hwnd);
+            LRESULT(0)
+        }
+        // Windows shuts down and ends the program once this returns, so the last edits are written
+        // now, by dropping what keeps the copy.
+        WM_ENDSESSION if wparam.0 != 0 => {
+            heed_changes(hwnd);
+            let kept = with_pane(hwnd, |pane| pane.recovery().map(std::mem::take));
+            drop(kept);
             LRESULT(0)
         }
         WM_DESTROY => {
@@ -8641,6 +8690,8 @@ fn adopt(hwnd: HWND, pane: Pane) {
             // No document, so nothing to observe — and nothing that could mark a title.
             Pane::Welcome(_) => {}
         }
+        // Saved or given up, as whoever asked was told.
+        slot.let_go();
         *slot = pane;
     });
     // A window that has just become a spreadsheet needs the two `EDIT`s a spreadsheet edits
@@ -9129,22 +9180,16 @@ fn open_at(hwnd: HWND, path: PathBuf) {
     // Read into a *new* pane rather than over the live one, so that a file that turns out to be
     // unreadable, or is given up, leaves the window showing what it was showing.
     let opening = opening::Opening::start(path.clone(), kind);
-    let Some(read) = (opening.within(opening::SOON)).or_else(|| {
-        dialog::wait_for(
-            hwnd,
-            &tr!(
-                "Opening {name}…",
-                name = path.file_name().unwrap_or_default().to_string_lossy()
-            ),
-            move || opening.now(),
-        )
-    }) else {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let Some(read) = waited(hwnd, opening, &name) else {
         return;
     };
     match read {
         Ok(read) => {
-            adopt(hwnd, shown(read, path.clone(), theme));
+            let saves_to = read.imported.is_none().then(|| path.clone());
+            adopt(hwnd, shown(read, saves_to, theme));
             add_recent(&path);
+            offer_recovery(hwnd, Some(&path));
         }
         Err(error) => dialog::error(
             hwnd,
@@ -9155,6 +9200,83 @@ fn open_at(hwnd: HWND, path: PathBuf) {
             ),
         ),
     }
+}
+
+/// What `opening` reads, with a dialog to give it up once it takes long; `None` when that was done.
+fn waited(
+    hwnd: HWND,
+    opening: opening::Opening,
+    name: &str,
+) -> Option<Result<opening::Read, String>> {
+    (opening.within(opening::SOON)).or_else(|| {
+        dialog::wait_for(hwnd, &tr!("Opening {name}…", name = name), move || {
+            opening.now()
+        })
+    })
+}
+
+/// Offer what an earlier session left unsaved: of the file at `path`, or everything in a window
+/// that starts without one.
+fn offer_recovery(hwnd: HWND, path: Option<&Path>) {
+    loop {
+        let mut found = recovery::found(path);
+        if found.is_empty() {
+            return;
+        }
+        let rows = recovery::rows(&found, std::time::SystemTime::now());
+        match dialog::recover(hwnd, &rows) {
+            Some(dialog::Recover::Open(row)) if row < found.len() => {
+                return recover(hwnd, found.swap_remove(row));
+            }
+            Some(dialog::Recover::Discard(row)) if row < found.len() => {
+                if dialog::confirm(
+                    hwnd,
+                    tr!("Discard This Work?"),
+                    tr!("It is kept nowhere else."),
+                    tr!("Discard"),
+                ) {
+                    found[row].discard();
+                }
+            }
+            _ => return,
+        }
+    }
+}
+
+/// Show what `left` holds: unsaved, and going on with its copy.
+fn recover(hwnd: HWND, left: grind_open::Left) {
+    let theme = with_pane(hwnd, |pane| pane.theme()).unwrap_or_else(theme::current);
+    let opening = opening::Opening::recover(left.clone());
+    let mut read = match waited(hwnd, opening, left.name()) {
+        None => return,
+        Some(Ok(read)) => read,
+        Some(Err(error)) => {
+            let said = tr!("Could not recover: {error}", error = error);
+            return dialog::error(hwnd, &said);
+        }
+    };
+    let taken = read.recovered.take();
+    let mut pane = shown(read, left.saves_to().map(Path::to_owned), theme);
+    let (called, said) = (Some(PathBuf::from(left.title())), left.said().to_owned());
+    match &mut pane {
+        Pane::Sheet(sheet) => {
+            sheet.imported = called;
+            sheet.say(Some(said));
+            let app = sheet.app.clone();
+            sheet.recovery =
+                taken.map_or_default(|taken| Recovery::resume(taken, grind_open::copy_sheet(app)));
+        }
+        Pane::Text(text) => {
+            text.imported = called;
+            text.say(Some(said));
+            let app = text.app.clone();
+            text.recovery =
+                taken.map_or_default(|taken| Recovery::resume(taken, grind_open::copy_text(app)));
+        }
+        Pane::Welcome(_) => {}
+    }
+    pane.set_dirty(true);
+    adopt(hwnd, pane);
 }
 
 /// `WM_DROPFILES`: the first file dropped opens as File ▸ Open would open it, or as a picture goes
@@ -9246,6 +9368,7 @@ fn close(hwnd: HWND) {
         return;
     }
     remember_window(hwnd);
+    with_pane(hwnd, Pane::let_go);
     // SAFETY: nothing is borrowed. `DestroyWindow` sends `WM_DESTROY` and `WM_NCDESTROY`
     // synchronously, and the second of those is what frees the state.
     unsafe {

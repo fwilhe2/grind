@@ -10,8 +10,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 `ui_win32/src/win.rs` is the largest hand-written source file in the repository: over 11,000 lines,
 303 top-level functions, and no unit test. Since 2026-12-28 a script is played into the window in CI
-(`doc/windows-shell.md`, *The drive*), which is what makes splitting the file safe, and adding the
-recovery copy, the one thing the GNOME windows keep that this one does not.
+(`doc/windows-shell.md`, *The drive*), which is what makes splitting the file safe.
 
 ## Proposal
 
@@ -44,9 +43,8 @@ Decisions:
       `artifacts.yml`.
 - [ ] `win.rs` split: one pane or dialog per commit.
 - [x] `doc/windows-shell.md` (*The drive*); `CHANGELOG.md`.
-- [ ] Then the recovery copy, which waited for this (decided 2026-12-26): `grind_open::Keeper`, wired as
-      in the GNOME windows (`doc/recovery.md`), and its rows in `doc/feature-matrix.md` and the user
-      guide.
+- [x] The recovery copy (`grind_open::Keeper`), offered at the next start; the drive ends the program after an
+      edit and gets the work back.
 
 ## Caveats
 

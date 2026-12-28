@@ -17,7 +17,7 @@ system; the browser keeps drafts in its own storage by the same ones (`ui_web/sr
 
 - **When.** 1.5 seconds after an edit, on a thread of its own. After a copy that took long, twenty
   times as long as it took, up to a minute. The last edits are written on the way out if the process
-  gets that far.
+  gets that far, which Windows allows when it shuts down.
 - **Where.** `$XDG_STATE_HOME/grind/recovery` (`~/.local/state/grind/recovery`), in a folder only its
   owner opens. Never beside the document, where a synchronised folder or a repository would take it.
 - **What.** The document in the form it was read in, or a package. A Markdown document is Markdown,
@@ -51,8 +51,9 @@ twenty to thirty seconds while it is edited.
 | GNOME, both windows | A dialog when a window starts empty: a row recovers, its button discards. A window on the file itself offers it in a toast. Each window offers its own kind |
 | Browser | The start page, under *Not saved* |
 | Mac | Saves in place as it goes, as its platform does |
-| Windows | Nothing, until its window is tested in CI (`issues/windows-window-tested-in-ci.md`) |
+| Windows | A dialog when a window starts empty, or on the file itself: Recover, Discard, Later. Both kinds in one list, as the window shows both |
 
 `ui_tui/tests/recovery.rs` kills the terminal client after an edit and finds the work again, and
 `recovery_tests` in each GNOME window's `main.rs` does it with a window. The windows skip it without a
-display.
+display. The Windows window's drive ends the program after an edit and recovers, saves and discards what it
+left (`.github/scripts/win32-drive.sh`), with every build.

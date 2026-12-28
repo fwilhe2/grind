@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Unsaved work is offered at the next start, Recover the button Enter presses, and saved where it
+# came from.
+snap offered
+key return
+wait 1
+snap recovered
+save

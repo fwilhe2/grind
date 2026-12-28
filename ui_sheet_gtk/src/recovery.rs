@@ -59,15 +59,6 @@ impl Recovery {
     }
 }
 
-/// What to say once `left` is in a window.
-pub fn said(left: &Left) -> &'static str {
-    if left.is_overtaken() {
-        tr!("Recovered. The file was changed since, so Save asks for a new name")
-    } else {
-        tr!("Recovered. Save to keep it")
-    }
-}
-
 /// Offer what is there to recover: for a window on the file at `path` its own work, as a toast;
 /// for an empty one everything of its `kind`, as a list.
 pub fn offer(

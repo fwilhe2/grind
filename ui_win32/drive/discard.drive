@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Work that is not wanted: Discard, which asks first.
+key tab
+key space
+snap discard
+key tab
+key space
+wait 1

@@ -7,9 +7,10 @@
 # script typed (doc/windows-shell.md, "The drive").
 #
 #   .github/scripts/win32-drive.sh EXE OUT
-#   RUN=wine .github/scripts/win32-drive.sh EXE OUT       # on Linux, with DISPLAY set
+#   RUN=wine COPIES=… .github/scripts/win32-drive.sh EXE OUT       # on Linux, with DISPLAY set
 #
-# OUT gets a folder per script: its pictures, what it said, and the document.
+# OUT gets a folder per script: its pictures, what it said, and the document. Wine takes no
+# settings folder from here: COPIES is its own, <prefix>/drive_c/users/<name>/AppData/Local/grind.
 
 set -euo pipefail
 
@@ -18,23 +19,37 @@ exe=$1
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
 here=$(cd "$(dirname "$0")/../.." && pwd)
-# Settings and recent files of its own, not those of whoever runs this.
-export APPDATA=$out/settings LOCALAPPDATA=$out/settings
 failed=0
 
-# drive SCRIPT DOCUMENT
-drive() {
-    local dir=$out/$1
+# play NAME SCRIPT [DOCUMENT]: the script in NAME's folder, with the settings and recovery copies there
+play() {
+    local dir=$out/$1 script=$here/ui_win32/drive/$2.drive
     mkdir -p "$dir"
-    cp "$here/ui_win32/drive/$2" "$dir/$2"
     # shellcheck disable=SC2086 # RUN is a command with its arguments
-    if timeout 180 ${RUN:-} "$exe" "$dir/$2" --drive "$here/ui_win32/drive/$1.drive" --out "$dir" \
-        > "$dir/transcript.txt" 2>&1; then
-        echo "$1: played"
+    if APPDATA=$dir/settings LOCALAPPDATA=$dir/settings timeout 180 ${RUN:-} "$exe" "${@:3}" \
+        --drive "$script" --out "$dir" > "$dir/$2.txt" 2>&1; then
+        echo "$1: $2 played"
     else
-        echo "$1: failed ($?)"
+        echo "$1: $2 failed ($?)"
         failed=1
-        cat "$dir/transcript.txt"
+        cat "$dir/$2.txt"
+    fi
+}
+
+# drive SCRIPT DOCUMENT: the script over a copy of the document
+drive() {
+    mkdir -p "$out/$1"
+    cp "$here/ui_win32/drive/$2" "$out/$1/$2"
+    play "$1" "$1" "$out/$1/$2"
+}
+
+# copies NAME COUNT: how many recovery copies there are
+copies() {
+    local found
+    found=$(find "${COPIES:-$out/$1/settings}" -name '*.copy' | wc -l)
+    if [ "$found" != "$2" ]; then
+        echo "$1: $found recovery copies, not $2"
+        failed=1
     fi
 }
 
@@ -48,7 +63,7 @@ holds() {
 
 # saved SCRIPT: the title's `*` is gone at the end
 saved() {
-    if ! tail -n 1 "$out/$1/transcript.txt" | grep -qF 'window "empty.'; then
+    if ! tail -n 1 "$out/$1/$1.txt" | grep -qF 'window "empty.'; then
         echo "$1: the window still says its document is changed"
         failed=1
     fi
@@ -69,5 +84,22 @@ saved text
 holds text empty.fodt 'First words'
 holds text empty.fodt 'second'
 holds text empty.fodt 'fo:font-weight="bold"'
+
+# A program that ends with unsaved work offers it: a text in a window that starts empty, a sheet on the
+# file itself.
+mkdir -p "$out/crash"
+cp "$here"/ui_win32/drive/empty.fod[st] "$out/crash/"
+play crash crash "$out/crash/empty.fodt"
+copies crash 1
+play crash recover
+holds crash empty.fodt '>77<'
+copies crash 0
+play crash crash "$out/crash/empty.fods"
+play crash recover "$out/crash/empty.fods"
+holds crash empty.fods 'office:value="77"'
+copies crash 0
+play crash crash "$out/crash/empty.fods"
+play crash discard
+copies crash 0
 
 exit $failed

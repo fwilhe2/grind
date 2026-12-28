@@ -6,7 +6,7 @@
 //! is read. What the window showed stays until the new document is there.
 
 use grind_core::{DocumentKind, tr};
-use grind_open::{Imported, Unopened};
+use grind_open::{Imported, Left, Taken, Unopened};
 use grind_print::session::Prepared;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, channel};
@@ -24,6 +24,8 @@ const STACK: usize = 8 << 20;
 pub struct Read {
     pub document: Document,
     pub imported: Option<Imported>,
+    /// The recovery copy it was read from, which its window goes on with.
+    pub recovered: Option<Taken>,
 }
 
 pub enum Document {
@@ -39,7 +41,25 @@ pub fn read(path: &Path, kind: DocumentKind) -> Result<Read, String> {
         Unopened::Other(DocumentKind::Presentation) => presentation(),
         why => why.to_string(),
     })?;
-    let document = match opened.document {
+    Ok(Read {
+        document: ready(opened.document)?,
+        imported: opened.imported,
+        recovered: None,
+    })
+}
+
+/// The work left behind in `left`, read like a file.
+fn recover(left: &Left) -> Result<Read, String> {
+    let (document, taken) = left.open().map_err(|why| why.to_string())?;
+    Ok(Read {
+        document: ready(document)?,
+        imported: None,
+        recovered: Some(taken),
+    })
+}
+
+fn ready(document: grind_open::Document) -> Result<Document, String> {
+    Ok(match document {
         grind_open::Document::Sheet(document) => {
             let app = grind_sheet::App::new();
             app.open_document(*document)
@@ -50,10 +70,6 @@ pub fn read(path: &Path, kind: DocumentKind) -> Result<Read, String> {
             let pages = Prepared::new(&app, false);
             Document::Text(app, Box::new(pages))
         }
-    };
-    Ok(Read {
-        document,
-        imported: opened.imported,
     })
 }
 
@@ -68,6 +84,10 @@ pub struct Opening(Receiver<Result<Read, String>>);
 impl Opening {
     pub fn start(path: PathBuf, kind: DocumentKind) -> Self {
         Self::on_worker(move || read(&path, kind))
+    }
+
+    pub fn recover(left: Left) -> Self {
+        Self::on_worker(move || recover(&left))
     }
 
     fn on_worker(work: impl FnOnce() -> Result<Read, String> + Send + 'static) -> Self {

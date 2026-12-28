@@ -76,7 +76,7 @@ ones.
 | About / build stamp | ● | ● | ● | ● ʰ | ● ʷᵃ | ● | ● ⁶ |
 | The user guide, compiled in and opened read-only | ● ᵘᵍ | ● ᵍᵗ | ● | ● ᵗᵍ | ● | ● | ● ⁸ |
 | Recent files | — | ● | ● | ● ᵗʳ | ● ʷᶜ | ● ʷʳ | ● |
-| Unsaved work offered again after a crash (`grind_open::Keeper`, `doc/recovery.md`) | — | ● ʳᶜ | ● ʳᶜ | ● ʳᶜ | ● | ○ | ● ʳᶜ |
+| Unsaved work offered again after a crash (`grind_open::Keeper`, `doc/recovery.md`) | — | ● ʳᶜ | ● ʳᶜ | ● ʳᶜ | ● | ● ʳᶜ | ● ʳᶜ |
 | A file dropped on the window opens; a picture dropped into text goes in (`grind_open::dropped`) | — | ● | ● | — | ● | ● | ● |
 | A table pasted from another program: an HTML table lands as cells or as a text table, and copied cells carry one (`grind_core::table_from_html`, `clip::pasted`, `Editor::paste_rich`) | ● | ● | ● | — | ● | ● | ● ⁹ |
 | A `.md` opens as itself and Save writes Markdown back, only what was edited re-spelled (`doc/markdown.md`) | ● ᵐᵏ | — ᶠ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ |
@@ -121,7 +121,7 @@ launches `grind-text-gtk` (`is_text`, unit-tested; the banner itself not yet see
 CLI matters most exactly where a GUI's whole output is colour.
 
 ᵗʳ The welcome pane lists the nine most recent, `1` to `9`, from `$XDG_STATE_HOME/grind/recent` — every file opened or written (checked in a pty).
-ʳᶜ Killed after an edit, each finds the work again: `ui_tui/tests/recovery.rs`, and `recovery_tests` in both GNOME windows. The Mac saves in place as it goes, so there is nothing to recover.
+ʳᶜ Killed after an edit, each finds the work again: `ui_tui/tests/recovery.rs`, `recovery_tests` in both GNOME windows, and the Windows window's drive in CI. The Mac saves in place as it goes, so there is nothing to recover.
 ʷᶜ The browser keeps a *copy* of the four last opened or saved, each up to 768 KiB, in `localStorage` — a page has no path to reopen — listed on the welcome pane and in the palette, with *Forget the recent documents* (smoke-checked).
 ʷʳ Every document opened or saved is handed to `SHAddToRecentDocs`, so it is in the taskbar jump list and every file dialog's Recent — the platform's own list, with none of ours (build-checked only).
 ˢᵛ The library is a directory of files, so every client that opens a file opens a document in it, and `git log` is its history; only the browser needs the server to reach them.

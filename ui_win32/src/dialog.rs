@@ -2873,6 +2873,43 @@ pub fn choose(owner: HWND, title: &str, items: &[String], initial: usize) -> Opt
     }
 }
 
+/// What [`recover`] was answered with, for the row at the index.
+pub enum Recover {
+    Open(usize),
+    Discard(usize),
+}
+
+/// Offer the work an earlier session left unsaved; `None` for *Later*.
+pub fn recover(owner: HWND, rows: &[String]) -> Option<Recover> {
+    run(
+        Spec {
+            owner,
+            title: tr!("Recover Unsaved Work?"),
+            body: Body::List {
+                rows: rows.to_vec(),
+                initial: 0,
+            },
+            buttons: vec![
+                (ID_CLEAR, tr!("Discard"), Role::Leading),
+                (IDOK.0, tr!("Recover"), Role::Default),
+                (IDCANCEL.0, tr!("Later"), Role::Answer),
+            ],
+        },
+        |modal| {
+            // SAFETY: reading the list's selection does not dispatch.
+            let selection =
+                unsafe { SendMessageW(modal.control, LB_GETCURSEL, Some(WPARAM(0)), None) }.0;
+            let row = usize::try_from(selection).ok()?;
+            match modal.answer? {
+                ID_CLEAR => Some(Recover::Discard(row)),
+                id if id == IDOK.0 => Some(Recover::Open(row)),
+                _ => None,
+            }
+        },
+    )
+    .flatten()
+}
+
 /// What [`choose_or_move`] was answered with: a row to go to, or a row to move up or down.
 pub enum Chosen {
     Row(usize),

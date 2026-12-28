@@ -794,7 +794,7 @@ jobs:
           name: grind-win32-drive-${{ matrix.arch }}
           path: |
             drive
-            !drive/settings
+            !drive/*/settings
           if-no-files-found: ignore
 
       - name: Install cargo-bloat

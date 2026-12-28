@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Work that is never saved: the end of a script ends the program where it stands, as a crash does.
+type 77
+key return
+wait 4

@@ -25,6 +25,8 @@ lands, and the release workflow publishes the section as it stands.
   language of menus and messages, what spelling checks and what grammar checks. It replaces *Interface Language…*
   and the *Spelling Language* menus, and is `:languages` in the terminal. The status bar's picker still chooses the
   spelling language. A change to spelling or grammar in Preferences applies at once to the open document.
+- The Windows app gives unsaved work back after a crash or a power cut, as the other clients do: it offers it at
+  the next start, or when the file is opened again.
 - `grind-wasi --wasm` also runs a component that was compiled before, so its first run is as fast as the others.
 
 ### Fixes

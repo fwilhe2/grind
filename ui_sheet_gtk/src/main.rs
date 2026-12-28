@@ -1734,7 +1734,7 @@ impl Ui {
         self.freeze_offered.borrow_mut().clear();
         self.grid.set_sheet(self.app.first_shown_sheet());
         self.dirty.set(true);
-        self.toast(recovery::said(left));
+        self.toast(left.said());
     }
 
     /// The banner that says "this is a text document", with the button that opens it in the

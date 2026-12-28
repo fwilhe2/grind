@@ -262,6 +262,16 @@ impl Left {
         self.about.path.is_some() && self.saves_to().is_none()
     }
 
+    /// What a window says once it shows it.
+    #[must_use]
+    pub fn said(&self) -> &'static str {
+        if self.is_overtaken() {
+            tr!("Recovered. The file was changed since, so Save asks for a new name")
+        } else {
+            tr!("Recovered. Save to keep it")
+        }
+    }
+
     /// How long ago it was written, as a person says it.
     #[must_use]
     pub fn ago(&self, now: SystemTime) -> String {

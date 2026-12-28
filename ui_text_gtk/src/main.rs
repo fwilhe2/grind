@@ -1655,7 +1655,7 @@ impl Ui {
         self.doc.reset();
         self.check_spelling();
         self.dirty.set(true);
-        self.toast(recovery::said(left));
+        self.toast(left.said());
     }
 
     fn show_opened(self: &Rc<Self>, path: &Path, opened: Opened) {

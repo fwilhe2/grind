@@ -1218,7 +1218,12 @@ What fails a run:
   text is not dropped with it: that message is posted again;
 - a dialog is still open at the end, or the window has not answered for 30 seconds;
 - the saved document does not have what the script typed, or the title still has its `*`.
-  `.github/scripts/win32-drive.sh` checks this one.
+  `.github/scripts/win32-drive.sh` checks this one;
+- a recovery copy is missing after a crash, or still there once its work is saved or discarded.
+
+The end of a script ends the program where it stands, as a crash would. So `crash.drive` types and
+never saves, and `recover.drive` and `discard.drive` answer what the next start offers
+(`doc/recovery.md`).
 
 Its failures are warnings, not a red job, until it has run clean for a month. Under Wine the same
 scripts are a quick look and no evidence. There the main window's pictures are black, since Direct2D's
@@ -1227,7 +1232,8 @@ pictures show Windows' own setup screen, which lies over the desktop there: the 
 documents are checked, but only x64's pictures are worth looking at.
 
 ```sh
-DISPLAY=:99 RUN=wine .github/scripts/win32-drive.sh \
+DISPLAY=:99 RUN=wine COPIES=<prefix>/drive_c/users/<name>/AppData/Local/grind \
+    .github/scripts/win32-drive.sh \
     target/x86_64-pc-windows-msvc/debug/grind-win32.exe /tmp/drive
 ```
 
