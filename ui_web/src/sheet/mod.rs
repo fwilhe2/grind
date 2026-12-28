@@ -313,8 +313,12 @@ impl Ui {
 
     /// A document arrived: into the core, and the presentation state a new one resets.
     pub fn open(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
-        self.app
-            .open_bytes(name, bytes)
+        self.hold(grind_sheet::read_bytes(name, bytes))
+    }
+
+    /// [`Ui::open`] for a document already read.
+    pub fn hold(&self, read: grind_sheet::Result<grind_sheet::Document>) -> Result<(), String> {
+        read.and_then(|document| self.app.open_document(document))
             .map_err(|e| e.to_string())?;
         self.sheet.set(self.app.first_shown_sheet());
         self.scroll.set(Pos::new(0, 0));

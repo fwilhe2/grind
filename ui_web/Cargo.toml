@@ -86,7 +86,10 @@ features = [
   "Location",
   # `prefers-color-scheme`, which a document's own colours are made to read against (`ink.rs`).
   "MediaQueryList",
+  # The turns a large file is read in, and the worker it is imported in (`opening.rs`).
+  "MessageChannel",
   "MessageEvent",
+  "MessagePort",
   "MouseEvent",
   "Navigator",
   "Node",
@@ -103,6 +106,9 @@ features = [
   "Url",
   "WheelEvent",
   "Window",
+  "Worker",
+  "WorkerOptions",
+  "WorkerType",
   "console",
 ]
 

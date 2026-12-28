@@ -13,7 +13,7 @@ Opening a large workbook takes time: one of 1.6 million styled cells takes about
 work off their UI thread. The GNOME spreadsheet reads on a worker (`Ui::load_then`), shows a toast, defers
 recalculation (`App::defer_recalc`) and pays it on a worker under a read lock, with its actions off.
 
-The Mac and the browser read, import and recalculate on their UI thread, and Windows recalculates on
+The Mac reads, imports and recalculates on its UI thread, and Windows and the browser recalculate on
 it. While one works, it does not redraw, does not answer, and on Windows and the Mac is marked as not
 responding. A large `.docx` import has the same problem in the text
 windows. The shared half is `grind_open::open` (`open/src/lib.rs`).
@@ -30,10 +30,10 @@ Decisions:
   opening, and refuses a second open meanwhile.
 - **What the window shows while it waits** is each platform's own (`doc/native-chrome.md` §1): a
   toast on GNOME, a dialog with Cancel on Windows, the document window's progress on
-  the Mac, the status line in the terminal, a banner in the browser.
-- **The browser needs a Worker.** wasm on the page's thread cannot be moved; the core runs in a
-  Web Worker with the bytes passed in and the document passed back. That is the largest part, and
-  may be its own issue.
+  the Mac, the status line in the terminal, a dialog with Cancel in the browser.
+- **The browser needs a Worker** for imports, which sends ODF back: it shares no memory with the page,
+  so a document cannot be passed. The page reads that ODF in turns (`doc/web-shell.md`, "Opening a
+  large file"). Recalculation there can go neither way as it is: it holds the document.
 - **Cancel** is offered where the platform's apps offer it; a cancelled open leaves the window as it
   was.
 - **A threshold, not always.** A small document opens as now, so nothing flickers. The worker is
@@ -55,8 +55,10 @@ Decisions:
 - [ ] Mac: off the main thread, back on it with the document.
 - [x] Terminal (`ui_tui/src/opening.rs`): a worker, the status line, keys refused meanwhile except
       Esc and Ctrl+C, which go back to the document that was open.
-- [ ] Browser: a Web Worker for open and import; `ui_web/smoke.sh` opens a large file and the page
-      answers while it does.
+- [x] Browser (`ui_web/src/opening.rs`): a Web Worker for imports, spreadsheets read in turns, a dialog with
+      Cancel; `ui_web/smoke.sh` opens a large file and the page answers while it does.
+- [ ] Browser: a text document's pages set in turns too; the print module does it in one go, about 0.5 s for
+      46 pages.
 - [x] Terminal: recalculation on a worker (`ui_tui/src/recalculating.rs`), keys kept until it is done.
 - [ ] Windows, Mac, browser: recalculation after an edit that takes long, the same way.
 - [ ] `doc/feature-matrix.md` gap 2 closed; `CHANGELOG.md`.
@@ -66,4 +68,3 @@ Decisions:
 - **Not faster opening.** This keeps windows responsive; making the read itself faster is a
   separate measurement (`doc/craft-corpus.md` has the import timings).
 - **Saving a large document** blocks too; it is shorter, and is left for when someone reports it.
-- **The browser Worker** changes how the page holds its `App`; if it grows, it gets its own issue.

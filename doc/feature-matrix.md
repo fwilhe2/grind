@@ -735,7 +735,7 @@ Read off the ○ and ◐ cells above, largest first.
 
 1. **Text undo is not on the CLI** (§2 ᶜ): `grind_text::Action` is not serialisable, so there is
    no text session to carry it between invocations. Every window undoes.
-2. **Opening a large document blocks the Mac and browser windows, and recalculating one those two
+2. **Opening a large document blocks the Mac window, and recalculating one that window, the browser
    and the Windows window.** A workbook of 1.6 million styled cells takes about a minute to open, and
    `grind-sheet-gtk` reads it on a worker thread (`Ui::load_then` over `grind_open::open`, which
    reads, imports and parses and touches no window) and shows a toast while the window
@@ -748,9 +748,11 @@ Read off the ○ and ◐ cells above, largest first.
    on one too (`ui_tui/src/recalculating.rs`), says how far it has got, and does what was typed
    meanwhile afterwards. Windows opens both kinds on a worker as well, a new spreadsheet recalculated
    there too (`ui_win32/src/opening.rs`), and shows a dialog to cancel it after a moment. An edit that needs
-   every formula calculated again (`doc/speed.md` §2) it still recalculates on its UI thread, as the Mac and the browser do everything. Each needs the work off
-   that thread, an *opening…* state and a second open refused meanwhile; the browser needs a Worker
-   for it. The shared half is
+   every formula calculated again (`doc/speed.md` §2) it still recalculates on its UI thread. The browser imports in a Web Worker and reads a spreadsheet in turns
+   (`doc/web-shell.md`, "Opening a large file"): a workbook of 500,000 cells is on screen after 6 s and holds the
+   page for 0.2 s at the longest, where it held it for 5.8 s (Chromium, 2026-12-28); a text document's pages are still
+   set in one go, 0.5 s for 46 of them. The Mac does everything on its UI thread, and needs the work off
+   it, an *opening…* state and a second open refused meanwhile. The shared half is
    `grind_open::open`, then `App::open_document` for a spreadsheet and `App::take_over` and
    `Session::adopt` for a text document.
 3. **Checkboxes in cells** are added and removed only from the CLI (§6 ᶜᵇ); every client draws and

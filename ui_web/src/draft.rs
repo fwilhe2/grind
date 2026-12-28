@@ -271,9 +271,9 @@ impl Shell {
 
     /// Go on with a draft: the document as it was left, still not saved, and still the same
     /// document of the server's when it was one.
-    fn open_draft(&self, key: &str) {
+    async fn open_draft(self: Rc<Self>, key: String) {
         let read = || {
-            let draft = Draft::read(&storage()?.get_item(key).ok()??)?;
+            let draft = Draft::read(&storage()?.get_item(&key).ok()??)?;
             let bytes = STANDARD.decode(&draft.bytes).ok()?;
             Some((draft, bytes))
         };
@@ -288,7 +288,7 @@ impl Shell {
             },
             _ => Backend::Local,
         };
-        if self.open_from(draft.name, &bytes, backend).is_err() {
+        if self.open_from(draft.name, &bytes, backend).await.is_err() {
             return;
         }
         self.nowhere_saved();
@@ -299,7 +299,7 @@ impl Shell {
                 .get_item(&self.drafts.key())
                 .is_ok_and(|own| own.is_some())
         {
-            let _ = storage.remove_item(key);
+            let _ = storage.remove_item(&key);
         }
         self.refresh_saving();
     }
@@ -315,7 +315,7 @@ pub(crate) fn wire(shell: &Rc<Shell>) -> Result<(), JsValue> {
             .and_then(|t| t.closest("button").ok().flatten());
         let Some(button) = button else { return };
         if let Some(key) = button.get_attribute("data-draft") {
-            rows.open_draft(&key);
+            spawn_local(rows.clone().open_draft(key));
         } else if let Some(key) = button.get_attribute("data-discard")
             && confirm(tr!("Discard this work? It is kept nowhere else."))
         {

@@ -30,6 +30,7 @@ pub mod ink;
 mod keys;
 mod menu;
 mod merge;
+mod opening;
 mod page;
 pub mod palette;
 pub mod problems;
@@ -44,6 +45,7 @@ mod tape;
 pub mod text;
 
 use grind_core::{tr, tr_n};
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::fmt::Write as _;
 use std::rc::Rc;
@@ -126,10 +128,13 @@ impl Mode {
     }
 }
 
-/// Called by the generated glue as soon as the module is instantiated.
+/// Called by the generated glue as soon as the module is instantiated, in `worker.js` too, which
+/// has no page.
 #[wasm_bindgen(start)]
 pub fn start() -> Result<(), JsValue> {
-    let window = web_sys::window().ok_or_else(|| JsValue::from_str("no window"))?;
+    let Some(window) = web_sys::window() else {
+        return Ok(());
+    };
     let document = window
         .document()
         .ok_or_else(|| JsValue::from_str("no document"))?;
@@ -156,6 +161,7 @@ pub fn start() -> Result<(), JsValue> {
         dom: Chrome::find(&document)?,
         saving: save::Saving::find(&document)?,
         meeting: merge::Meeting::find(&document)?,
+        opening: opening::Opening::find(&document)?,
         drafts: draft::Drafts::new(),
         palette: palette::Palette::find(&document)?,
         menu: menu::ContextMenu::find(&document)?,
@@ -436,6 +442,7 @@ struct Shell {
     dom: Chrome,
     saving: save::Saving,
     meeting: merge::Meeting,
+    opening: opening::Opening,
     drafts: draft::Drafts,
     palette: palette::Palette,
     menu: menu::ContextMenu,
@@ -813,7 +820,10 @@ impl Shell {
                     .and_then(recent::bytes)
                 {
                     Some((name, bytes)) => {
-                        let _ = self.open(name, &bytes);
+                        let shell = self.clone();
+                        spawn_local(async move {
+                            let _ = shell.open(name, &bytes).await;
+                        });
                     }
                     None => self.set_message(tr!("That document is no longer kept").to_owned()),
                 }
@@ -1626,7 +1636,8 @@ impl Shell {
         let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
             return self.set_message(tr!("Could not read {name}", name = name));
         };
-        let _ = self.open(name, &js_sys::Uint8Array::new(&buffer).to_vec());
+        let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
+        let _ = self.open(name, &bytes).await;
     }
 
     /// A file dropped on the page: a document opens, a picture goes into the text document at the
@@ -1649,7 +1660,7 @@ impl Shell {
                     None => None,
                 };
                 let backend = on_disk.map_or(save::Backend::Local, save::Backend::Disk);
-                let _ = self.open_from(name, &bytes, backend);
+                let _ = self.open_from(name, &bytes, backend).await;
             }
             grind_open::Dropped::Insert => self.text.insert_picture(bytes),
             grind_open::Dropped::Refuse => self.set_message(grind_open::refusal(&name, onto)),
@@ -2094,43 +2105,56 @@ impl Shell {
             document_name(url),
             &js_sys::Uint8Array::new(&buffer).to_vec(),
         )
+        .await
     }
 
     /// Bytes in, and the pane that can show them. **The kind decides, not the extension**
     /// (`grind_core::kind`): both readers are tolerant, and a spreadsheet handed to the text
     /// reader would be an empty document rather than an error.
-    fn open(&self, name: String, bytes: &[u8]) -> Result<Mode, String> {
-        self.open_from(name, bytes, save::Backend::Local)
+    async fn open(&self, name: String, bytes: &[u8]) -> Result<Mode, String> {
+        self.open_from(name, bytes, save::Backend::Local).await
     }
 
     /// [`Shell::open`], saying where Save will put it. Answers the pane it opened in, or why it
     /// did not, which the status bar says either way.
-    fn open_from(
+    async fn open_from(
         &self,
         name: String,
         bytes: &[u8],
         backend: save::Backend,
     ) -> Result<Mode, String> {
+        let unopened = tr!("{name} was not opened", name = name);
         if !self.may_replace(&tr!("Open {name}", name = name)) {
-            return Err(tr!("{name} was not opened", name = name));
+            return Err(unopened);
         }
+        let given_up = || {
+            self.set_message(unopened.clone());
+            unopened.clone()
+        };
+        // One at a time: this one would arrive in the middle of the other.
+        let waiting = self.opening.begin(&name).ok_or_else(given_up)?;
+        let imported = waiting.import(bytes).await.map_err(|_| given_up())?;
         // An import arrives as the flat ODF document it became, under the name it will
         // be saved as.
-        let (name, bytes, imported) = match grind_open::import(&name, bytes) {
+        let (name, bytes, imported) = match imported {
             Some(Ok(imported)) => (
                 imported.name,
-                imported.odf,
+                Cow::Owned(imported.odf),
                 Some((imported.warning, imported.report)),
             ),
             Some(Err(error)) => {
                 self.set_message(error.clone());
                 return Err(error);
             }
-            None => (name, bytes.to_vec(), None),
+            None => (name, Cow::Borrowed(bytes), None),
         };
-        let bytes = bytes.as_slice();
+        let bytes = &*bytes;
         let opened = match grind_open::kind(&name, bytes) {
-            Some(DocumentKind::Spreadsheet) => self.sheet.open(&name, bytes).map(|()| Mode::Sheet),
+            Some(DocumentKind::Spreadsheet) => {
+                let read = waiting.read_sheet(&name, bytes).await;
+                let read = read.map_err(|_| given_up())?;
+                self.sheet.hold(read).map(|()| Mode::Sheet)
+            }
             Some(DocumentKind::Text) => self.text.open(&name, bytes).map(|()| Mode::Text),
             // A presentation is a document type this suite reserves and does not have
             // (`doc/suite.md`); anything else is not an ODF document at all.
@@ -2144,6 +2168,8 @@ impl Shell {
                 tr!("{name} is not an OpenDocument file", name = name)
             }),
         };
+        // Closed, the dialog hands the focus back; the document takes it after.
+        drop(waiting);
         match opened {
             Ok(mode) => {
                 // A server's document is kept by the server, not copied into this browser.
@@ -2762,6 +2788,7 @@ impl Shell {
             Ok((bytes, etag)) => {
                 let base = Some(bytes.as_slice().into());
                 self.open_from(name, &bytes, save::Backend::Remote { id, etag, base })
+                    .await
                     .is_ok()
             }
             Err(refused) => {
@@ -2842,7 +2869,7 @@ impl Shell {
         let name = server::version_name(&self.document_name(), &version.rev);
         match server::at(&id, &version.rev).await {
             Ok(bytes) => {
-                let _ = self.open_from(name, &bytes, save::Backend::Local);
+                let _ = self.open_from(name, &bytes, save::Backend::Local).await;
             }
             Err(why) => self.set_message(format!("{name}: {why}")),
         }
@@ -2894,7 +2921,7 @@ impl Shell {
                     etag,
                     base: Some(bytes.as_slice().into()),
                 };
-                let _ = self.open_from(restored.name.clone(), &bytes, backend);
+                let _ = self.open_from(restored.name.clone(), &bytes, backend).await;
                 self.set_message(tr!("Restored {name}", name = restored.name));
             }
             Err(refused) => self.set_message(format!("{}: {}", restored.name, refused.why())),

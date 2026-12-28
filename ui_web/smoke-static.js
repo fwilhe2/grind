@@ -14,6 +14,7 @@ const http = require("http");
 const os = require("os");
 const path = require("path");
 const { pathToFileURL } = require("url");
+const threads = require("worker_threads");
 const { JSDOM, VirtualConsole } = require("jsdom");
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm" };
@@ -64,6 +65,7 @@ const check = (label, actual, expected) => {
     check(`${name}_bg.wasm is served as WebAssembly`, wasm.type, "application/wasm");
     const file = path.join(copy, `${name}.mjs`);
     fs.writeFileSync(file, glue.bytes);
+    fs.writeFileSync(path.join(copy, `${name}_bg.wasm`), wasm.bytes);
     const module = await import(pathToFileURL(file));
     await module.default({ module_or_path: wasm.bytes });
     return module;
@@ -129,6 +131,34 @@ const check = (label, actual, expected) => {
     const reply = await nodeFetch(full, init);
     sent.push({ method: init.method ?? "GET", url: full.href, status: reply.status });
     return reply;
+  };
+  // The page's worker on a thread of node's, which has none of a browser's names for it and
+  // fetches no file.
+  const workerFile = path.join(copy, "worker.mjs");
+  const script = (await get("worker.js")).bytes.toString("utf8");
+  fs.writeFileSync(workerFile, `
+    import { parentPort } from "worker_threads";
+    import { readFileSync } from "fs";
+    globalThis.fetch = async (url) =>
+      new Response(readFileSync(new URL(url)), { headers: { "Content-Type": "application/wasm" } });
+    globalThis.postMessage = (data, transfer) => parentPort.postMessage(data, transfer);
+    parentPort.on("message", (data) => globalThis.onmessage({ data }));
+  ` + script.replace("./grind_web.js", "./grind_web.mjs"));
+  let workers = 0;
+  globalThis.Worker = class {
+    constructor(url) {
+      workers += 1;
+      check("the worker is the page's own", String(url), "worker.js");
+      this.thread = new threads.Worker(workerFile);
+      this.thread.on("message", (data) => this.onmessage?.(new MessageEvent("message", { data })));
+      this.thread.on("error", (error) => this.onerror?.(error));
+    }
+    postMessage(data) {
+      this.thread.postMessage(data);
+    }
+    terminate() {
+      this.thread.terminate();
+    }
   };
   let print;
   dom.window.grindPrint = () => (print ??= load("grind_web_print"));
@@ -384,6 +414,53 @@ const check = (label, actual, expected) => {
   check("under the name it was given there", [told()[0], offered.suggestedName], ["letter.md", "untitled.fodt"]);
   delete dom.window.showOpenFilePicker;
   delete dom.window.showSaveFilePicker;
+
+  // --- a large file ---------------------------------------------------------
+  await frame();
+  byId("close").click();
+  await frame();
+  const pick = (name, text) => {
+    const bytes = Buffer.from(text);
+    const large = new dom.window.File([], name);
+    large.arrayBuffer = async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length);
+    Object.defineProperty(input, "files", { value: [large], configurable: true });
+    input.dispatchEvent(new dom.window.Event("change"));
+  };
+  const dialog = byId("opening-dialog");
+  const lines = Array.from({ length: 40000 }, (_, n) => `row ${n},${n},${n * 2}`).join("\n");
+  pick("large.csv", lines);
+  await until(() => dialog.open, "a large file is said to be opening");
+  check("by its name", byId("opening-what").textContent, "Opening large.csv…");
+  check("and is imported off the page", workers, 1);
+  key(dialog, "k", { ctrlKey: true });
+  check("the page's keys wait for it", byId("palette").hidden, true);
+  dialog.close();
+  await until(() => byId("message").textContent === "large.csv was not opened", "Cancel gives it up");
+  check("leaving the page as it was", byId("welcome").hidden, false);
+
+  let turns = 0;
+  const answering = setInterval(() => (turns += dialog.open ? 1 : 0), 1);
+  pick("large.csv", lines);
+  await until(() => byId("name").textContent === "large.fods", "a large file opens");
+  clearInterval(answering);
+  check("the page answers meanwhile", turns > 10, true);
+  check("and has the document, with the dialog gone",
+    [byId("surface").hidden, dialog.open, shown()], [false, false, "row 0"]);
+
+  // What the import became, which is read on the page.
+  byId("save").click();
+  await until(() => downloads.length === 3, "it is downloaded");
+  const large = Buffer.from(await downloads[2].arrayBuffer());
+  byId("close").click();
+  await frame();
+  pick("large.fods", large);
+  await until(() => dialog.open, "an OpenDocument file is said to be opening");
+  check("without a worker", workers, 2);
+  dialog.close();
+  await until(() => byId("message").textContent === "large.fods was not opened", "and can be given up");
+  pick("large.fods", large);
+  await until(() => byId("name").textContent === "large.fods", "or opened");
+  check("the same document", shown(), "row 0");
 
   // --- what it asked for ----------------------------------------------------
   check("every request is a GET", [...new Set(sent.map((s) => s.method))], ["GET"]);

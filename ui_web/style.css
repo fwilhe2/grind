@@ -686,6 +686,23 @@ input[type="text"] {
   background: color-mix(in srgb, AccentColor 85%, black);
 }
 
+/* Out of sight for a moment, so a file that opens quickly shows no dialog. */
+.opening-dialog,
+.opening-dialog::backdrop {
+  animation: opening-shown 0.15s 0.3s backwards;
+}
+
+@keyframes opening-shown {
+  from {
+    opacity: 0;
+  }
+}
+
+.opening-dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* The alt text dialog: the picture it is about, then the two fields. */
 .alt {
   width: min(30rem, calc(100vw - 2rem));

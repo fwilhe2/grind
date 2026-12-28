@@ -73,7 +73,7 @@ wasm-bindgen \
     "$target_dir/wasm32-unknown-unknown/$profile/grind_web_print.wasm"
 
 # The page is static; it only ever needed the module next to it.
-cp "$root/ui_web/index.html" "$root/ui_web/style.css" "$dist/"
+cp "$root/ui_web/index.html" "$root/ui_web/style.css" "$root/ui_web/worker.js" "$dist/"
 
 # The faces a PDF is set in (doc/pdf-export.md), fetched by the page the first time anything is
 # exported or previewed rather than carried in the module — `grind_print::fonts::BUNDLED_NAMES`.

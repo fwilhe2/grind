@@ -260,6 +260,23 @@ long number widened its column rather than being cut at it. The table is given t
 `###` — `hash_overflowing`, measured once the rows are in the page, over
 `grind_sheet::numfmt::overflow` (`doc/feature-matrix.md` §5).
 
+## Opening a large file
+
+The page has one thread, and what holds it for seconds looks like a page that has crashed. The two
+slow halves of opening leave it in different ways (`ui_web/src/opening.rs`):
+
+- **An import** of a file over 128 KB (Excel, Word, CSV) runs in a Web Worker. `worker.js` loads the
+  page's own module a second time and sends back flat ODF. A worker shares no memory with the page,
+  so it cannot send back a `Document`, and the page reads that ODF itself. Where the worker cannot
+  load, the page imports.
+- **Reading a spreadsheet** stays on the page and gives up its turn every 40 ms
+  (`grind_sheet::read_bytes_in_turns`), for a message rather than a timer, which a tab in the
+  background is held back a second for.
+
+Meanwhile a dialog says what is opening, visible after 0.3 s; its Cancel leaves the page as it was, and
+a second file is refused. A text document's own reading and the setting of its pages still hold the
+page, about half a second for one of 46 pages.
+
 ## Saving
 
 **Save puts the document where it lives; Download hands over a copy.** A button that downloads is

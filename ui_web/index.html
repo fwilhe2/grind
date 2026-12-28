@@ -341,6 +341,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <dialog id="properties" class="alt"></dialog>
     <dialog id="preferences" class="alt"></dialog>
     <dialog id="pdf-options" class="alt" aria-labelledby="pdf-options-heading"></dialog>
+    <!-- Over the page while a large file opens (ui_web/src/opening.rs). -->
+    <dialog id="opening-dialog" class="alt opening-dialog" aria-labelledby="opening-what">
+      <form method="dialog">
+        <p id="opening-what" role="status"></p>
+        <div class="alt-actions"><button type="submit">Cancel</button></div>
+      </form>
+    </dialog>
     <!-- Open… when `grind serve` is behind the page: both places a document can be. -->
     <dialog id="open-from" class="alt open-from" aria-labelledby="open-from-heading">
       <form method="dialog">

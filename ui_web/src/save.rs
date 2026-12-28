@@ -250,7 +250,7 @@ impl Shell {
             return self.set_message(tr!("Could not read {name}", name = name));
         };
         let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
-        let _ = self.open_from(name, &bytes, Backend::Disk(on_disk));
+        let _ = self.open_from(name, &bytes, Backend::Disk(on_disk)).await;
     }
 
     async fn save_as_on_disk(self: Rc<Self>) {
