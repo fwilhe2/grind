@@ -344,7 +344,7 @@ const EXTRAS: &[Extra] = &[
     // copy of the C sources; the crate's entry names only the crate's author.
     Extra {
         name: "mimalloc",
-        version: "3.3.2",
+        version: "3.7.3",
         licence: "MIT",
         source: "https://github.com/microsoft/mimalloc",
         kind: "Library",
