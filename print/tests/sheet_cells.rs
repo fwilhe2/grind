@@ -789,6 +789,20 @@ fn a_sheet_prints_as_far_as_anything_shows() {
     assert_eq!(grid(&app), (3.0, 2.0 * HIGH), "a checkbox");
 }
 
+/// Text runs on once it and the padding on both its sides are wider than its column.
+#[test]
+fn text_needs_its_padding_before_it_runs_on() {
+    let text = "a few words";
+    let source = source(&[("l", LEFT)], &format!("l:{text}"), "grid", "");
+    let wide = said(&page(&open(&source)), text).wide;
+    for (spare, cols) in [(0.2, 1.0), (-0.2, 2.0)] {
+        let column = wide + 2.0 * PAD + spare;
+        let sized = format!(r#"style:column-width="{column}pt""#);
+        let app = open(&source.replace(r#"style:column-width="1in""#, &sized));
+        near(grid(&app).0 * WIDE / column, cols, &sized);
+    }
+}
+
 /// The rows below a sheet's last are 256 twips high, and there are as many as a chart needs.
 #[test]
 fn a_chart_prints_with_the_cells_under_it() {

@@ -189,6 +189,15 @@ exclude_re = [
     "sheet/src/look\\.rs:[0-9]+:[0-9]+: replace / with \\* in dashes$",
     # The fonts this machine has; `fonts_from`, the same on any, is what the tests drive.
     "replace fonts_using -> Fonts with ",
+    "in fonts_for_sheets$",
+    "replace fonts_for_sheets -> Fonts with ",
+    # A baseline is asked for in points only, where the unit is 1; row heights, in twentieths,
+    # ask for none.
+    "replace \\* with / in <impl Metrics for Face<'_>>::ascent$",
+    # A sheet read in other parts is the same sheet; only past a million cells is a part refused.
+    "print/src/sheet/mod\\.rs:[0-9]+:[0-9]+: replace / with [%*] in read$",
+    # Twice the padding and two divided by it are 0.03 pt apart, less than a column can be told by.
+    "print/src/sheet/mod\\.rs:[0-9]+:91: replace \\* with / in Sheet<'a>::extent$",
     # A picture's bytes say whether they are a metafile, and `read` answers nothing for any other.
     "replace is_metafile -> bool with true$",
     # Cut to no clip, a picture is encoded again as the same pixels.
