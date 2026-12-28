@@ -34,7 +34,7 @@ pub(crate) fn remember(changes: Changes<'_>) -> Result<(), String> {
     kept().map_err(|why: String| tr!("The setting was not remembered: {why}", why = why))
 }
 
-/// Every setting as Preferences shows it; no variable decides one in a page.
-pub(crate) fn preferences() -> Vec<grind_spell::preference::Preference> {
-    grind_spell::preference::preferences_of(&load(), |_| None)
+/// The settings as Preferences shows them; no variable decides one in a page.
+pub(crate) fn sections() -> Vec<grind_spell::preference::Section> {
+    grind_spell::preference::sections_of(&load(), |_| None)
 }

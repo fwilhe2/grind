@@ -9,7 +9,8 @@
 use grind_core::{said, tr};
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSAlert, NSAlertFirstButtonReturn, NSFont, NSPopUpButton, NSTextField, NSTextView,
+    NSAlert, NSAlertFirstButtonReturn, NSAlertThirdButtonReturn, NSFont, NSPopUpButton,
+    NSTextField, NSTextView,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
@@ -179,93 +180,141 @@ pub fn properties(
     Some(grind_core::odf::MetaChanges::edited(meta, typed)).filter(|changes| !changes.is_empty())
 }
 
-/// Grind ▸ Settings…: every setting beside its label, a pop-up for a switch or a choice and a
-/// field for the rest; one a variable decides shows why instead. The settings changed on Save,
-/// each `(key, value as typed)`.
-pub fn settings(mtm: MainThreadMarker) -> Vec<(&'static str, String)> {
-    use grind_spell::preference::{Control, preferences};
-    use objc2_app_kit::NSView;
+/// Grind ▸ Settings…, opened at `page`: every setting beside its label under its section's heading,
+/// a pop-up for a switch or a choice and a field for the rest; one a variable decides shows why
+/// instead. The settings changed, each `(key, value as typed)`, and whether *Personal Dictionary…*
+/// saved them, which wants that opened next.
+pub fn settings(
+    mtm: MainThreadMarker,
+    page: grind_spell::preference::Page,
+) -> (Vec<(&'static str, String)>, bool) {
+    use grind_spell::preference::{Control, Page, Preference, sections};
+    use objc2_app_kit::{NSFont, NSTabView, NSTabViewItem, NSView};
     const LABEL_W: f64 = 260.0;
     const FIELD_W: f64 = 240.0;
     const ROW_H: f64 = 24.0;
     const GAP: f64 = 8.0;
+    /// What the tabs and their frame take around a page.
+    const TABS: (f64, f64) = (24.0, 48.0);
     enum Row {
         Pick(objc2::rc::Retained<NSPopUpButton>, Vec<&'static str>),
         Field(objc2::rc::Retained<NSTextField>),
         Locked,
     }
-    let all = preferences();
+    let label = |text: &str| NSTextField::labelWithString(&NSString::from_str(text), mtm);
+    let control = |one: &Preference, view: &NSView, at: NSRect| -> Row {
+        if let Some(variable) = &one.locked {
+            let why = tr!(
+                "{value} — {variable} is set and decides",
+                value = one.shown(),
+                variable = variable
+            );
+            let label = label(&why);
+            label.setFrame(at);
+            view.addSubview(&label);
+            return Row::Locked;
+        }
+        let choices: Vec<(&'static str, &'static str)> = match &one.control {
+            Control::Switch => vec![("on", tr!("On")), ("off", tr!("Off"))],
+            Control::Choice(choices) => choices.clone(),
+            Control::Text => {
+                let field = NSTextField::textFieldWithString(&NSString::from_str(&one.value), mtm);
+                field.setFrame(at);
+                view.addSubview(&field);
+                return Row::Field(field);
+            }
+        };
+        let popup = NSPopUpButton::initWithFrame_pullsDown(NSPopUpButton::alloc(mtm), at, false);
+        for (_, label) in &choices {
+            popup.addItemWithTitle(&NSString::from_str(said(label)));
+        }
+        let now = choices
+            .iter()
+            .position(|(value, _)| *value == one.value)
+            .unwrap_or(0);
+        popup.selectItemAtIndex(isize::try_from(now).unwrap_or(0));
+        view.addSubview(&popup);
+        Row::Pick(popup, choices.into_iter().map(|(value, _)| value).collect())
+    };
+
+    let all = sections();
+    // A heading, a sentence where there is one, and a line for each setting.
+    let lines = |page: Page| -> usize {
+        (all.iter().filter(|section| section.page == page))
+            .map(|section| 1 + usize::from(section.about.is_some()) + section.rows.len())
+            .sum()
+    };
+    let width = LABEL_W + GAP + FIELD_W;
+    let height = lines(Page::General).max(lines(Page::Languages)) as f64 * (ROW_H + GAP) - GAP;
+    let tabs = NSTabView::initWithFrame(
+        NSTabView::alloc(mtm),
+        NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new(width + TABS.0, height + TABS.1),
+        ),
+    );
+    let mut rows: Vec<(&Preference, Row)> = Vec::new();
+    for (index, (which, title)) in [
+        (Page::General, tr!("General")),
+        (Page::Languages, tr!("Languages")),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let view = NSView::initWithFrame(
+            NSView::alloc(mtm),
+            NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, height)),
+        );
+        let mut at = 0.0;
+        let mut frame = |x: f64, w: f64, last: bool| {
+            let y = height - ROW_H - at * (ROW_H + GAP);
+            at += if last { 1.0 } else { 0.0 };
+            NSRect::new(NSPoint::new(x, y), NSSize::new(w, ROW_H))
+        };
+        for section in all.iter().filter(|section| section.page == which) {
+            let heading = label(section.title);
+            heading.setFont(Some(
+                &NSFont::boldSystemFontOfSize(NSFont::systemFontSize()),
+            ));
+            heading.setFrame(frame(0.0, width, true));
+            view.addSubview(&heading);
+            if let Some(about) = section.about {
+                let about = label(about);
+                about.setFrame(frame(0.0, width, true));
+                view.addSubview(&about);
+            }
+            for one in &section.rows {
+                let name = label(one.title);
+                name.setFrame(frame(0.0, LABEL_W, false));
+                view.addSubview(&name);
+                let row = control(one, &view, frame(LABEL_W + GAP, FIELD_W, true));
+                rows.push((one, row));
+            }
+        }
+        let tab = NSTabViewItem::new();
+        tab.setLabel(&NSString::from_str(title));
+        tab.setView(Some(&view));
+        tabs.addTabViewItem(&tab);
+        if which == page {
+            tabs.selectTabViewItemAtIndex(isize::try_from(index).unwrap_or(0));
+        }
+    }
+
     let alert = NSAlert::new(mtm);
     alert.setMessageText(&NSString::from_str(tr!("Settings")));
     alert.setInformativeText(&NSString::from_str(tr!("For every document you open.")));
     alert.addButtonWithTitle(&NSString::from_str(tr!("Save")));
     alert.addButtonWithTitle(&NSString::from_str(tr!("Cancel")));
-    let height = all.len() as f64 * (ROW_H + GAP) - GAP;
-    let accessory = NSView::initWithFrame(
-        NSView::alloc(mtm),
-        NSRect::new(
-            NSPoint::new(0.0, 0.0),
-            NSSize::new(LABEL_W + GAP + FIELD_W, height),
-        ),
-    );
-    let frame = |at: usize, x: f64, w: f64| {
-        let y = height - (at as f64 + 1.0) * ROW_H - at as f64 * GAP;
-        NSRect::new(NSPoint::new(x, y), NSSize::new(w, ROW_H))
-    };
-    let rows: Vec<Row> = all
-        .iter()
-        .enumerate()
-        .map(|(at, one)| {
-            let name = NSTextField::labelWithString(&NSString::from_str(said(one.about)), mtm);
-            name.setFrame(frame(at, 0.0, LABEL_W));
-            accessory.addSubview(&name);
-            let control_at = frame(at, LABEL_W + GAP, FIELD_W);
-            if let Some(variable) = &one.locked {
-                let why = tr!(
-                    "{value} — {variable} is set and decides",
-                    value = one.value,
-                    variable = variable
-                );
-                let label = NSTextField::labelWithString(&NSString::from_str(&why), mtm);
-                label.setFrame(control_at);
-                accessory.addSubview(&label);
-                return Row::Locked;
-            }
-            let choices: Vec<(&'static str, &'static str)> = match &one.control {
-                Control::Switch => vec![("on", tr!("On")), ("off", tr!("Off"))],
-                Control::Choice(choices) => choices.clone(),
-                Control::Text => {
-                    let field =
-                        NSTextField::textFieldWithString(&NSString::from_str(&one.value), mtm);
-                    field.setFrame(control_at);
-                    accessory.addSubview(&field);
-                    return Row::Field(field);
-                }
-            };
-            let popup = NSPopUpButton::initWithFrame_pullsDown(
-                NSPopUpButton::alloc(mtm),
-                control_at,
-                false,
-            );
-            for (_, label) in &choices {
-                popup.addItemWithTitle(&NSString::from_str(said(label)));
-            }
-            let now = choices
-                .iter()
-                .position(|(value, _)| *value == one.value)
-                .unwrap_or(0);
-            popup.selectItemAtIndex(isize::try_from(now).unwrap_or(0));
-            accessory.addSubview(&popup);
-            Row::Pick(popup, choices.into_iter().map(|(value, _)| value).collect())
-        })
-        .collect();
-    alert.setAccessoryView(Some(&accessory));
+    alert.addButtonWithTitle(&NSString::from_str(tr!("Personal Dictionary…")));
+    alert.setAccessoryView(Some(&tabs));
     alert.layout();
-    if alert.runModal() != NSAlertFirstButtonReturn {
-        return Vec::new();
+    let answer = alert.runModal();
+    let words = answer == NSAlertThirdButtonReturn;
+    if answer != NSAlertFirstButtonReturn && !words {
+        return (Vec::new(), false);
     }
-    all.iter()
-        .zip(&rows)
+    let changed = rows
+        .iter()
         .filter_map(|(one, row)| {
             let typed = match row {
                 Row::Pick(popup, values) => usize::try_from(popup.indexOfSelectedItem())
@@ -277,5 +326,6 @@ pub fn settings(mtm: MainThreadMarker) -> Vec<(&'static str, String)> {
             };
             (typed != one.value).then_some((one.key, typed))
         })
-        .collect()
+        .collect();
+    (changed, words)
 }

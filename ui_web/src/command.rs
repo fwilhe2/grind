@@ -78,13 +78,12 @@ pub const SHEET: &[Command] = &[
         false,
     ),
     cmd("doc.preferences", "Preferences", "Document", "", false),
-    cmd("doc.language", "Interface language…", "Document", "", false),
+    cmd("doc.languages", "Languages…", "Document", "", false),
     cmd("doc.about", "About this build", "Document", "", false),
     cmd("doc.undo", "Undo", "Document", "Ctrl+Z", false),
     cmd("doc.redo", "Redo", "Document", "Ctrl+Shift+Z", false),
     // --- spelling (`doc/spelling.md`): a language for this kind of document, remembered ---
-    // The status bar's picker runs the first: the palette, opened on the rows after it.
-    cmd("spell.choose", "Spelling language…", "Spelling", "", false),
+    // The status bar's picker opens the palette on these.
     // The personal dictionary: under the same `Spelling:` the picker opens the palette on.
     cmd(
         "spell.words",
@@ -121,6 +120,13 @@ pub const SHEET: &[Command] = &[
     cmd("spell.pt-PT", "Spelling: Português", "Spelling", "", false),
     cmd("spell.pl-PL", "Spelling: Polski", "Spelling", "", false),
     cmd("spell.off", "Spelling: off", "Spelling", "", false),
+    cmd(
+        "spell.languages",
+        "Spelling: Languages…",
+        "Spelling",
+        "",
+        false,
+    ),
     cmd(
         "spell.next",
         "Go to the next misspelling",
@@ -953,13 +959,12 @@ pub const TEXT: &[Command] = &[
         false,
     ),
     cmd("doc.preferences", "Preferences", "Document", "", false),
-    cmd("doc.language", "Interface language…", "Document", "", false),
+    cmd("doc.languages", "Languages…", "Document", "", false),
     cmd("doc.about", "About this build", "Document", "", false),
     cmd("doc.undo", "Undo", "Document", "Ctrl+Z", false),
     cmd("doc.redo", "Redo", "Document", "Ctrl+Shift+Z", false),
     // --- spelling (`doc/spelling.md`): a language for this kind of document, remembered ---
-    // The status bar's picker runs the first: the palette, opened on the rows after it.
-    cmd("spell.choose", "Spelling language…", "Spelling", "", false),
+    // The status bar's picker opens the palette on these.
     // The personal dictionary: under the same `Spelling:` the picker opens the palette on.
     cmd(
         "spell.words",
@@ -996,6 +1001,13 @@ pub const TEXT: &[Command] = &[
     cmd("spell.pt-PT", "Spelling: Português", "Spelling", "", false),
     cmd("spell.pl-PL", "Spelling: Polski", "Spelling", "", false),
     cmd("spell.off", "Spelling: off", "Spelling", "", false),
+    cmd(
+        "spell.languages",
+        "Spelling: Languages…",
+        "Spelling",
+        "",
+        false,
+    ),
     cmd(
         "spell.next",
         "Go to the next misspelling",

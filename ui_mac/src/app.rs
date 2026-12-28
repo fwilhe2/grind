@@ -158,6 +158,7 @@ impl Delegate {
                     | Command::UserGuide
                     | Command::About
                     | Command::Settings
+                    | Command::Languages
             ),
         }
     }
@@ -195,6 +196,22 @@ impl Delegate {
             NSControlStateValueOff
         });
         applies
+    }
+
+    /// Check every open document as the settings now say, and show that in its picker.
+    fn follow_settings(&self) {
+        let documents = self.ivars().controller.documents();
+        for document in &documents {
+            let Ok(document) = document.downcast::<Document>() else {
+                continue;
+            };
+            if let Some(pane) = document.pane() {
+                pane.adopt_spelling(grind_spell::preference::load(DocumentKind::Spreadsheet));
+            }
+            if let Some(page) = document.page() {
+                page.adopt_settings();
+            }
+        }
     }
 
     /// The whole of what a command does — matched exhaustively, so a command with no handler
@@ -246,11 +263,21 @@ impl Delegate {
                 about(self.mtm());
                 return;
             }
-            Command::Settings => {
-                for (key, typed) in prompt::settings(self.mtm()) {
+            Command::Settings | Command::Languages => {
+                let page = match command {
+                    Command::Languages => grind_spell::preference::Page::Languages,
+                    _ => grind_spell::preference::Page::General,
+                };
+                let (changed, words) = prompt::settings(self.mtm(), page);
+                for (key, typed) in changed {
                     if let Err(why) = grind_spell::preference::prefer(key, &typed) {
                         alert(self.mtm(), tr!("The setting could not be changed."), &why);
                     }
+                }
+                self.follow_settings();
+                if words {
+                    crate::spelling::maintain_dictionary(None, self.mtm());
+                    self.follow_settings();
                 }
                 return;
             }

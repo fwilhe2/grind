@@ -677,12 +677,12 @@ grind checks English (US), German, French, Spanish, Italian, Portuguese (Portuga
 
 Unless you choose otherwise, spelling is checked in **All languages**: a word is right if any of the seven dictionaries knows it, so a French name in an English letter is not marked. Suggestions come from the document's main language: the one the document states, or else the one most of its words are in.
 
-To check in one language alone, or to turn spelling off, use the **language picker** at the right-hand end of the status bar. It says **Spelling: all** for all languages, one language as in Spelling: DE, or Spelling: off; click it to choose. It is about your text alone: the language of menus and buttons is the first setting in Preferences (section 8.8). In the terminal it shows the command that changes it, `:spell all` or `:spell de`. The same choice is in the menus:
+To check in one language alone, or to turn spelling off, use the **language picker** at the right-hand end of the status bar. It says **Spelling: all** for all languages, one language as in Spelling: DE, or Spelling: off; click it to choose. In the terminal it shows the command that changes it, `:spell all` or `:spell de`. It is about your text alone. **Languages…**, at the end of its list, opens the page of Preferences that has every language setting: what menus and messages are in, what spelling is checked in for text documents and for spreadsheets, and what grammar checks. You can also open it from the menus:
 
-- In the spreadsheet window, the View menu (the eye button) has **Spelling Language**, next to **Check Spelling**, which turns spelling on and off (**Shift+F7**).
-- In the word processor window, it is the **Spelling** submenu of the main menu.
-- In the browser, the command palette lists **Spelling: all languages**, **Spelling: off** and one entry for each language.
-- In the terminal, type `:spell de`, `:spell auto` (all languages) or `:spell off`.
+- In the GNOME windows, **Languages…** is in the main menu. **Check Spelling** in the spreadsheet window’s View menu (the eye button) turns spelling on and off (**Shift+F7**).
+- On Windows, it is in the Tools menu, and on the Mac in the Spelling menu.
+- In the browser, the command palette lists **Languages…**. For spelling alone it has **Spelling: all languages**, **Spelling: off** and one entry for each language.
+- In the terminal, `:languages` shows the same settings and how to change each. For spelling alone, type `:spell de`, `:spell auto` (all languages) or `:spell off`.
 
 The selected spelling language applies to all documents of that type until you change it. The setting is stored on your computer, not in the document. Turning spelling off keeps it off until you choose another setting.
 
@@ -718,13 +718,13 @@ A finding gets a blue wavy line (Figure 9), and a suggestion about style a dotte
 
 **Style suggestions** flag wordy phrases, repeated intensifiers and sentences longer than 40 words. They are off by default.
 
-- In the word processor window, the main menu has a **Grammar** submenu with **Check Grammar**, which turns grammar on and off, and **Style Suggestions**.
+- In the word processor window, the main menu has a **Spelling and Grammar** submenu with **Check Grammar**, which turns grammar on and off, and **Style Suggestions**.
 - On Windows, the Tools menu has **Check Grammar** and **Grammar Style Suggestions**, and **Ctrl+F7** goes to the next finding.
 - On the Mac, the Spelling menu has **Check Grammar With Spelling**, **Grammar Style Suggestions** and **Next Grammar Finding** (**Option+Cmd+;**).
 - In the browser, the palette has **Grammar: check**, **Grammar: off** and **Grammar: style suggestions too**. With the cursor in a finding, **Ctrl+K** lists its replacements and **Ignore this rule**.
 - In the terminal, `}` and `{` go to the next and previous finding and show what is wrong on the status line; `:fix 1` takes the first replacement. `:grammar off`, `:grammar on` and `:grammar style on` are the switches.
 
-Your choices are remembered for every document.
+Your choices are remembered for every document, and are on the Languages page of Preferences too (section 5.1).
 
 # **6. Using grind in a terminal**
 
@@ -1075,7 +1075,7 @@ For text documents there is more: `grind text contents` inserts or updates a tab
 
 ## **8.8 Your settings**
 
-Your settings hold for every document and every window, and are never written into a document. They are in one text file, `~/.config/grind/settings.kdl`, or `%APPDATA%\grind\settings.kdl` on Windows. **Preferences** shows and changes them in every window: **Ctrl+,** in the GNOME windows, **File ▸ Preferences…** on Windows, **Grind ▸ Settings…** on the Mac and `:set` in the terminal. To change the language grind speaks, choose Interface Language… in a GNOME window’s main menu, or the first setting in Preferences; it changes at the next start. On the command line, `grind settings` lists them all, with the value of each and where it comes from:
+Your settings hold for every document and every window, and are never written into a document. They are in one text file, `~/.config/grind/settings.kdl`, or `%APPDATA%\grind\settings.kdl` on Windows. **Preferences** shows and changes them in every window: **Ctrl+,** in the GNOME windows, **File ▸ Preferences…** on Windows, **Grind ▸ Settings…** on the Mac and `:set` in the terminal. To change the language grind speaks, choose **Languages…** (section 5.1): it is the first setting there, and it changes at the next start. On the command line, `grind settings` lists them all, with the value of each and where it comes from:
 
 ```
 $ grind settings

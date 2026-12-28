@@ -85,8 +85,8 @@ mod tests {
     /// rest of this crate, where they are what a script reads or a file holds; and of the GNOME
     /// windows. They only go down.
     const HELP_LEFT: usize = 1;
-    const SENTENCES_LEFT: usize = 90;
-    const WINDOWS_LEFT: usize = 314;
+    const SENTENCES_LEFT: usize = 89;
+    const WINDOWS_LEFT: usize = 279;
 
     /// The crates of the clients with a screen, and the ones under them that say something.
     const WINDOWS: [&str; 7] = [
@@ -250,8 +250,16 @@ mod tests {
             .collect()
     }
 
-    /// Two words in a row, which is what tells a sentence from a name.
+    /// Two words in a row, which is what tells a sentence from a name. A tag of HTML has none.
     fn is_sentence(text: &str) -> bool {
+        let mut inside = false;
+        let text: String = (text.chars())
+            .filter(|c| {
+                let was = inside;
+                inside = *c == '<' || (inside && *c != '>');
+                !was && !inside
+            })
+            .collect();
         let words: Vec<&str> = text.split(' ').collect();
         let word = |w: &str| w.chars().filter(|c| c.is_alphabetic()).count() > 1;
         words.array_windows().any(|[a, b]| word(a) && word(b))

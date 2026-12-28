@@ -46,27 +46,18 @@ Decided:
   the variables and the scripts that use them are untouched, and the CLI needs nothing new (R9).
 - **The interface language takes effect from the next start**, and the page says so.
 
-To decide while building:
-
-- Windows shows Preferences as one list to edit a row of (`ui_win32/src/win.rs`, `preferences`): headings in that list, or
-  pages.
-- What the terminal does, which has no Preferences window: `:languages` as a pane with these rows, or
-  `:set` alone.
+- **Windows keeps its one list**, with a heading over each section; *Languages…* puts the language sections first, and
+  so does the browser.
+- **The terminal has `:languages`**, which lists the settings with the `:set` that changes each.
 
 ## To do
 
-- [ ] The order, the headings and the sentences in `grind_spell::preference`, so that each client draws them and
-      none decides them, with a test that every language setting is on the page and on no other.
-- [ ] GNOME, both windows: the page, *Languages…* in the main menu and at the end of the picker's menu.
-- [ ] Browser: the same in its Preferences dialog, and *Languages…* in the palette and the picker.
-- [ ] Windows: the same, with *Languages…* in the Tools menu.
-- [ ] Mac: the same in Settings, with *Languages…* under Edit ▸ Spelling.
-- [ ] Terminal: what was decided above.
-- [ ] The old menu entries and their commands are deleted, not kept beside the new one.
-- [ ] `po/de.po` for the new sentences.
-- [ ] Each window looked at in English and in German: whether the longer words fit.
-- [ ] `doc/spelling.md` (*The picker on the status bar*), `doc/settings.md`, `doc/feature-matrix.md`, the user guide's
-      sections 5.1, 5.4 and 8.8 with their pictures, and `CHANGELOG.md`.
+Built in every client, and looked at in English and German in the GNOME windows, Windows (under Wine), the browser and
+the terminal.
+
+- [ ] The Mac's Settings looked at in English and German: two tabs, *General* and *Languages*, with *Personal
+      Dictionary…* beside *Save*, and *Languages…* at the end of the picker. Only the compiler has seen it, since a
+      drive script cannot reach a dialog that waits for an answer.
 
 ## Caveats
 

@@ -2,84 +2,81 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! *Preferences* — the person's settings for every document (`doc/settings.md`), one row each
-//! from `grind_spell::preference::preferences`: a switch, a list of choices or a text field. A
-//! change is written at once; a setting a variable decides is shown with the variable's name and
-//! cannot be changed here. *Document Settings* is about one document and stays apart.
+//! *Preferences* — the person's settings for every document (`doc/settings.md`), as
+//! `grind_spell::preference::sections` lists them, on two pages: General, and Languages, which
+//! *Languages…* opens. A change is written at once; a setting a variable decides is shown with the
+//! variable's name and cannot be changed here. *Document Settings* is about one document and stays
+//! apart.
 //!
 //! Both GNOME windows compile this one file (`#[path]`, `doc/suite.md`).
+
+use std::rc::Rc;
 
 use grind_core::tr;
 use libadwaita as adw;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
-use grind_spell::preference::{Control, Preference, prefer, preferences};
+pub use grind_spell::preference::Page;
+use grind_spell::preference::{Control, Preference, prefer, sections};
 
-/// The setting that has a group of its own.
+/// The setting that nothing on the screen follows until the next start.
 const LANGUAGE: &str = "language";
 
-/// Open Preferences over `window`.
-pub fn present(window: &impl IsA<gtk::Widget>) {
+/// Open Preferences over `window` at `shown`. `changed` is told the key of each setting that was
+/// written, for the window to follow it.
+pub fn present(window: &impl IsA<gtk::Widget>, shown: Page, changed: impl Fn(&str) + 'static) {
     let dialog = adw::PreferencesDialog::builder()
         .title(tr!("Preferences"))
         .search_enabled(false)
         .build();
-    let page = adw::PreferencesPage::new();
-    let mut groups: Vec<(&str, adw::PreferencesGroup)> = Vec::new();
-    for preference in preferences() {
-        let section = match preference.key.split_once('.') {
-            Some((section, _)) => section,
-            None if preference.key == LANGUAGE => LANGUAGE,
-            None => "",
-        };
-        let group = if let Some((_, group)) = groups.iter().find(|(name, _)| *name == section) {
-            group.clone()
-        } else {
+    let changed: Rc<dyn Fn(&str)> = Rc::new(changed);
+    let mut sections = sections();
+    for (page, title, icon) in [
+        (Page::General, tr!("General"), "preferences-system-symbolic"),
+        (
+            Page::Languages,
+            tr!("Languages"),
+            "preferences-desktop-locale-symbolic",
+        ),
+    ] {
+        let into = adw::PreferencesPage::builder()
+            .title(title)
+            .icon_name(icon)
+            .build();
+        for section in sections.extract_if(.., |one| one.page == page) {
             let group = adw::PreferencesGroup::builder()
-                .title(title(section))
+                .title(section.title)
+                .description(section.about.unwrap_or_default())
                 .build();
-            page.add(&group);
-            groups.push((section, group.clone()));
-            group
-        };
-        group.add(&row(&preference, &dialog));
+            for preference in &section.rows {
+                group.add(&row(preference, &dialog, &changed));
+            }
+            if section.dictionary {
+                let words = adw::ActionRow::builder()
+                    .title(tr!("Personal Dictionary…"))
+                    .activatable(true)
+                    .action_name("win.personal-dictionary")
+                    .build();
+                words.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+                group.add(&words);
+            }
+            into.add(&group);
+        }
+        dialog.add(&into);
+        if page == shown {
+            dialog.set_visible_page(&into);
+        }
     }
-    dialog.add(&page);
     dialog.present(Some(window));
 }
 
-/// What a group of settings is called: the section of the file, or *Documents* for the
-/// settings with none.
-fn title(section: &str) -> &str {
-    match section {
-        "" => tr!("Documents"),
-        // Its one row says the name.
-        LANGUAGE => "",
-        "identity" => tr!("You"),
-        "spelling" => tr!("Spelling"),
-        "grammar" => tr!("Grammar"),
-        "view" => tr!("View"),
-        other => other,
-    }
-}
-
-/// A choice's title and what is under it. The interface language's sentence goes under, with where
-/// it comes from when nobody chose one, since its title is what somebody looks for.
-fn titles(preference: &Preference) -> (&str, String) {
-    let about = grind_core::said(preference.about);
-    if preference.key != LANGUAGE {
-        return (about, String::new());
-    }
-    let from = preference
-        .system
-        .map(|variable| tr!("Now from the system’s {variable}", variable = variable));
-    let under: Vec<String> = [about.to_owned()].into_iter().chain(from).collect();
-    (tr!("Interface Language"), under.join("\n"))
-}
-
 /// One setting's row, writing what it is given and saying on `dialog` when that fails.
-fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget {
+fn row(
+    preference: &Preference,
+    dialog: &adw::PreferencesDialog,
+    changed: &Rc<dyn Fn(&str)>,
+) -> gtk::Widget {
     let key = preference.key;
     let toast = {
         let dialog = dialog.downgrade();
@@ -89,20 +86,26 @@ fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget 
             }
         }
     };
-    let say = {
-        let toast = toast.clone();
-        move |result: Result<(), String>| {
-            if let Err(why) = result {
-                toast(&why);
+    let write = {
+        let changed = changed.clone();
+        move |value: &str| match prefer(key, value) {
+            Ok(()) => {
+                if key == LANGUAGE {
+                    toast(tr!(
+                        "Close every window and start again to see the language."
+                    ));
+                }
+                changed(key);
             }
+            Err(why) => toast(&why),
         }
     };
     if let Some(variable) = &preference.locked {
         return adw::ActionRow::builder()
-            .title(grind_core::said(preference.about))
+            .title(preference.title)
             .subtitle(tr!(
                 "{value} — {variable} is set and decides",
-                value = preference.value,
+                value = preference.shown(),
                 variable = variable
             ))
             .build()
@@ -111,11 +114,11 @@ fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget 
     let row: gtk::Widget = match &preference.control {
         Control::Switch => {
             let row = adw::SwitchRow::builder()
-                .title(grind_core::said(preference.about))
+                .title(preference.title)
                 .active(preference.value == "on")
                 .build();
             row.connect_active_notify(move |row| {
-                say(prefer(key, if row.is_active() { "on" } else { "off" }));
+                write(if row.is_active() { "on" } else { "off" });
             });
             row.upcast()
         }
@@ -127,10 +130,9 @@ fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget 
                 .iter()
                 .position(|(value, _)| *value == preference.value)
                 .unwrap_or(0);
-            let (title, under) = titles(preference);
             let row = adw::ComboRow::builder()
-                .title(title)
-                .subtitle(under)
+                .title(preference.title)
+                .subtitle(preference.under().unwrap_or_default())
                 .model(&gtk::StringList::new(&labels))
                 .selected(u32::try_from(at).unwrap_or(0))
                 .build();
@@ -140,23 +142,18 @@ fn row(preference: &Preference, dialog: &adw::PreferencesDialog) -> gtk::Widget 
                     .ok()
                     .and_then(|at| values.get(at))
                 {
-                    match prefer(key, value) {
-                        Ok(()) if key == LANGUAGE => toast(tr!(
-                            "Close every window and start again to see the language."
-                        )),
-                        result => say(result),
-                    }
+                    write(value);
                 }
             });
             row.upcast()
         }
         Control::Text => {
             let row = adw::EntryRow::builder()
-                .title(grind_core::said(preference.about))
+                .title(preference.title)
                 .text(preference.value.as_str())
                 .show_apply_button(true)
                 .build();
-            row.connect_apply(move |row| say(prefer(key, &row.text())));
+            row.connect_apply(move |row| write(&row.text()));
             row.upcast()
         }
     };

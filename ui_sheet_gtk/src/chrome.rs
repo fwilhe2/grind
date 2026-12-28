@@ -663,7 +663,6 @@ pub fn view_menu_model() -> gio::Menu {
     // outlives the window: off here is off in every spreadsheet until it is turned back on.
     let spelling = gio::Menu::new();
     spelling.append(Some(tr!("Check Spelling")), Some("win.spell-check"));
-    spelling.append_submenu(Some(tr!("Spelling Language")), &spelling_menu_model());
     spelling.append(
         Some(tr!("Personal Dictionary…")),
         Some("win.personal-dictionary"),
@@ -672,8 +671,8 @@ pub fn view_menu_model() -> gio::Menu {
     model
 }
 
-/// The Spelling Language submenu: Automatic, each dictionary by its own name, and Off — radio
-/// items over the one `spell-language` action, as the word processor's window has them.
+/// Every language, each dictionary by its own name, and Off: radio items over the one
+/// `spell-language` action, as the word processor's window has them.
 pub fn spelling_menu_model() -> gio::Menu {
     let menu = gio::Menu::new();
     for setting in grind_spell::Setting::ALL {
@@ -1065,7 +1064,7 @@ pub fn number_badge() -> gtk::Button {
 }
 
 /// The spelling language beside [`number_badge`]: the setting's chip
-/// (`grind_spell::Setting::chip`) as the button, the Spelling Language menu under it — which
+/// (`grind_spell::Setting::chip`) as the button, the languages under it — which
 /// decimal sign and which language, in one place.
 pub fn spelling_picker() -> gtk::MenuButton {
     // The languages, then the one other thing about spelling a person maintains: their words.
@@ -1078,7 +1077,7 @@ pub fn spelling_picker() -> gtk::MenuButton {
     );
     menu.append_section(None, &words);
     let interface = gio::Menu::new();
-    interface.append(Some(tr!("Interface Language…")), Some("win.language"));
+    interface.append(Some(tr!("Languages…")), Some("win.languages"));
     menu.append_section(None, &interface);
     let picker = gtk::MenuButton::builder()
         .menu_model(&menu)

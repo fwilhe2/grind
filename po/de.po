@@ -2254,12 +2254,6 @@ msgstr "Südafrikanischer Rand"
 msgid "South Korean won"
 msgstr "Südkoreanischer Won"
 
-msgid "Spelling Language"
-msgstr "Sprache der Rechtschreibprüfung"
-
-msgid "Spelling Language…"
-msgstr "Sprache der Rechtschreibprüfung …"
-
 msgid "Spelling and Grammar"
 msgstr "Rechtschreibung und Grammatik"
 
@@ -2547,9 +2541,6 @@ msgstr "Was sich mit {cell} ändert"
 
 msgid "What {cell} takes its value from"
 msgstr "Woraus {cell} seinen Wert bezieht"
-
-msgid "Which dictionary checks spreadsheets. Remembered for every one."
-msgstr "Welches Wörterbuch Tabellendokumente prüft. Gilt für alle."
 
 msgid "Which one, if it is there twice: 2"
 msgstr "Welche, falls sie zweimal vorkommt: 2"
@@ -5518,6 +5509,8 @@ msgid ""
 "  :guide                                 the user guide, read-only\n"
 "  :set [key [value]]                     your settings for every document: all of them, one, or\n"
 "                                         one changed; Tab completes a key and its value\n"
+"  :languages                             the language of messages, and what spelling and grammar\n"
+"                                         are checked in\n"
 msgstr ""
 "Normalmodus, beide Dokumentarten (wie in vi):\n"
 "  h j k l / Pfeile   bewegen\n"
@@ -5552,6 +5545,8 @@ msgstr ""
 "  :guide                                 das Benutzerhandbuch, schreibgeschützt\n"
 "  :set [Name [Wert]]                     Ihre Einstellungen für alle Dokumente: alle, eine oder\n"
 "                                         eine geändert; Tab ergänzt Namen und Wert\n"
+"  :languages                             die Sprache der Meldungen und worin Rechtschreibung und\n"
+"                                         Grammatik geprüft werden\n"
 
 msgid ""
 "Spreadsheet:\n"
@@ -7050,9 +7045,6 @@ msgstr "Importbericht"
 
 msgid "Document properties"
 msgstr "Dokumenteigenschaften"
-
-msgid "Spelling language…"
-msgstr "Sprache der Rechtschreibprüfung …"
 
 msgid "Scratch calculator"
 msgstr "Rechner"
@@ -9473,12 +9465,6 @@ msgstr "Jedes Wort steht im Wörterbuch."
 msgid "This document is not checked."
 msgstr "Dieses Dokument wird nicht geprüft."
 
-msgid "Which dictionary checks text documents. Remembered for every one."
-msgstr "Welches Wörterbuch Textdokumente prüft. Gilt für alle."
-
-msgid "Which dictionary checks spreadsheets, from now on."
-msgstr "Welches Wörterbuch Tabellen prüft, von jetzt an."
-
 msgid "No Guesses Found"
 msgstr "Keine Vorschläge"
 
@@ -10157,11 +10143,35 @@ msgstr "Die Sprache wechselt, wenn alle Fenster geschlossen sind und grind neu s
 msgid "Interface Language"
 msgstr "Sprache der Oberfläche"
 
-msgid "Interface language…"
-msgstr "Sprache der Oberfläche …"
+msgid "Languages"
+msgstr "Sprachen"
 
-msgid "Interface Language…"
-msgstr "Sprache der Oberfläche …"
+msgid "Languages…"
+msgstr "Sprachen …"
+
+msgid "Spelling: Languages…"
+msgstr "Rechtschreibung: Sprachen …"
+
+msgid "Menus and messages"
+msgstr "Menüs und Meldungen"
+
+msgid "Text documents"
+msgstr "Textdokumente"
+
+msgid "Spreadsheets"
+msgstr "Tabellendokumente"
+
+msgid "Checked in text documents, in English and German."
+msgstr "Geprüft in Textdokumenten, auf Englisch und Deutsch."
+
+msgid "Reload the page to see the language."
+msgstr "Die Sprache wechselt, wenn die Seite neu geladen wird."
+
+msgid " languages — any key closes "
+msgstr " Sprachen – jede Taste schließt "
+
+msgid ":set <key> <value> changes one for every document; Tab completes both."
+msgstr ":set <Name> <Wert> ändert eine Einstellung für alle Dokumente; Tab ergänzt beides."
 
 msgid "Check Spelling In"
 msgstr "Rechtschreibung prüfen in"

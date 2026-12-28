@@ -287,7 +287,7 @@ struct Ui {
     banner: adw::Banner,
     /// The status bar's number spelling — `1.234,5 · de-DE` — refreshed with the document.
     spelling_badge: gtk::Button,
-    /// Beside it, the spelling language, `Spelling: DE` — a menu over the same `spell-language` action as View ▸ Spelling Language.
+    /// Beside it, the spelling language, `Spelling: DE` — a menu over the `spell-language` action.
     spelling_picker: gtk::MenuButton,
     tabs: Rc<chrome::Tabs>,
     strip: Rc<formatting::Strip>,
@@ -1157,14 +1157,19 @@ impl Ui {
 
     /// Choose a spelling setting, remember it for every spreadsheet window, and apply it.
     fn set_spelling(self: &Rc<Self>, setting: grind_spell::Setting) {
-        self.spelling.set(setting);
-        if setting != grind_spell::Setting::Off {
-            self.spelling_on.set(setting);
-        }
         if let Err(why) =
             grind_spell::preference::save(grind_core::DocumentKind::Spreadsheet, setting)
         {
             self.toast(&why);
+        }
+        self.adopt_spelling(setting);
+    }
+
+    /// Check spelling here as `setting` says.
+    fn adopt_spelling(self: &Rc<Self>, setting: grind_spell::Setting) {
+        self.spelling.set(setting);
+        if setting != grind_spell::Setting::Off {
+            self.spelling_on.set(setting);
         }
         if let Some(action) = self.window.lookup_action("spell-language") {
             action.change_state(&setting.tag().to_variant());
@@ -1172,45 +1177,16 @@ impl Ui {
         self.check_spelling(true);
     }
 
-    /// Spelling Language…: the same choice the View menu's submenu makes, as a dialog the
-    /// command palette can open — a palette row cannot carry the submenu's radio targets, and
-    /// the submenu sits two levels down in a popover, which is where nobody looks first.
-    fn spelling_language_dialog(self: &Rc<Self>) {
-        let settings = grind_spell::Setting::ALL;
-        let labels: Vec<&str> = (settings.iter())
-            .map(|s| grind_core::said(s.label()))
-            .collect();
-        let choices = gtk::DropDown::from_strings(&labels);
-        let current = self.spelling.get();
-        choices.set_selected(settings.iter().position(|s| *s == current).unwrap_or(0) as u32);
-        let dialog = adw::AlertDialog::new(
-            Some(tr!("Spelling Language")),
-            Some(tr!(
-                "Which dictionary checks spreadsheets. Remembered for every one."
-            )),
-        );
-        dialog.set_extra_child(Some(&choices));
-        dialog.add_response("cancel", tr!("Cancel"));
-        dialog.add_response("choose", tr!("Choose"));
-        dialog.set_response_appearance("choose", adw::ResponseAppearance::Suggested);
-        dialog.set_default_response(Some("choose"));
-        dialog.set_close_response("cancel");
-        dialog.choose(
-            Some(&self.window),
-            gio::Cancellable::NONE,
-            glib::clone!(
-                #[strong(rename_to = ui)]
-                self,
-                move |response| {
-                    if response != "choose" {
-                        return;
-                    }
-                    if let Some(setting) = settings.get(choices.selected() as usize) {
-                        ui.set_spelling(*setting);
-                    }
-                }
-            ),
-        );
+    /// Preferences at `page`, this window following a setting changed there.
+    fn preferences(self: &Rc<Self>, page: preferences::Page) {
+        let ui = self.clone();
+        preferences::present(&self.window, page, move |key| {
+            if key == "spelling.spreadsheet" {
+                ui.adopt_spelling(grind_spell::preference::load(
+                    grind_core::DocumentKind::Spreadsheet,
+                ));
+            }
+        });
     }
 
     /// While the language is only a guess — a new document, or one stating none — guess again
@@ -3192,7 +3168,7 @@ const READINGS: [(&str, &str, &str); 8] = [
     ("fit-on-open", tr_later!("Fit on Open"), ""),
 ];
 
-/// The actions a menu reaches **with a target** — the Spelling Language submenu's radio items,
+/// The actions a menu reaches **with a target** — the spelling picker's radio items,
 /// one per `grind_spell::Setting`, and New from Starter's, one per starter — and so the ones the
 /// palette, which activates an action with none, cannot offer. Check Spelling is the first's
 /// palette half.
@@ -3785,13 +3761,6 @@ fn actions() -> Vec<Verb> {
             },
         ),
         verb(
-            "spelling-language",
-            &[],
-            tr!("Spelling Language…"),
-            tr!("View"),
-            Ui::spelling_language_dialog,
-        ),
-        verb(
             "personal-dictionary",
             &[],
             tr!("Personal Dictionary…"),
@@ -4283,18 +4252,12 @@ fn actions() -> Vec<Verb> {
             tr!("Preferences"),
             tr!("Window"),
             |ui| {
-                preferences::present(&ui.window);
+                ui.preferences(preferences::Page::General);
             },
         ),
-        verb(
-            "language",
-            &[],
-            tr!("Interface Language…"),
-            tr!("Window"),
-            |ui| {
-                preferences::present(&ui.window);
-            },
-        ),
+        verb("languages", &[], tr!("Languages…"), tr!("Window"), |ui| {
+            ui.preferences(preferences::Page::Languages);
+        }),
         verb(
             "shortcuts",
             &["<Control>question"],
@@ -4382,7 +4345,7 @@ fn primary_menu() -> gio::Menu {
     let rest = gio::Menu::new();
     rest.append(Some(tr!("Find a Command…")), Some("win.palette"));
     rest.append(Some(tr!("Preferences")), Some("win.preferences"));
-    rest.append(Some(tr!("Interface Language…")), Some("win.language"));
+    rest.append(Some(tr!("Languages…")), Some("win.languages"));
     rest.append(Some(tr!("User Guide")), Some("win.user-guide"));
     rest.append(Some(tr!("Keyboard Shortcuts")), Some("win.shortcuts"));
     rest.append(Some(tr!("About Sheet")), Some("win.about"));

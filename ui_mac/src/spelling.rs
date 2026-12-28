@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Spelling on the page and the grid (`doc/spelling.md`): Edit ▸ Spelling's *Check Document Now*
-//! (⌘;), *Spelling Language…* and *Check Spelling While Typing*, and the rows leading the context
+//! (⌘;), *Languages…* and *Check Spelling While Typing*, and the rows leading the context
 //! menu over a misspelt word — its suggestions, *Ignore Spelling* and *Learn Spelling*, as every
 //! Mac text view names them. On the grid the setting is remembered for every spreadsheet
 //! (`grind_spell::preference`); on the page it is the session's. The decisions are the core's and
@@ -26,11 +26,14 @@ use crate::menu::{COMMAND_SELECTOR, Command, SUGGESTIONS, Spell};
 use crate::page_view::TextPane;
 use crate::prompt;
 
-/// Edit ▸ Spelling ▸ *Personal Dictionary…*, over either pane: the list in [`prompt::pick`]'s
+/// *Personal Dictionary…*, over either pane or none: the list in [`prompt::pick`]'s
 /// pop-up, whose first row adds a word and every other row removes the one it names — asked
 /// again after each change, so a list is maintained in one sitting, until Cancel. `speller` is
 /// told at once (`Speller::accept`/`forget`), so what is underlined changes with it.
-fn maintain_dictionary(speller: Option<Arc<grind_spell::Speller>>, mtm: MainThreadMarker) {
+pub(crate) fn maintain_dictionary(
+    speller: Option<Arc<grind_spell::Speller>>,
+    mtm: MainThreadMarker,
+) {
     use grind_spell::personal;
     let mut said = tr!(
         "The words spelling accepts in every document and every language. Yours, \
@@ -131,7 +134,6 @@ impl TextPane {
         }
         match spell {
             Spell::Next => self.next_misspelling(mtm),
-            Spell::Language => self.choose_language(mtm),
             Spell::Dictionary => {
                 maintain_dictionary(self.speller.borrow().clone(), mtm);
                 self.act_on(|_, _, _| Ok(()));
@@ -222,6 +224,17 @@ impl TextPane {
         });
     }
 
+    /// Check spelling and grammar here as the settings say.
+    pub(crate) fn adopt_settings(&self) {
+        self.spelling.set(grind_spell::preference::load(
+            grind_core::DocumentKind::Text,
+        ));
+        self.check_spelling();
+        *self.grammar.borrow_mut() = grind_grammar::setting::Setting::load();
+        self.check_grammar();
+        self.act_on(|_, _, _| Ok(()));
+    }
+
     /// Choose a setting, remember it for every text document, and apply it.
     pub(crate) fn set_spelling(&self, setting: grind_spell::Setting, mtm: MainThreadMarker) {
         self.spelling.set(setting);
@@ -232,29 +245,6 @@ impl TextPane {
         if let Err(why) = setting.apply(&self.app) {
             prompt::tell(mtm, tr!("This document is not checked."), &why.to_string());
         }
-    }
-
-    /// *Spelling Language…* — Automatic, a dictionary by name, or Off. Remembered for every text
-    /// document; the document's own language is read and never written (`doc/spelling.md`).
-    fn choose_language(&self, mtm: MainThreadMarker) {
-        let settings = grind_spell::Setting::ALL;
-        let items: Vec<String> = settings.iter().map(|s| s.label().to_owned()).collect();
-        let current = settings
-            .iter()
-            .position(|s| *s == self.spelling.get())
-            .unwrap_or(0);
-        let Some(picked) = prompt::pick(
-            mtm,
-            tr!("Spelling Language"),
-            tr!("Which dictionary checks text documents. Remembered for every one."),
-            tr!("Choose"),
-            &items,
-            current,
-        ) else {
-            return;
-        };
-        self.set_spelling(settings[picked], mtm);
-        self.act_on(|_, _, _| Ok(()));
     }
 }
 
@@ -273,26 +263,30 @@ impl Pane {
 
     /// Choose a setting, remember it for every spreadsheet, and apply it.
     pub(crate) fn set_spelling(&self, setting: grind_spell::Setting, mtm: MainThreadMarker) {
-        self.spelling.set(setting);
-        if setting != grind_spell::Setting::Off {
-            self.spelling_on.set(setting);
-        }
         if let Err(why) =
             grind_spell::preference::save(grind_core::DocumentKind::Spreadsheet, setting)
         {
             prompt::tell(mtm, tr!("Settings"), &why);
         }
-        self.check_spelling();
+        self.adopt_spelling(setting);
         if let Err(why) = setting.apply(&self.app) {
             prompt::tell(mtm, tr!("This document is not checked."), &why.to_string());
         }
+    }
+
+    /// Check spelling here as `setting` says.
+    pub(crate) fn adopt_spelling(&self, setting: grind_spell::Setting) {
+        self.spelling.set(setting);
+        if setting != grind_spell::Setting::Off {
+            self.spelling_on.set(setting);
+        }
+        self.check_spelling();
     }
 
     /// One of Edit ▸ Spelling's verbs over the grid, or a context-menu row's.
     pub fn spell(&self, spell: Spell, mtm: MainThreadMarker) {
         match spell {
             Spell::Next => self.next_misspelling(mtm),
-            Spell::Language => self.choose_language(mtm),
             Spell::Dictionary => {
                 maintain_dictionary(self.speller.borrow().clone(), mtm);
                 self.repaint();
@@ -380,28 +374,6 @@ impl Pane {
         }
         self.select(grind_sheet::nav::Selection::at(wrong.pos));
         *self.spell_stop.borrow_mut() = Some(wrong);
-    }
-
-    /// *Spelling Language…* over the grid — Automatic, a dictionary by name, or Off, remembered
-    /// for every spreadsheet.
-    fn choose_language(&self, mtm: MainThreadMarker) {
-        let settings = grind_spell::Setting::ALL;
-        let items: Vec<String> = settings.iter().map(|s| s.label().to_owned()).collect();
-        let current = settings
-            .iter()
-            .position(|s| *s == self.spelling.get())
-            .unwrap_or(0);
-        let Some(picked) = prompt::pick(
-            mtm,
-            tr!("Spelling Language"),
-            tr!("Which dictionary checks spreadsheets, from now on."),
-            tr!("Choose"),
-            &items,
-            current,
-        ) else {
-            return;
-        };
-        self.set_spelling(settings[picked], mtm);
     }
 }
 

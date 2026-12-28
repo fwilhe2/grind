@@ -420,9 +420,8 @@ pub enum Command {
     CheckDocument,
     /// F7: select the next misspelt word and offer what it might have been (`doc/spelling.md`).
     NextMisspelling,
-    /// Automatic, a dictionary by name, or Off — `grind_spell::Setting`. The session's choice
-    /// over a text document; over a spreadsheet the remembered one (`grind_spell::preference`).
-    SpellingLanguage,
+    /// Preferences at its Languages: what the menus speak, and what spelling and grammar check.
+    Languages,
     /// The personal dictionary (`grind_spell::personal`): the words every spelling check
     /// accepts, listed, added to and taken from — the same list `grind words` keeps.
     PersonalDictionary,
@@ -650,7 +649,7 @@ impl Command {
         Command::ShowSource,
         Command::CheckDocument,
         Command::NextMisspelling,
-        Command::SpellingLanguage,
+        Command::Languages,
         Command::PersonalDictionary,
         Command::ToggleSpelling,
         Command::NextGrammarFinding,
@@ -1693,8 +1692,8 @@ pub const MENUS: &[Menu] = &[
                 label: "Next &Misspelling\tF7",
             },
             Item::Verb {
-                command: Command::SpellingLanguage,
-                label: "Spelling &Language…",
+                command: Command::Languages,
+                label: "&Languages…",
             },
             Item::Verb {
                 command: Command::PersonalDictionary,
@@ -2131,7 +2130,6 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::InsertColsRight
         | Command::DeleteCols
         | Command::NextMisspelling
-        | Command::SpellingLanguage
         | Command::PersonalDictionary
         | Command::ToggleSpelling => {
             matches!(kind, Text | Spreadsheet)
@@ -2165,6 +2163,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::ImportReport
         | Command::Properties
         | Command::Preferences
+        | Command::Languages
         | Command::UserGuide
         | Command::Shortcuts
         | Command::About
@@ -2331,7 +2330,7 @@ mod tests {
         ));
         for command in [
             Command::NextMisspelling,
-            Command::SpellingLanguage,
+            Command::Languages,
             Command::ToggleSpelling,
         ] {
             assert!(applies_to(command, grind_core::DocumentKind::Spreadsheet));

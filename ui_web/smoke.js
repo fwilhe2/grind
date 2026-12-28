@@ -1622,9 +1622,14 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("and Save remembers it",
     (dom.window.localStorage.getItem("grind.settings") || "").includes("document-form package"), true);
-  await command("Interface language…");
-  const languageChoice = document.querySelector("#preferences select");
-  check("the interface's language is the first setting, the system's unless chosen",
+  await command("Languages…");
+  const titles = [...document.querySelectorAll("#preferences h3")].map((title) => title.textContent);
+  check("Languages… opens Preferences, with what menus and messages speak apart from what is checked",
+    ["Menus and messages", "Spelling", "Grammar"].every((title) => titles.includes(title)), true);
+  const languageChoice = [...document.querySelectorAll("#preferences select")]
+    .find((select) => select.options[0].value === "");
+  check("at the interface's language", document.activeElement === languageChoice, true);
+  check("which is the system's unless chosen",
     [...languageChoice.options].map((option) => option.value).join(), ",en,de");
   check("and nobody has chosen one", languageChoice.value, "");
   formChoice().value = "flat";

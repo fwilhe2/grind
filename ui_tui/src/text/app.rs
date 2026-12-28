@@ -314,9 +314,11 @@ pub struct App {
     /// `:report` — the import report, read-only, and the report itself for an imported document.
     report: crate::help::Help,
     import_report: Option<String>,
-    /// `:properties` — the document's metadata, read when the pane opens.
+    /// `:properties` — the document's metadata, read when the pane opens — or `:languages`, and
+    /// which of them by the title.
     properties: crate::help::Help,
     properties_text: String,
+    properties_title: &'static str,
     /// The code view and the projection it shows, projected when the pane opens — exact, since the
     /// pane is read-only and any other key closes it.
     code: crate::code::Code,
@@ -400,6 +402,7 @@ impl App {
             import_report: None,
             properties: crate::help::Help::default(),
             properties_text: String::new(),
+            properties_title: crate::help::PROPERTIES_TITLE,
             code: crate::code::Code::default(),
             source: None,
             problems: crate::problems::Problems::default(),
@@ -1182,8 +1185,14 @@ impl App {
             "help" | "h?" => self.help.open(),
             "about" | "version" => self.status = crate::help::about(),
             "licences" | "licenses" => self.licences.open(),
+            "languages" => {
+                self.properties_text = crate::help::languages_text();
+                self.properties_title = crate::help::LANGUAGES_TITLE;
+                self.properties.open();
+            }
             "properties" | "meta" => {
                 self.properties_text = crate::help::properties_text(&self.core.meta());
+                self.properties_title = crate::help::PROPERTIES_TITLE;
                 self.properties.open();
             }
             _ if let Some(rest) = cmd.strip_prefix("meta ") => {
@@ -1200,7 +1209,7 @@ impl App {
             },
             "set" => self.status = crate::help::set_command(""),
             _ if let Some(rest) = cmd.strip_prefix("set ") => {
-                self.status = crate::help::set_command(rest);
+                self.cmd_set(rest);
             }
             "q" => self.cmd_quit(false),
             "welcome" => self.cmd_welcome(false),
@@ -2205,6 +2214,20 @@ impl App {
         }
     }
 
+    /// `:set <key> [value]`, this pane following what it changed.
+    fn cmd_set(&mut self, rest: &str) {
+        self.status = crate::help::set_command(rest);
+        if let Some((key, _)) = rest.trim().split_once(' ') {
+            if key == "spelling.text" {
+                self.spelling = grind_spell::preference::load(grind_core::DocumentKind::Text);
+                self.check_spelling();
+            } else if key.starts_with("grammar.") {
+                self.grammar = grind_grammar::setting::Setting::load();
+                self.check_grammar();
+            }
+        }
+    }
+
     /// `:spell` — which language, and why; `:spell auto|<lang>|off` chooses; `:spell ignore` and
     /// `:spell add` accept the misspelt word at the caret, for this session or for good.
     fn cmd_spell(&mut self, arg: &str) {
@@ -3147,7 +3170,7 @@ impl App {
                 frame,
                 area,
                 &self.properties_text,
-                grind_core::said(crate::help::PROPERTIES_TITLE),
+                grind_core::said(self.properties_title),
             );
             return;
         }

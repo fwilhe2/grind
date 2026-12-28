@@ -843,8 +843,8 @@ impl Shell {
                     ));
                 }
             }
-            "doc.preferences" | "doc.language" => {
-                if let Err(error) = self.show_preferences() {
+            "doc.preferences" | "doc.languages" | "spell.languages" => {
+                if let Err(error) = self.show_preferences(id != "doc.preferences") {
                     self.set_message(tr!(
                         "Could not show the preferences: {why}",
                         why = said_by(&error)
@@ -1051,63 +1051,87 @@ impl Shell {
         }
     }
 
-    /// *Preferences*: every setting beside its label, a choice for a switch or one of several
-    /// values and a field for the rest; the dialog's `close` remembers what changed, when Save
-    /// closed it.
-    fn show_preferences(&self) -> Result<(), JsValue> {
-        use grind_spell::preference::Control;
+    /// *Preferences*: every setting beside its label under its section's heading, a choice for a
+    /// switch or one of several values and a field for the rest, the `languages` first and with the
+    /// keyboard where those were asked for. The dialog's `close` remembers what changed.
+    fn show_preferences(&self, languages: bool) -> Result<(), JsValue> {
+        use grind_spell::preference::{Control, Page};
         let mut body = String::new();
-        for (at, one) in settings::preferences().iter().enumerate() {
-            let _ = write!(
-                body,
-                "<label class=\"alt-label\" for=\"preference-{at}\">{}</label>",
-                about::escape(grind_core::said(one.about))
-            );
-            let choices: Vec<(&str, &str)> = match &one.control {
-                Control::Switch => vec![("on", tr!("On")), ("off", tr!("Off"))],
-                Control::Choice(choices) => choices.clone(),
-                Control::Text => {
-                    let _ = write!(
-                        body,
-                        "<input id=\"preference-{at}\" type=\"text\" autocomplete=\"off\" \
-                         value=\"{}\">",
-                        about::escape(&one.value)
-                    );
-                    continue;
-                }
-            };
-            let _ = write!(body, "<select id=\"preference-{at}\">");
-            for (value, label) in choices {
-                let chosen = if value == one.value { " selected" } else { "" };
+        let mut all = settings::sections();
+        all.sort_by_key(|section| (section.page == Page::Languages) != languages);
+        for section in all {
+            let _ = write!(body, "<h3>{}</h3>", about::escape(section.title));
+            if let Some(about) = section.about {
+                let _ = write!(body, "<p class=\"alt-hint\">{}</p>", about::escape(about));
+            }
+            for one in &section.rows {
+                let key = one.key;
                 let _ = write!(
                     body,
-                    "<option value=\"{}\"{chosen}>{}</option>",
-                    about::escape(value),
-                    about::escape(grind_core::said(label))
+                    "<label class=\"alt-label\" for=\"preference-{key}\">{}</label>",
+                    about::escape(one.title)
+                );
+                let choices: Vec<(&str, &str)> = match &one.control {
+                    Control::Switch => vec![("on", tr!("On")), ("off", tr!("Off"))],
+                    Control::Choice(choices) => choices.clone(),
+                    Control::Text => {
+                        let _ = write!(
+                            body,
+                            "<input id=\"preference-{key}\" type=\"text\" autocomplete=\"off\" \
+                             value=\"{}\">",
+                            about::escape(&one.value)
+                        );
+                        continue;
+                    }
+                };
+                let _ = write!(body, "<select id=\"preference-{key}\">");
+                for (value, label) in choices {
+                    let chosen = if value == one.value { " selected" } else { "" };
+                    let _ = write!(
+                        body,
+                        "<option value=\"{}\"{chosen}>{}</option>",
+                        about::escape(value),
+                        about::escape(grind_core::said(label))
+                    );
+                }
+                body.push_str("</select>");
+            }
+            if section.dictionary {
+                let _ = write!(
+                    body,
+                    "<button value=\"words\">{}</button>",
+                    about::escape(tr!("Personal Dictionary…"))
                 );
             }
-            body.push_str("</select>");
         }
         let dialog: web_sys::HtmlDialogElement = element(&self.dom.document, "preferences")?;
+        // The default button first, since Enter in a field presses a form's first one.
         dialog.set_inner_html(&format!(
-            "<form method=\"dialog\"><h2>{}</h2>{body}{}</form>",
+            "<form method=\"dialog\"><button value=\"save\" hidden></button>\
+             <h2>{}</h2>{body}{}</form>",
             tr!("Preferences"),
             about::asking(tr!("Save"), "save")
         ));
-        dialog.show_modal()
+        dialog.show_modal()?;
+        if languages {
+            element::<HtmlElement>(&self.dom.document, "preference-language")?.focus()?;
+        }
+        Ok(())
     }
 
-    /// The values [`Shell::show_preferences`] closed with, the changed ones remembered.
-    fn preferences_closed(&self) {
+    /// The values [`Shell::show_preferences`] closed with, the changed ones remembered and followed.
+    fn preferences_closed(self: &Rc<Self>) {
         let document = &self.dom.document;
         let Ok(dialog) = element::<web_sys::HtmlDialogElement>(document, "preferences") else {
             return;
         };
-        if dialog.return_value() != "save" {
+        let words = dialog.return_value() == "words";
+        if dialog.return_value() != "save" && !words {
             return;
         }
-        for (at, one) in settings::preferences().iter().enumerate() {
-            let id = format!("preference-{at}");
+        let rows = (settings::sections().into_iter()).flat_map(|section| section.rows);
+        for one in rows {
+            let id = format!("preference-{}", one.key);
             let typed = element::<web_sys::HtmlInputElement>(document, &id)
                 .map(|input| input.value())
                 .or_else(|_| {
@@ -1122,6 +1146,24 @@ impl Shell {
                 self.set_message(why);
                 return;
             }
+            self.follow_setting(one.key);
+        }
+        if words {
+            self.run_spelling("spell.words");
+        }
+    }
+
+    /// Do here what a setting changed in Preferences now says.
+    fn follow_setting(&self, key: &str) {
+        let kind = self.mode.get().kind();
+        if kind.and_then(grind_spell::preference::key) == Some(key) {
+            spelling::spawn(kind, true);
+        } else if key.starts_with("grammar.") {
+            self.text
+                .apply_grammar(&grind_grammar::setting::Setting::of(&settings::load()));
+            request_repaint(&self.pending);
+        } else if key == "language" {
+            self.set_message(tr!("Reload the page to see the language.").to_owned());
         }
     }
 

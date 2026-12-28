@@ -873,7 +873,7 @@ impl Ui {
         self.window.add_action(&source);
         accelerate(application, "show-source");
 
-        // The Spelling submenu's radio items: one string-valued action whose state is the
+        // The spelling picker's radio items: one string-valued action whose state is the
         // choice, so the menu ticks the one in effect with no bookkeeping of its own.
         let spelling = gio::SimpleAction::new_stateful(
             "spell-language",
@@ -885,20 +885,17 @@ impl Ui {
         spelling.connect_activate(glib::clone!(
             #[strong(rename_to = ui)]
             self,
-            move |action, target| {
+            move |_, target| {
                 let Some(target) = target.and_then(gtk::glib::Variant::get::<String>) else {
                     return;
                 };
-                action.set_state(&target.to_variant());
                 let setting = grind_spell::Setting::from_tag(&target).unwrap_or_default();
-                ui.spelling.set(setting);
                 if let Err(why) =
                     grind_spell::preference::save(grind_core::DocumentKind::Text, setting)
                 {
                     ui.toast(&why);
                 }
-                ui.check_spelling();
-                ui.refresh();
+                ui.adopt_spelling(setting);
             }
         ));
         self.window.add_action(&spelling);
@@ -1215,6 +1212,39 @@ impl Ui {
                 self.toast(&tr!("Spelling is not checked: {why}", why = why));
             }
         }
+    }
+
+    /// Check spelling here as `setting` says.
+    fn adopt_spelling(self: &Rc<Self>, setting: grind_spell::Setting) {
+        self.spelling.set(setting);
+        if let Some(action) = self.window.lookup_action("spell-language") {
+            action.change_state(&setting.tag().to_variant());
+        }
+        self.check_spelling();
+        self.refresh();
+    }
+
+    /// Preferences at `page`, this window following a setting changed there.
+    fn preferences(self: &Rc<Self>, page: preferences::Page) {
+        let ui = self.clone();
+        preferences::present(&self.window, page, move |key| {
+            if key == "spelling.text" {
+                ui.adopt_spelling(grind_spell::preference::load(
+                    grind_core::DocumentKind::Text,
+                ));
+            } else if key.starts_with("grammar.") {
+                let setting = grind_grammar::setting::Setting::load();
+                for (name, on) in [
+                    ("check-grammar", setting.check),
+                    ("grammar-style", setting.style),
+                ] {
+                    if let Some(action) = ui.window.lookup_action(name) {
+                        action.change_state(&on.to_variant());
+                    }
+                }
+                ui.check_grammar();
+            }
+        });
     }
 
     /// Attach the built-in grammar checker as the remembered setting says, with the person's
@@ -3223,17 +3253,11 @@ fn actions() -> Vec<Verb> {
             &["<Control>comma"],
             tr!("Preferences"),
             tr!("Window"),
-            |ui| preferences::present(&ui.window),
+            |ui| ui.preferences(preferences::Page::General),
         ),
-        verb(
-            "language",
-            &[],
-            tr!("Interface Language…"),
-            tr!("Window"),
-            |ui| {
-                preferences::present(&ui.window);
-            },
-        ),
+        verb("languages", &[], tr!("Languages…"), tr!("Window"), |ui| {
+            ui.preferences(preferences::Page::Languages);
+        }),
         verb(
             "shortcuts",
             &["<Control>question"],

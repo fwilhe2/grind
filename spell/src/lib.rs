@@ -738,7 +738,7 @@ pub fn ensure(app: &(impl Spelled + ?Sized)) {
 /// `spelling.text` (`doc/settings.md`), the person's and never the document's.
 pub mod preference {
     use super::{Language, Setting};
-    use grind_core::{DocumentKind, Settings};
+    use grind_core::{DocumentKind, Settings, tr, tr_later};
 
     /// Whether `tag` names a language this build has a dictionary for, whose words it may still
     /// have to fetch.
@@ -798,10 +798,13 @@ pub mod preference {
         Text,
     }
 
-    /// One row of Preferences: every setting there is, in the order `grind settings` lists them.
+    /// One row of Preferences.
     #[derive(Debug)]
     pub struct Preference {
         pub key: &'static str,
+        /// What the row is called, under the heading of its [`Section`].
+        pub title: &'static str,
+        /// The setting as a sentence, for a client that shows no heading beside the row.
         pub about: &'static str,
         pub control: Control,
         /// What it is now, as it would be typed.
@@ -812,61 +815,177 @@ pub mod preference {
         pub system: Option<&'static str>,
     }
 
-    /// Every setting as Preferences shows it.
-    #[must_use]
-    pub fn preferences() -> Vec<Preference> {
-        preferences_of(&settings(), |name| std::env::var_os(name))
+    impl Preference {
+        /// The value as a person reads it: a choice's label.
+        #[must_use]
+        pub fn shown(&self) -> &str {
+            match &self.control {
+                Control::Choice(choices) => (choices.iter())
+                    .find(|(value, _)| *value == self.value)
+                    .map_or(self.value.as_str(), |(_, label)| grind_core::said(label)),
+                Control::Switch if self.value == "on" => tr!("On"),
+                Control::Switch => tr!("Off"),
+                Control::Text => &self.value,
+            }
+        }
+
+        /// Which of the system's variables the value comes from, where it is one's.
+        #[must_use]
+        pub fn under(&self) -> Option<String> {
+            self.system
+                .map(|variable| tr!("Now from the system’s {variable}", variable = variable))
+        }
     }
 
-    /// Every setting of `settings` as Preferences shows it, `var` giving the variables.
+    /// The two pages of Preferences. Every setting is on one of them.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Page {
+        General,
+        /// What the interface speaks, and what text is checked in.
+        Languages,
+    }
+
+    /// Settings under one heading.
+    #[derive(Debug)]
+    pub struct Section {
+        pub page: Page,
+        pub title: &'static str,
+        /// A sentence under the heading.
+        pub about: Option<&'static str>,
+        pub rows: Vec<Preference>,
+        /// Whether *Personal Dictionary…* follows the rows.
+        pub dictionary: bool,
+    }
+
+    const LANGUAGE: &str = "language";
+
+    /// Every section in order, and what each setting in it is called there: `None` for the
+    /// setting's own sentence.
+    type Layout = (
+        Page,
+        &'static str,
+        &'static [(&'static str, Option<&'static str>)],
+    );
+    const SECTIONS: [Layout; 6] = [
+        (
+            Page::General,
+            tr_later!("Documents"),
+            &[("locale", None), ("document-form", None)],
+        ),
+        (
+            Page::General,
+            tr_later!("You"),
+            &[("identity.name", None), ("identity.anonymous", None)],
+        ),
+        (
+            Page::General,
+            tr_later!("View"),
+            &[("view.fit-on-open", None)],
+        ),
+        (
+            Page::Languages,
+            MENUS,
+            &[(LANGUAGE, Some(tr_later!("Interface Language")))],
+        ),
+        (
+            Page::Languages,
+            SPELLING,
+            &[
+                ("spelling.text", Some(tr_later!("Text documents"))),
+                ("spelling.spreadsheet", Some(tr_later!("Spreadsheets"))),
+            ],
+        ),
+        (
+            Page::Languages,
+            GRAMMAR,
+            &[
+                ("grammar.check", None),
+                ("grammar.style", None),
+                ("grammar.ignore", None),
+            ],
+        ),
+    ];
+    const MENUS: &str = tr_later!("Menus and messages");
+    const SPELLING: &str = tr_later!("Spelling");
+    const GRAMMAR: &str = tr_later!("Grammar");
+
+    /// Preferences, section by section.
     #[must_use]
-    pub fn preferences_of(
+    pub fn sections() -> Vec<Section> {
+        sections_of(&settings(), |name| std::env::var_os(name))
+    }
+
+    /// [`sections`] of `settings`, `var` giving the variables.
+    #[must_use]
+    pub fn sections_of(
         settings: &Settings,
         var: impl Fn(&str) -> Option<std::ffi::OsString>,
-    ) -> Vec<Preference> {
-        use grind_core::{Source, Takes};
-        settings
-            .answers
+    ) -> Vec<Section> {
+        SECTIONS
             .iter()
-            .map(|answer| {
-                let setting = answer.setting;
-                let control = match setting.takes {
-                    Takes::OnOff => Control::Switch,
-                    Takes::Language => Control::Choice(vec![
-                        ("", grind_core::tr!("System")),
-                        ("en", "English"),
-                        ("de", "Deutsch"),
-                    ]),
-                    Takes::Form => Control::Choice(vec![
-                        ("flat", grind_core::tr!("Flat XML")),
-                        ("package", grind_core::tr!("Zip package")),
-                    ]),
-                    Takes::Spelling => Control::Choice(
-                        Setting::ALL
-                            .iter()
-                            .map(|choice| (choice.tag(), choice.label()))
-                            .collect(),
-                    ),
-                    Takes::Locale | Takes::Name | Takes::Rules => Control::Text,
-                };
-                let unchosen = matches!(answer.source, Source::System(_) | Source::Default);
-                Preference {
-                    key: setting.key,
-                    about: setting.about,
-                    control,
-                    value: if unchosen && setting.takes == Takes::Language {
-                        String::new()
-                    } else {
-                        answer.values.join(", ")
-                    },
-                    locked: Settings::outranked(&var, setting.key),
-                    system: match answer.source {
-                        Source::System(name) => Some(name),
-                        _ => None,
-                    },
-                }
+            .map(|(page, title, rows)| Section {
+                page: *page,
+                title: grind_core::said(title),
+                about: match *title {
+                    MENUS => Some(tr!(
+                        "The language of menus, buttons and messages, from the next start"
+                    )),
+                    GRAMMAR => Some(tr!("Checked in text documents, in English and German.")),
+                    _ => None,
+                },
+                rows: (rows.iter())
+                    .map(|(key, title)| preference(settings, &var, key, *title))
+                    .collect(),
+                dictionary: *title == SPELLING,
             })
             .collect()
+    }
+
+    fn preference(
+        settings: &Settings,
+        var: &impl Fn(&str) -> Option<std::ffi::OsString>,
+        key: &str,
+        title: Option<&'static str>,
+    ) -> Preference {
+        use grind_core::{Source, Takes};
+        let answer = settings.answer(key);
+        let setting = answer.setting;
+        let control = match setting.takes {
+            Takes::OnOff => Control::Switch,
+            Takes::Language => Control::Choice(vec![
+                ("", tr!("System")),
+                ("en", "English"),
+                ("de", "Deutsch"),
+            ]),
+            Takes::Form => Control::Choice(vec![
+                ("flat", tr!("Flat XML")),
+                ("package", tr!("Zip package")),
+            ]),
+            Takes::Spelling => Control::Choice(
+                Setting::ALL
+                    .iter()
+                    .map(|choice| (choice.tag(), choice.label()))
+                    .collect(),
+            ),
+            Takes::Locale | Takes::Name | Takes::Rules => Control::Text,
+        };
+        let unchosen = matches!(answer.source, Source::System(_) | Source::Default);
+        Preference {
+            key: setting.key,
+            title: grind_core::said(title.unwrap_or(setting.about)),
+            about: grind_core::said(setting.about),
+            control,
+            value: if unchosen && setting.takes == Takes::Language {
+                String::new()
+            } else {
+                answer.values.join(", ")
+            },
+            locked: Settings::outranked(var, setting.key),
+            system: match answer.source {
+                Source::System(name) => Some(name),
+                _ => None,
+            },
+        }
     }
 
     /// Remember what Preferences was given for `key`: a choice's or a switch's value, or the text
@@ -1013,11 +1132,13 @@ mod tests {
 
     #[test]
     fn preferences_hold_every_setting_each_with_its_control() {
-        use super::preference::{Control, prefer, preferences};
-        let all = preferences();
-        let keys: Vec<&str> = all.iter().map(|one| one.key).collect();
-        let listed: Vec<&str> = grind_core::SETTINGS.iter().map(|one| one.key).collect();
-        assert_eq!(keys, listed);
+        use super::preference::{Control, prefer, sections};
+        let all: Vec<_> = sections().into_iter().flat_map(|one| one.rows).collect();
+        let mut keys: Vec<&str> = all.iter().map(|one| one.key).collect();
+        let mut listed: Vec<&str> = grind_core::SETTINGS.iter().map(|one| one.key).collect();
+        keys.sort_unstable();
+        listed.sort_unstable();
+        assert_eq!(keys, listed, "each once");
         let form = all.iter().find(|one| one.key == "document-form").unwrap();
         let Control::Choice(choices) = &form.control else {
             panic!("{form:?}")
@@ -1037,14 +1158,47 @@ mod tests {
         assert!(prefer("no-such-setting", "on").is_err());
     }
 
+    /// Whoever looks for a language finds every one of them on one page, and nothing else there.
+    #[test]
+    fn the_languages_page_holds_every_language_setting_and_no_other() {
+        use super::preference::{Page, sections};
+        use grind_core::Takes;
+        let mut told = Vec::new();
+        for section in sections() {
+            for row in &section.rows {
+                let of_language = (row.key.split('.').next())
+                    .is_some_and(|word| matches!(word, "language" | "spelling" | "grammar"));
+                assert_eq!(section.page == Page::Languages, of_language, "{}", row.key);
+                let takes = grind_core::SETTINGS.iter().find(|one| one.key == row.key);
+                if matches!(takes.unwrap().takes, Takes::Language | Takes::Spelling) {
+                    assert_eq!(section.page, Page::Languages, "{}", row.key);
+                }
+            }
+            if section.page == Page::Languages {
+                let rows: Vec<&str> = section.rows.iter().map(|row| row.title).collect();
+                told.push((section.title, rows[0], section.dictionary));
+            }
+        }
+        assert_eq!(
+            told,
+            [
+                ("Menus and messages", "Interface Language", false),
+                ("Spelling", "Text documents", true),
+                ("Grammar", "Check grammar in text documents", false),
+            ]
+        );
+    }
+
     #[test]
     fn the_language_can_be_the_systems_again() {
-        use super::preference::{Control, has_dictionary, preferences_of, typed_values};
+        use super::preference::{Control, has_dictionary, sections_of, typed_values};
         use grind_core::Settings;
         let language = |text: &str, var: &dyn Fn(&str) -> Option<std::ffi::OsString>| {
             let settings = Settings::of_text(text, Some("de_DE"), has_dictionary);
-            let all = preferences_of(&settings, var);
-            all.into_iter().find(|one| one.key == "language").unwrap()
+            (sections_of(&settings, var).into_iter())
+                .flat_map(|one| one.rows)
+                .find(|one| one.key == "language")
+                .unwrap()
         };
         let unchosen = language("", &|_| None);
         assert_eq!(

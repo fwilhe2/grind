@@ -21,6 +21,10 @@ lands, and the release workflow publishes the section as it stands.
   50,000 formulas, every edit used to recalculate all of them. The first edit after opening a file still does.
 - Saving a large spreadsheet after an edit takes about half as long, and opening one is about a quarter faster. Every
   check that nothing in the file is lost is still made.
+- Every language setting is in one place: **Languages…** in every window opens the page of Preferences with the
+  language of menus and messages, what spelling checks and what grammar checks. It replaces *Interface Language…*
+  and the *Spelling Language* menus, and is `:languages` in the terminal. The status bar's picker still chooses the
+  spelling language. A change to spelling or grammar in Preferences applies at once to the open document.
 - `grind-wasi --wasm` also runs a component that was compiled before, so its first run is as fast as the others.
 
 ### Fixes

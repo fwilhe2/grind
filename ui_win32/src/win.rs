@@ -638,15 +638,20 @@ impl Sheet {
 
     /// Choose a spelling setting, remember it for every spreadsheet, and apply it.
     fn set_spelling(&mut self, setting: grind_spell::Setting) {
-        self.spelling = setting;
-        if setting != grind_spell::Setting::Off {
-            self.spelling_on = setting;
-        }
         self.say(None);
         if let Err(why) =
             grind_spell::preference::save(grind_core::DocumentKind::Spreadsheet, setting)
         {
             self.say(Some(why));
+        }
+        self.adopt_spelling(setting);
+    }
+
+    /// Check spelling here as `setting` says.
+    fn adopt_spelling(&mut self, setting: grind_spell::Setting) {
+        self.spelling = setting;
+        if setting != grind_spell::Setting::Off {
+            self.spelling_on = setting;
         }
         self.check_spelling();
     }
@@ -1079,7 +1084,7 @@ struct Text {
     details: bool,
     /// Focus mode, while it is on: what to put back on leaving it.
     focus: Option<Focus>,
-    /// Spelling (`doc/spelling.md`): the session's choice in Tools ▸ Spelling Language…, what it
+    /// Spelling (`doc/spelling.md`): the choice made in the status bar or Preferences, what it
     /// came to for this document, and the dictionary Ignore All adds to. `checked` is `None`
     /// when nothing is checked, which is also when nothing is underlined.
     spelling: grind_spell::Setting,
@@ -1133,11 +1138,16 @@ impl Text {
 
     /// Choose a spelling setting, remember it for every text document, and apply it.
     fn set_spelling(&mut self, setting: grind_spell::Setting) {
-        self.spelling = setting;
         self.say(None);
         if let Err(why) = grind_spell::preference::save(DocumentKind::Text, setting) {
             self.say(Some(why));
         }
+        self.adopt_spelling(setting);
+    }
+
+    /// Check spelling here as `setting` says.
+    fn adopt_spelling(&mut self, setting: grind_spell::Setting) {
+        self.spelling = setting;
         self.check_spelling();
     }
 
@@ -3878,7 +3888,7 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
             sheet_add(hwnd);
             return;
         }
-        // The status bar's spelling language: Tools ▸ Spelling Language…'s own chooser.
+        // The status bar's spelling language.
         Some(crate::sheet::tabs::Target::Spelling) => {
             sheet_spelling_language(hwnd);
             return;
@@ -5020,12 +5030,12 @@ fn do_command(hwnd: HWND, command: Command) {
         | Command::ToggleGrammar
         | Command::GrammarStyle => {}
         Command::NextMisspelling => sheet_next_misspelling(hwnd),
-        Command::SpellingLanguage => sheet_spelling_language(hwnd),
         Command::PersonalDictionary => personal_dictionary(hwnd),
         Command::ToggleSpelling => sheet_toggle_spelling(hwnd),
         Command::ImportReport => show_import_report(hwnd),
         Command::Properties => show_properties(hwnd),
-        Command::Preferences => preferences(hwnd),
+        Command::Preferences => preferences(hwnd, false),
+        Command::Languages => preferences(hwnd, true),
         Command::UserGuide => open_user_guide(hwnd),
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),
@@ -5041,31 +5051,49 @@ fn import_report(hwnd: HWND) -> Option<String> {
 }
 
 /// File ▸ Document Properties, read first and shown with no borrow held.
-/// File ▸ Preferences…: every setting a row, `grind_spell::preference::preferences`; *Edit…* flips a
-/// switch, offers a choice's list or asks for the text. One a variable decides says so instead.
-fn preferences(hwnd: HWND) {
-    use grind_spell::preference::{Control, prefer, preferences};
-    let mut at = 0;
+/// File ▸ Preferences…: every setting a row under its section's heading, the `languages` first for
+/// Tools ▸ Languages…; *Edit…* flips a switch, offers a choice's list or asks for
+/// the text. One a variable decides says so instead.
+fn preferences(hwnd: HWND, languages: bool) {
+    use grind_spell::preference::{Control, Page, Preference, prefer, sections};
+    enum Row {
+        Heading,
+        Setting(Preference),
+        Dictionary,
+    }
+    let mut at = 1;
     loop {
-        let all = preferences();
-        let rows: Vec<String> = all
-            .iter()
-            .map(|one| {
-                let shown = match &one.control {
-                    Control::Choice(choices) => choices
-                        .iter()
-                        .find(|(value, _)| *value == one.value)
-                        .map_or(one.value.as_str(), |(_, label)| label),
-                    _ => one.value.as_str(),
-                };
-                format!("{}\t{shown}", said(one.about))
-            })
-            .collect();
-        let Some(chosen) = dialog::edit_list(hwnd, tr!("Preferences"), &rows, at) else {
+        let mut all = sections();
+        all.sort_by_key(|section| (section.page == Page::Languages) != languages);
+        let mut shown = Vec::new();
+        let mut rows = Vec::new();
+        for section in all {
+            shown.push(match section.about {
+                Some(about) => format!("— {} — {about}", section.title),
+                None => format!("— {} —", section.title),
+            });
+            rows.push(Row::Heading);
+            for one in section.rows {
+                shown.push(format!("{}\t{}", one.title, one.shown()));
+                rows.push(Row::Setting(one));
+            }
+            if section.dictionary {
+                shown.push(tr!("Personal Dictionary…").to_owned());
+                rows.push(Row::Dictionary);
+            }
+        }
+        let Some(chosen) = dialog::edit_list(hwnd, tr!("Preferences"), &shown, at) else {
             return;
         };
         at = chosen;
-        let Some(one) = all.get(chosen) else { continue };
+        let one = match rows.get(chosen) {
+            Some(Row::Setting(one)) => one,
+            Some(Row::Dictionary) => {
+                personal_dictionary(hwnd);
+                continue;
+            }
+            Some(Row::Heading) | None => continue,
+        };
         if let Some(variable) = &one.locked {
             dialog::error(
                 hwnd,
@@ -5085,18 +5113,42 @@ fn preferences(hwnd: HWND) {
                     .iter()
                     .position(|(v, _)| *v == one.value)
                     .unwrap_or(0);
-                dialog::choose(hwnd, said(one.about), &labels, now)
+                dialog::choose(hwnd, one.about, &labels, now)
                     .and_then(|i| choices.get(i))
                     .map(|(value, _)| (*value).to_owned())
             }
-            Control::Text => {
-                dialog::edit_line(hwnd, tr!("Preferences"), said(one.about), &one.value)
-            }
+            Control::Text => dialog::edit_line(hwnd, tr!("Preferences"), one.about, &one.value),
         };
-        if let Some(typed) = typed
-            && let Err(why) = prefer(one.key, &typed)
-        {
-            dialog::error(hwnd, &why);
+        let Some(typed) = typed else { continue };
+        match prefer(one.key, &typed) {
+            Ok(()) => follow_setting(hwnd, one.key),
+            Err(why) => dialog::error(hwnd, &why),
+        }
+    }
+}
+
+/// Do in this window what the setting `key`, just changed in Preferences, now says.
+fn follow_setting(hwnd: HWND, key: &str) {
+    use grind_spell::preference::load;
+    if key == "spelling.spreadsheet" {
+        let setting = load(DocumentKind::Spreadsheet);
+        if with_sheet(hwnd, |state| state.adopt_spelling(setting)).is_some() {
+            build_menu(hwnd);
+            refresh(hwnd);
+        }
+    } else if key == "spelling.text" {
+        let setting = load(DocumentKind::Text);
+        if with_text(hwnd, |text| text.adopt_spelling(setting)).is_some() {
+            text_refresh(hwnd);
+        }
+    } else if key.starts_with("grammar.") {
+        let changed = with_text(hwnd, |text| {
+            text.grammar = grind_grammar::setting::Setting::load();
+            text.check_grammar();
+        });
+        if changed.is_some() {
+            build_menu(hwnd);
+            text_refresh(hwnd);
         }
     }
 }
@@ -7436,21 +7488,32 @@ fn text_next_misspelling(hwnd: HWND) {
     spelling_popup(hwnd, at, Some(wrong), &[]);
 }
 
-/// Tools ▸ Spelling Language… — Automatic, a dictionary by name, or Off, in the listbox every
-/// other chooser here uses. Remembered for every text document; the document's own language is
-/// read and never written (`doc/spelling.md`).
-fn text_spelling_language(hwnd: HWND) {
-    let Some(current) = with_text(hwnd, |text| text.spelling) else {
-        return;
-    };
+/// The languages spelling can be checked in, and Languages… for every other setting of the kind,
+/// which opens Preferences there: what the status bar's picker offers.
+fn choose_spelling(hwnd: HWND, current: grind_spell::Setting) -> Option<grind_spell::Setting> {
     let settings = grind_spell::Setting::ALL;
-    let items: Vec<String> = settings.iter().map(|s| s.label().to_owned()).collect();
+    let mut items: Vec<String> = settings
+        .iter()
+        .map(|s| said(s.label()).to_owned())
+        .collect();
+    items.push(tr!("Languages…").to_owned());
     let selected = settings.iter().position(|s| *s == current).unwrap_or(0);
-    let Some(choice) = dialog::choose(hwnd, tr!("Spelling Language"), &items, selected) else {
-        return;
-    };
-    with_text(hwnd, |text| text.set_spelling(settings[choice]));
-    text_refresh(hwnd);
+    let picked = dialog::choose(hwnd, tr!("Check Spelling In"), &items, selected)?;
+    let setting = settings.get(picked).copied();
+    if setting.is_none() {
+        preferences(hwnd, true);
+    }
+    setting
+}
+
+/// The status bar's spelling language over a text document.
+fn text_spelling_language(hwnd: HWND) {
+    if let Some(current) = with_text(hwnd, |text| text.spelling)
+        && let Some(setting) = choose_spelling(hwnd, current)
+    {
+        with_text(hwnd, |text| text.set_spelling(setting));
+        text_refresh(hwnd);
+    }
 }
 
 /// What somebody picked from a spelling popup.
@@ -7729,21 +7792,15 @@ fn sheet_next_misspelling(hwnd: HWND) {
     sheet_spelling_popup(hwnd, at, Some(wrong), &[]);
 }
 
-/// Tools ▸ Spelling Language… over the grid — Automatic, a dictionary by name, or Off, in the
-/// listbox every chooser here uses — remembered for every spreadsheet.
+/// The status bar's spelling language over a spreadsheet.
 fn sheet_spelling_language(hwnd: HWND) {
-    let Some(current) = with_sheet(hwnd, |state| state.spelling) else {
-        return;
-    };
-    let settings = grind_spell::Setting::ALL;
-    let items: Vec<String> = settings.iter().map(|s| s.label().to_owned()).collect();
-    let selected = settings.iter().position(|s| *s == current).unwrap_or(0);
-    let Some(choice) = dialog::choose(hwnd, tr!("Spelling Language"), &items, selected) else {
-        return;
-    };
-    with_sheet(hwnd, |state| state.set_spelling(settings[choice]));
-    build_menu(hwnd);
-    refresh(hwnd);
+    if let Some(current) = with_sheet(hwnd, |state| state.spelling)
+        && let Some(setting) = choose_spelling(hwnd, current)
+    {
+        with_sheet(hwnd, |state| state.set_spelling(setting));
+        build_menu(hwnd);
+        refresh(hwnd);
+    }
 }
 
 /// Tools ▸ Personal Dictionary… over either pane: the list in `dialog::choose`, whose first row
@@ -7829,7 +7886,7 @@ fn sheet_toggle_spelling(hwnd: HWND) {
 }
 
 /// Tools ▸ Check Spelling (Shift+F7) over a text document: off, or back on — the session's, as
-/// the text pane's Spelling Language… is.
+/// the text pane's chooser is.
 fn text_toggle_spelling(hwnd: HWND) {
     with_text(hwnd, |text| {
         let next = match text.spelling {
@@ -8775,7 +8832,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),
         Command::Licences => dialog::licences(hwnd),
-        Command::Preferences => preferences(hwnd),
+        Command::Preferences => preferences(hwnd, false),
+        Command::Languages => preferences(hwnd, true),
         // Everything else acts on a document, and there is none. `menu::items_for` keeps all of
         // them off this pane's menu bar; these arms are what makes a stale accelerator harmless.
         Command::Welcome
@@ -8943,7 +9001,6 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::ExportPdf
         | Command::PrintPreview
         | Command::NextMisspelling
-        | Command::SpellingLanguage
         | Command::PersonalDictionary
         | Command::ToggleSpelling
         | Command::NextGrammarFinding
@@ -9829,7 +9886,7 @@ fn text_button_down(hwnd: HWND, lparam: LPARAM) {
         refresh(hwnd);
         return;
     }
-    // The status bar's spelling language: Spelling Language…'s own chooser.
+    // The status bar's spelling language.
     if with_text(hwnd, |text| text.page.status_picker().contains(x, y)) == Some(true) {
         text_spelling_language(hwnd);
         return;
@@ -10043,7 +10100,6 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::PrintPreview => print_preview(hwnd),
         Command::PageSetup => text_page_setup(hwnd),
         Command::NextMisspelling => text_next_misspelling(hwnd),
-        Command::SpellingLanguage => text_spelling_language(hwnd),
         Command::PersonalDictionary => personal_dictionary(hwnd),
         Command::ToggleSpelling => text_toggle_spelling(hwnd),
         Command::NextGrammarFinding => text_next_grammar(hwnd),
@@ -10056,7 +10112,8 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::ToggleNames => text_toggle_names(hwnd),
         Command::ImportReport => show_import_report(hwnd),
         Command::Properties => show_properties(hwnd),
-        Command::Preferences => preferences(hwnd),
+        Command::Preferences => preferences(hwnd, false),
+        Command::Languages => preferences(hwnd, true),
         Command::UserGuide => open_user_guide(hwnd),
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),

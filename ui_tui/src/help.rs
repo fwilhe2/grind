@@ -6,6 +6,8 @@
 //! prints it before the terminal is taken over, and `:help` shows it inside. Each half owns its
 //! section (`sheet::HELP`, `text::HELP`), this file what they share.
 
+use std::fmt::Write as _;
+
 use grind_core::{tr, tr_later};
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -49,6 +51,8 @@ Saving and leaving, both:
   :guide                                 the user guide, read-only
   :set [key [value]]                     your settings for every document: all of them, one, or
                                          one changed; Tab completes a key and its value
+  :languages                             the language of messages, and what spelling and grammar
+                                         are checked in
 "
 );
 
@@ -141,6 +145,31 @@ pub fn set_command(rest: &str) -> String {
             }
         }
     }
+}
+
+pub const LANGUAGES_TITLE: &str = tr_later!(" languages — any key closes ");
+
+/// `:languages`: what the menus speak and what text is checked in, as the page of that name in
+/// every window's Preferences has them, each with the `:set` that changes it.
+pub fn languages_text() -> String {
+    use grind_spell::preference::{Page, sections};
+    let mut out = String::new();
+    for section in sections().iter().filter(|one| one.page == Page::Languages) {
+        let _ = writeln!(out, "{}", section.title);
+        if let Some(about) = section.about {
+            let _ = writeln!(out, "  {about}");
+        }
+        for row in &section.rows {
+            let _ = writeln!(out, "  {}: {}", row.title, row.shown());
+            let set = format!("      :set {} {}", row.key, row.value);
+            let _ = writeln!(out, "{}", set.trim_end());
+        }
+        out.push('\n');
+    }
+    out.push_str(tr!(
+        ":set <key> <value> changes one for every document; Tab completes both."
+    ));
+    out
 }
 
 /// The command line with Tab pressed: `:set`'s key or value completed as far as the choices agree,

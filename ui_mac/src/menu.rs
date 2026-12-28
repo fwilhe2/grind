@@ -157,6 +157,8 @@ pub enum Command {
     About,
     /// Every setting, for every document — Grind ▸ Settings….
     Settings,
+    /// Settings at its Languages: what the menus speak, and what spelling and grammar check.
+    Languages,
     /// A delimited file read into the sheet at the active cell — File ▸ Import CSV….
     ImportCsv,
     /// What the import this document came from carried and did not — File ▸ Import Report.
@@ -334,9 +336,6 @@ pub const REPLACEMENTS: u8 = 5;
 pub enum Spell {
     /// Select the next misspelt word after the caret, wrapping — *Check Document Now*, ⌘;.
     Next,
-    /// Automatic, a dictionary by name, or Off — `grind_spell::Setting`. The session's choice on
-    /// a page; on a grid the remembered one (`grind_spell::preference`).
-    Language,
     /// *Check Spelling While Typing* — AppKit's own name for the switch: off, or back on to the
     /// last language it was on in. On a grid it is remembered, so off stays off in every
     /// spreadsheet (`doc/spelling.md`, "In a spreadsheet"); on a page it is the session's.
@@ -417,7 +416,6 @@ impl Command {
         all.extend([Command::Decimals(-1), Command::Decimals(1)]);
         all.extend([
             Command::Spell(Spell::Next),
-            Command::Spell(Spell::Language),
             Command::Spell(Spell::Dictionary),
             Command::Spell(Spell::Toggle),
             Command::Spell(Spell::Ignore),
@@ -484,6 +482,7 @@ impl Command {
             Command::PageSetup,
             Command::About,
             Command::Settings,
+            Command::Languages,
             Command::InsertChart(None),
             Command::InsertChart(Some(ChartKind::Bar)),
             Command::InsertChart(Some(ChartKind::Line)),
@@ -556,6 +555,7 @@ impl Command {
             Command::GoTo
                 | Command::Properties
                 | Command::Settings
+                | Command::Languages
                 | Command::RenameSheet
                 | Command::ShowSheet
                 | Command::InsertFunction
@@ -589,7 +589,7 @@ impl Command {
                 | Command::RemoveRule
                 | Command::Calculations
                 | Command::ParagraphStyle
-                | Command::Spell(Spell::Language | Spell::Dictionary)
+                | Command::Spell(Spell::Dictionary)
         )
     }
 
@@ -647,7 +647,8 @@ impl Command {
             | Command::Welcome
             | Command::UserGuide
             | Command::About
-            | Command::Settings => true,
+            | Command::Settings
+            | Command::Languages => true,
             Command::Names
             | Command::ImportReport
             | Command::Properties
@@ -1185,7 +1186,7 @@ static SPELLING: Menu = Menu {
             key(";", CMD),
             Command::Spell(Spell::Next),
         ),
-        command("Spelling Language…", None, Command::Spell(Spell::Language)),
+        command("Languages…", None, Command::Languages),
         command(
             "Personal Dictionary…",
             None,
@@ -2160,6 +2161,7 @@ mod tests {
                             | Command::UserGuide
                             | Command::About
                             | Command::Settings
+                            | Command::Languages
                     )
             );
         }

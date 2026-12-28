@@ -62,7 +62,8 @@ name, from `/etc/passwd`.
 With no `language`, it is the first of the system's that grind speaks: `LANGUAGE`, a list, then
 `LC_ALL`, `LC_MESSAGES` or `LANG`, as gettext reads them (`doc/translation.md`). Windows sets none of
 them, so there it is the language Windows itself is shown in. A `C` in the list stands for English and ends
-it. Preferences offers *System* beside the two, which takes the entry out of the file.
+it. Preferences offers *System* beside the two, which takes the entry out of the file. It has two pages, *General*
+and *Languages*, the second with this, spelling and grammar (`grind_spell::preference`).
 
 ## Which value counts
 

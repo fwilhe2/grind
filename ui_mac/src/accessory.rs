@@ -21,8 +21,9 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSBeep, NSButton, NSColor, NSLayoutAttribute, NSPopUpButton,
-    NSTextAlignment, NSTextField, NSTitlebarAccessoryViewController, NSView, NSWindow,
+    NSAutoresizingMaskOptions, NSBeep, NSButton, NSColor, NSLayoutAttribute, NSMenuItem,
+    NSPopUpButton, NSTextAlignment, NSTextField, NSTitlebarAccessoryViewController, NSView,
+    NSWindow,
 };
 use objc2_foundation::{NSArray, NSObject, NSPoint, NSRect, NSSize, NSString};
 
@@ -103,7 +104,7 @@ define_class!(
 // of its selector's Objective-C signature.
 define_class!(
     /// The spelling picker's target: a row chosen is a setting chosen, remembered for every
-    /// spreadsheet exactly as Edit ▸ Spelling ▸ *Spelling Language…* remembers it.
+    /// spreadsheet as Settings does.
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "GrindSpellingPicker"]
@@ -133,7 +134,7 @@ define_class!(
 /// What the spelling picker answers to — the grid's pane and the page's alike, so one picker
 /// serves both windows.
 pub trait SpellingHost {
-    /// Choose a setting, remember it, and apply it — what Spelling Language… does.
+    /// Choose a setting, remember it, and apply it.
     fn choose_spelling(&self, setting: grind_spell::Setting, mtm: MainThreadMarker);
     /// Keep the picker, so a choice made elsewhere (the Edit menu) shows in it too, and the
     /// target the picker holds only weakly.
@@ -167,6 +168,12 @@ pub fn spelling_picker<H: SpellingHost + 'static>(
         })
         .collect();
     picker.addItemsWithTitles(&NSArray::from_retained_slice(&rows));
+    // For every other setting about languages; the picker is put back once Settings closes.
+    if let Some(menu) = picker.menu() {
+        menu.addItem(&NSMenuItem::separatorItem(mtm));
+        let more = Some(Command::Languages);
+        menu.addItem(&crate::spelling::item(tr!("Languages…"), more, mtm));
+    }
     picker.setBordered(false);
     picker.setToolTip(Some(&NSString::from_str(tr!(
         "Which language spelling is checked in"

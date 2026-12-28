@@ -58,24 +58,20 @@ fn primary_menu_with(view: Option<gio::Menu>) -> gio::Menu {
     }
     tools.append(Some(tr!("Find a Command…")), Some("win.palette"));
     tools.append(Some(tr!("Check Document")), Some("win.lint"));
-    let spelling = spelling_menu();
-    let words = gio::Menu::new();
-    words.append(
+    let checks = gio::Menu::new();
+    checks.append(Some(tr!("Check Grammar")), Some("win.check-grammar"));
+    checks.append(Some(tr!("Style Suggestions")), Some("win.grammar-style"));
+    checks.append(
         Some(tr!("Personal Dictionary…")),
         Some("win.personal-dictionary"),
     );
-    spelling.append_section(None, &words);
-    tools.append_submenu(Some(tr!("Spelling")), &spelling);
-    let grammar = gio::Menu::new();
-    grammar.append(Some(tr!("Check Grammar")), Some("win.check-grammar"));
-    grammar.append(Some(tr!("Style Suggestions")), Some("win.grammar-style"));
-    tools.append_submenu(Some(tr!("Grammar")), &grammar);
+    tools.append_submenu(Some(tr!("Spelling and Grammar")), &checks);
     tools.append(Some(tr!("Word Count")), Some("win.words"));
     menu.append_section(None, &tools);
 
     let rest = gio::Menu::new();
     rest.append(Some(tr!("Preferences")), Some("win.preferences"));
-    rest.append(Some(tr!("Interface Language…")), Some("win.language"));
+    rest.append(Some(tr!("Languages…")), Some("win.languages"));
     rest.append(Some(tr!("Keyboard Shortcuts")), Some("win.shortcuts"));
     rest.append(Some(tr!("User Guide")), Some("win.user-guide"));
     rest.append(Some(tr!("About Text")), Some("win.about"));
@@ -237,8 +233,8 @@ fn starters() -> gio::Menu {
     menu
 }
 
-/// The Spelling submenu: Automatic, each dictionary by its own name, and Off — radio items over
-/// the one `spell-language` action.
+/// Every language, each dictionary by its own name, and Off: radio items over the one
+/// `spell-language` action.
 pub fn spelling_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     for choice in grind_spell::Setting::ALL {
@@ -264,7 +260,7 @@ pub fn spelling_picker() -> gtk::MenuButton {
     );
     menu.append_section(None, &words);
     let interface = gio::Menu::new();
-    interface.append(Some(tr!("Interface Language…")), Some("win.language"));
+    interface.append(Some(tr!("Languages…")), Some("win.languages"));
     menu.append_section(None, &interface);
     let picker = gtk::MenuButton::builder()
         .menu_model(&menu)
