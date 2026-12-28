@@ -837,7 +837,7 @@ An imported workbook, Word document or CSV file is a new document, and the file 
 
 The page keeps a copy of the last four documents you opened or saved, up to about 750 KB each, in the browser's storage. The welcome pane lists them, and in the palette they are **Open** and the document's name. **Forget the recent documents** removes them.
 
-**With a screen reader.** In the browser, on GNOME and in the Windows app a spreadsheet is a table the screen reader can read: move with the arrow keys, and it says the cell, its row, and its column with the heading you gave it, such as “B, Amount”. It also says when a formula made the value, and reads a comment, a link and what may be typed there. Freeze the heading row, or keep your headings in the first row, and grind knows which row they are.
+**With a screen reader.** In the browser and in the GNOME, Windows and Mac apps a spreadsheet is a table the screen reader can read: move with the arrow keys, and it says the cell, its row, and its column with the heading you gave it, such as “B, Amount”. It also says when a formula made the value, and reads a comment, a link and what may be typed there. Freeze the heading row, or keep your headings in the first row, and grind knows which row they are.
 
 ## **7.4 Keeping your documents in one place**
 

@@ -172,7 +172,7 @@ pub fn heard() -> String {
 #[cfg(target_os = "macos")]
 mod mac {
     use objc2::rc::Retained;
-    use objc2::runtime::{AnyObject, NSObjectProtocol};
+    use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
     use objc2::{MainThreadMarker, MainThreadOnly, msg_send, sel};
     use objc2_app_kit::{
         NSApplication, NSBitmapImageFileType, NSDocument, NSDocumentController, NSEvent,
@@ -180,7 +180,8 @@ mod mac {
         NSWindow,
     };
     use objc2_foundation::{
-        NSDate, NSDefaultRunLoopMode, NSDictionary, NSPoint, NSProcessInfo, NSRange, NSString,
+        NSArray, NSDate, NSDefaultRunLoopMode, NSDictionary, NSPoint, NSProcessInfo, NSRange,
+        NSRect, NSString,
     };
 
     use super::{Stroke, stroke, stroke_for};
@@ -470,17 +471,57 @@ mod mac {
         let value = value
             .and_then(|value| value.downcast::<NSString>().ok())
             .map(|value| value.to_string());
+        let table = responder
+            .downcast_ref::<crate::grid_view::GridView>()
+            .map_or_default(explored);
         let announced = document
             .and_then(|document| document.downcast_ref::<Document>())
             .and_then(Document::announced)
             .unwrap_or_default();
         Ok(format!(
-            "a11y: role {:?}, value {:?}, selected {}+{}, line {line}, announced {announced:?}",
+            "{table}a11y: role {:?}, value {:?}, selected {}+{}, line {line}, announced {announced:?}",
             role.map_or_default(|role| role.to_string()),
             value.unwrap_or_default(),
             range.location,
             range.length,
         ))
+    }
+
+    /// The grid as VoiceOver goes through it: its rows, their cells, and the one selected with where
+    /// it is on the screen.
+    fn explored(view: &crate::grid_view::GridView) -> String {
+        let ask = |of: &AnyObject, selector: Sel| -> Vec<Retained<AnyObject>> {
+            // SAFETY: both selectors asked for are the accessibility protocol's, take nothing and
+            // answer an array or nothing.
+            let found: Option<Retained<NSArray>> =
+                unsafe { msg_send![of, performSelector: selector] };
+            found.map_or_default(|found| found.to_vec())
+        };
+        // SAFETY: selectors of the protocol every accessibility element answers, with its types.
+        let label = |of: &AnyObject| unsafe {
+            let label: Option<Retained<NSString>> = msg_send![of, accessibilityLabel];
+            label.map_or_default(|label| label.to_string())
+        };
+        let rows = ask(view, sel!(accessibilityRows));
+        let cells: Vec<_> = (rows.iter())
+            .flat_map(|row| ask(row, sel!(accessibilityChildren)))
+            .collect();
+        let selected = ask(view, sel!(accessibilitySelectedCells));
+        let at = selected.first().map_or_default(|cell| {
+            // SAFETY: as above; this one answers a rectangle.
+            let frame: NSRect = unsafe { msg_send![&**cell, accessibilityFrame] };
+            let drawn = frame.size.width > 10.0 && frame.size.height > 10.0;
+            let listed = cells
+                .iter()
+                .any(|other| Retained::as_ptr(other) == Retained::as_ptr(cell));
+            format!("{:?}, drawn {drawn}, among them {listed}", label(cell))
+        });
+        format!(
+            "a11y: table {:?} of {} rows and {} cells, at {at}\n",
+            label(view),
+            rows.len(),
+            cells.len(),
+        )
     }
 
     /// The window, frame and all, as a PNG — for a person to look at; the assertions are made on

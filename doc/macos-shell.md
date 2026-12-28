@@ -278,15 +278,27 @@ a frame is a function of its command line alone.
 The script parser is portable (`script.rs`, which the Windows shell's drive reads its scripts with
 too) and tested on Linux. Only the replay (`drive.rs`) needs a Mac.
 
-### 10. Accessibility: a floor, then `accesskit_macos`
+### 10. Accessibility: a text area and a table
 
-The floor is what `ui_sheet_gtk`'s M9 and `ui_win32`'s system caret are. The page view speaks
-`NSAccessibility`'s text-area protocol: its value, the selected range and the insertion line. A
-move on the grid posts an announcement. Both are read back in-process on the runner by a
-drive's `a11y` step (M9 — planned as `tests/appkit.rs`, which a binary crate cannot build), so the
-floor is asserted rather than hoped for. The named upgrade is
-`accesskit_macos` (objc2-based and maintained, at 0.27 as this is written), which is the answer
-the day a full element tree for the grid matters.
+The page view speaks `NSAccessibility`'s text-area protocol: its value, the selected range and the
+insertion line.
+
+The grid is an `AXTable` whose rows are `AXRow`s holding `AXCell`s, for the tracks in view, although
+all of it is drawn (`explore.rs`):
+
+- **A cell's label is `grind_sheet::place::Scene::sentence`**, the words every shell says: the address, the
+  headings of its column and row, what it shows, and whether a formula made it. It gives its row and column as
+  index ranges, a merged cell the whole of them.
+- **An element holds which part it is and nothing else**, and asks the grid view for each answer, so it cannot say
+  something the screen no longer shows. The view keeps those it has handed out while they are in view,
+  because VoiceOver knows an element by its object.
+- **Where a part is** is `a11y.rs`'s `in_view` and `part_rect`, portable and tested on Linux.
+- **A move is announced**, and no selected-cells notification is posted, which would say it twice.
+- The table can be explored and not worked from: an element takes no press and no value. The keys do that.
+
+A drive's `a11y` step reads both back in-process on the runner, by the protocol's own selectors. That is what
+VoiceOver asks for, not VoiceOver itself. `accesskit_macos` was the plan and knows no tables
+(`doc/windows-shell.md`, "Accessibility").
 
 ### 11. macOS 15 and later, universal
 

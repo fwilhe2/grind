@@ -655,4 +655,6 @@ bounded 120 "$mac" "$out/spoken.fods" --drive "$out/announced.drive" --out "$out
 cat "$out/announced.txt"
 grep -q 'announced "B1, 42"' "$out/announced.txt" \
     || fail "a move to B1 did not announce B1 and what it shows"
-say "   the page reads as a text area, and a move on the grid is announced"
+grep -q '^a11y: table "Sheet1" of .*, at "B1, 42", drawn true, among them true' "$out/announced.txt" \
+    || fail "a screen reader does not find B1 among the cells of the table"
+say "   the page reads as a text area, the grid as a table of its cells, and a move on the grid is announced"

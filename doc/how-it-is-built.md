@@ -107,9 +107,9 @@ What each left behind matters more than the fix: a test that fails without it.
 
 - **Whether it is pleasant to use.** Nobody new to grind has been watched using it
   (`issues/watch-people-use-it.md`). What the windows explain well is so far an opinion.
-- **Screen readers in spreadsheets.** The browser, the GNOME and the Windows app have a grid a screen reader can
-  explore, and CI reads each back as one would; nobody has listened to any of them yet. The Mac window speaks the
-  active cell only (`issues/spreadsheets-for-screen-readers.md`).
+- **Screen readers in spreadsheets.** The browser and the GNOME, Windows and Mac apps have a grid a screen reader
+  can explore, and CI reads each back as one would; nobody has listened to any of them yet
+  (`issues/spreadsheets-for-screen-readers.md`).
 - **The Windows window's own code.** `ui_win32/src/win.rs` has 11,605 lines and no test of its own (2026-12-28).
   CI compiles it and draws frames; the logic it can share is tested elsewhere.
 - **The Mac, by hand.** It is built and driven on CI's machines, and seldom seen by a person.

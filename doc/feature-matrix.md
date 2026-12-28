@@ -89,9 +89,9 @@ ones.
 | Assertable headless output | stdout | `--render-to` PNG | `--render-to` PNG | `TestBackend` | `smoke.js` (jsdom) | `--render-to` BMP | `--render-to` PNG, `--drive` |
 | `.deb` + `.rpm` | ● | ● | ● | ● | — | — | — ⁷ |
 | Runs in a sandbox that sees only the folders granted (`doc/wasi.md`) | ● ʷˢⁱ | — | — | — | — | — | — |
-| Accessibility floor | — ᵍ | AT-SPI grid of cells, announce ᵃʳ | announce | terminal | ARIA grid of cells ᵃʳ | UI Automation grid of cells, system caret ᵃʳ | text area, announce |
+| Accessibility floor | — ᵍ | AT-SPI grid of cells, announce ᵃʳ | announce | terminal | ARIA grid of cells ᵃʳ | UI Automation grid of cells, system caret ᵃʳ | text area, `NSAccessibility` table of cells, announce ᵃʳ |
 
-ᵃʳ The sheet is a grid a screen reader can walk (`doc/web-shell.md`, "Read aloud"; `doc/windows-shell.md`, "Accessibility"; `doc/sheet-shell.md`, "Theme, accessibility"); the browser's text pages have labels only, and Windows' the caret. What a cell says is `grind_sheet::place`'s in every window.
+ᵃʳ The sheet is a grid a screen reader can walk (`doc/web-shell.md`, "Read aloud"; `doc/windows-shell.md`, "Accessibility"; `doc/sheet-shell.md`, "Theme, accessibility"; `doc/macos-shell.md`, decision 10); the browser's text pages have labels only, and Windows' the caret. What a cell says is `grind_sheet::place`'s in every window.
 ᵐᵏ Formatting Markdown cannot say — underline, colour, highlight, size, font, page setup, bookmarks — is refused by the core (`Error::Unsayable`), so the CLI and the terminal report it; the Linux word processor hides those buttons, the browser hides its underline, colour and highlight tools, Windows greys the menu items and the Mac disables them (type-checked, not yet run). Saving under a `.md` name writes Markdown, any other name ODF; the windows' Save As dialogs list both.
 ᵐᵖ The terminal's column is continuous for every document; a `.md` still has the rules between the printed pages and the page number.
 ʷˢⁱ As a WASI component, under Wasmtime, without `serve` and `lsp`. The Flatpaks of the two GTK windows have a sandbox of their own (`doc/flatpak.md`), and the browser page is always in one.

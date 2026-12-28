@@ -30,15 +30,15 @@ use grind_sheet::nav::Selection;
 use grind_sheet::{ChartKind, ChartLegend};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSAccessibilityAnnouncementKey, NSAccessibilityAnnouncementRequestedNotification,
-    NSAccessibilityPostNotificationWithUserInfo, NSAutoresizingMaskOptions, NSBeep, NSColor,
-    NSColorPanel, NSColorSpace, NSControlStateValueOn, NSCursor, NSCursorFrameResizeDirections,
-    NSCursorFrameResizePosition, NSDragOperation, NSDraggingInfo, NSEvent, NSEventModifierFlags,
-    NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem, NSPopUpButton, NSScrollView,
-    NSScrollViewDidEndLiveMagnifyNotification, NSTextField, NSView,
-    NSViewBoundsDidChangeNotification, NSViewFrameDidChangeNotification,
+    NSAccessibilityPostNotificationWithUserInfo, NSAccessibilityTableRole,
+    NSAutoresizingMaskOptions, NSBeep, NSColor, NSColorPanel, NSColorSpace, NSControlStateValueOn,
+    NSCursor, NSCursorFrameResizeDirections, NSCursorFrameResizePosition, NSDragOperation,
+    NSDraggingInfo, NSEvent, NSEventModifierFlags, NSFontManager, NSGraphicsContext, NSMenu,
+    NSMenuItem, NSPopUpButton, NSScrollView, NSScrollViewDidEndLiveMagnifyNotification,
+    NSTextField, NSView, NSViewBoundsDidChangeNotification, NSViewFrameDidChangeNotification,
 };
 use objc2_core_graphics::CGContext;
 use objc2_foundation::{
@@ -133,6 +133,8 @@ pub struct Pane {
     pub announced: RefCell<String>,
     /// The sheet and the cell it was about.
     announced_at: Cell<Option<(usize, grind_sheet::Pos)>>,
+    /// The rows and cells VoiceOver has asked for (`explore.rs`).
+    pub explored: RefCell<crate::explore::Explored>,
     /// Which of `doc/view-modes.md`'s overlays are drawn — View ▸ Cell Roles and Names. Asked for
     /// on every paint, never written.
     pub overlays: Cell<grind_sheet::view::Overlays>,
@@ -209,6 +211,7 @@ impl Pane {
             overlays: Cell::new(grind_sheet::view::Overlays::NONE),
             announced: RefCell::new(String::new()),
             announced_at: Cell::new(None),
+            explored: RefCell::default(),
             resizing: Cell::new(None),
             filling: Cell::new(None),
             formulas: Cell::new(false),
@@ -1228,6 +1231,62 @@ define_class!(
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
             true
+        }
+
+        /// The grid is a table to a screen reader, whose rows and cells are `explore.rs`'s.
+        #[unsafe(method(isAccessibilityElement))]
+        fn is_accessibility_element(&self) -> bool {
+            true
+        }
+
+        #[unsafe(method_id(accessibilityRole))]
+        fn accessibility_role(&self) -> Option<Retained<NSString>> {
+            // SAFETY: a constant AppKit exports.
+            Some(unsafe { NSAccessibilityTableRole }.retain())
+        }
+
+        #[unsafe(method_id(accessibilityLabel))]
+        fn accessibility_label(&self) -> Option<Retained<NSString>> {
+            let name = self.scene(|scene| scene.name(grind_sheet::place::Part::Grid));
+            Some(NSString::from_str(&name))
+        }
+
+        /// The rows, and after them the views in the grid: the editor, while there is one.
+        #[unsafe(method_id(accessibilityChildren))]
+        fn accessibility_children(&self) -> Option<Retained<NSArray>> {
+            // SAFETY: the superclass's own answer to the selector, which is an array or nothing.
+            let views: Option<Retained<NSArray>> =
+                unsafe { msg_send![super(self), accessibilityChildren] };
+            let rows = self.explored_rows();
+            Some(match views {
+                Some(views) => rows.arrayByAddingObjectsFromArray(&views),
+                None => rows,
+            })
+        }
+
+        #[unsafe(method_id(accessibilityRows))]
+        fn accessibility_rows(&self) -> Option<Retained<NSArray>> {
+            Some(self.explored_rows())
+        }
+
+        #[unsafe(method_id(accessibilityVisibleRows))]
+        fn accessibility_visible_rows(&self) -> Option<Retained<NSArray>> {
+            Some(self.explored_rows())
+        }
+
+        #[unsafe(method_id(accessibilitySelectedCells))]
+        fn accessibility_selected_cells(&self) -> Option<Retained<NSArray>> {
+            Some(self.explored_selection())
+        }
+
+        #[unsafe(method(accessibilityRowCount))]
+        fn accessibility_row_count(&self) -> isize {
+            grind_sheet::MAX_ROWS as isize
+        }
+
+        #[unsafe(method(accessibilityColumnCount))]
+        fn accessibility_column_count(&self) -> isize {
+            grind_sheet::MAX_COLS as isize
         }
 
         #[unsafe(method(draggingEntered:))]

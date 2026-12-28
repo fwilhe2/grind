@@ -65,6 +65,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "objc2-core-graphics",
     "NSAccessibility",
     "NSAccessibilityConstants",
+    "NSAccessibilityElement",
     "NSAccessibilityProtocols",
     "NSAlert",
     "NSApplication",
