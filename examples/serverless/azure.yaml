@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+
+# The conversion service on Azure Container Apps (doc/serverless.md), in an environment you have.
+# Put your image and the registry it is in here, and:
+#
+#   az containerapp create --name grind-service --resource-group GROUP --environment ENVIRONMENT \
+#     --yaml azure.yaml
+#
+# Only other apps of the same environment can reach it.
+identity:
+  type: SystemAssigned
+properties:
+  configuration:
+    activeRevisionsMode: Single
+    ingress:
+      external: false
+      targetPort: 8080
+      transport: auto
+  template:
+    containers:
+      - name: service
+        image: REGISTRY.azurecr.io/grind-service:1
+        env:
+          - name: AT_ONCE
+            value: "2"
+          # Twice this, and what Python takes, has to fit into the memory below.
+          - name: MEMORY
+            value: "640"
+          - name: TIMEOUT
+            value: "60"
+        resources:
+          cpu: 1.0
+          memory: 2Gi
+        probes:
+          - type: Readiness
+            httpGet:
+              path: /
+              port: 8080
+    scale:
+      minReplicas: 0
+      # The most instances there may be, and so the most it can cost.
+      maxReplicas: 5
+      rules:
+        # A new instance for every two documents. This is no limit: when all are busy, one more is
+        # answered with 503.
+        - name: documents
+          http:
+            metadata:
+              concurrentRequests: "2"

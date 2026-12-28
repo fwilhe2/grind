@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+
+# The conversion service on Knative (doc/serverless.md). Put your image in, and:
+#
+#   kubectl apply -f knative.yaml
+#
+# Only what runs in the same cluster can reach it.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: grind-service
+  labels:
+    networking.knative.dev/visibility: cluster-local
+spec:
+  template:
+    metadata:
+      annotations:
+        # The most instances there may be: what the cluster can lose to a flood of documents.
+        autoscaling.knative.dev/max-scale: "5"
+    spec:
+      # The same number as AT_ONCE, so that Knative queues what the service would refuse.
+      containerConcurrency: 2
+      timeoutSeconds: 120
+      containers:
+        - image: registry.example.org/grind-service:1
+          ports:
+            - containerPort: 8080
+          env:
+            - name: AT_ONCE
+              value: "2"
+            # Twice this, and what Python and the uploads take, has to fit into the memory below.
+            - name: MEMORY
+              value: "640"
+            - name: TIMEOUT
+              value: "60"
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          readinessProbe:
+            httpGet:
+              path: /
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi

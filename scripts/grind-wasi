@@ -22,7 +22,9 @@ to grind: `grind-wasi -- --help` is grind's own help.
       --home DIR             keep grind's settings in DIR, made if it is not there
       --version vX.Y.Z       this release, not the latest (or GRIND_WASI_VERSION); with nothing
                              after it, grind's own --version
-      --wasm FILE            run this component, and download nothing
+      --wasm FILE            run this component, and download nothing; a .cwasm is one compiled
+                             before, which --timeout takes only if it was compiled with
+                             `wasmtime compile -W epoch-interruption=y`
   -h, --help                 this text
 
 It needs Wasmtime (https://wasmtime.dev) 48 or newer on PATH. A release's component is downloaded
@@ -274,6 +276,9 @@ def command(args: list[str]) -> list[str]:
         print(__doc__.strip())
         sys.exit(0)
     granted = grants(options) + limits(options)
+    if options.wasm is not None and options.wasm.endswith(".cwasm"):
+        # Without a cache, whose folder Wasmtime would make although there is nothing to keep in it.
+        granted += ["--allow-precompiled", "-C", "cache=n"]
     for spec in options.volumes:
         if not os.path.isdir(volume(spec)[0]):
             raise Refused(f"-v {spec}: there is no such folder")

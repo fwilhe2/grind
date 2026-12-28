@@ -83,6 +83,14 @@ wasmtime run --allow-precompiled --dir . grind.cwasm info book.ods
 ```
 
 Only run a `.cwasm` you made: unlike the `.wasm`, it is machine code that Wasmtime trusts.
+`grind-wasi --wasm grind.cwasm` runs one too. It fits the Wasmtime that compiled it, and what it was
+compiled for (measured 2026-12-28, Wasmtime 52.0.1):
+
+- **Another computer.** Compiled as above it uses what this processor can do and is refused by an older
+  one (`compilation setting "has_avx" is enabled, but not available on the host`). With
+  `--target x86_64-unknown-linux-gnu`, or `aarch64-…`, it runs on all of them, a large workbook 4% slower.
+- **A time limit** (`--timeout`, or Wasmtime's `-W timeout`) needs `-W epoch-interruption=y` when compiling,
+  and a component compiled so runs only with a limit.
 
 ### From a registry
 

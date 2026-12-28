@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+
+# The conversion service of examples/headless/service.py for a serverless platform
+# (doc/serverless.md): an uploaded document in, its PDF out, each in a sandbox of its own.
+# Nobody publishes this image. From a checkout of grind:
+#
+#   docker build -f examples/serverless/Containerfile -t grind-service .
+#   docker build -f examples/serverless/Containerfile --target lambda -t grind-service .   # AWS Lambda
+#   docker run --rm -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp grind-service
+#   curl --data-binary @letter.docx -o letter.pdf http://127.0.0.1:8080/letter.docx
+#
+# It listens to everybody who can reach the container. The platform decides who that is.
+
+FROM python:3.14-slim-trixie AS build
+# Move these together with their checksums, which the release pages show.
+ARG GRIND_VERSION=0.11.0
+ARG GRIND_SHA256=f7b1e79edabf62f8c792bd101897d35887ccef5962ac79242b564cebef1a208d
+ARG WASMTIME_VERSION=52.0.1
+ARG WASMTIME_SHA256_X86_64=d9ba28a44c5eef07c6ca9290264433087895a601aef48ba7ea37d92922fdca9b
+ARG WASMTIME_SHA256_AARCH64=58149ae79333e859908004dfeeac34648bf47b69a82e255a7971693365f829ca
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl xz-utils
+# Compiled here, or every new instance would spend seconds on it. `--target` keeps to what every
+# processor of the kind can do, not the builder's alone, and a time limit needs the interruptions.
+RUN set -eu; \
+    arch=$(uname -m); \
+    case "$arch" in \
+        x86_64) sum=$WASMTIME_SHA256_X86_64 ;; \
+        aarch64) sum=$WASMTIME_SHA256_AARCH64 ;; \
+        *) echo "no Wasmtime is pinned for $arch" >&2; exit 1 ;; \
+    esac; \
+    get() { curl -fsSL --retry 5 --retry-all-errors -o "$2" "$1" && echo "$3  $2" | sha256sum --check; }; \
+    get "https://github.com/bytecodealliance/wasmtime/releases/download/v$WASMTIME_VERSION/wasmtime-v$WASMTIME_VERSION-$arch-linux.tar.xz" \
+        /tmp/wasmtime.tar.xz "$sum"; \
+    get "https://github.com/fwilhe2/grind/releases/download/v$GRIND_VERSION/grind-$GRIND_VERSION-wasi.wasm" \
+        /tmp/grind.wasm "$GRIND_SHA256"; \
+    mkdir /app; \
+    tar -xJf /tmp/wasmtime.tar.xz -C /app --strip-components=1 --no-same-owner --wildcards '*/wasmtime' '*/LICENSE'; \
+    /app/wasmtime compile -W epoch-interruption=y --target "$arch-unknown-linux-gnu" -o /app/grind.cwasm /tmp/grind.wasm
+COPY examples/headless/service.py scripts/grind-wasi /app/
+RUN printf '#!/bin/sh\nexec /app/grind-wasi --wasm /app/grind.cwasm "$@"\n' > /app/grind \
+    && chmod -R a+rX /app && chmod 755 /app/grind /app/grind-wasi /app/service.py
+
+FROM python:3.14-slim-trixie AS service
+COPY --from=build /app /app
+ENV PATH=/app:/usr/local/bin:/usr/bin:/bin GRIND_WASI=/app/grind LISTEN=0.0.0.0 PORT=8080
+# The image comes without Python's modules compiled, and nothing can keep them in a read-only one:
+# every conversion would compile them again, which takes longer than the letter.
+RUN python3 -c 'import dataclasses, hashlib, http.server, shutil, signal, subprocess, tempfile, urllib.request'
+# Any user does; this one has a number, which Kubernetes needs to see that it is not root.
+USER 65532:65532
+EXPOSE 8080
+CMD ["/app/service.py"]
+
+# Lambda calls functions and speaks no HTTP to them, so AWS's adapter (Apache-2.0) stands between.
+FROM service AS lambda
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0@sha256:17cfd08eff1dfea3f6a9a1e9c65fdac80aa4919b6085e746615530f43f57d2f1 \
+    /lambda-adapter /opt/extensions/lambda-adapter
+# AWS's emulator, to try this image without an account, has 8080 to itself.
+ENV PORT=8000
+
+# What is built when no --target says otherwise.
+FROM service

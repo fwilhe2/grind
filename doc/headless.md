@@ -86,6 +86,7 @@ curl --data-binary @letter.docx -o letter.pdf http://127.0.0.1:8000/letter.docx
 The samples are MIT-licensed and meant to be copied and changed. The first two need `grind-wasi`
 and Wasmtime on `PATH`. `service.py` uses Python's standard library alone, and answers its own
 computer only: to offer it to others, put it behind a server that knows who they are.
+[`serverless.md`](serverless.md) does that on Knative, Cloud Run, Lambda and Azure, with files to copy.
 `pull-request.yml` pins the versions of Wasmtime and `grind` it downloads, and moving them is up to you,
 because Dependabot does not read them there.
 

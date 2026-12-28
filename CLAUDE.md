@@ -85,7 +85,7 @@ semantics never are.
 | Import filters | `doc/xlsx-import.md`, `doc/docx-import.md`, `doc/craft-corpus.md` (the compatibility matrix and import timings) |
 | Speed | `doc/speed.md` (typing, scrolling, drawing, saving: the figures and the limits CI holds) |
 | Shells | `doc/sheet-shell.md` (its "Four surfaces" governs the GTK chrome; `doc/native-chrome.md` is what replaces it, milestone by milestone), `doc/text-shell.md`, `doc/tui-shell.md`, `doc/web-shell.md`, `doc/windows-shell.md`, `doc/macos-shell.md`, `doc/flatpak.md` |
-| The sandboxed CLI | `doc/wasi.md` (`grind` as a WASI component: what it can reach, what it cannot do), `doc/headless.md` (running unattended: which build for whose documents, and the samples) |
+| The sandboxed CLI | `doc/wasi.md` (`grind` as a WASI component: what it can reach, what it cannot do), `doc/headless.md` (running unattended: which build for whose documents, and the samples), `doc/serverless.md` (the conversion service on four platforms) |
 | Parity and licences | `doc/cli-parity-sheet.md`, `doc/cli-parity-text.md`, `doc/cli-parity-calc.md`, `doc/feature-matrix.md`, `doc/third-party.md` |
 | Releases | `doc/releasing.md` (which version comes out, how to make a release, going to 1.0) |
 | The language | `doc/rust-idioms.md` (which spelling, what CI's lints hold, what to do when a toolchain arrives) |
@@ -244,6 +244,7 @@ two, `Containerfile.cli` and the same binary in Debian, `Containerfile.cli-debia
 and drives both browser images as `deploy/`'s Compose files run them;
 `documents.yml`, `screenshots.yml` and `mac-drive.yml`
 compile nothing and use published binaries; `mac-session.yml` is dispatch-only;
+`serverless.yml` builds `examples/serverless/`'s image and runs it with each platform file's settings;
 `setup-action.yml` runs the root `action.yml` (the GitHub Action that installs the released CLI,
 `doc/github-action.md`) on every runner kind; `deny.yml` checks Cargo.lock against RustSec on
 every push and weekly (`deny.toml`); `dependabot-third-party.yml` commits the regenerated licence

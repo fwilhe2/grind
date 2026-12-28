@@ -15,6 +15,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- There are samples for converting uploaded documents to PDF on Knative, Google Cloud Run, AWS Lambda and Azure
+  Container Apps: a container file to build and what each platform needs to run it.
+- `grind-wasi --wasm` also runs a component that was compiled before, so its first run is as fast as the others.
+
 ### Fixes
 
 - In the browser with `grind serve`, renaming, saving or deleting a document right after another of

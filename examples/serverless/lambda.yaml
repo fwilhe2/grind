@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+
+# The conversion service on AWS Lambda (doc/serverless.md), from an image in your own ECR:
+#
+#   aws cloudformation deploy --template-file lambda.yaml --stack-name grind-service \
+#     --capabilities CAPABILITY_IAM --parameter-overrides Image=ACCOUNT.dkr.ecr.REGION.amazonaws.com/grind-service:1
+#
+# Only a request signed by an identity of your account that may invoke the function is answered.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Turns uploaded documents into PDFs with grind
+Parameters:
+  Image:
+    Type: String
+    Description: The image, built with --target lambda for one architecture
+  Architecture:
+    Type: String
+    Default: x86_64
+    AllowedValues: [x86_64, arm64]
+  Instances:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    Description: The most that may run at once, and so the most it can cost
+Resources:
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      # Writing its log, and nothing else.
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+  Function:
+    Type: AWS::Lambda::Function
+    Properties:
+      PackageType: Image
+      Code:
+        ImageUri: !Ref Image
+      Architectures: [!Ref Architecture]
+      Role: !GetAtt Role.Arn
+      # Refused where the account has fewer than 100 left over: doc/serverless.md.
+      ReservedConcurrentExecutions: !Ref Instances
+      # About one processor. An instance converts one document at a time.
+      MemorySize: 1769
+      Timeout: 90
+      Environment:
+        Variables:
+          AT_ONCE: "1"
+          MEMORY: "1280"
+          TIMEOUT: "60"
+          # Lambda takes 6 MB, in which a document grows by a third.
+          MAX_UPLOAD: "4"
+          # A PDF may be larger than 6 MB when it is streamed.
+          AWS_LWA_INVOKE_MODE: response_stream
+  Url:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt Function.Arn
+      AuthType: AWS_IAM
+      InvokeMode: RESPONSE_STREAM
+Outputs:
+  Url:
+    Value: !GetAtt Url.FunctionUrl

@@ -210,6 +210,14 @@ class Wasmtime(unittest.TestCase):
             with self.assertRaisesRegex(wrapper.Refused, "not on PATH"):
                 wrapper.wasmtime()
 
+    def test_a_compiled_component_is_said_to_be_one(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(wrapper, "wasmtime", return_value="w"):
+            for name, said in [("grind.wasm", []), ("grind.cwasm", ["--allow-precompiled", "-C", "cache=n"])]:
+                path = pathlib.Path(folder, name)
+                path.touch()
+                run = wrapper.command(["--wasm", str(path), "--no-cwd", "info"])
+                self.assertEqual(run, ["w", "run", *said, str(path), "info"])
+
 
 if __name__ == "__main__":
     unittest.main()

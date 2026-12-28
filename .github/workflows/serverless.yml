@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# The samples for serverless platforms (`doc/serverless.md`): the image built as somebody would build
+# it and run as each platform runs it, on both kinds of processor. Nothing is published.
+name: serverless
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - examples/serverless/**
+      - examples/headless/service.py
+      - scripts/grind-wasi
+      - .github/scripts/serverless-check.py
+      - .github/workflows/serverless.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: serverless-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: x86_64
+            sha256: 5ccd1df155e92aa3eb055e60fba492afdebf424626a7983b13a39aa5c2b71616
+          - os: ubuntu-24.04-arm
+            arch: arm64
+            sha256: 65ade4687c22c308ff7acac6974d088d8aafaadea59e61985a083bad86f921d2
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image, and Lambda's
+        run: |
+          .github/scripts/retry.sh docker build -f examples/serverless/Containerfile -t grind-service .
+          .github/scripts/retry.sh docker build -f examples/serverless/Containerfile --target lambda -t grind-lambda .
+      - name: AWS's emulator of Lambda (Apache-2.0)
+        env:
+          ARCH: ${{ matrix.arch }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o emulator \
+            "https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/download/v1.38/aws-lambda-rie-$ARCH"
+          echo "$SHA256  emulator" | sha256sum --check
+          chmod +x emulator
+      - run: python3 -c 'import yaml' || sudo apt-get install -y python3-yaml
+      - run: .github/scripts/serverless-check.py run grind-service grind-lambda ./emulator
+      - if: matrix.arch == 'x86_64'
+        run: .github/scripts/serverless-check.py schemas

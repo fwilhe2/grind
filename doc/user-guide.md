@@ -1228,7 +1228,7 @@ grind-wasi text export-pdf report.fodt report.pdf
 
 A document outside that folder cannot be read or written, but the others inside it can, so give a document you do not trust a folder of its own. `grind serve` and `grind lsp` do not run this way. The first command takes up to a minute, and the ones after it start quickly. To stop a document that keeps grind busy, give the script `--timeout 60` (seconds) and `--memory 1024` (megabytes) before the command.
 
-A tool that fetches WebAssembly components from a registry finds the same component at ghcr.io/fwilhe2/grind-wasi. For many documents at once there are samples to copy: one converts a folder of them, one answers uploads and one checks pull requests. [Running grind unattended](https://github.com/fwilhe2/grind/blob/main/doc/headless.md) explains them.
+A tool that fetches WebAssembly components from a registry finds the same component at ghcr.io/fwilhe2/grind-wasi. For many documents at once there are samples to copy: one converts a folder of them, one answers uploads and one checks pull requests. [Running grind unattended](https://github.com/fwilhe2/grind/blob/main/doc/headless.md) explains them. To run the one that answers uploads on Knative, Google Cloud Run, AWS Lambda or Azure, see [Converting documents on a serverless platform](https://github.com/fwilhe2/grind/blob/main/doc/serverless.md).
 
 # **10. Troubleshooting**
 

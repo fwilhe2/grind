@@ -4,14 +4,15 @@
 # SPDX-License-Identifier: MIT
 """Turn uploaded documents into PDFs, each in a sandbox of its own.
 
-  examples/headless/service.py [PORT]                             (8000 when none is given)
+  examples/headless/service.py [PORT]                             ($PORT, or 8000, when none is given)
   curl --data-binary @letter.docx -o letter.pdf http://127.0.0.1:8000/letter.docx
 
 The document is the request's body, and the address ends in its name, of which only the extension
 is used. The answer is the PDF, or a line that says what is wrong.
 
-This is a sample and not a server to put on the internet: it answers this computer only, and knows
-no users, no encryption and no queue. What it shows is how one request is kept from everything
+This is a sample and not a server to put on the internet: it answers this computer only, unless told
+otherwise, and knows no users, no encryption and no queue. `examples/serverless/` runs it where the
+platform in front of it knows them. What it shows is how one request is kept from everything
 else: a folder of its own, no network, and a limit on size, time and memory.
 
 In the environment, with what holds without them:
@@ -21,12 +22,15 @@ In the environment, with what holds without them:
   TIMEOUT=60             seconds a conversion may compute
   MEMORY=1024            megabytes it may use
   AT_ONCE=2              documents converted at the same time; one more is told to come back
+  LISTEN=127.0.0.1       the address it answers on; 0.0.0.0 is every network the computer is in,
+                         which is for a container with a server that knows the users in front of it
 """
 
 import http.server
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -86,6 +90,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
     # Seconds a client may keep a request waiting for its next bytes.
     timeout = 30
 
+    def do_GET(self) -> None:
+        """What a platform asks to learn whether the service runs."""
+        if self.path == "/":
+            self.send(200, "text/plain", b"POST a document here, to an address that ends in its name\n")
+        else:
+            self.send(404, "text/plain", b"nothing here\n")
+
     def do_POST(self) -> None:
         try:
             status, kind, answer = 200, "application/pdf", self.answer()
@@ -94,6 +105,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except OSError as error:
             print(error, file=sys.stderr)
             status, kind, answer = 500, "text/plain", b"something went wrong here\n"
+        self.send(status, kind, answer)
+
+    def send(self, status: int, kind: str, answer: bytes) -> None:
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(answer)))
@@ -126,13 +140,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
 def main() -> None:
     if GRIND is None:
         sys.exit("grind-wasi is not on PATH")
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"http://127.0.0.1:{server.server_port}/", flush=True)
+    port = int(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("PORT", "8000"))
+    server = http.server.ThreadingHTTPServer((os.environ.get("LISTEN", "127.0.0.1"), port), Handler)
+    # Leaving waits for the documents being converted.
+    server.daemon_threads = False
+    # What a platform stops a container with. The first program in one ignores it unless told.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    print(f"http://{server.server_address[0]}:{server.server_port}/", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    server.server_close()
 
 
 if __name__ == "__main__":

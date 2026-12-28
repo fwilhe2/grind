@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+
+# The conversion service on Google Cloud Run (doc/serverless.md). Put your image in, and:
+#
+#   gcloud run services replace cloud-run.yaml --region europe-west1
+#
+# Nobody can call it until they are given the role "Cloud Run Invoker". Do not give it to allUsers.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: grind-service
+spec:
+  template:
+    metadata:
+      annotations:
+        # The most instances there may be, and so the most it can cost.
+        autoscaling.knative.dev/maxScale: "5"
+        # A whole Linux kernel, which Wasmtime is tested on.
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      # The same number as AT_ONCE, so that Cloud Run queues what the service would refuse.
+      containerConcurrency: 2
+      timeoutSeconds: 120
+      containers:
+        - image: europe-west1-docker.pkg.dev/PROJECT/REPOSITORY/grind-service:1
+          ports:
+            - containerPort: 8080
+          env:
+            - name: AT_ONCE
+              value: "2"
+            # Twice this, Python, and the files in /tmp have to fit into the memory below.
+            - name: MEMORY
+              value: "640"
+            - name: TIMEOUT
+              value: "60"
+          resources:
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          startupProbe:
+            httpGet:
+              path: /
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        # Files are kept in memory on Cloud Run; without this there is no limit to them.
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
