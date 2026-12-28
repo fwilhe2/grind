@@ -1521,6 +1521,11 @@ impl Shell {
         }
     }
 
+    /// Whether leaving the document loses something: unsaved changes, or a cell still being typed.
+    fn would_lose(&self, mode: Mode) -> bool {
+        self.unsaved(mode) || (mode == Mode::Sheet && self.sheet.is_typed_in())
+    }
+
     /// What is on screen is kept nowhere, however little was edited.
     fn nowhere_saved(&self) {
         self.saved.set(Some((self.mode.get(), u64::MAX)));
@@ -2254,7 +2259,7 @@ impl Shell {
     /// Whether another document may take the place of this one. **Asked first**: it is the one
     /// thing that throws a document away.
     fn may_replace(&self, what: &str) -> bool {
-        !self.unsaved(self.mode.get())
+        !self.would_lose(self.mode.get())
             || confirm(&tr!(
                 "{what}? Unsaved changes to the document you have will be lost.",
                 what = what
@@ -2333,7 +2338,7 @@ impl Shell {
             return;
         };
         let closing = self.document_name();
-        if self.unsaved(mode)
+        if self.would_lose(mode)
             && !confirm(&tr!(
                 "Close {closing}? The changes you have not saved will be lost.",
                 closing = closing
@@ -3740,7 +3745,7 @@ fn wire_window(shell: &Rc<Shell>, window: &web_sys::Window) -> Result<(), JsValu
     // word it, so there is nothing to phrase here.
     let unload = shell.clone();
     listen(window, "beforeunload", move |event: Event| {
-        if !unload.unsaved(unload.mode.get()) {
+        if !unload.would_lose(unload.mode.get()) {
             return;
         }
         event.prevent_default();

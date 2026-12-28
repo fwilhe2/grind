@@ -223,6 +223,25 @@ const check = (label, actual, expected) => {
   await frame();
   check("with its formula's value", shown(), "42");
 
+  const leaving = () => !window.dispatchEvent(new dom.window.Event("beforeunload", { cancelable: true }));
+  const type = (text) => {
+    byId("formula").value = text;
+    byId("formula").dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+  };
+  check("a file as it was opened is left without a question", leaving(), false);
+  key(byId("surface"), "F2");
+  check("and so is a cell opened and not touched", leaving(), false);
+  type("=SUM(");
+  check("a cell being typed is asked about", leaving(), true);
+  agree = false;
+  byId("close").click();
+  await frame();
+  check("and when its formula cannot be stored, by Close as well",
+    [asked, byId("formula").value, byId("welcome").hidden], [1, "=SUM(", true]);
+  key(byId("formula"), "Escape");
+  check("until it is given up", leaving(), false);
+  asked = 0;
+
   await enter("7");
   agree = false;
   byId("close").click();

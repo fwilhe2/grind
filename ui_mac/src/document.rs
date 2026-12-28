@@ -64,13 +64,14 @@ pub use mac::{Controller, Document};
 #[cfg(target_os = "macos")]
 mod mac {
     use std::cell::{Cell, RefCell};
+    use std::ffi::c_void;
     use std::path::Path;
     use std::rc::Rc;
     use std::sync::Arc;
 
     use grind_core::{DocumentKind, Form};
     use objc2::rc::{Allocated, Retained, Weak as ObjcWeak};
-    use objc2::runtime::{AnyClass, AnyObject};
+    use objc2::runtime::{AnyClass, AnyObject, Bool, MessageReceiver, Sel};
     use objc2::{
         ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
     };
@@ -283,6 +284,39 @@ mod mac {
                 let () = unsafe { msg_send![super(self), showWindows] };
                 self.recall_window();
                 self.take_keyboard();
+            }
+
+            /// A cell still being typed goes into the file too.
+            #[unsafe(method(saveDocument:))]
+            fn save_document(&self, sender: Option<&AnyObject>) {
+                if self.settled() {
+                    // SAFETY: the superclass's own method, with its own signature.
+                    let () = unsafe { msg_send![super(self), saveDocument: sender] };
+                }
+            }
+
+            #[unsafe(method(saveDocumentAs:))]
+            fn save_document_as(&self, sender: Option<&AnyObject>) {
+                if self.settled() {
+                    // SAFETY: the superclass's own method, with its own signature.
+                    let () = unsafe { msg_send![super(self), saveDocumentAs: sender] };
+                }
+            }
+
+            /// `NSDocument` asks, or saves, only when the document is marked edited, so a cell being
+            /// typed is stored first. One that cannot be stored keeps the window open.
+            #[unsafe(method(canCloseDocumentWithDelegate:shouldCloseSelector:contextInfo:))]
+            fn can_close(&self, delegate: &AnyObject, answer: Option<Sel>, context: *mut c_void) {
+                if self.settled() {
+                    // SAFETY: the superclass's own method, with its own signature.
+                    unsafe {
+                        let () = msg_send![super(self), canCloseDocumentWithDelegate: delegate, shouldCloseSelector: answer, contextInfo: context];
+                    }
+                } else if let Some(answer) = answer {
+                    // SAFETY: the signature AppKit documents for this selector,
+                    // `document:shouldClose:contextInfo:`, and the context it came with.
+                    let () = unsafe { delegate.send_message(answer, (self, Bool::NO, context)) };
+                }
             }
 
             /// The window's size, inspector and zoom kept for this file before it goes.
@@ -724,6 +758,18 @@ mod mac {
                     inspector.refresh();
                 }
             }
+        }
+
+        /// Store a cell still being typed; whether none is left open.
+        pub fn settled(&self) -> bool {
+            let pane = self.ivars().pane.borrow().clone();
+            pane.is_none_or(|pane| pane.settled())
+        }
+
+        /// Whether a cell is being typed into.
+        pub fn is_editing(&self) -> bool {
+            let pane = self.ivars().pane.borrow().clone();
+            pane.is_some_and(|pane| pane.is_editing())
         }
 
         /// View ▸ Focus Mode: the toolbar and every pane go, the window fills the screen and the

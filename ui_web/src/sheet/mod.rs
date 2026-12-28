@@ -2541,6 +2541,15 @@ impl Ui {
         !self.editing.get()
     }
 
+    /// Whether an open edit holds something its cell does not.
+    pub fn is_typed_in(&self) -> bool {
+        let stored = || {
+            self.app
+                .input_text(self.sheet.get(), self.selection.get().active)
+        };
+        self.editing.get() && stored().unwrap_or_default() != self.dom.formula.value()
+    }
+
     /// Empty rows or columns on `side` of the selection (`nav::insert`), which moves onto them.
     fn insert_lines(&self, side: nav::Dir) {
         if !self.settled() {

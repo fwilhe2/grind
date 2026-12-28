@@ -221,6 +221,17 @@ bounded 120 "$mac" "$out/edited.fods" --drive "$out/edit.drive" --out "$out/edit
     || fail "the formula was not stored as a formula"
 say "   a typed number and formula are saved in place, lint clean, and project as typed"
 
+# A cell still being typed is work like any other: saving, closing and quitting each keep it.
+for way in s w q; do
+    cp "$out/sample/sample.fods" "$out/typed-$way.fods"
+    printf 'key cmd+l\ntype Z90\nkey return\ntype 43\nkey cmd+%s\nwait 2\n' "$way" > "$out/typed-$way.drive"
+    bounded 120 "$mac" "$out/typed-$way.fods" --drive "$out/typed-$way.drive" --out "$out/typed-$way" \
+        > "$out/typed-$way.txt" || fail "the drive that ends in cmd+$way failed: $(cat "$out/typed-$way.txt")"
+    [ "$("$grind" sheet view "$out/typed-$way.fods" Z90 | tr -d ' \r')" = "43" ] \
+        || fail "cmd+$way in the middle of typing lost the cell: $(cat "$out/typed-$way.txt")"
+done
+say "   a cell still being typed is kept by a save, a close and a quit"
+
 # An imported workbook is untitled: editing it writes nothing beside it and nothing into it,
 # autosave included.
 workbook="xlsx/tests/data/sample.xlsx"

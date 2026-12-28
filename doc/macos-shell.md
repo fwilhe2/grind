@@ -185,6 +185,8 @@ Pages all do it — and the user chose the convention. This is the first client 
 autosave; `doc/feature-matrix.md` §9 and `doc/not-doing.md` §3 say "the Mac only, by platform
 convention". What makes it safe here rather than reckless:
 
+- **A cell still being typed counts.** Nothing in it has reached the core, so the document is not marked
+  edited: Save, closing and quitting each store it first, and one that cannot be stored stays open.
 - **An untouched document is never written.** `NSDocument` autosaves only a document with
   changes, and the observer is registered after the load, so opening a file is not an edit.
   M4's exit criterion asserts the bytes *and* the modification time.

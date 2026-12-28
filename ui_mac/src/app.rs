@@ -19,13 +19,13 @@ use std::process::ExitCode;
 use grind_core::DocumentKind;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSAboutPanelOptionApplicationVersion, NSAboutPanelOptionCredits, NSAboutPanelOptionKey,
     NSAboutPanelOptionVersion, NSAlert, NSAlertFirstButtonReturn, NSApplication,
-    NSApplicationActivationPolicy, NSApplicationDelegate, NSControlStateValueOff,
-    NSControlStateValueOn, NSEventModifierFlags, NSMenu, NSMenuItem, NSPopUpButton, NSToolbarItem,
-    NSWindow,
+    NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationTerminateReply,
+    NSControlStateValueOff, NSControlStateValueOn, NSEventModifierFlags, NSMenu, NSMenuItem,
+    NSPopUpButton, NSToolbarItem, NSWindow,
 };
 use objc2_foundation::{
     NSAttributedString, NSDictionary, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect,
@@ -82,6 +82,30 @@ define_class!(
                 self.show_welcome();
             }
             true
+        }
+
+        /// AppKit has asked about the documents marked edited by now, and a cell still being typed
+        /// marks nothing: store it and quit again, which asks about its document as well. One that
+        /// cannot be stored keeps the application open.
+        #[unsafe(method(applicationShouldTerminate:))]
+        fn should_terminate(&self, app: &NSApplication) -> NSApplicationTerminateReply {
+            let documents = self.ivars().controller.documents();
+            let typed_in: Vec<_> = documents
+                .iter()
+                .filter_map(|document| document.downcast::<Document>().ok())
+                .filter(|document| document.is_editing())
+                .collect();
+            if typed_in.is_empty() {
+                return NSApplicationTerminateReply::TerminateNow;
+            }
+            if typed_in.iter().all(|document| document.settled()) {
+                // SAFETY: `terminate:` is an action, a nil sender is allowed, and the delay has it
+                // sent once this answer has been taken.
+                unsafe {
+                    let () = msg_send![app, performSelector: sel!(terminate:), withObject: None::<&AnyObject>, afterDelay: 0.0_f64];
+                }
+            }
+            NSApplicationTerminateReply::TerminateCancel
         }
 
         /// A document application keeps running with no windows, which is the Mac convention

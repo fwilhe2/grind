@@ -39,6 +39,10 @@ lands, and the release workflow publishes the section as it stands.
   the first change into a cell lost what was typed without asking. It now asks whether to save.
 - In the GNOME spreadsheet, closing the window or opening another document in the middle of typing the first change
   into a cell lost what was typed without asking. It now asks. Ctrl+S in the middle of typing now saves the cell too.
+- In the browser, leaving the page in the middle of typing the first change into a cell lost what was typed without
+  asking. The browser now asks.
+- On the Mac, saving, closing or quitting in the middle of typing a cell left out what was typed. It is now stored
+  first. A formula that cannot be read keeps the window open.
 - Undo and redo in a text document put the caret where the text changed. After a redo it could stand one letter
   short of the end.
 
