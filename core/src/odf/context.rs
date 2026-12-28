@@ -15,19 +15,19 @@ use std::io::BufRead;
 use quick_xml::NsReader;
 use quick_xml::XmlVersion;
 use quick_xml::events::{BytesStart, Event};
-use quick_xml::name::ResolveResult;
+use quick_xml::name::{QName, ResolveResult};
 
 use super::names::{Name, Ns};
 use crate::{Error, Result};
 
-/// Resolved attributes of one element.
-///
-/// ponytail: owned strings per element rather than borrowed from the parse buffer — an allocation
-/// per attribute, in exchange for no lifetimes through every context. Revisit only if a profile
-/// blames it.
+/// Resolved attributes of one element: owned strings rather than borrowed from the parse buffer, in
+/// exchange for no lifetimes through every context.
 #[derive(Debug, Default)]
 pub struct Attrs {
+    /// The element's own are the first `used`; [`parse`] writes each element's over the last one's,
+    /// so a large sheet does not allocate a million strings to drop them again.
     items: Vec<(Name, String)>,
+    used: usize,
     span: std::ops::Range<usize>,
 }
 
@@ -43,21 +43,18 @@ impl Attrs {
     /// Every attribute's name, in document order — for a reader asking whether an element says
     /// anything beyond what it reads.
     pub fn names(&self) -> impl Iterator<Item = &Name> {
-        self.items.iter().map(|(name, _)| name)
+        self.iter().map(|(name, _)| name)
     }
 
     pub(super) fn iter(&self) -> impl Iterator<Item = (&Name, &str)> {
-        self.items
+        self.items[..self.used]
             .iter()
             .map(|(name, value)| (name, value.as_str()))
     }
 
     #[must_use]
     pub fn get(&self, ns: Ns, local: &str) -> Option<&str> {
-        self.items
-            .iter()
-            .find(|(n, _)| n.is(ns, local))
-            .map(|(_, v)| v.as_str())
+        self.iter().find(|(n, _)| n.is(ns, local)).map(|(_, v)| v)
     }
 
     /// First of several accepted spellings of the same idea — a value type is written both
@@ -110,39 +107,94 @@ impl<S> Context<S> for Ignore {}
 /// a crafted file nesting until the box allocations exhaust memory.
 const MAX_DEPTH: usize = 256;
 
-fn collect_attrs<R: BufRead>(
-    reader: &NsReader<R>,
-    e: &BytesStart,
-    span: std::ops::Range<usize>,
-) -> Result<Attrs> {
-    let mut items = Vec::new();
-    for attr in e.attributes() {
-        // A malformed attribute is not worth failing a document over; skip it.
-        let Ok(attr) = attr else { continue };
-        let (rr, local) = reader.resolver().resolve_attribute(attr.key);
-        let ns = match rr {
-            ResolveResult::Bound(n) => Ns::from_uri(n.as_ref()),
-            // Unprefixed attributes are in no namespace at all — not the default one.
-            _ => Ns::Other,
-        };
-        // XML attribute-value normalization (§3.3.3): entity references resolved, literal
-        // tabs and newlines folded to spaces. ODF documents carry no XML declaration saying
-        // 1.1, so 1.0's rules are the ones that apply.
-        let Ok(value) = attr.normalized_value(XmlVersion::Implicit1_0) else {
-            continue;
-        };
-        items.push((Name::new(ns, local.as_ref()), value.into_owned()));
-    }
-    Ok(Attrs { items, span })
+/// What each prefix met so far stands for. [`Names::enter`] and [`Names::leave`] forget it all where
+/// a declaration may have changed that: a file declares some thirty namespaces on its root, and
+/// looking through them for every name is a good part of reading a sheet.
+#[derive(Default)]
+struct Names {
+    known: Vec<(Option<String>, Ns)>,
+    /// The depth of each open element that declares a namespace.
+    declaring: Vec<usize>,
 }
 
-fn resolved_name<R: BufRead>(reader: &NsReader<R>, e: &BytesStart) -> Name {
-    let (rr, local) = reader.resolver().resolve_element(e.name());
-    let ns = match rr {
+/// More prefixes than any document uses; past it they are looked up again, not searched for here.
+const MAX_KNOWN: usize = 64;
+
+impl Names {
+    fn enter(&mut self, e: &BytesStart, depth: usize) {
+        if e.contains("xmlns") {
+            self.known.clear();
+            self.declaring.push(depth);
+        }
+    }
+
+    /// The element at `depth` is closed.
+    fn leave(&mut self, depth: usize) {
+        if self.declaring.pop_if(|at| *at >= depth).is_some() {
+            self.known.clear();
+        }
+    }
+
+    fn resolve<'n>(&mut self, name: QName<'n>, find: impl Fn(QName<'n>) -> Ns) -> (Ns, &'n str) {
+        let (local, prefix) = name.decompose();
+        let prefix = prefix.map(quick_xml::name::Prefix::into_inner);
+        let known = self.known.iter().find(|(p, _)| p.as_deref() == prefix);
+        let ns = known.map_or_else(|| find(name), |(_, ns)| *ns);
+        if known.is_none() {
+            if self.known.len() >= MAX_KNOWN {
+                self.known.clear();
+            }
+            self.known.push((prefix.map(str::to_owned), ns));
+        }
+        (ns, local.into_inner())
+    }
+
+    fn element(&mut self, reader: &NsReader<&[u8]>, e: &BytesStart, into: &mut Name) {
+        let (ns, local) = self.resolve(e.name(), |name| {
+            bound(&reader.resolver().resolve_element(name).0)
+        });
+        into.ns = ns;
+        into.local.clear();
+        into.local.push_str(local);
+    }
+
+    fn attributes(&mut self, reader: &NsReader<&[u8]>, e: &BytesStart, into: &mut Attrs) {
+        into.used = 0;
+        for attr in e.attributes() {
+            // A malformed attribute is not worth failing a document over; skip it.
+            let Ok(attr) = attr else { continue };
+            // An unprefixed one is in no namespace at all — not the default one.
+            let (ns, local) = match attr.key.prefix() {
+                None => (Ns::Other, attr.key.into_inner()),
+                Some(_) => self.resolve(attr.key, |name| {
+                    bound(&reader.resolver().resolve_attribute(name).0)
+                }),
+            };
+            // XML attribute-value normalization (§3.3.3): entity references resolved, literal
+            // tabs and newlines folded to spaces. ODF documents carry no XML declaration saying
+            // 1.1, so 1.0's rules are the ones that apply.
+            let Ok(value) = attr.normalized_value(XmlVersion::Implicit1_0) else {
+                continue;
+            };
+            if into.used == into.items.len() {
+                into.items.push((Name::new(ns, ""), String::new()));
+            }
+            let (name, text) = &mut into.items[into.used];
+            name.ns = ns;
+            name.local.clear();
+            name.local.push_str(local);
+            text.clear();
+            text.push_str(&value);
+            into.used += 1;
+        }
+    }
+}
+
+fn bound(namespace: &ResolveResult) -> Ns {
+    match namespace {
         ResolveResult::Bound(n) => Ns::from_uri(n.as_ref()),
         _ => Ns::Other,
-    };
-    Name::new(ns, local.as_ref())
+    }
 }
 
 /// Replace every byte that is not part of valid UTF-8 with `?`, one byte for one byte, so a
@@ -222,9 +274,11 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
     // attack does not apply. Depth is bounded below.
 
     let mut stack: Vec<Box<dyn Context<S>>> = vec![root];
-    let mut buf = Vec::new();
     // Positions as indices into `input_bytes`, a byte-order mark included (`xml::bom_len`).
     let shift = super::xml::bom_len(&input_bytes);
+    let mut names = Names::default();
+    let mut name = Name::new(Ns::Other, "");
+    let mut attrs = Attrs::default();
 
     loop {
         // Where this event begins, for [`Attrs::span`]. `buffer_position` after a read points
@@ -232,7 +286,7 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
         // `trim_text` is off, the whitespace between two elements arrives as its own `Text`
         // event rather than being folded into the next element's span.
         let from = reader.buffer_position() as usize + shift;
-        let event = match reader.read_event_into(&mut buf) {
+        let event = match reader.read_event() {
             Ok(event) => event,
             Err(e) if stack.len() > 1 && breaks_off(&e, &input_bytes[from..]) => break,
             Err(e) => return Err(Error::Xml(e.to_string())),
@@ -246,8 +300,10 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
                         "element nesting deeper than {MAX_DEPTH}"
                     )));
                 }
-                let name = resolved_name(&reader, &e);
-                let attrs = collect_attrs(&reader, &e, span)?;
+                names.enter(&e, stack.len());
+                names.element(&reader, &e, &mut name);
+                names.attributes(&reader, &e, &mut attrs);
+                attrs.span = span;
                 let child = stack
                     .last_mut()
                     .expect("stack never empties")
@@ -258,8 +314,10 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
             // `<table:table-cell/>` — start and end in one event, and by far the most
             // common element in a sheet.
             Event::Empty(e) => {
-                let name = resolved_name(&reader, &e);
-                let attrs = collect_attrs(&reader, &e, span)?;
+                names.enter(&e, stack.len());
+                names.element(&reader, &e, &mut name);
+                names.attributes(&reader, &e, &mut attrs);
+                attrs.span = span;
                 if let Some(mut child) = stack
                     .last_mut()
                     .expect("stack never empties")
@@ -267,12 +325,14 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
                 {
                     child.end(sink);
                 }
+                names.leave(stack.len());
             }
             Event::End(_) => {
                 // Guard the root: a stray close tag must not empty the stack.
                 if stack.len() > 1 {
                     let mut done = stack.pop().expect("checked len");
                     done.end(sink);
+                    names.leave(stack.len());
                 }
             }
             Event::Text(t) => {
@@ -312,7 +372,6 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
             Event::Eof => break,
             _ => {}
         }
-        buf.clear();
     }
 
     // Close anything the document left open rather than discarding its content.
@@ -358,7 +417,10 @@ pub fn white_space<'a>(text: &'a str, spaced: &mut bool) -> std::borrow::Cow<'a,
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write as _;
+
     use super::*;
+    use crate::odf::names::{OFFICE, STYLE, TABLE, TEXT};
     use std::assert_matches;
 
     /// The contexts below use a made-up `x:` vocabulary rather than a real ODF one, and
@@ -387,8 +449,6 @@ mod tests {
         out
     }
 
-    /// An entity reference is a character of the document, and arrives from the parser as its
-    /// own event: the run it sits between must not lose it.
     /// Wherever a document is cut, what is left can be closed off into XML that is whole; one broken
     /// in the middle is not taken for one that ends there.
     #[test]
@@ -417,6 +477,56 @@ mod tests {
         }
     }
 
+    /// Every element as `ns:name`, with its attributes likewise.
+    struct Spelled;
+
+    impl Context<String> for Spelled {
+        fn start_child(
+            &mut self,
+            name: &Name,
+            attrs: &Attrs,
+            sink: &mut String,
+        ) -> Option<Box<dyn Context<String>>> {
+            let _ = write!(sink, "{}:{}", name.ns.prefix(), name.local);
+            for (name, value) in attrs.iter() {
+                let _ = write!(sink, " {}:{}={value}", name.ns.prefix(), name.local);
+            }
+            sink.push('\n');
+            Some(Box::new(Spelled))
+        }
+    }
+
+    /// What a prefix stands for is remembered from one element to the next, and forgotten where a
+    /// declaration starts or stops holding. An element's attributes are its own and no other's.
+    #[test]
+    fn a_prefix_stands_for_what_is_declared_where_it_is_used() {
+        let xml = format!(
+            "<p:a xmlns:p=\"{TEXT}\" xmlns=\"{OFFICE}\" p:x=\"1\" y=\"2\"><b p:x=\"&lt;\"/>\
+             <p:c xmlns:p=\"{TABLE}\"><p:d p:x=\"3\"/><p:e xmlns:p=\"{STYLE}\" p:x=\"4\"/><p:f/></p:c>\
+             <g xmlns=\"\"/><q:h q:x=\"5\"/><p:i p:x=\"6\"/><j/></p:a>"
+        );
+        let mut out = String::new();
+        parse(xml.as_bytes(), Box::new(Spelled), &mut out).expect("parses");
+        let out: Vec<&str> = (out.lines())
+            .map(|line| line.split(" ?:p=").next().unwrap())
+            .collect();
+        assert_eq!(
+            out[1..],
+            [
+                "office:b text:x=<",
+                "table:c",
+                "table:d table:x=3",
+                "style:e",
+                "table:f",
+                "?:g ?:xmlns=",
+                "?:h ?:x=5",
+                "text:i text:x=6",
+                "office:j",
+            ]
+        );
+        assert!(out[0].starts_with("text:a"), "{}", out[0]);
+    }
+
     #[test]
     fn white_space_is_one_space_and_none_after_another() {
         let read = |pieces: &[&str], opened: bool| -> Vec<String> {
@@ -436,6 +546,8 @@ mod tests {
         );
     }
 
+    /// An entity reference is a character of the document, and arrives from the parser as its
+    /// own event: the run it sits between must not lose it.
     #[test]
     fn an_entity_reference_is_content_and_not_markup() {
         assert_eq!(text_of("<x:p>a&amp;b</x:p>"), "a&b");
@@ -542,6 +654,7 @@ mod tests {
                 (Name::new(Ns::Office, "d"), "0".into()),
                 (Name::new(Ns::Office, "e"), "99".into()),
             ],
+            used: 5,
             span: 0..0,
         };
         assert_eq!(attrs.get(Ns::Style, "a"), Some("3"));

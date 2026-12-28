@@ -22,20 +22,21 @@ formula's value changed since opening) of `odf::write::write` in `sheet/src/odf/
 
 More than half is checking, which is what keeps saving from making a file worse (`CLAUDE.md`, Architecture 7).
 
+After a single edit, which is the common save, reading back and counting were about 80% of it.
+
 ## Proposal
 
-Read the written file once instead of several times: `verify` and `losses_allowing` each go through it with their own
-reader. Then see whether the checks can start from what the splice left untouched, which is the file's own bytes.
+Read each file once instead of several times, and do the two independent checks at the same time.
 
-Decision: whether a check may skip a part because the writer copied it, or must go on reading the result with no
-trust in the writer. The second is worth more than the time it takes unless a save is long enough to wait for.
+Decided: a check does not skip a part because the writer copied it. A save now takes little longer than opening the
+file, and the check is worth more than what is left to gain (`doc/speed.md` §3).
 
 ## To do
 
-- [ ] Measure a save of the same sheet after a single edit, which is the common one; the figures above are the worst case.
-- [ ] One pass over the written file for both checks.
-- [ ] Decide what a check may skip.
-- [ ] A lower limit in `print/examples/speed.rs`, new figures in `doc/speed.md`, a line in `CHANGELOG.md`.
+- [x] Measure a save of the same sheet after a single edit, which is the common one; the figures above are the worst case.
+- [x] One pass over each file for well-formedness and for what is in it, beside reading the result back.
+- [x] Decide what a check may skip: nothing.
+- [ ] A lower limit in `print/examples/speed.rs` and new figures in `doc/speed.md`, from CI's machine.
 
 ## Caveats
 

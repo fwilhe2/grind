@@ -170,13 +170,13 @@ fn document(kind: &str, body: &str) -> String {
     )
 }
 
-fn sheet(rows: u32, limits: Limits<7>) -> Vec<Timed> {
+fn sheet(rows: u32, limits: Limits<8>) -> Vec<Timed> {
     let source = workbook(rows).into_bytes();
     let mut report = Report {
         document: format!("{rows} rows, {} formulas", rows + 1),
         rows: Vec::new(),
     };
-    let [open, letter, plain, formula, screen, undo, save] = limits;
+    let [open, letter, plain, formula, screen, undo, save, one] = limits;
     let app = grind_sheet::App::new();
     report.time("open", open, 3, || {
         app.open_bytes("speed.fods", &source).unwrap();
@@ -219,7 +219,15 @@ fn sheet(rows: u32, limits: Limits<7>) -> Vec<Timed> {
         from = (from + 50) % rows.max(51);
         app.get_viewport(0, from..from + 50, 0..20).unwrap()
     });
-    report.time("save", save, 3, || {
+    // The file above has a wrong value in every formula, so this writes every row anew.
+    let mut file = Vec::new();
+    report.time("save, every value changed", save, 3, || {
+        file = app.save_bytes(grind_sheet::Form::Flat).unwrap();
+    });
+    app.open_bytes("speed.fods", &file).unwrap();
+    app.enter(0, Pos::new(middle, 2), "5", RecalcMode::Document)
+        .unwrap();
+    report.time("save after one edit", one, 3, || {
         app.save_bytes(grind_sheet::Form::Flat).unwrap()
     });
     report.rows
@@ -316,8 +324,8 @@ fn main() -> ExitCode {
         // Milliseconds, each at least five times what CI's runner took (`doc/speed.md`).
         None => [
             started(15.0),
-            sheet(100, [3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 12.0]),
-            sheet(50_000, [1300.0, 11.0, 1.0, 20.0, 1.0, 1.0, 6000.0]),
+            sheet(100, [3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 12.0, 12.0]),
+            sheet(50_000, [1300.0, 11.0, 1.0, 20.0, 1.0, 1.0, 6000.0, 6000.0]),
             written(3, 1.0, [6.0, 1.0, 1.0, 16.0, 5.0, 1.0]),
             written(300, 15.0, [650.0, 3.0, 50.0, 18.0, 5.0, 35.0]),
         ]

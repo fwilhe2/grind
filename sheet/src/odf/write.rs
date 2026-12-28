@@ -119,31 +119,41 @@ pub(crate) fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
             None => generated.clone().into_bytes(),
         };
 
-    // Check whatever touched somebody's file before it replaces it: unreadable output, or output
-    // that drops what the model never read, is refused.
-    if let Some(source) = source {
-        envelope::check_against(&source.bytes, &content)?;
-        // A sheet somebody deleted takes its contents with it — that is the edit, not a loss.
-        let removed: Vec<std::ops::Range<usize>> = source
-            .tables
-            .iter()
-            .enumerate()
-            .filter(|(ti, _)| !doc.sheets.iter().any(|s| s.origin.table == Some(*ti)))
-            .map(|(_, t)| t.range.clone())
-            .collect();
-        let mut allowed = removed;
-        allowed.extend(overwritten(doc, source, &charts));
-        let lost = envelope::losses_allowing(&source.bytes, &content, &owned, &allowed)
-            .unwrap_or_default();
-        if !lost.is_empty() {
-            let lost = grind_core::odf::losses_in_words(&lost, &lost_thing);
-            return Err(grind_core::Error::WouldLose(lost).into());
+    let finished = || super::validations::written(doc, &content, origin);
+    let rewritten = match source {
+        None => finished()?,
+        // Check whatever touched somebody's file before it replaces it: unreadable output, or
+        // output that drops what the model never read, is refused.
+        Some(source) => {
+            let (lost, rewritten) = grind_core::alongside(
+                || {
+                    // A sheet somebody deleted takes its contents with it — that is the edit, not
+                    // a loss.
+                    let mut allowed: Vec<std::ops::Range<usize>> = source
+                        .tables
+                        .iter()
+                        .enumerate()
+                        .filter(|(ti, _)| !doc.sheets.iter().any(|s| s.origin.table == Some(*ti)))
+                        .map(|(_, t)| t.range.clone())
+                        .collect();
+                    allowed.extend(overwritten(doc, source, &charts));
+                    envelope::losses_allowing(&source.bytes, &content, &owned, &allowed)
+                },
+                || -> Result<Option<Vec<u8>>> {
+                    let rewritten = finished()?;
+                    verify(doc, rewritten.as_deref().unwrap_or(&content))?;
+                    Ok(rewritten)
+                },
+            );
+            let lost = lost?;
+            if !lost.is_empty() {
+                let lost = grind_core::odf::losses_in_words(&lost, &lost_thing);
+                return Err(grind_core::Error::WouldLose(lost).into());
+            }
+            rewritten?
         }
-    }
-    let content = super::validations::written(doc, content, origin)?;
-    if source.is_some() {
-        verify(doc, &content)?;
-    }
+    };
+    let content = rewritten.unwrap_or(content);
     match (form, original, source) {
         (Form::Package, Some(original), Some(source)) => {
             // `styles.xml`: the file's own, with the locale patched in where it changed, or the

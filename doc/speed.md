@@ -67,10 +67,23 @@ Three tests hold it: after generated edits and undos every value equals a full r
 (`sheet/src/properties.rs`), no formula in the test documents or LibreOffice's reads a cell the list does not name
 (`recalc.rs`), and a debug build checks each edit of a small sheet against a full recalculation.
 
-**Saving a large sheet** takes over four times as long as opening it, most of it checking that nothing is lost:
-`issues/saving-a-large-sheet.md`.
+## 3. A save is checked before it replaces the file
 
-## 3. The limits
+What is about to be written is read back whole and compared with the document, and both it and the file it replaces are
+counted, every element and attribute, so that nothing the file had is missing. That is most of a save, and it trusts
+nothing the writer says it left alone. A check that skipped the parts copied from the file would be quicker, and
+would miss a fault in the copying.
+
+- One pass over each document counts what is in it and finds out whether it is well-formed.
+- The counting and the reading back are done at the same time where there are threads (`grind_core::alongside`), and one
+  after the other in a browser.
+- What a prefix stands for is looked up once and not for every name (`context.rs`, `envelope.rs`), since
+  LibreOffice declares some thirty-five of them. That and the rest of the reader are what opening a file takes, too.
+
+Saving after one edit then takes little longer than opening. The worst case, a file whose every value changed, takes
+longer, since every row is taken apart and written again.
+
+## 4. The limits
 
 Each is at least five times what CI measured, and never under a millisecond. The time taken is the least of
 several goes, since a busy machine only ever adds. A limit is there to catch what no noise explains, a step that has

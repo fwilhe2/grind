@@ -140,7 +140,6 @@ pub(super) fn declarations(bytes: &[u8]) -> Option<Vec<(String, String)>> {
 fn scan_until(bytes: &[u8], done: impl Fn(Option<&Node>) -> bool) -> Option<Tree> {
     let mut reader = NsReader::from_reader(bytes);
     reader.config_mut().trim_text(false);
-    let mut buf = Vec::new();
     let shift = super::xml::bom_len(bytes);
 
     let mut root_start = None;
@@ -153,7 +152,7 @@ fn scan_until(bytes: &[u8], done: impl Fn(Option<&Node>) -> bool) -> Option<Tree
 
     loop {
         let from = reader.buffer_position() as usize + shift;
-        let event = reader.read_event_into(&mut buf).ok()?;
+        let event = reader.read_event().ok()?;
         let span = from..reader.buffer_position() as usize + shift;
         match event {
             Event::Start(ref e) | Event::Empty(ref e) => {
@@ -219,7 +218,6 @@ fn scan_until(bytes: &[u8], done: impl Fn(Option<&Node>) -> bool) -> Option<Tree
             Event::Eof => return None,
             _ => {}
         }
-        buf.clear();
     }
     Some(Tree {
         root_start: root_start?,
@@ -292,8 +290,8 @@ fn declared(element: &[u8], extra: &str) -> Vec<u8> {
 /// is, which can only happen for an original too broken to read anything back out of.
 #[must_use]
 pub fn merge(original: &[u8], generated: &[u8]) -> Option<Vec<u8>> {
-    let o = scan(original)?;
-    let g = scan(generated)?;
+    let (o, g) = crate::alongside(|| scan(original), || scan(generated));
+    let (o, g) = (o?, g?);
     let g_body = g.find_top("body").map(|(_, node)| node.range.clone());
 
     // Namespaces: what the generated parts need that the original root does not give them —
@@ -788,58 +786,13 @@ pub fn patch_style(
 /// or splices into somebody's document calls this on the result and refuses to write when it
 /// fails, leaving the file on disk as it was.
 pub fn check(document: &[u8]) -> Result<()> {
-    let bad = |why: String| {
-        Err(Error::Xml(format!(
-            "refusing to write a broken document: {why}"
-        )))
-    };
-    let mut reader = NsReader::from_reader(document);
-    let mut buf = Vec::new();
-    let mut depth = 0usize;
-    let mut roots = 0usize;
-    loop {
-        let event = match reader.read_event_into(&mut buf) {
-            Ok(event) => event,
-            Err(error) => return bad(error.to_string()),
-        };
-        match event {
-            Event::Start(ref e) | Event::Empty(ref e) => {
-                if depth == 0 {
-                    roots += 1;
-                }
-                if let (ResolveResult::Unknown(prefix), _) =
-                    reader.resolver().resolve_element(e.name())
-                {
-                    return bad(format!("unbound prefix {prefix}"));
-                }
-                for attr in e.attributes() {
-                    let Ok(attr) = attr else {
-                        return bad("a malformed attribute".into());
-                    };
-                    if let (ResolveResult::Unknown(prefix), _) =
-                        reader.resolver().resolve_attribute(attr.key)
-                    {
-                        return bad(format!("unbound prefix {prefix}"));
-                    }
-                }
-                if matches!(event, Event::Start(_)) {
-                    depth += 1;
-                }
-            }
-            Event::End(_) => match depth.checked_sub(1) {
-                Some(d) => depth = d,
-                None => return bad("a close tag with nothing open".into()),
-            },
-            Event::Eof => break,
-            _ => {}
-        }
-        buf.clear();
-    }
-    match (depth, roots) {
-        (0, 1) => Ok(()),
-        (0, n) => bad(format!("{n} root elements")),
-        _ => bad("an element left open".into()),
-    }
+    survey(document, &[], false).fault.map_or(Ok(()), refused)
+}
+
+fn refused(fault: String) -> Result<()> {
+    Err(Error::Xml(format!(
+        "refusing to write a broken document: {fault}"
+    )))
 }
 
 /// [`check`], measured against the file being replaced: refused only when `output` is broken
@@ -861,151 +814,213 @@ pub fn check_against(original: &[u8], output: &[u8]) -> Result<()> {
 /// [`losses`] reports which of the rest went down. `None` when the document cannot be read.
 #[must_use]
 pub fn body_vocabulary(document: &[u8]) -> Option<BTreeMap<String, usize>> {
-    vocabulary_within(document, None, false)
+    survey(document, &[], false).counts
 }
 
 /// [`body_vocabulary`] for the whole document below the root — what a conversion between the two
 /// forms (`odf::forms`) is held to.
 #[must_use]
 pub fn document_vocabulary(document: &[u8]) -> Option<BTreeMap<String, usize>> {
-    vocabulary_within(document, None, true)
+    survey(document, &[], true).counts
 }
 
-/// [`body_vocabulary`], counting only elements whose start tag lies inside one of `ranges` —
-/// `None` for the whole body — or, when `whole`, everything below the root.
-fn vocabulary_within(
-    document: &[u8],
-    ranges: Option<&[Range<usize>]>,
-    whole: bool,
-) -> Option<BTreeMap<String, usize>> {
+/// What [`survey`] finds in one pass over a document.
+struct Survey {
+    /// As [`body_vocabulary`]; `None` for a document that cannot be read to its end.
+    counts: Option<BTreeMap<String, usize>>,
+    /// The first thing [`check`] refuses it for.
+    fault: Option<String>,
+}
+
+/// A name as the file spells it, resolved the first time it is met and counted from then on:
+/// resolving is a search of every declaration, and a large sheet has a million names.
+struct Counted {
+    key: String,
+    unbound: Option<String>,
+    count: usize,
+}
+
+impl Counted {
+    /// `name`, spelled `prefix` before its key: the element an attribute is on.
+    fn new(prefix: &str, (ns, local): (ResolveResult<'_>, quick_xml::name::LocalName<'_>)) -> Self {
+        let (uri, unbound) = match ns {
+            ResolveResult::Bound(uri) => (uri.into_inner(), None),
+            ResolveResult::Unbound => ("", None),
+            ResolveResult::Unknown(prefix) => ("", Some(prefix)),
+        };
+        Self {
+            key: format!("{prefix}{{{uri}}}{}", local.as_ref()),
+            unbound,
+            count: 0,
+        }
+    }
+
+    /// One more, where it is one that counts; its fault is the document's where that has none.
+    fn met(&mut self, counts: bool, fault: &mut Option<String>) {
+        self.count += usize::from(counts);
+        if let (Some(prefix), None) = (&self.unbound, &fault) {
+            *fault = Some(format!("unbound prefix {prefix}"));
+        }
+    }
+}
+
+/// Elements by the name the file spells, each with its attributes likewise. Good for as long as no
+/// declaration changes what a prefix means.
+type Names = HashMap<String, (Counted, HashMap<String, Counted>)>;
+
+/// [`body_vocabulary`] — or, when `whole`, [`document_vocabulary`] — without the elements that
+/// start inside one of `removed`, and [`check`].
+fn survey(document: &[u8], removed: &[Range<usize>], whole: bool) -> Survey {
     // Sorted and merged once, then searched: one range per edited cell is tens of thousands of
     // them, and testing each element against all of them was the bulk of a large sheet's save.
-    let ranges = ranges.map(|ranges| {
-        let mut sorted = ranges.to_vec();
-        sorted.sort_by_key(|r| r.start);
-        let mut merged: Vec<Range<usize>> = Vec::with_capacity(sorted.len());
-        for r in sorted {
-            match merged.last_mut() {
-                Some(last) if r.start <= last.end => last.end = last.end.max(r.end),
-                _ => merged.push(r),
-            }
+    let mut sorted = removed.to_vec();
+    sorted.sort_by_key(|r| r.start);
+    let mut gone: Vec<Range<usize>> = Vec::with_capacity(sorted.len());
+    for r in sorted {
+        match gone.last_mut() {
+            Some(last) if r.start <= last.end => last.end = last.end.max(r.end),
+            _ => gone.push(r),
         }
-        merged
-    });
-    let within = |at: usize| {
-        ranges.as_deref().is_none_or(|ranges| {
-            let next = ranges.partition_point(|r| r.start <= at);
-            next > 0 && ranges[next - 1].contains(&at)
-        })
+    }
+    let stays = |at: usize| {
+        let next = gone.partition_point(|r| r.start <= at);
+        next == 0 || !gone[next - 1].contains(&at)
     };
+
+    let mut counts = BTreeMap::new();
+    let mut fault: Option<String> = None;
+    let mut names = Names::new();
+    // The names put aside by each open element with declarations of its own, and its depth.
+    let mut outer: Vec<(usize, Names)> = Vec::new();
     let mut reader = NsReader::from_reader(document);
-    let mut buf = Vec::new();
     let shift = super::xml::bom_len(document);
-    // Keyed by `&str` lookups into one reused buffer: a key is allocated once, on first sight,
-    // rather than once per element — the difference is seconds on a large sheet's save.
-    let mut counts: HashMap<String, usize> = HashMap::new();
-    let mut key = String::new();
-    let mut bump = |key: &str| {
-        if let Some(count) = counts.get_mut(key) {
-            *count += 1;
-        } else {
-            counts.insert(key.to_owned(), 1);
-        }
-    };
-    let uri_of = |ns: ResolveResult<'_>| match ns {
-        ResolveResult::Bound(n) => n.as_ref().to_owned(),
-        _ => String::new(),
-    };
+    let (mut depth, mut roots) = (0usize, 0usize);
     // Depth inside `office:body`, 0 when outside it.
     let mut inside = 0usize;
     loop {
         let from = reader.buffer_position() as usize + shift;
-        let event = reader.read_event_into(&mut buf).ok()?;
+        let event = match reader.read_event() {
+            Ok(event) => event,
+            Err(error) => {
+                fault.get_or_insert_with(|| error.to_string());
+                return Survey {
+                    counts: None,
+                    fault,
+                };
+            }
+        };
         match event {
             Event::Start(ref e) | Event::Empty(ref e) => {
                 let empty = matches!(event, Event::Empty(_));
-                let (ns, local) = reader.resolver().resolve_element(e.name());
-                if inside == 0 {
-                    let opens = whole
-                        || (local.as_ref() == "body" && Ns::from_uri(&uri_of(ns)) == Ns::Office);
-                    if opens && !empty {
-                        inside = 1;
-                    }
-                    buf.clear();
+                roots += usize::from(depth == 0);
+                let declares = e.contains("xmlns");
+                if declares {
+                    outer.push((depth, std::mem::take(&mut names)));
+                }
+                let resolver = reader.resolver();
+                let name = e.name();
+                let counted = inside > 0 && stays(from);
+                if inside > 0 {
+                    inside += usize::from(!empty);
+                } else if !empty {
+                    let (ns, local) = resolver.resolve_element(name);
+                    let body = local.as_ref() == "body"
+                        && matches!(ns, ResolveResult::Bound(n) if Ns::from_uri(n.as_ref()) == Ns::Office);
+                    inside = usize::from(whole || body);
+                }
+
+                if !names.contains_key(name.as_ref()) {
+                    let element = Counted::new("", resolver.resolve_element(name));
+                    names.insert(name.as_ref().to_owned(), (element, HashMap::new()));
+                }
+                let Some((element, attributes)) = names.get_mut(name.as_ref()) else {
                     continue;
-                }
-                if !within(from) {
-                    if !empty {
-                        inside += 1;
-                    }
-                    buf.clear();
-                    continue;
-                }
-                key.clear();
-                key.push('{');
-                if let ResolveResult::Bound(n) = ns {
-                    key.push_str(n.as_ref());
-                }
-                key.push('}');
-                key.push_str(local.as_ref());
-                bump(&key);
-                let element = key.len();
-                for attr in e.attributes().flatten() {
-                    if attr.key.as_ref().starts_with("xmlns") {
+                };
+                element.met(counted, &mut fault);
+                for attr in e.attributes() {
+                    let Ok(attr) = attr else {
+                        fault.get_or_insert_with(|| "a malformed attribute".into());
+                        continue;
+                    };
+                    let spelled = attr.key.as_ref();
+                    let counted = counted && !spelled.starts_with("xmlns");
+                    if let Some(known) = attributes.get_mut(spelled) {
+                        known.met(counted, &mut fault);
                         continue;
                     }
-                    let (ns, local) = reader.resolver().resolve_attribute(attr.key);
-                    key.truncate(element);
-                    key.push_str("@{");
-                    if let ResolveResult::Bound(n) = ns {
-                        key.push_str(n.as_ref());
-                    }
-                    key.push('}');
-                    key.push_str(local.as_ref());
-                    bump(&key);
+                    let on = format!("{}@", element.key);
+                    let mut new = Counted::new(&on, resolver.resolve_attribute(attr.key));
+                    new.met(counted, &mut fault);
+                    attributes.insert(spelled.to_owned(), new);
                 }
+
                 if !empty {
-                    inside += 1;
+                    depth += 1;
+                } else if declares && let Some((_, before)) = outer.pop() {
+                    tally(std::mem::replace(&mut names, before), &mut counts);
                 }
             }
-            Event::End(_) if inside > 0 => {
-                inside -= 1;
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+                inside = inside.saturating_sub(1);
+                if let Some((_, before)) = outer.pop_if(|(at, _)| *at == depth) {
+                    tally(std::mem::replace(&mut names, before), &mut counts);
+                }
             }
             Event::Eof => break,
             _ => {}
         }
-        buf.clear();
     }
-    Some(counts.into_iter().collect())
+    for names in outer.into_iter().map(|(_, names)| names).chain([names]) {
+        tally(names, &mut counts);
+    }
+    let fault = fault.or_else(|| match (depth, roots) {
+        (0, 1) => None,
+        (0, n) => Some(format!("{n} root elements")),
+        _ => Some("an element left open".into()),
+    });
+    Survey {
+        counts: Some(counts),
+        fault,
+    }
+}
+
+/// Two spellings of one name are one key.
+fn tally(names: Names, counts: &mut BTreeMap<String, usize>) {
+    let all = (names.into_values()).flat_map(|(element, on)| on.into_values().chain([element]));
+    for name in all.filter(|name| name.count > 0) {
+        *counts.entry(name.key).or_default() += name.count;
+    }
 }
 
 /// What `output`'s body has fewer of than `original`'s, among the keys `owned` does not claim
 /// — each spelled with the prefixes `original` declares (`2 × text:note`,
 /// `text:list@text:style-name`). Empty is the only answer a save may go ahead on.
-pub fn losses(original: &[u8], output: &[u8], owned: &dyn Fn(&str) -> bool) -> Option<Vec<String>> {
+pub fn losses(original: &[u8], output: &[u8], owned: &dyn Fn(&str) -> bool) -> Result<Vec<String>> {
     losses_allowing(original, output, owned, &[])
 }
 
 /// [`losses`], with everything inside `removed` — byte ranges of `original` a person deleted
 /// outright, a whole sheet — allowed to go: the deletion is the edit, not a loss.
+///
+/// Refuses as [`check_against`] does, in the same pass over each document.
 pub fn losses_allowing(
     original: &[u8],
     output: &[u8],
     owned: &dyn Fn(&str) -> bool,
     removed: &[Range<usize>],
-) -> Option<Vec<String>> {
+) -> Result<Vec<String>> {
     if original == output {
-        return Some(Vec::new());
+        return Ok(Vec::new());
     }
-    let mut before = body_vocabulary(original)?;
-    if !removed.is_empty() {
-        for (key, count) in vocabulary_within(original, Some(removed), false)? {
-            if let Some(total) = before.get_mut(&key) {
-                *total = total.saturating_sub(count);
-            }
-        }
+    let before = survey(original, removed, false);
+    let after = survey(output, &[], false);
+    if let (None, Some(fault)) = (before.fault, after.fault) {
+        refused(fault)?;
     }
-    let after = body_vocabulary(output)?;
+    let (Some(before), Some(after)) = (before.counts, after.counts) else {
+        return Ok(Vec::new());
+    };
     let prefixes = declarations(original).unwrap_or_default();
     let spell = |key: &str| {
         let mut out = key.to_owned();
@@ -1014,19 +1029,17 @@ pub fn losses_allowing(
         }
         out.replace("{}", "")
     };
-    Some(
-        before
-            .iter()
-            .filter(|(key, _)| !owned(key))
-            .filter_map(|(key, count)| {
-                let left = after.get(key).copied().unwrap_or(0);
-                (left < *count).then(|| match count - left {
-                    1 => spell(key),
-                    n => format!("{n} × {}", spell(key)),
-                })
+    Ok(before
+        .iter()
+        .filter(|(key, _)| !owned(key))
+        .filter_map(|(key, count)| {
+            let left = after.get(key).copied().unwrap_or(0);
+            (left < *count).then(|| match count - left {
+                1 => spell(key),
+                n => format!("{n} × {}", spell(key)),
             })
-            .collect(),
-    )
+        })
+        .collect())
 }
 
 /// The prefix `document` binds to `uri` on its root, if any — what a caller patching an
@@ -2054,19 +2067,65 @@ mod tests {
     }
 
     #[test]
-    fn a_vocabulary_of_ranges_counts_what_starts_in_one_and_nothing_else() {
+    fn what_starts_in_a_removed_range_is_not_counted_and_the_rest_is() {
         let document = doc(
             " xmlns:x=\"urn:x\"",
             "<office:body><x:a><x:b></x:b></x:a><x:c><x:d/></x:c><x:e/></office:body>",
         );
         let at = |tag: &str| document.find(tag).unwrap();
-        let ranges = [
+        let removed = [
             at("<x:c>")..at("<x:d/>") + 1,
             at("<x:e/>")..at("<x:e/>") + 1,
         ];
-        let counted = vocabulary_within(document.as_bytes(), Some(&ranges), false).unwrap();
+        let counted = survey(document.as_bytes(), &removed, false).counts.unwrap();
         let keys: Vec<&str> = counted.keys().map(String::as_str).collect();
-        assert_eq!(keys, ["{urn:x}c", "{urn:x}d", "{urn:x}e"]);
+        assert_eq!(keys, ["{urn:x}a", "{urn:x}b"]);
+    }
+
+    /// A name met before is not resolved again, so what a prefix means has to be asked anew inside
+    /// an element that declares one, and as it was after it.
+    #[test]
+    fn a_prefix_declared_again_inside_means_another_name_there_and_only_there() {
+        let document = doc(
+            " xmlns:x=\"urn:x\" xmlns:same=\"urn:x\"",
+            "<office:body><x:a x:n=\"\"/><x:b xmlns:x=\"urn:y\"><x:a x:n=\"\"/>\
+             <x:a xmlns:x=\"urn:z\"/><x:a/></x:b><x:a x:n=\"\"/><same:a/></office:body>",
+        );
+        let counted = body_vocabulary(document.as_bytes()).unwrap();
+        let counted: Vec<(&str, usize)> = counted.iter().map(|(k, n)| (k.as_str(), *n)).collect();
+        assert_eq!(
+            counted,
+            [
+                ("{urn:x}a", 3),
+                ("{urn:x}a@{urn:x}n", 2),
+                ("{urn:y}a", 2),
+                ("{urn:y}a@{urn:y}n", 1),
+                ("{urn:y}b", 1),
+                ("{urn:z}a", 1),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_prefix_bound_in_one_element_is_unbound_after_it() {
+        let bound = "<a:x xmlns:a=\"u\"><b:y xmlns:b=\"v\" b:n=\"\"/>";
+        assert!(check(format!("{bound}</a:x>").as_bytes()).is_ok());
+        for after in ["<b:y/>", "<a:x b:n=\"\"/>", "<b:y b:n=\"\"/>"] {
+            assert!(check(format!("{bound}{after}</a:x>").as_bytes()).is_err());
+        }
+    }
+
+    #[test]
+    fn a_save_is_refused_for_breaking_a_document_and_not_for_leaving_one_broken() {
+        let whole = "<a:x xmlns:a=\"u\"><a:y/></a:x>";
+        let broken = "<a:x xmlns:a=\"u\"><b:y/></a:x>";
+        let judged = |original: &str, output: &str| {
+            losses_allowing(original.as_bytes(), output.as_bytes(), &|_| false, &[]).is_ok()
+        };
+        assert!(judged(whole, "<a:x xmlns:a=\"u\"/>"));
+        assert!(!judged(whole, broken));
+        assert!(!judged(whole, "<a:x xmlns:a=\"u\">"));
+        assert!(judged(broken, "<a:x xmlns:a=\"u\"><b:z/></a:x>"));
     }
 
     #[test]

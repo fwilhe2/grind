@@ -17,6 +17,8 @@ workspace = true
 # Streaming, namespace-aware XML. Resolves to (uri, local-name) and keeps a scope stack —
 # exactly what doc/ods-format.md §8.1 requires. Never match on prefixes.
 quick-xml = "0.43"
+# Finds the next tag in a large document; quick-xml brings it anyway.
+memchr = "2"
 # The ODF package is a plain zip. deflate only; ODF uses nothing exotic.
 zip = { version = "9", default-features = false, features = ["deflate", "unreserved"] }
 # For `Locale` only, which each document type's session/model may carry.

@@ -281,23 +281,23 @@ fn element(tp: &str, of: &str, name: &str, rule: &Validation, base: &str) -> Vec
 
 /// `content`, the XML of a save, with the cells of every sheet naming the rules `doc` has for them.
 /// Only sheets where that changed are looked at, and only what differs is written; `origin` is the
-/// file `doc` came from, when `content` was made out of it.
+/// file `doc` came from, when `content` was made out of it. `None` for `content` as it is.
 pub(super) fn written(
     doc: &Document,
-    content: Vec<u8>,
+    content: &[u8],
     origin: Option<&Source>,
-) -> Result<Vec<u8>> {
+) -> Result<Option<Vec<u8>>> {
     let fresh = |sheet: &Sheet| origin.is_none() || sheet.origin.table.is_none();
     let changed = doc
         .sheets
         .iter()
         .any(|s| s.origin.validations || fresh(s) && !s.validations().is_empty());
     if !changed {
-        return Ok(content);
+        return Ok(None);
     }
-    let back = super::read(&content)?;
+    let back = super::read(content)?;
     let Some(source) = back.source.as_deref() else {
-        return Ok(content);
+        return Ok(None);
     };
     let tp = table_prefix(source);
     let mut names = Names {
@@ -321,7 +321,7 @@ pub(super) fn written(
                 let name = names.of(rule, sheet);
                 areas.extend(rule.ranges.iter().map(|area| (*area, name.clone())));
             }
-            patches.extend(named_cells(&content, &tp, table, areas, &names));
+            patches.extend(named_cells(content, &tp, table, areas, &names));
         }
     }
 
@@ -346,7 +346,7 @@ pub(super) fn written(
         .collect();
     for (i, n) in source.validations.iter().enumerate() {
         if gone.contains(&i) {
-            let lost = xml::children(&content, n.range.clone())
+            let lost = xml::children(content, n.range.clone())
                 .into_iter()
                 .any(|(tag, _)| {
                     let tag = String::from_utf8_lossy(&content[tag]);
@@ -360,9 +360,9 @@ pub(super) fn written(
                 )])
                 .into());
             }
-            patches.push((with_leading_space(&content, n.range.clone()), String::new()));
+            patches.push((with_leading_space(content, n.range.clone()), String::new()));
         } else if let Some(now) = n.sheet.as_deref().and_then(|was| renamed.get(was)) {
-            let (tag, _) = split_tag(&content, n.range.clone());
+            let (tag, _) = split_tag(content, n.range.clone());
             let base = Link {
                 sheet: None,
                 pos: n.rule.base,
@@ -375,8 +375,9 @@ pub(super) fn written(
             patches.push((n.range.start..end, envelope::set_attributes(&tag, &changes)));
         }
     }
-    patches.extend(declared(&content, &tp, source, &names, &gone, block));
-    Ok(apply(&content, 0..content.len(), patches).into_bytes())
+    patches.extend(declared(content, &tp, source, &names, &gone, block));
+    let content = apply(content, 0..content.len(), patches);
+    Ok(Some(content.into_bytes()))
 }
 
 /// The patch that declares the new rules, or takes the block away with the last one in it.

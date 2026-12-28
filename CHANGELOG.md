@@ -19,6 +19,8 @@ lands, and the release workflow publishes the section as it stands.
   Container Apps: a container file to build and what each platform needs to run it.
 - Typing in a large spreadsheet is much faster: an edit recalculates only the formulas that depend on it. With
   50,000 formulas, every edit used to recalculate all of them. The first edit after opening a file still does.
+- Saving a large spreadsheet after an edit takes about half as long, and opening one is about a quarter faster. Every
+  check that nothing in the file is lost is still made.
 - `grind-wasi --wasm` also runs a component that was compiled before, so its first run is as fast as the others.
 
 ### Fixes

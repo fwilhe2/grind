@@ -14,6 +14,7 @@
 
 use std::fmt;
 
+mod alongside;
 pub mod atomic;
 pub mod build_info;
 pub mod color;
@@ -40,6 +41,7 @@ pub mod utf16;
 mod window;
 mod words;
 
+pub use alongside::alongside;
 pub use frame::{Frame, Grip};
 pub use html::{table_from_html, table_to_html};
 pub use kind::{DocumentKind, kind};

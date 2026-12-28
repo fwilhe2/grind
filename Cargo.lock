@@ -1292,6 +1292,7 @@ dependencies = [
  "base64 0.23.1",
  "icu_normalizer",
  "kdl",
+ "memchr",
  "quick-xml",
  "serde",
  "serde_json",

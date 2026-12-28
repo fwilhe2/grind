@@ -121,7 +121,7 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
             }
         }
         let (before, after) = (cells_alike(&source.bytes), cells_alike(&content));
-        let lost = envelope::losses_allowing(&before, &after, &owned, &gone).unwrap_or_default();
+        let lost = envelope::losses_allowing(&before, &after, &owned, &gone)?;
         if !lost.is_empty() {
             let lost = grind_core::odf::losses_in_words(&lost, &lost_thing);
             return Err(grind_core::Error::WouldLose(lost));
