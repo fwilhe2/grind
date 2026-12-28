@@ -17,7 +17,7 @@
 //! mark ´               an input method's marked text (Mac)
 //! commit é             an input method's commit (Mac)
 //! sidebar Data.C3      the sidebar row whose title holds this, chosen (Mac)
-//! a11y                 what the key view tells VoiceOver, printed (Mac)
+//! a11y                 what the document tells a screen reader, printed
 //! ```
 
 /// One step of a drive.

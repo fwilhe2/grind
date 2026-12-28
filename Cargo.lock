@@ -1537,6 +1537,7 @@ dependencies = [
  "grind-spell",
  "grind-text",
  "windows",
+ "windows-core",
 ]
 
 [[package]]

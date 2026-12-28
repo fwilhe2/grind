@@ -255,7 +255,12 @@ mod play {
                     Ok(())
                 }
                 Step::Snap(name) => self.snap(name),
-                Step::Mark(_) | Step::Commit(_) | Step::Sidebar(_) | Step::Accessibility => {
+                Step::Accessibility => {
+                    let read = crate::uia::read_back(self.window);
+                    println!("{}", read.map_err(|error| error.to_string())?);
+                    Ok(())
+                }
+                Step::Mark(_) | Step::Commit(_) | Step::Sidebar(_) => {
                     Err("this step is the Mac's alone".into())
                 }
             }

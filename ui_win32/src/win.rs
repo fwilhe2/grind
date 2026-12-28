@@ -64,7 +64,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, TPM_LEFTBUTTON, TPM_RETURNCMD,
     TPM_RIGHTBUTTON, TrackPopupMenuEx, TranslateMessage, WHEEL_DELTA, WM_APP, WM_CHAR, WM_CLOSE,
     WM_COMMAND, WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED,
-    WM_DROPFILES, WM_ENDSESSION, WM_ERASEBKGND, WM_HSCROLL, WM_IME_COMPOSITION,
+    WM_DROPFILES, WM_ENDSESSION, WM_ERASEBKGND, WM_GETOBJECT, WM_HSCROLL, WM_IME_COMPOSITION,
     WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP,
     WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT,
     WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS,
@@ -1963,6 +1963,37 @@ fn with_text<T>(hwnd: HWND, f: impl FnOnce(&mut Text) -> T) -> Option<T> {
     with_pane(hwnd, |pane| pane.text_mut().map(f)).flatten()
 }
 
+/// Ask `f` about the spreadsheet as a screen reader finds it (`uia.rs`).
+pub fn scene<T>(hwnd: HWND, f: impl FnOnce(&crate::sheet::a11y::Scene) -> T) -> Option<T> {
+    with_sheet(hwnd, |state| {
+        f(&crate::sheet::a11y::Scene {
+            app: &state.app,
+            sheet: state.current,
+            geom: &state.geom,
+            selection: state.selection,
+            overlays: state.overlays,
+        })
+    })
+}
+
+/// Select the cell at `at` of the sheet shown.
+pub fn go_to(hwnd: HWND, at: Pos) {
+    with_sheet(hwnd, |state| state.selection = Selection::at(at));
+    refresh(hwnd);
+}
+
+/// Enter `text` in the cell at `at` of the sheet shown, as if it was typed there.
+pub fn type_into(hwnd: HWND, at: Pos, text: &str) -> Result<(), String> {
+    let entered = with_sheet(hwnd, |state| {
+        (state.app).enter(state.current, at, text, RecalcMode::Document)
+    });
+    refresh(hwnd);
+    entered
+        .ok_or("no spreadsheet")?
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
 /// Where a script's clicks are counted from: the document's top left corner, in the client area.
 pub fn document_corner(hwnd: HWND) -> (i32, i32) {
     with_pane(hwnd, |pane| match pane {
@@ -2305,7 +2336,12 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
             }
             LRESULT(0)
         }
+        WM_GETOBJECT => crate::uia::answer(hwnd, wparam, lparam).unwrap_or_else(|| {
+            // SAFETY: the default handler, with the arguments it was given.
+            unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
+        }),
         WM_KILLFOCUS => {
+            crate::uia::forget();
             if is_text(hwnd) {
                 // SAFETY: paired with `place_system_caret`'s `CreateCaret`; destroying with none
                 // showing is documented as harmless, which covers the grid's own case for free.
@@ -2366,6 +2402,7 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
             LRESULT(0)
         }
         WM_DESTROY => {
+            crate::uia::close(hwnd);
             // SAFETY: ends the message loop in `run`; nothing is freed here.
             unsafe { PostQuitMessage(0) };
             LRESULT(0)
@@ -9583,6 +9620,8 @@ fn paint(hwnd: HWND) {
         // placed in one.
         place_system_caret(hwnd);
     }
+    // Here for the same reason: every move of the active cell ends in a repaint.
+    crate::uia::tell(hwnd);
 }
 
 // --- the welcome screen ---

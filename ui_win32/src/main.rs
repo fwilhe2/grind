@@ -70,6 +70,8 @@ mod gdi;
 #[cfg(windows)]
 mod image;
 #[cfg(windows)]
+mod uia;
+#[cfg(windows)]
 mod win;
 
 use std::path::Path;

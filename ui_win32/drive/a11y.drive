@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# What a screen reader finds in the grid, asked of UI Automation as one asks.
+click 10,5
+type Item
+key return
+type Rent
+key return
+click 90,5
+type Amount
+key return
+type 42
+key return
+type =B2*2
+key return
+key up
+a11y
+key up
+a11y
+key ctrl+s

@@ -32,6 +32,8 @@ lands, and the release workflow publishes the section as it stands.
 - A screen reader can read a spreadsheet in the browser: every cell with its row and column, the heading the column
   has, whether a formula made it, its comment and what is selected. A number too wide for its column is read in full,
   and what a formula being typed may be completed with is said.
+- A screen reader can explore a spreadsheet in the Windows app: every cell with its row, its column and their headings,
+  what it shows, whether a formula made it, its comment and what is selected.
 - In the GNOME and Mac spreadsheets a screen reader also says the heading of the column or row you move to, and
   that a formula made the value.
 - `grind-wasi --wasm` also runs a component that was compiled before, so its first run is as fast as the others.

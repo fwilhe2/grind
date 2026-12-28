@@ -61,6 +61,14 @@ holds() {
     fi
 }
 
+# told SCRIPT TEXT: a screen reader finds this
+told() {
+    if ! grep '^a11y: ' "$out/$1/$1.txt" | grep -F -- "$2" > /dev/null; then
+        echo "$1: a screen reader does not find $2"
+        failed=1
+    fi
+}
+
 # saved SCRIPT: the title's `*` is gone at the end
 saved() {
     if ! tail -n 1 "$out/$1/$1.txt" | grep -qF 'window "empty.'; then
@@ -74,6 +82,14 @@ saved sheet
 for value in 11 22 33 44 55; do
     holds sheet empty.fods "office:value=\"$value\""
 done
+# Wine's UI Automation waits for itself now and then, and does not say what a cell is.
+if [ -z "${RUN:-}" ]; then
+    drive a11y empty.fods
+    told a11y 'at "B3"'
+    told a11y 'at "B2"'
+    told a11y 'value "84", column "B, Amount", row "3", about "formula", 1 selected'
+    told a11y 'value "42", column "B, Amount", row "2", about "", 1 selected'
+fi
 drive close empty.fods
 holds close empty.fods 'office:value="67"'
 drive menus empty.fods

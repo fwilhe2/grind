@@ -680,7 +680,7 @@ driven under Wine:
 
 The cost, named: the bar is no longer `user32`'s, so **UI Automation sees no menu bar** — a screen
 reader reaches every verb through the popups and the accelerators but not the bar itself as a list of
-menus. That joins `accesskit_windows` on the deferred list.
+menus. That joins a document's text in UI Automation on the deferred list.
 
 ## The crate
 
@@ -1030,7 +1030,28 @@ scripts (Devanagari, Thai, Khmer) are each drawn as separate boxes. Decision 3 r
 likelihood and names the trigger; the LTR complex scripts in particular are a gap of this
 shell's own making, **not** something `doc/text-layout.md`'s RTL exclusion already covered.
 
-**Accessibility.** A painted GDI window exposes no UI Automation tree. The floor is the
+**Accessibility.** A painted GDI window exposes no UI Automation tree of its own, so the spreadsheet
+gives it one (`uia.rs`). `WM_GETOBJECT` answers with the window, whose one child is a `DataGrid` named
+after the sheet; its children are the column headings, then row by row the row's heading and its cells.
+
+- **Only what is in view has a place in the order.** The grid says that it is 1,048,576 by 16,384, and
+  `GetItem` answers for any cell of it. Merged cells are one, with a span.
+- **A cell is named by its address and its value is its text**, as a spreadsheet user expects to hear them.
+  Its headings are the grid's `TableItem` ones, in the words of `grind_sheet::place::Headings` ("B, Amount"),
+  and its full description is `place::about`: the formula, the comment, the links, the findings.
+- **It can be worked from there**: selecting a cell moves the selection, and setting its value enters it as
+  if it was typed.
+- **What the parts are and say is `sheet/a11y.rs`**, which is portable and tested on Linux. An object holds
+  which part it is and nothing else, and asks the window for each answer, on the window's thread.
+- **`paint` tells whoever listens** that the active cell moved or shows something else, since every
+  such change ends in a repaint.
+- **`a11y.drive` reads it back** as a screen reader does, through UI Automation's client, on a real Windows.
+  Wine's client lacks half of what that asks, and at times waits for itself.
+
+AccessKit was the plan and is not used: neither its Windows nor its Mac adapter knows tables (0.35 and
+0.27, a `TODO` in both), so a cell would have no headings, and it brings a second `windows` and `objc2`.
+
+In the word processor the floor is the
 **system caret**, and it is built: `place_system_caret` calls `CreateCaret`/`SetCaretPos`/
 `ShowCaret` at `Text::caret_geometry` — the same geometry `text/draw.rs` draws its own caret
 from, sized to the caret's own line so a heading's caret is taller than a paragraph's —
@@ -1051,8 +1072,8 @@ bug `cargo check` cannot see: a first pass left `text_button_down`'s direct `Inv
 call unrepositioned, and the caret stayed at its old address after a click until whatever next
 touched `refresh` moved it, which is what `place_system_caret`'s call from `paint` itself (rather
 than only from `text_refresh`) exists to close off for every such handler at once rather than one
-at a time. `accesskit_windows` remains the fix if a full UI Automation tree ever matters, and
-naming it is still not the same as planning it — the system caret is the floor, not the ceiling.
+at a time. A document in UI Automation, with its
+text and its lines, is not built.
 
 **W5a's own gaps, and most of them are now closed.** `App::type_markdown` **has since landed**:
 every character typed into the pane goes through it rather than through a plain `insert_text`, so
@@ -1205,7 +1226,7 @@ DISPLAY=:99 import -window root /tmp/shot.png     # python-xlib + XTEST drives t
 real window and exits, non-zero when something went wrong. `artifacts.yml` runs the scripts of
 `ui_win32/drive/` on x64 and arm64 Windows, with the binary it just built, and uploads what each
 left (`grind-win32-drive-*`): the pictures, the transcript, the document. The language is the Mac
-drive's (`ui_mac/src/script.rs`), less the steps only a Mac has.
+drive's (`ui_mac/src/script.rs`), less the steps only a Mac has; `a11y` prints what UI Automation finds.
 
 The script runs on a thread of its own and posts what a keyboard and a mouse would. A dialog or an
 open menu runs a message loop inside the window's own, so a script played by the window would stop

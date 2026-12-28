@@ -30,8 +30,8 @@ and findings. Each client hands that to its platform.
 Decisions:
 
 - **The order**: the browser, whose platform does most of it (`role="grid"`), then GNOME, Windows and the Mac.
-- **How Windows and the Mac do it**: AccessKit (MIT OR Apache-2.0), a new dependency for both, or UI Automation
-  and `NSAccessibility` by hand. The dependency needs the author's yes.
+- **How Windows and the Mac do it**, decided: UI Automation and `NSAccessibility` by hand. AccessKit was allowed, and
+  turned out to have no tables on either (`doc/windows-shell.md`, "Accessibility").
 - **What a heading is**, decided: the last frozen row, else a filter's, else the row the core recognises as one; the
   first frozen column (`grind_sheet::place::Headings`).
 
@@ -39,7 +39,7 @@ Decisions:
 
 - [ ] Write down what each platform's grid pattern asks for, and what its screen reader does with it. The browser's
       is in `doc/web-shell.md`, without the second half.
-- [ ] Decide between AccessKit and the platforms' own interfaces.
+- [x] Decide between AccessKit and the platforms' own interfaces.
 - [x] The description in `grind-sheet` (`place`), with tests; the GNOME and Mac announcements are made from it.
 - [x] Browser: grid, row, cell and heading roles, the active cell and the selection; `ui_web/smoke.js` reads them.
 - [x] Browser: what the assist band says while a formula is typed.

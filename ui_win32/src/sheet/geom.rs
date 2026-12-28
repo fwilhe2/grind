@@ -668,10 +668,10 @@ fn step(sizes: &Sizes, from: u32, delta: i64, max: u32) -> u32 {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
-    fn geom() -> GridGeom {
+    pub fn geom() -> GridGeom {
         GridGeom {
             format_h: 0.0,
             strip_h: 0.0,

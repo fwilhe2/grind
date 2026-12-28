@@ -4,12 +4,13 @@
 
 //! The spreadsheet pane. None of its files owns the document: [`geom`] answers where a cell is,
 //! [`draw`] what it looks like, [`keymap`] what a keystroke means, [`state`] what one means while
-//! editing, [`status`] what the name box and status bar say, [`assist`] what to offer somebody
+//! editing, [`a11y`] what a screen reader is told, [`status`] what the name box and status bar say, [`assist`] what to offer somebody
 //! typing a formula, [`format`](mod@format) what the format strip reads and writes, [`tabs`] where
 //! the sheet tabs sit, and [`currency`] what the three currencies write — all from arguments. The
 //! document lives in `grind_sheet::App` and the window in `win.rs`; every paint reads a viewport
 //! and throws it away. Only [`draw`] has a Windows half.
 
+pub mod a11y;
 pub mod assist;
 pub mod bar;
 pub mod chart;
