@@ -24,7 +24,7 @@
 
 # What scripts/screenshots.sh writes by default.
 /screenshots/
-scripts/__pycache__/
+__pycache__/
 
 # ansible-lint's cache, wherever it is run.
 .ansible/
