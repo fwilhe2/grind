@@ -1222,7 +1222,9 @@ What fails a run:
 
 Its failures are warnings, not a red job, until it has run clean for a month. Under Wine the same
 scripts are a quick look and no evidence. There the main window's pictures are black, since Direct2D's
-surface cannot be read back from the screen; `import -window root` sees it.
+surface cannot be read back from the screen; `import -window root` sees it. On the arm64 runner the
+pictures show Windows' own setup screen, which lies over the desktop there: the scripts play and the
+documents are checked, but only x64's pictures are worth looking at.
 
 ```sh
 DISPLAY=:99 RUN=wine .github/scripts/win32-drive.sh \
