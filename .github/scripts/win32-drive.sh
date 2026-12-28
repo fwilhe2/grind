@@ -59,6 +59,8 @@ saved sheet
 for value in 11 22 33 44 55; do
     holds sheet empty.fods "office:value=\"$value\""
 done
+drive close empty.fods
+holds close empty.fods 'office:value="67"'
 drive menus empty.fods
 saved menus
 holds menus empty.fods 'still here'

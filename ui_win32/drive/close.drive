@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Leaving a document in the middle of its first edit asks about it, whichever way it is left, and
+# cancelling goes on with it.
+type 66
+key alt+f4
+snap asked
+key escape
+menu Edit/Undo
+type 67
+menu File/New Spreadsheet
+key escape
+save

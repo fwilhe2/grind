@@ -8581,12 +8581,10 @@ fn save_as(hwnd: HWND) -> bool {
     write(hwnd, &path)
 }
 
-/// Write the document. A failure must never be quiet: the work is still only in memory, and a
-/// close going ahead would lose it. Which form is written is `Form::from_path`'s answer to the
-/// chosen extension, inside `grind_sheet::write_file`.
-fn write(hwnd: HWND, path: &Path) -> bool {
-    // An edit stored just before has posted that the document changed, which must not arrive after
-    // the save and mark it changed again.
+/// Handle what [`Changed`] has posted so far. Whether the document is changed is only right after
+/// this: an edit stored just before has its message still waiting, and it would mark whatever the
+/// window shows by the time it arrives.
+fn heed_changes(hwnd: HWND) {
     // SAFETY: a live local; nothing is borrowed while the message is dispatched.
     unsafe {
         let mut waiting = MSG::default();
@@ -8602,6 +8600,13 @@ fn write(hwnd: HWND, path: &Path) -> bool {
             DispatchMessageW(&raw const waiting);
         }
     }
+}
+
+/// Write the document. A failure must never be quiet: the work is still only in memory, and a
+/// close going ahead would lose it. Which form is written is `Form::from_path`'s answer to the
+/// chosen extension, inside `grind_sheet::write_file`.
+fn write(hwnd: HWND, path: &Path) -> bool {
+    heed_changes(hwnd);
     // No "Saved" banner: the title's `*` clearing is the confirmation.
     let failed = with_pane(hwnd, |pane| pane.save_file(path).err()).flatten();
     if let Some(message) = failed {
@@ -9218,6 +9223,7 @@ fn add_recent(path: &Path) {
 }
 
 fn offer_to_save(hwnd: HWND) -> bool {
+    heed_changes(hwnd);
     // Borrowed and released before the dialog, which is why this is a function rather than three
     // lines in each of its three callers.
     let Some((dirty, name)) = with_pane(hwnd, |pane| (pane.dirty(), pane.document_name())) else {
