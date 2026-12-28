@@ -85,8 +85,8 @@ mod tests {
     /// rest of this crate, where they are what a script reads or a file holds; and of the GNOME
     /// windows. They only go down.
     const HELP_LEFT: usize = 1;
-    const SENTENCES_LEFT: usize = 89;
-    const WINDOWS_LEFT: usize = 248;
+    const SENTENCES_LEFT: usize = 87;
+    const WINDOWS_LEFT: usize = 226;
 
     /// The crates of the clients with a screen, and the ones under them that say something.
     const WINDOWS: [&str; 7] = [
@@ -141,6 +141,7 @@ mod tests {
     /// The string literals of `source` outside its tests, and whether each is given to `tr!` or is
     /// a title or a group of a table that looks them up: the browser's commands, Windows' menus.
     fn literals(source: &str) -> Vec<(String, bool)> {
+        let source = source.replace("#[cfg(test)]\npub mod ", "#[cfg(test)]\nmod ");
         let mut parts = source.split("#[cfg(test)]\nmod ");
         let mut source = parts.next().unwrap().to_owned();
         for part in parts {
@@ -200,7 +201,9 @@ mod tests {
                 .any(given_to);
             // Windows' menu labels hold the keyboard's letter and the shortcut as well.
             let label = ["label:", "title:", "spoken("].into_iter().any(given_to);
-            if label && text.contains('&') {
+            if given_to("reason =") {
+                // A lint's, for whoever reads the code.
+            } else if label && text.contains('&') {
                 let name = text
                     .split_once("\\t")
                     .map_or(text.as_str(), |(name, _)| name);

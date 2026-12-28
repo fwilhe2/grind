@@ -45,7 +45,7 @@ Decisions:
 - [x] Browser: what the assist band says while a formula is typed.
 - [x] GNOME and Mac: the heading said when a move goes to another column.
 - [x] GNOME: the cells in view as accessible children, read back over AT-SPI in a test.
-- [ ] Windows: the grid and its cells in UI Automation, read back in CI.
+- [x] Windows: the grid and its cells in UI Automation, read back in CI.
 - [ ] Mac: the same in `NSAccessibility`, read back by a drive's `a11y` step.
 - [ ] Someone who works with a screen reader uses it, and what they find becomes issues.
 - [ ] `doc/feature-matrix.md` (*Accessibility floor*), the shell documents, the user guide and `CHANGELOG.md`.

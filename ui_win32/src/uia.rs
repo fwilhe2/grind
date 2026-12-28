@@ -563,7 +563,7 @@ impl IValueProvider_Impl for Element_Impl {
 }
 
 /// What a script's `a11y` step prints: the window as another program finds it, from the grid to
-/// the cell with the keyboard.
+/// the active cell.
 pub fn read_back(window: HWND) -> Result<String> {
     use windows::Win32::System::Com::{
         CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
@@ -573,6 +573,7 @@ pub fn read_back(window: HWND) -> Result<String> {
         IUIAutomationSelectionPattern, IUIAutomationTableItemPattern, IUIAutomationValuePattern,
         TreeScope_Children,
     };
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
     let text = |text: BSTR| String::from_utf16_lossy(&text);
     // SAFETY: a client on a thread of its own, as UI Automation asks of one that looks at its own
     // process; every object is used here and nowhere else.
@@ -592,9 +593,14 @@ pub fn read_back(window: HWND) -> Result<String> {
         }
         let grid = grid.ok_or_else(gone)?;
         let parts = grid.FindAll(TreeScope_Children, &any)?.Length()?;
-        let cell = client.GetFocusedElement()?;
         let selection: IUIAutomationSelectionPattern =
             grid.GetCurrentPatternAs(UIA_SelectionPatternId)?;
+        // The keyboard is another window's on a desktop that lets none come to the front.
+        let cell = if GetForegroundWindow() == window {
+            client.GetFocusedElement()?
+        } else {
+            selection.GetCurrentSelection()?.GetElement(0)?
+        };
         let value: IUIAutomationValuePattern = cell.GetCurrentPatternAs(UIA_ValuePatternId)?;
         let item: IUIAutomationTableItemPattern =
             cell.GetCurrentPatternAs(UIA_TableItemPatternId)?;
