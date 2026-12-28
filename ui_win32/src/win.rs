@@ -1963,16 +1963,21 @@ fn with_text<T>(hwnd: HWND, f: impl FnOnce(&mut Text) -> T) -> Option<T> {
     with_pane(hwnd, |pane| pane.text_mut().map(f)).flatten()
 }
 
-/// Ask `f` about the spreadsheet as a screen reader finds it (`uia.rs`).
-pub fn scene<T>(hwnd: HWND, f: impl FnOnce(&crate::sheet::a11y::Scene) -> T) -> Option<T> {
+/// Ask `f` about the spreadsheet as a screen reader finds it (`uia.rs`), and where it is drawn.
+pub fn scene<T>(
+    hwnd: HWND,
+    f: impl FnOnce(&grind_sheet::place::Scene, &GridGeom) -> T,
+) -> Option<T> {
     with_sheet(hwnd, |state| {
-        f(&crate::sheet::a11y::Scene {
-            app: &state.app,
-            sheet: state.current,
-            geom: &state.geom,
-            selection: state.selection,
-            overlays: state.overlays,
-        })
+        let geom = &state.geom;
+        let view = (
+            crate::sheet::a11y::rows(geom),
+            crate::sheet::a11y::cols(geom),
+        );
+        let (app, sheet) = (&state.app, state.current);
+        let scene =
+            grind_sheet::place::Scene::new(app, sheet, view, state.selection, state.overlays);
+        f(&scene, geom)
     })
 }
 

@@ -32,7 +32,7 @@ lands, and the release workflow publishes the section as it stands.
 - A screen reader can read a spreadsheet in the browser: every cell with its row and column, the heading the column
   has, whether a formula made it, its comment and what is selected. A number too wide for its column is read in full,
   and what a formula being typed may be completed with is said.
-- A screen reader can explore a spreadsheet in the Windows app: every cell with its row, its column and their headings,
+- A screen reader can explore a spreadsheet in the Windows and GNOME apps: every cell with its row, its column and their headings,
   what it shows, whether a formula made it, its comment and what is selected.
 - In the GNOME and Mac spreadsheets a screen reader also says the heading of the column or row you move to, and
   that a formula made the value.
@@ -40,6 +40,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- In the GNOME spreadsheet, going far past the cells in use, with Page Down or to an address, left the selected
+  cell out of the window. The sheet now scrolls to it.
 - In the browser with `grind serve`, renaming, saving or deleting a document right after another of
   these is no longer refused with “Still busy with the server” while the list of documents loads.
 - In the Windows app, Ctrl+S while a cell is being typed stores the cell and saves. It did nothing. After saving

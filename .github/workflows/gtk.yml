@@ -37,7 +37,7 @@ jobs:
           # gtk4-rs to ignore it.
           shared-key: linux-gtk
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev xvfb
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev xvfb at-spi2-core dbus-daemon gir1.2-atspi-2.0 libxtst6 python3-gi
       # Most of what is tested is the widget-free modules. The widgets' own tests, and the one
       # that kills a window and finds its work again, skip without a display, so there is one.
       #
@@ -47,6 +47,13 @@ jobs:
         env:
           GSK_RENDERER: cairo
           GTK_A11Y: none
+      # The spreadsheet as a screen reader finds it (`doc/sheet-shell.md`, "Theme, accessibility").
+      - run: |
+          cargo build --locked -p grind-sheet-gtk
+          dbus-run-session xvfb-run -a python3 .github/scripts/gtk-a11y.py target/debug/grind-sheet-gtk
+        timeout-minutes: 20
+        env:
+          GSK_RENDERER: cairo
       # The lint and doc gates the `ci` workflow runs for every other crate. They live here
       # because they compile the shells, and compiling them needs the packages above.
       - run: cargo clippy --locked -p grind-sheet-gtk -p grind-text-gtk --all-targets -- -D warnings

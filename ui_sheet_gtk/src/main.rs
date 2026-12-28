@@ -19,6 +19,7 @@ mod chart;
 mod chart_dialog;
 mod chrome;
 mod code;
+mod explore;
 mod filter_ui;
 mod find;
 mod formatting;

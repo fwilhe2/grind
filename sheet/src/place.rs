@@ -5,6 +5,10 @@
 //! Where a selection is, as a name box, a status bar and a screen reader say it, and where a typed
 //! place points — the name box's other half. Everything resolves through [`crate::a1`].
 
+mod explore;
+
+pub use explore::{Part, Scene};
+
 use crate::nav::Selection;
 use crate::view::Overlays;
 use crate::{App, Pos, Viewports, a1, summary};
@@ -304,8 +308,20 @@ pub fn announcement(
     selection: Selection,
     overlays: Overlays,
 ) -> String {
-    let at = selection.active;
     let headings = Headings::of(app, sheet);
+    sentence(app, sheet, headings, before, selection, overlays)
+}
+
+/// [`announcement`], for who knows the headings already.
+fn sentence(
+    app: &App,
+    sheet: usize,
+    headings: Headings,
+    before: Option<Pos>,
+    selection: Selection,
+    overlays: Overlays,
+) -> String {
+    let at = selection.active;
     let entered = [
         (headings.row.filter(|&row| row != at.row))
             .filter(|_| before.is_none_or(|before| before.col != at.col))

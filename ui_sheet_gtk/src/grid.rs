@@ -99,6 +99,7 @@ impl Grid {
     pub fn invalidate(&self) {
         let imp = self.imp();
         imp.auto_rows.replace(None);
+        imp.explored_at.replace(None);
         // What the selection shows — the formula bar's text, the status bar's sum — reads the
         // document, which just changed under it. An open edit keeps what is being typed.
         if !imp.mode.get().is_editing() {
@@ -194,6 +195,7 @@ impl Grid {
             grind_sheet::fit::plan_drawn(&app, sheet, tracks, &metrics, room)
         });
         imp.auto_rows.replace(None);
+        imp.explored_at.replace(None);
         self.queue_draw();
     }
 
@@ -207,6 +209,7 @@ impl Grid {
             app.hide_fit(sheet);
         }
         imp.auto_rows.replace(None);
+        imp.explored_at.replace(None);
         self.queue_draw();
     }
 
@@ -1000,6 +1003,11 @@ mod imp {
     use crate::theme::{Palette, with_alpha};
 
     use super::Notice;
+    use crate::explore::Element;
+    use grind_sheet::place::{Part, Scene};
+
+    /// The rows and columns in view, the selection and the sheet.
+    type Explored = (Vec<u32>, Vec<u32>, Selection, usize);
 
     // What the grid tells chrome. Lists rather than slots: the formula bar wants the
     // editing signal for its buttons *and* for its hint, and a `connect_` that quietly
@@ -1123,6 +1131,10 @@ mod imp {
         pub overlays: Cell<grind_sheet::view::Overlays>,
         /// The sheet and the cell a screen reader was told of last.
         pub announced_at: Cell<Option<(usize, Pos)>>,
+        /// The headings and cells a screen reader has asked for (`explore.rs`), and the view that
+        /// what they say is of; none until one asks.
+        pub explored: RefCell<HashMap<Part, Element>>,
+        pub explored_at: RefCell<Option<Explored>>,
         /// The cell Trace Dependencies is on, and how many levels it outlines: presentation, kept
         /// while the selection moves and asked of the core again each frame.
         pub trace: Cell<Option<(usize, grind_sheet::Pos, usize)>>,
@@ -1279,6 +1291,8 @@ mod imp {
                 layout: RefCell::new(None),
                 overlays: Cell::new(grind_sheet::view::Overlays::NONE),
                 announced_at: Cell::new(None),
+                explored: RefCell::default(),
+                explored_at: RefCell::default(),
                 trace: Cell::new(None),
                 formulas: Cell::new(false),
                 on_overlays: RefCell::new(Vec::new()),
@@ -1332,11 +1346,19 @@ mod imp {
         const NAME: &'static str = "SheetGrid";
         type Type = super::Grid;
         type ParentType = gtk::Widget;
-        type Interfaces = (gtk::Scrollable,);
+        type Interfaces = (gtk::Scrollable, gtk::Accessible);
 
         fn class_init(klass: &mut Self::Class) {
             klass.set_css_name("sheetgrid");
             klass.set_accessible_role(gtk::AccessibleRole::Grid);
+        }
+    }
+
+    impl AccessibleImpl for Grid {
+        fn first_accessible_child(&self) -> Option<gtk::Accessible> {
+            let first = |scene: &Scene| Some(self.element(scene, scene.end(1)?));
+            let first = self.scene(|scene, _| first(scene)).flatten();
+            first.or_else(|| self.parent_first_accessible_child())
         }
     }
 
@@ -1904,6 +1926,7 @@ mod imp {
         }
 
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            self.explore_again();
             let widget = self.obj();
             let width = f64::from(widget.width());
             let height = f64::from(widget.height());
@@ -2438,6 +2461,7 @@ mod imp {
             self.layout.replace(None);
             // Row heights are measured in the widget's font, so a new one remeasures them.
             self.auto_rows.replace(None);
+            self.explored_at.replace(None);
             self.update_metrics();
             // The reference colouring picks its palette by light or dark, so an edit open
             // across a theme flip has to be recoloured with the new one.
@@ -4313,6 +4337,112 @@ mod imp {
             }
         }
 
+        /// The view as a screen reader explores it.
+        fn scene<T>(&self, f: impl FnOnce(&Scene, &GridGeom) -> T) -> Option<T> {
+            let app = self.app.borrow().clone()?;
+            let geom = self.geom();
+            let (width, height) = (
+                f64::from(self.obj().width()),
+                f64::from(self.obj().height()),
+            );
+            let rows = (0..geom.frozen_rows).chain(geom.visible_rows(height));
+            let cols = (0..geom.frozen_cols).chain(geom.visible_cols(width));
+            let view = (
+                rows.filter(|&row| !geom.rows.is_hidden(row)).collect(),
+                cols.filter(|&col| !geom.cols.is_hidden(col)).collect(),
+            );
+            let (selection, overlays) = (self.selection.get(), self.overlays.get());
+            let scene = Scene::new(&app, self.sheet.get(), view, selection, overlays);
+            Some(f(&scene, &geom))
+        }
+
+        /// The object for a part, made if it is new.
+        fn element(&self, scene: &Scene, part: Part) -> gtk::Accessible {
+            let mut explored = self.explored.borrow_mut();
+            let element = explored.entry(part).or_insert_with(|| {
+                let element = Element::new(&self.obj(), part);
+                element.describe(scene);
+                element
+            });
+            element.clone().upcast()
+        }
+
+        pub fn part_after(&self, part: Part) -> Option<gtk::Accessible> {
+            let next = |scene: &Scene| Some(self.element(scene, scene.beside(part, 1)?));
+            let next = self.scene(|scene, _| next(scene)).flatten();
+            // The editor and the menus, which are widgets.
+            next.or_else(|| self.parent_first_accessible_child())
+        }
+
+        pub fn selected_part(&self) -> Option<Part> {
+            self.scene(|scene, _| scene.active())
+        }
+
+        /// Where a part is drawn; `None` when it is scrolled out of view.
+        pub fn part_rect(&self, part: Part) -> Option<Rect> {
+            self.scene(|scene, geom| {
+                let seen = |row: u32, col: u32| {
+                    (scene.rows.contains(&row) && scene.cols.contains(&col))
+                        .then(|| geom.cell_rect(row, col))
+                };
+                Some(match part {
+                    Part::Grid => return None,
+                    Part::Column(col) => Rect {
+                        y: 0.0,
+                        h: geom.header_h,
+                        ..seen(*scene.rows.first()?, col)?
+                    },
+                    Part::Row(row) => Rect {
+                        x: 0.0,
+                        w: geom.header_w,
+                        ..seen(row, *scene.cols.first()?)?
+                    },
+                    Part::Cell(at) => {
+                        seen(at.row, at.col)?;
+                        let (rows, cols) = scene.span(at);
+                        let end = (at.row + rows - 1, at.col + cols - 1);
+                        geom.range_rect((at.row, at.col), end)
+                    }
+                })
+            })
+            .flatten()
+        }
+
+        /// What was asked for says what the sheet shows now, and is let go of once out of view.
+        fn explore_again(&self) {
+            if self.explored.borrow().is_empty() {
+                return;
+            }
+            self.scene(|scene, _| {
+                let now = (
+                    scene.rows.clone(),
+                    scene.cols.clone(),
+                    scene.selection,
+                    scene.sheet,
+                );
+                if self.explored_at.borrow().as_ref() == Some(&now) {
+                    return;
+                }
+                self.explored_at.replace(Some(now));
+                self.explored.borrow_mut().retain(|&part, element| {
+                    let kept = match part {
+                        Part::Grid => true,
+                        Part::Column(col) => scene.cols.contains(&col),
+                        Part::Row(row) => scene.rows.contains(&row),
+                        Part::Cell(at) => {
+                            scene.rows.contains(&at.row)
+                                && scene.cols.contains(&at.col)
+                                && scene.cell(at) == part
+                        }
+                    };
+                    if kept {
+                        element.describe(scene);
+                    }
+                    kept
+                });
+            });
+        }
+
         /// The a11y floor (`doc/sheet-shell.md`): a custom-drawn grid has no other way to tell
         /// assistive technology the selection moved, so every move speaks.
         fn announce_active_cell(&self, selection: Selection) {
@@ -4408,16 +4538,9 @@ mod imp {
                 m.col_width * zoom,
                 m.row_height * zoom,
             );
-            let x = self
-                .hadjustment
-                .borrow()
-                .as_ref()
-                .map_or(x, |h| x.min((h.upper() - h.page_size()).max(0.0)));
-            let y = self
-                .vadjustment
-                .borrow()
-                .as_ref()
-                .map_or(y, |v| y.min((v.upper() - v.page_size()).max(0.0)));
+            // Never past the sheet's end; past the cells in use, `scroll_to` makes the room.
+            let x = x.min((geom.cols.total() - page_w).max(0.0));
+            let y = y.min((geom.rows.total() - page_h).max(0.0));
             let moved = (x - geom.scroll_x).abs().max((y - geom.scroll_y).abs());
             if moved == 0.0 {
                 return;

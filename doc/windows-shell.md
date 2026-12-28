@@ -1041,7 +1041,8 @@ after the sheet; its children are the column headings, then row by row the row's
   and its full description is `place::about`: the formula, the comment, the links, the findings.
 - **It can be worked from there**: selecting a cell moves the selection, and setting its value enters it as
   if it was typed.
-- **What the parts are and say is `sheet/a11y.rs`**, which is portable and tested on Linux. An object holds
+- **What the parts are and say is `grind_sheet::place::Scene`**, and where they are is `sheet/a11y.rs`, both portable
+  and tested on Linux. An object holds
   which part it is and nothing else, and asks the window for each answer, on the window's thread.
 - **`paint` tells whoever listens** that the active cell moved or shows something else, since every
   such change ends in a repaint.

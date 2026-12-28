@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! The spreadsheet in UI Automation, for a screen reader (`doc/windows-shell.md`,
-//! *Accessibility*): [`sheet::a11y`](crate::sheet::a11y)'s parts as COM objects. An object holds
+//! *Accessibility*): `grind_sheet::place`'s parts as COM objects. An object holds
 //! no more than which part it is, and asks the window for each answer, on the window's thread
 //! (`ProviderOptions_UseComThreading`).
 
@@ -42,9 +42,11 @@ use windows::core::{BOOL, BSTR, Error, HRESULT, IUnknown, Interface, PCWSTR, Res
 
 use windows_core::IUnknownImpl as _;
 
+use grind_sheet::place::{Part, Scene};
 use grind_sheet::{MAX_COLS, MAX_ROWS, Pos};
 
-use crate::sheet::a11y::{Part, Scene};
+use crate::sheet::a11y;
+use crate::sheet::geom::GridGeom;
 
 /// A window's handle as a number, which any thread may hold. The window's state is its own
 /// thread's, and a question asked on another finds nothing.
@@ -119,7 +121,7 @@ fn array(parts: impl IntoIterator<Item = IRawElementProviderSimple>) -> Result<*
 
 /// What UI Automation asks a window for, answered with the grid when it shows one.
 pub fn answer(hwnd: HWND, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
-    if lparam.0 as i32 != UiaRootObjectId || crate::win::scene(hwnd, |_| ()).is_none() {
+    if lparam.0 as i32 != UiaRootObjectId || crate::win::scene(hwnd, |_, _| ()).is_none() {
         return None;
     }
     let root: IRawElementProviderSimple = Window(Handle::new(hwnd)).into();
@@ -150,7 +152,7 @@ pub fn tell(hwnd: HWND) {
     if !unsafe { UiaClientsAreListening().as_bool() && GetFocus() == hwnd } {
         return;
     }
-    let now = crate::win::scene(hwnd, |scene| {
+    let now = crate::win::scene(hwnd, |scene, _| {
         let part = scene.active();
         let text = match part {
             Part::Cell(at) => scene.value(at),
@@ -192,7 +194,13 @@ impl Element {
 
     /// Ask the spreadsheet, as long as this part's sheet is the one shown.
     fn ask<T>(&self, f: impl FnOnce(&Scene) -> T) -> Result<T> {
-        let shown = |scene: &Scene| (scene.sheet == self.sheet).then(|| f(scene));
+        self.look(|scene, _| f(scene))
+    }
+
+    /// The same, with where things are drawn.
+    fn look<T>(&self, f: impl FnOnce(&Scene, &GridGeom) -> T) -> Result<T> {
+        let shown =
+            |scene: &Scene, geom: &GridGeom| (scene.sheet == self.sheet).then(|| f(scene, geom));
         crate::win::scene(self.window.get(), shown)
             .flatten()
             .ok_or_else(gone)
@@ -253,9 +261,11 @@ impl IRawElementProviderSimple_Impl for Window_Impl {
 impl Window_Impl {
     fn element(
         &self,
-        pick: impl FnOnce(&Scene) -> Option<Part>,
+        pick: impl FnOnce(&Scene, &GridGeom) -> Option<Part>,
     ) -> Result<IRawElementProviderFragment> {
-        let found = crate::win::scene(self.0.get(), |scene| Some((scene.sheet, pick(scene)?)));
+        let found = crate::win::scene(self.0.get(), |scene, geom| {
+            Some((scene.sheet, pick(scene, geom)?))
+        });
         let (sheet, part) = found.flatten().ok_or_else(none)?;
         Element::provider(self.0.get(), sheet, part).cast()
     }
@@ -266,7 +276,7 @@ impl IRawElementProviderFragment_Impl for Window_Impl {
         #[expect(non_upper_case_globals, reason = "the API's own names")]
         match direction {
             NavigateDirection_FirstChild | NavigateDirection_LastChild => {
-                self.element(|_| Some(Part::Grid))
+                self.element(|_, _| Some(Part::Grid))
             }
             _ => Err(none()),
         }
@@ -301,11 +311,11 @@ impl IRawElementProviderFragmentRoot_Impl for Window_Impl {
         };
         // SAFETY: the point is a live local.
         let _ = unsafe { ScreenToClient(self.0.get(), &raw mut at) };
-        self.element(|scene| scene.at(f64::from(at.x), f64::from(at.y)))
+        self.element(|scene, geom| a11y::at(scene, geom, f64::from(at.x), f64::from(at.y)))
     }
 
     fn GetFocus(&self) -> Result<IRawElementProviderFragment> {
-        self.element(|scene| Some(scene.active()))
+        self.element(|scene, _| Some(scene.active()))
     }
 }
 
@@ -347,9 +357,9 @@ impl IRawElementProviderSimple_Impl for Element_Impl {
             UIA_HasKeyboardFocusPropertyId => {
                 VARIANT::from(self.ask(|scene| self.has_focus(scene))?)
             }
-            UIA_IsOffscreenPropertyId => {
-                VARIANT::from(self.ask(|scene| scene.rect(self.part).is_none())?)
-            }
+            UIA_IsOffscreenPropertyId => VARIANT::from(
+                self.look(|scene, geom| a11y::rect(scene, geom, self.part).is_none())?,
+            ),
             _ => VARIANT::default(),
         })
     }
@@ -394,7 +404,7 @@ impl IRawElementProviderFragment_Impl for Element_Impl {
     }
 
     fn BoundingRectangle(&self) -> Result<UiaRect> {
-        let Some(rect) = self.ask(|scene| scene.rect(self.part))? else {
+        let Some(rect) = self.look(|scene, geom| a11y::rect(scene, geom, self.part))? else {
             return Ok(UiaRect::default());
         };
         let mut corner = POINT::default();

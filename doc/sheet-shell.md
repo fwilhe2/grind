@@ -450,10 +450,18 @@ document's decision about its own paper and is drawn as it is. The arithmetic is
 `grind_core::color`, shared with the Windows shell's theme, and a test sweeps the palette in both
 schemes.
 
-The accessibility floor, stated honestly: `AccessibleRole::Grid` plus an announcement of the active
-cell on each move, in `grind_sheet::place`'s words: with the column's or row's heading when the move went to another. A custom-drawn grid is otherwise
-invisible to assistive technology; full grid a11y is a future milestone of its own,
-recorded here rather than pretended.
+**A screen reader can explore the grid** (`explore.rs`). It is drawn, so GTK knows of no cells, and the widget
+answers GTK's `Accessible` questions itself: its first child is the first column heading, then come row by row the
+row's heading and its cells, those in view only, and after them the widget's real children. Which parts there are
+and what each says is `grind_sheet::place::Scene`'s, the same as on Windows.
+
+- An object is made for a part when something asks for it, kept while it is in view, and told what it says now
+  before the next frame. Without a screen reader none is made.
+- GTK gives AT-SPI no table interface, so a cell cannot name its headings. Its name is the whole sentence
+  instead: "B2, Amount, 42".
+- Every move of the active cell is also announced, with the column's or row's heading when it went to another.
+- `.github/scripts/gtk-a11y.py` reads it back over AT-SPI in CI: names, places, the keyboard's cell, and that it all
+  follows typing and scrolling. It found that Page Down past the cells in use left the active cell out of the window.
 
 ---
 
@@ -725,7 +733,7 @@ spaces, so the rectangle survives; the upgrade is quoting, in a codec shared wit
 paste`) · rich clipboard flavours, so a copy carries values and formulas as text and
 nothing else · window-state persistence (needs a GSettings schema —
 post-packaging) · autosave (the Mac's alone, by platform convention) · a manage-names dialog (the capability exists; `sheet name`
-reaches it) · full grid accessibility · typing during a background recalc · locale argument
+reaches it) · typing during a background recalc · locale argument
 separators · **moving over a filtered-out or manually hidden row**: the arrow keys still
 step onto a row that has no height, so the selection appears to stick until it passes the
 run (`keymap.rs` is pure and knows nothing about the document, so skipping them means
