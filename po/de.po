@@ -2629,6 +2629,9 @@ msgstr "Beschriftungen"
 msgid "formula"
 msgstr "Formel"
 
+msgid "{name}, {about}. {at} of {count}, Tab accepts"
+msgstr "{name}, {about}. {at} von {count}, Tab übernimmt"
+
 msgid "named {name}"
 msgstr "benannt {name}"
 

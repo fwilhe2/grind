@@ -131,6 +131,8 @@ pub struct Pane {
     /// What the last move announced (decision 10) — kept so a drive can read back what
     /// VoiceOver was told.
     pub announced: RefCell<String>,
+    /// The sheet and the cell it was about.
+    announced_at: Cell<Option<(usize, grind_sheet::Pos)>>,
     /// Which of `doc/view-modes.md`'s overlays are drawn — View ▸ Cell Roles and Names. Asked for
     /// on every paint, never written.
     pub overlays: Cell<grind_sheet::view::Overlays>,
@@ -206,6 +208,7 @@ impl Pane {
             friendly: Cell::new(true),
             overlays: Cell::new(grind_sheet::view::Overlays::NONE),
             announced: RefCell::new(String::new()),
+            announced_at: Cell::new(None),
             resizing: Cell::new(None),
             filling: Cell::new(None),
             formulas: Cell::new(false),
@@ -918,9 +921,14 @@ impl Pane {
 
     /// Say where the cursor went and what the cell shows — the accessibility floor's grid half.
     fn announce(&self, selection: Selection) {
+        let sheet = self.sheet.get();
+        let before = self.announced_at.replace(Some((sheet, selection.active)));
         let said = grind_sheet::place::announcement(
             &self.app,
-            self.sheet.get(),
+            sheet,
+            before
+                .filter(|before| before.0 == sheet)
+                .map(|before| before.1),
             selection,
             self.overlays.get(),
         );

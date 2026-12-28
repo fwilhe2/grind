@@ -1121,6 +1121,8 @@ mod imp {
         /// the document, never a change to it, so it belongs with the presentation state
         /// rather than in the core's document.
         pub overlays: Cell<grind_sheet::view::Overlays>,
+        /// The sheet and the cell a screen reader was told of last.
+        pub announced_at: Cell<Option<(usize, Pos)>>,
         /// The cell Trace Dependencies is on, and how many levels it outlines: presentation, kept
         /// while the selection moves and asked of the core again each frame.
         pub trace: Cell<Option<(usize, grind_sheet::Pos, usize)>>,
@@ -1276,6 +1278,7 @@ mod imp {
                 palette: RefCell::new(None),
                 layout: RefCell::new(None),
                 overlays: Cell::new(grind_sheet::view::Overlays::NONE),
+                announced_at: Cell::new(None),
                 trace: Cell::new(None),
                 formulas: Cell::new(false),
                 on_overlays: RefCell::new(Vec::new()),
@@ -4319,9 +4322,14 @@ mod imp {
             if !crate::theme::heard(&*self.obj()) {
                 return;
             }
+            let sheet = self.sheet.get();
+            let before = self.announced_at.replace(Some((sheet, selection.active)));
             let said = grind_sheet::place::announcement(
                 &app,
-                self.sheet.get(),
+                sheet,
+                before
+                    .filter(|before| before.0 == sheet)
+                    .map(|before| before.1),
                 selection,
                 self.overlays.get(),
             );

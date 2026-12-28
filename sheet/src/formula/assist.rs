@@ -9,6 +9,8 @@
 
 use std::ops::Range;
 
+use grind_core::tr;
+
 use super::display::{self, TokenKind};
 use super::{friendly, funcs};
 
@@ -367,6 +369,28 @@ pub fn band(assist: &Assist, friendly: bool) -> Vec<Piece> {
     }
 }
 
+/// [`band`] for the ear: the offer Tab would take and how many there are, else the argument the
+/// caret is in. Empty when there is nothing to say.
+#[must_use]
+pub fn said(assist: &Assist, friendly: bool) -> String {
+    if let Some(offer) = assist.offers.get(assist.chosen) {
+        return tr!(
+            "{name}, {about}. {at} of {count}, Tab accepts",
+            name = offer.name,
+            about = offer.detail,
+            at = assist.chosen + 1,
+            count = assist.offers.len()
+        );
+    }
+    (assist.call.as_ref())
+        .and_then(|(name, argument)| {
+            let (head, parts) = signature_parts(name, friendly)?;
+            let part = parts.get(part_for(name, *argument))?;
+            Some(format!("{head}, {part}"))
+        })
+        .unwrap_or_default()
+}
+
 /// The offers, the chosen one in the accent, and its own summary after them.
 fn offers_band(assist: &Assist) -> Vec<Piece> {
     let mut pieces = Vec::new();
@@ -490,6 +514,20 @@ mod tests {
         assert_eq!(call_at(text, 6), Some(("SUM".to_owned(), 0)));
         assert!(ref_eligible(text, 6));
         Assist::default().refresh(text, 6, &[]);
+    }
+
+    #[test]
+    fn what_is_said_is_the_offer_or_the_argument() {
+        let said_at = |text: &str| {
+            let mut assist = Assist::default();
+            assist.refresh(text, text.len(), &["tax_rate".to_owned()]);
+            said(&assist, true)
+        };
+        let offer = said_at("=tax");
+        assert!(offer.starts_with("tax_rate, "), "{offer}");
+        assert!(offer.ends_with(". 1 of 1, Tab accepts"), "{offer}");
+        assert_eq!(said_at("=SUM("), "Sum, Number…");
+        assert_eq!(said_at("=1+2"), "");
     }
 
     #[test]

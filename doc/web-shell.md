@@ -278,7 +278,8 @@ written only when it is another one, since writing it is what makes a reader spe
 
 `smoke.js` reads these attributes. Chromium's own accessibility tree was read on 2026-12-28 and holds
 them; nobody has listened to it with a screen reader. While a cell is typed in, the keyboard is in the
-formula bar, and the assist band above the grid is not announced.
+formula bar, and what the assist band shows is said beside it (`#assist-said`): the offer Tab takes, or
+the argument the caret is in.
 
 ## Opening a large file
 

@@ -451,7 +451,7 @@ document's decision about its own paper and is drawn as it is. The arithmetic is
 schemes.
 
 The accessibility floor, stated honestly: `AccessibleRole::Grid` plus an announcement of the active
-cell on each move, in `grind_sheet::place`'s words. A custom-drawn grid is otherwise
+cell on each move, in `grind_sheet::place`'s words: with the column's or row's heading when the move went to another. A custom-drawn grid is otherwise
 invisible to assistive technology; full grid a11y is a future milestone of its own,
 recorded here rather than pretended.
 

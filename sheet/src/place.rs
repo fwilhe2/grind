@@ -294,11 +294,30 @@ pub fn about(app: &App, sheet: usize, view: &Viewports, at: Pos) -> Vec<String> 
 }
 
 /// What a move to `selection`'s active cell says, for a grid whose cells a screen reader cannot
-/// visit: where it is, what it shows — "empty" rather than silence — and [`about`] it.
+/// visit: where it is, what it shows — "empty" rather than silence — and [`about`] it. The heading
+/// of its column or row comes first when the move from `before` went to another one.
 #[must_use]
-pub fn announcement(app: &App, sheet: usize, selection: Selection, overlays: Overlays) -> String {
+pub fn announcement(
+    app: &App,
+    sheet: usize,
+    before: Option<Pos>,
+    selection: Selection,
+    overlays: Overlays,
+) -> String {
     let at = selection.active;
-    let place = a1::format(None, at);
+    let headings = Headings::of(app, sheet);
+    let entered = [
+        (headings.row.filter(|&row| row != at.row))
+            .filter(|_| before.is_none_or(|before| before.col != at.col))
+            .map(|row| Pos::new(row, at.col)),
+        (headings.col.filter(|&col| col != at.col))
+            .filter(|_| before.is_none_or(|before| before.row != at.row))
+            .map(|col| Pos::new(at.row, col)),
+    ];
+    let address = a1::format(None, at);
+    let place = (entered.into_iter()).fold(address.clone(), |place, heading| {
+        called(app, sheet, place, heading)
+    });
     let Ok(view) = app.get_viewports(
         sheet,
         std::slice::from_ref(&(at.row..at.row + 1)),
@@ -312,7 +331,7 @@ pub fn announcement(app: &App, sheet: usize, selection: Selection, overlays: Ove
         || tr!("{place}, empty", place = place),
         |text| format!("{place}, {text}"),
     );
-    let name = Some(name_box(app, sheet, selection)).filter(|name| *name != place);
+    let name = Some(name_box(app, sheet, selection)).filter(|name| *name != address);
     let mut more: Vec<String> = (name.iter())
         .map(|name| tr!("named {name}", name = name))
         .collect();
@@ -574,10 +593,35 @@ mod tests {
     fn a_move_says_where_it_went_and_what_is_there() {
         let app = table();
         let none = Overlays::NONE;
-        assert_eq!(announcement(&app, 0, at(1, 1), none), "B2, 900");
-        assert_eq!(announcement(&app, 0, at(2, 1), none), "B3, 450. formula");
-        assert_eq!(announcement(&app, 0, at(5, 5), none), "F6, empty");
+        assert_eq!(
+            announcement(&app, 0, Some(Pos::new(8, 1)), at(1, 1), none),
+            "B2, 900"
+        );
+        assert_eq!(
+            announcement(&app, 0, Some(Pos::new(8, 1)), at(2, 1), none),
+            "B3, 450. formula"
+        );
+        assert_eq!(
+            announcement(&app, 0, Some(Pos::new(8, 1)), at(5, 5), none),
+            "F6, empty"
+        );
         app.set_name("rent", "[$Sheet1.$B$2]").unwrap();
-        assert_eq!(announcement(&app, 0, at(1, 1), none), "B2, 900. named rent");
+        assert_eq!(
+            announcement(&app, 0, Some(Pos::new(8, 1)), at(1, 1), none),
+            "B2, 900. named rent"
+        );
+
+        app.set_frozen(0, 1, 1).unwrap();
+        let from = |row, col| Some(Pos::new(row, col));
+        for (before, said) in [
+            (None, "B2, Amount, Rent, 900. named rent"),
+            (from(1, 0), "B2, Amount, 900. named rent"),
+            (from(2, 1), "B2, Rent, 900. named rent"),
+            (from(1, 1), "B2, 900. named rent"),
+        ] {
+            assert_eq!(announcement(&app, 0, before, at(1, 1), none), said);
+        }
+        let on_it = announcement(&app, 0, None, at(0, 1), none);
+        assert_eq!(on_it, "B1, Item, Amount", "a heading is not said twice");
     }
 }

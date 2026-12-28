@@ -112,6 +112,8 @@ struct Dom {
     /// The assist band under the formula bar — autocomplete offers or a signature hint
     /// (`assist.rs`).
     assist: HtmlElement,
+    /// The same for a screen reader, in fewer words.
+    assist_said: HtmlElement,
     tabs: HtmlElement,
     /// The layer charts float in, over the cells they sit above.
     charts: HtmlElement,
@@ -160,6 +162,7 @@ impl Dom {
             address: element(document, "address")?,
             formula: element(document, "formula")?,
             assist: element(document, "assist")?,
+            assist_said: element(document, "assist-said")?,
             tabs: element(document, "tabs")?,
             charts: element(document, "charts")?,
             message: element(document, "message")?,
@@ -3868,6 +3871,14 @@ impl Ui {
     /// Draw the band `assist::band` describes, one `<span>` per run — or hide it, when there
     /// is nothing to say.
     fn render_assist(&self) -> Result<(), JsValue> {
+        let said = match self.text_completion.borrow().as_ref() {
+            Some(completion) => format!("{completion}, {}", tr!("Tab accepts")),
+            None => grind_sheet::formula::assist::said(&self.assist.borrow(), true),
+        };
+        // Written only when it is something else: writing it is what makes it heard.
+        if self.dom.assist_said.text_content().as_ref() != Some(&said) {
+            self.dom.assist_said.set_text_content(Some(&said));
+        }
         if let Some(completion) = self.text_completion.borrow().as_ref() {
             self.dom.assist.set_text_content(None);
             self.dom.assist.set_hidden(false);

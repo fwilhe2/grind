@@ -42,8 +42,8 @@ Decisions:
 - [ ] Decide between AccessKit and the platforms' own interfaces.
 - [x] The description in `grind-sheet` (`place`), with tests; the GNOME and Mac announcements are made from it.
 - [x] Browser: grid, row, cell and heading roles, the active cell and the selection; `ui_web/smoke.js` reads them.
-- [ ] Browser: what the assist band says while a formula is typed.
-- [ ] GNOME and Mac: the heading said when a move goes to another column.
+- [x] Browser: what the assist band says while a formula is typed.
+- [x] GNOME and Mac: the heading said when a move goes to another column.
 - [ ] GNOME: the cells in view as accessible children, read back over AT-SPI in a test.
 - [ ] Windows: the grid and its cells in UI Automation, read back in CI.
 - [ ] Mac: the same in `NSAccessibility`, read back by a drive's `a11y` step.

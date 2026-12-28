@@ -288,7 +288,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <!-- The formula assist band: autocomplete offers or the signature of the call the caret
          is in, while a formula is being typed (ui_web/src/sheet/assist.rs). One line under
          the formula bar rather than a popover, so focus never leaves the `<input>`. -->
-    <div id="assist" class="bar assist" hidden></div>
+    <div id="assist" class="bar assist" aria-hidden="true" hidden></div>
+    <div id="assist-said" class="sr" aria-live="polite"></div>
 
     <!-- tabindex, because a table holds no keyboard otherwise: every key this shell claims
          arrives at it, and a screen reader follows its aria-activedescendant. -->

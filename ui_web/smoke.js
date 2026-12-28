@@ -500,10 +500,12 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   type("=SU");
   await frame();
   check("the assist band offers a completion for a prefix", assistText().includes("SUM"), true);
+  const heard = () => byId("assist-said").textContent;
+  check("and says the one Tab takes", /^\w+, .+\. 1 of \d+, Tab accepts$/.test(heard()), true);
   check("the cell mirrors the formula bar while it offers", shown(), "=SU");
   press("Escape");
   await frame();
-  check("Escape dismisses the offers rather than the edit", byId("assist").hidden, true);
+  check("Escape dismisses the offers rather than the edit", [byId("assist").hidden, heard()], [true, ""]);
   check("and the edit stays open", shown(), "=SU");
   press("Escape");
   await frame();
