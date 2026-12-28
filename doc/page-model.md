@@ -149,7 +149,7 @@ same engine and the same raster (§2.1), laid out as one page without an end.
 
 ## 4. Measurements
 
-2026-11-14, a release build on the development machine (`print/examples/timing.rs`), over
+2026-11-14, a release build on the development machine (`print/examples/speed.rs` with the document named), over
 LibreOffice's Calc Guide: 564 pages as we set it, about 9400 blocks.
 
 | | |
