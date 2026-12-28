@@ -21,29 +21,30 @@ cargo run --release -p grind-print --example speed -- report.odt                
 ## 1. The figures
 
 Milliseconds, 2026-12-28, on GitHub's `ubuntu-latest` (x86-64), a release build
-([run](https://github.com/fwilhe2/grind/actions/runs/52286891069)). `grind --version` starts and ends in 2.1.
+([run](https://github.com/fwilhe2/grind/actions/runs/52310456936)). `grind --version` starts and ends in 2.0.
 
 | Spreadsheet | 100 rows, 101 formulas | 50,000 rows, 50,001 formulas |
 |---|--:|--:|
-| Open | 0.5 | 251 |
-| Type a number two sums use | 0.13 | **74** |
-| Type a word no formula uses | 0.13 | **74** |
+| Open | 0.4 | 181 |
+| Type a number two sums use | 0.01 | 2.1 |
+| Type a word no formula uses | under 0.01 | 0.09 |
+| Type a sum of a whole column | 0.01 | 3.0 |
 | Undo | under 0.01 | under 0.01 |
-| Read the next screen, 50 rows of 20 columns | 0.14 | 0.16 |
-| Save, flat | 2.2 | **1,148** |
+| Read the next screen, 50 rows of 20 columns | 0.09 | 0.12 |
+| Save, flat | 1.5 | **800** |
 
 | Text | 2 pages | 187 pages |
 |---|--:|--:|
-| Open | 0.03 | 2.8 |
-| Set every page | 1.0 | 124 |
-| Type a letter in a paragraph | 0.11 | 0.45 |
-| Type a letter in a heading | 0.16 | 6.3 |
-| Draw a page at 96 dpi, the first time | 3.1 | 3.5 |
-| Draw a page again | 0.8 | 1.0 |
-| Save, flat | 0.13 | 6.5 |
+| Open | 0.02 | 2.2 |
+| Set every page | 0.8 | 94 |
+| Type a letter in a paragraph | 0.08 | 0.46 |
+| Type a letter in a heading | 0.12 | 9.1 |
+| Draw a page at 96 dpi, the first time | 2.3 | 2.8 |
+| Draw a page again | 0.6 | 0.7 |
+| Save, flat | 0.08 | 5.7 |
 
-A screen shows a new picture every 16 ms, so what follows a key should take less. In text it does, and
-so does scrolling in both. These are the core alone: a window adds its own drawing, which is not measured.
+A screen shows a new picture every 16 ms, so what follows a key should take less. It does, and so
+does scrolling. These are the core alone: a window adds its own drawing, which is not measured.
 
 ## 2. An edit calculates what depends on it
 
