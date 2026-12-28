@@ -311,10 +311,9 @@ edit* are all **reverse dependency** questions, and this build has no reverse in
 `formula/eval.rs` recurses over the dependency graph rather than sorting one, and
 `doc/plan.md`'s `graph.rs` is *in the plan and unbuilt on purpose*.
 
-**This is the use that pays for it.** And it is not the only one — `doc/not-doing.md` §2 gates
-**incremental recalculation** on "when a UI makes whole-document recalc feel slow", and that
-needs the same structure. Building it once serves both, which is the evidence gate those rows
-ask for.
+**This is the use that pays for it.** Calculating only what an edit moves (`doc/speed.md` §2) shares
+the walk that says what a formula reads, and keeps its own list of the answers: it needs no reverse
+index, and it must know which formulas read more than they name.
 
 Scope discipline: a forward index of *which cells each formula reads* is one walk of the
 already-parsed ASTs; the reverse index is its transpose. Nothing here needs cycle detection,

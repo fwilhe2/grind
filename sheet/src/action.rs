@@ -604,6 +604,8 @@ impl Document {
     #[must_use]
     pub fn apply(&mut self, action: Action) -> Option<Action> {
         self.note(&action);
+        self.edits.settled = (self.edits.settled.take())
+            .and_then(|mut settled| settled.outlives(&action, self).then_some(settled));
         match action {
             Action::SetCell { sheet, pos, value } => {
                 let s = self.sheet_mut(sheet)?;

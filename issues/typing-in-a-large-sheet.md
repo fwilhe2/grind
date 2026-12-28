@@ -27,12 +27,12 @@ edit no formula reads no recalculation at all.
 
 ## To do
 
-- [ ] Profile an edit and a save of the 50,000-row sheet: where the time goes.
-- [ ] Decide how the index lives through an edit.
-- [ ] An edit calculates what depends on it. What cannot be known from the text of a formula (`INDIRECT`, `OFFSET`,
+- [x] Profile an edit and a save of the 50,000-row sheet: where the time goes.
+- [x] Decide how the index lives through an edit.
+- [x] An edit calculates what depends on it. What cannot be known from the text of a formula (`INDIRECT`, `OFFSET`,
       `NOW`, `RAND`) is always calculated.
-- [ ] A property test: after any sequence of edits, the values equal those of a full recalculation.
-- [ ] What the profile says about saving, done or its own issue.
+- [x] A property test: after any sequence of edits, the values equal those of a full recalculation.
+- [x] What the profile says about saving, done or its own issue: `issues/saving-a-large-sheet.md`.
 - [ ] Lower limits in `print/examples/speed.rs`, new figures in `doc/speed.md`, a line in `CHANGELOG.md`.
 
 ## Caveats

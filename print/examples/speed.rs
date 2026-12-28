@@ -170,13 +170,13 @@ fn document(kind: &str, body: &str) -> String {
     )
 }
 
-fn sheet(rows: u32, limits: Limits<6>) -> Vec<Timed> {
+fn sheet(rows: u32, limits: Limits<7>) -> Vec<Timed> {
     let source = workbook(rows).into_bytes();
     let mut report = Report {
         document: format!("{rows} rows, {} formulas", rows + 1),
         rows: Vec::new(),
     };
-    let [open, letter, plain, screen, undo, save] = limits;
+    let [open, letter, plain, formula, screen, undo, save] = limits;
     let app = grind_sheet::App::new();
     report.time("open", open, 3, || {
         app.open_bytes("speed.fods", &source).unwrap();
@@ -201,6 +201,15 @@ fn sheet(rows: u32, limits: Limits<6>) -> Vec<Timed> {
             0,
             Pos::new(middle, 0),
             &format!("word {typed}"),
+            RecalcMode::Document,
+        )
+        .unwrap()
+    });
+    report.time("type a sum of a whole column", formula, 5, || {
+        app.enter(
+            0,
+            Pos::new(middle, 9),
+            "=SUM([.G:.G])",
             RecalcMode::Document,
         )
         .unwrap()
@@ -307,8 +316,8 @@ fn main() -> ExitCode {
         // Milliseconds, each at least five times what CI's runner took (`doc/speed.md`).
         None => [
             started(15.0),
-            sheet(100, [3.0, 1.0, 1.0, 1.0, 1.0, 12.0]),
-            sheet(50_000, [1300.0, 400.0, 400.0, 1.0, 1.0, 6000.0]),
+            sheet(100, [3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 12.0]),
+            sheet(50_000, [1300.0, 10.0, 1.0, 20.0, 1.0, 1.0, 6000.0]),
             written(3, 1.0, [6.0, 1.0, 1.0, 16.0, 5.0, 1.0]),
             written(300, 15.0, [650.0, 3.0, 35.0, 18.0, 5.0, 35.0]),
         ]

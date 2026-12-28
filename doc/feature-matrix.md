@@ -747,8 +747,8 @@ Read off the ○ and ◐ cells above, largest first.
    (`ui_tui/src/opening.rs`), over the document already open, and Esc stops waiting. It recalculates
    on one too (`ui_tui/src/recalculating.rs`), says how far it has got, and does what was typed
    meanwhile afterwards. Windows opens both kinds on a worker as well, a new spreadsheet recalculated
-   there too (`ui_win32/src/opening.rs`), and shows a dialog to cancel it after a moment. An edit it still
-   recalculates on its UI thread, as the Mac and the browser do everything. Each needs the work off
+   there too (`ui_win32/src/opening.rs`), and shows a dialog to cancel it after a moment. An edit that needs
+   every formula calculated again (`doc/speed.md` §2) it still recalculates on its UI thread, as the Mac and the browser do everything. Each needs the work off
    that thread, an *opening…* state and a second open refused meanwhile; the browser needs a Worker
    for it. The shared half is
    `grind_open::open`, then `App::open_document` for a spreadsheet and `App::take_over` and

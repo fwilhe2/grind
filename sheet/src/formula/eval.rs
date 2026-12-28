@@ -12,8 +12,7 @@
 //! iterative-calculation settings, which grind does not have). [`crate::graph`] answers
 //! reverse-dependency questions through [`Engine::area`], so it cannot disagree with this.
 //!
-//! ponytail: whole-document recalculation, no dirty set. Upgrade when an edit has to repaint a
-//! sheet faster than a recalculation takes.
+//! What to calculate after an edit is decided in `recalc.rs`.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -195,12 +194,26 @@ pub struct Engine<'a> {
     /// Whether a formula cell reads as its cached value rather than being evaluated again
     /// ([`Engine::over_cached`]).
     cached: bool,
+    /// The cells whose values stand as stored ([`Engine::over_standing`]).
+    standing: Option<Standing<'a>>,
+    /// Every cell read, for holding [`crate::graph::read`] to it.
+    #[cfg(test)]
+    pub(crate) log: std::cell::RefCell<Vec<Address>>,
     /// What each node of the formula being traced came to ([`Engine::trace`]); `None` except in
     /// the workbench.
     recorder: Option<Recorder>,
     /// Whether a function's argument is evaluated in array mode (§3.3 2.2): inside a `ForceArray`
     /// parameter or an array formula, and not in another cell's formula it reads.
     pub(super) array_mode: bool,
+}
+
+/// Which cells an engine takes from the document rather than calculating.
+#[derive(Clone, Copy)]
+struct Standing<'a> {
+    /// The formula cells to calculate; every other one stands.
+    due: &'a HashSet<Address>,
+    /// What those that stand came to, where their cell holds it differently.
+    kept: &'a HashMap<Address, Value>,
 }
 
 /// The operands of one formula's nodes, keyed by node address in a tree the caller keeps alive for
@@ -235,6 +248,9 @@ impl<'a> Engine<'a> {
             waiting: Vec::new(),
             extents: std::cell::RefCell::new(HashMap::new()),
             cached: false,
+            standing: None,
+            #[cfg(test)]
+            log: std::cell::RefCell::default(),
             recorder: None,
             array_mode: false,
         }
@@ -265,6 +281,20 @@ impl<'a> Engine<'a> {
         }
     }
 
+    /// An engine that calculates the formula cells in `due` and takes every other cell as it
+    /// stands: as `kept` has it, or as stored.
+    #[must_use]
+    pub(crate) fn over_standing(
+        doc: &'a Document,
+        due: &'a HashSet<Address>,
+        kept: &'a HashMap<Address, Value>,
+    ) -> Self {
+        Self {
+            standing: Some(Standing { due, kept }),
+            ..Self::new(doc)
+        }
+    }
+
     /// The document's epoch (§3.4 `HOST-NULL-DATE`).
     pub fn null_date(&self) -> i64 {
         self.doc.null_date
@@ -277,6 +307,8 @@ impl<'a> Engine<'a> {
 
     /// The formula a cell holds, as stored — for `ISFORMULA` and `FORMULA`.
     pub(crate) fn formula_at(&self, at: Address) -> Option<&str> {
+        #[cfg(test)]
+        self.log.borrow_mut().push(at);
         self.doc.sheets.get(at.sheet)?.formula(at.pos)
     }
 
@@ -381,6 +413,14 @@ impl<'a> Engine<'a> {
     }
 
     fn value_of_cell(&mut self, at: Address) -> Value {
+        #[cfg(test)]
+        self.log.borrow_mut().push(at);
+        if let Some(Standing { due, kept }) = self.standing
+            && !due.contains(&at)
+            && let Some(sheet) = self.doc.sheet(at.sheet)
+        {
+            return (kept.get(&at).cloned()).unwrap_or_else(|| from_cell(sheet.get(at.pos)));
+        }
         if let Some(cached) = self.cache.get(&at) {
             return cached.clone();
         }

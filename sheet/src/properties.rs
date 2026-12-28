@@ -116,6 +116,15 @@ const INPUTS: &[&str] = &[
     "=1/0",
     "=IF([.A2]>1;[.B1];\"no\")",
     "=COUNTIF([.A1:.A6];\">1\")",
+    "=SUMIF([.A1:.A6];\">1\";[.B2])",
+    "=INDIRECT(\"B\"&[.A1])",
+    "=OFFSET([.A1];[.B1];1)",
+    "=SUBTOTAL(9;[.A1:.A6])",
+    "=SUM([.A1]:INDEX([.B1:.D6];2;2))",
+    "=COUNTBLANK([.C:.C])",
+    "=IFERROR([.B2]+[.A4];5)",
+    "=ISERROR([.C3])",
+    "=ISFORMULA([.A3])",
 ];
 
 const NAMES: &[(&str, &str)] = &[("total", "SUM([$One.$A$1:.$A$3])"), ("Rate", "0.19")];
@@ -508,8 +517,54 @@ fn every_input_and_name_is_taken() {
     }
 }
 
+/// Every formula cell and what it holds, a number by its bits.
+fn calculated(app: &App) -> Vec<(usize, Pos, String, String)> {
+    let state = app.state.read().unwrap();
+    let sheets = state.doc.sheets.iter().enumerate();
+    sheets
+        .flat_map(|(index, sheet)| {
+            sheet.formulas().map(move |(pos, formula)| {
+                let holds = match sheet.get(pos) {
+                    crate::CellValue::Number(n) => format!("{:x}", n.to_bits()),
+                    other => format!("{other:?}"),
+                };
+                (index, pos, formula.to_owned(), holds)
+            })
+        })
+        .collect()
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::default() })]
+
+    /// Calculating what depends on an edit comes to what calculating everything does, to the last
+    /// bit, wherever the edits in between came from.
+    #[test]
+    fn an_edit_leaves_what_a_whole_recalculation_would(
+        steps in steps(),
+        back in prop::collection::vec(0usize..3, 16),
+    ) {
+        let app = workbook();
+        for ((sheet, step), back) in steps.iter().zip(back) {
+            take(&app, *sheet, step);
+            for _ in 0..back {
+                app.undo();
+            }
+            // An edit nothing reads, so that whatever is due by now is calculated.
+            let entered = app.enter(0, Pos::new(40, 40), "x", RecalcMode::Document).unwrap();
+            // A value an edit without a recalculation spoiled stands, and is offered.
+            if entered.recalc.is_none_or(|recalc| recalc.spoiled > 0) {
+                app.recalc().unwrap();
+            }
+            let by_edits = calculated(&app);
+            let mut doc = app.state.read().unwrap().doc.clone();
+            doc.edits.settled = None;
+            let whole = App::new();
+            whole.open_document(doc).unwrap();
+            whole.recalc().unwrap();
+            prop_assert_eq!(by_edits, calculated(&whole), "after {:?}", step);
+        }
+    }
 
     #[test]
     fn undo_and_redo_give_back_every_state_on_the_way(steps in steps()) {

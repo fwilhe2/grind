@@ -1646,6 +1646,8 @@ pub struct Edits {
     /// Bumped by every change to a sheet's columns, rows or the sheets themselves: a shown fit
     /// ([`crate::App::show_fit`]) lasts until the next.
     pub tracks: u64,
+    /// Whether the formula cells hold what they compute ([`crate::recalc`]).
+    pub(crate) settled: Option<Box<crate::recalc::Settled>>,
 }
 
 impl Edits {
@@ -1662,6 +1664,7 @@ impl Default for Edits {
             only_values: true,
             names: false,
             tracks: 0,
+            settled: None,
         }
     }
 }

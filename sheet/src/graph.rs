@@ -662,6 +662,42 @@ impl Walk<'_> {
     }
 }
 
+/// Functions whose result depends on more than the cells their arguments name: the clock, chance,
+/// a reference made while evaluating, and which rows are hidden.
+const ALWAYS: [&str; 8] = [
+    "NOW",
+    "TODAY",
+    "RAND",
+    "RANDBETWEEN",
+    "OFFSET",
+    "INDIRECT",
+    "SUBTOTAL",
+    "COM.MICROSOFT.AGGREGATE",
+];
+
+/// What the formula in one cell reads, for deciding when to calculate it again.
+pub(crate) struct Read {
+    pub areas: Vec<Area>,
+    /// `areas` is not all of it, so it is calculated whatever changed.
+    pub always: bool,
+    /// It reads a whole row or column, and so depends on how far the sheet goes.
+    pub open: bool,
+}
+
+/// What `formula` in `at` reads, `engine` being one over `doc`.
+pub(crate) fn read<'d>(doc: &'d Document, engine: &Engine<'d>, at: Address, formula: &str) -> Read {
+    let mut walk = Reads::new(doc, engine, at);
+    // One that does not parse is an error whatever the cells hold.
+    if let Ok(expr) = parse(formula) {
+        walk.collect(&expr, 0);
+    }
+    Read {
+        areas: walk.areas,
+        always: walk.always,
+        open: walk.open,
+    }
+}
+
 /// One walk over what is read at one cell: a formula's expression, a rule's condition or a chart's
 /// range, and the names they go through, each name once.
 struct Reads<'w, 'd> {
@@ -674,6 +710,10 @@ struct Reads<'w, 'd> {
     broken: Vec<String>,
     /// Whether it calls a function that builds its reference while evaluating.
     evaluated: bool,
+    /// Whether it may come to something else with every cell in `areas` as it was ([`Read`]).
+    always: bool,
+    /// Whether it reads a whole row or column.
+    open: bool,
     /// The names whose bodies were read.
     read: BTreeSet<String>,
     /// The areas each name denotes, `None` when it denotes none or is still being read.
@@ -689,6 +729,8 @@ impl<'w, 'd> Reads<'w, 'd> {
             areas: Vec::new(),
             broken: Vec::new(),
             evaluated: false,
+            always: false,
+            open: false,
             read: BTreeSet::new(),
             places: BTreeMap::new(),
         }
@@ -703,8 +745,13 @@ impl<'w, 'd> Reads<'w, 'd> {
         }
         match expr {
             Expr::Call { name, args } => {
-                self.evaluated |=
-                    name.eq_ignore_ascii_case("OFFSET") || name.eq_ignore_ascii_case("INDIRECT");
+                let is = |names: &[&str]| names.iter().any(|n| name.eq_ignore_ascii_case(n));
+                self.evaluated |= is(&["OFFSET", "INDIRECT"]);
+                self.always |= is(&ALWAYS)
+                    // A summed range of another size is read as far as the tested one goes.
+                    || (is(&["SUMIF", "AVERAGEIF"])
+                        && args.len() > 2
+                        && !self.same_size(&args[0], &args[2], depth));
                 for arg in args {
                     self.collect(arg, depth);
                 }
@@ -717,7 +764,9 @@ impl<'w, 'd> Reads<'w, 'd> {
             Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => {
                 self.collect(inner, depth);
             }
-            Expr::Binary(_, lhs, rhs) => {
+            Expr::Binary(op, lhs, rhs) => {
+                // `[.A1]:INDEX(…)` reads the cells between, which only evaluating finds.
+                self.always |= *op == Op::Range;
                 self.collect(lhs, depth);
                 self.collect(rhs, depth);
             }
@@ -740,8 +789,18 @@ impl<'w, 'd> Reads<'w, 'd> {
             Expr::Error(FormulaError::Ref) => {
                 add(&mut self.broken, [FormulaError::Ref.to_string()]);
             }
-            Expr::Number(_) | Expr::Text(_) | Expr::Error(_) | Expr::Empty | Expr::Name(_) => {}
+            Expr::Name(_) => self.always = true,
+            Expr::Number(_) | Expr::Text(_) | Expr::Error(_) | Expr::Empty => {}
         }
+    }
+
+    /// Whether both expressions are one rectangle each, as wide and as high as the other.
+    fn same_size(&mut self, a: &Expr, b: &Expr, depth: usize) -> bool {
+        let mut size = |expr| match self.area_of(expr, depth).as_deref() {
+            Some([area]) => Some((area.rows.len(), area.cols.len())),
+            _ => None,
+        };
+        size(a).is_some_and(|a| size(b) == Some(a))
     }
 
     /// The areas a reference-valued expression denotes, when it is one — one per sheet a cuboid
@@ -749,7 +808,11 @@ impl<'w, 'd> Reads<'w, 'd> {
     /// the whole rectangle, B1 and A2 included, and §6.4.12's `!` only the overlap.
     fn area_of(&mut self, expr: &Expr, depth: usize) -> Option<Vec<Area>> {
         match expr {
-            Expr::Ref(reference) => self.engine.reference(reference, self.at)?.layers(),
+            Expr::Ref(reference) => {
+                let ends = std::iter::once(&reference.start).chain(&reference.end);
+                self.open |= ends.into_iter().any(|c| c.row.is_none() || c.col.is_none());
+                self.engine.reference(reference, self.at)?.layers()
+            }
             Expr::Paren(inner) => self.area_of(inner, depth),
             Expr::Name(name) if depth < MAX_NAME_DEPTH => {
                 let key = name.to_lowercase();

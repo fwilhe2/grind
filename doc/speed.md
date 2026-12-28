@@ -45,11 +45,29 @@ Milliseconds, 2026-12-28, on GitHub's `ubuntu-latest` (x86-64), a release build
 A screen shows a new picture every 16 ms, so what follows a key should take less. In text it does, and
 so does scrolling in both. These are the core alone: a window adds its own drawing, which is not measured.
 
-## 2. What is too slow
+## 2. An edit calculates what depends on it
 
-- **Typing in a large sheet.** Each edit calculates every formula again, whether or not it depends on
-  the cell: the word nobody reads costs what the number does. `issues/typing-in-a-large-sheet.md`.
-- **Saving a large sheet** takes over four times as long as opening it. Why is not known; the same issue.
+Once every formula has been calculated, an edit calculates the formulas that read the cell, directly or through
+others, and takes every other cell as it stands (`sheet/src/recalc.rs`). It finds them by going through a list of
+what each formula reads, one pass for a whole chain down the sheet: a reverse index would find them sooner, but would
+have to be kept right through every edit, and the pass takes a fraction of a millisecond.
+
+A wrong value is far worse than a slow one, so in doubt a formula is calculated:
+
+- The first edit after opening calculates everything, since what a file holds may not be what its formulas come to.
+  So does the first after a change to names, the language, sheets, rows, columns or an array formula.
+- What cannot be told from the text of a formula is always calculated: `INDIRECT`, `OFFSET`, `NOW`, `TODAY`, `RAND`,
+  `SUBTOTAL` and `AGGREGATE`, which leave out hidden rows, a `SUMIF` that sums a range of another size than it tests,
+  and a range with an end that is itself calculated.
+- A whole row or column depends on how far the sheet goes, so those are calculated when that changes.
+- Asking for a recalculation (F9) calculates everything.
+
+Three tests hold it: after generated edits and undos every value equals a full recalculation's to the last bit
+(`sheet/src/properties.rs`), no formula in the test documents or LibreOffice's reads a cell the list does not name
+(`recalc.rs`), and a debug build checks each edit of a small sheet against a full recalculation.
+
+**Saving a large sheet** takes over four times as long as opening it, most of it checking that nothing is lost:
+`issues/saving-a-large-sheet.md`.
 
 ## 3. The limits
 

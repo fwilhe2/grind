@@ -65,6 +65,7 @@ mod pick;
 pub mod place;
 mod print;
 mod reading;
+mod recalc;
 mod series;
 pub mod spell;
 mod summary;
@@ -183,10 +184,6 @@ pub const MAX_COLS: u32 = 16_384;
 /// How many cells one edit may cover: one whole column. Each is stored and undone by itself, so this
 /// bounds the memory one command can ask for.
 pub const MAX_EDITED_CELLS: u64 = MAX_ROWS as u64;
-
-/// How many cells the array formulas of a document may fill when it is calculated: twice a whole
-/// column.
-const MAX_ARRAY_ELEMENTS: u64 = 2 * MAX_ROWS as u64;
 
 /// How many columns or rows one [`App::set_col_width`] may cover, and on reading how long a run of
 /// equally sized tracks is still layout rather than background. A
@@ -761,7 +758,22 @@ impl App {
                 return Err(Error::NoSuchSheet(sheet));
             }
             check_formula(&state.doc, input)?;
-            let (kind, edits, reading) = typed_edits(&state.doc, sheet, pos, input);
+            let at = formula::eval::Address::new(sheet, pos);
+            let formula = input.starts_with('=').then_some(input);
+            let value = formula.and_then(|f| recalc::preview(&mut state.doc, at, f));
+            let (kind, edits, reading) = match value {
+                Some(value) => {
+                    let formula = formula.map(str::to_owned);
+                    let edit = Action::SetFormula {
+                        sheet,
+                        pos,
+                        formula,
+                        value,
+                    };
+                    (Entered::Formula, vec![edit], None)
+                }
+                None => typed_edits(&state.doc, sheet, pos, input),
+            };
             let objection = match objection(&state.doc, sheet, pos, kind, &edits) {
                 Some((validation::Severity::Stop, why)) => return Err(Error::NotAccepted(why)),
                 other => other.map(|(_, why)| why),
@@ -1510,13 +1522,9 @@ impl App {
     pub fn recalc(&self) -> Result<Recalc> {
         self.mutate(|state| {
             state.recalc_owed = false;
-            let (updates, errors) = recalculated(&state.doc);
-            let (changed, spoiled) = (updates.len(), errors.len());
-            if changed > 0 {
-                let inverse = state
-                    .doc
-                    .apply(Action::Batch(updates))
-                    .expect("every sheet index came from the document itself");
+            let done = recalc::calculate(&state.doc, None, |_, _| {});
+            let (changed, spoiled) = (done.differences.len(), done.errors().len());
+            if let Some(inverse) = done.store(&mut state.doc, None) {
                 state.undo.push(inverse);
                 state.redo.clear();
             }
@@ -1524,8 +1532,8 @@ impl App {
         })
     }
 
-    /// Make `RecalcMode::Document` owe a recalculation rather than perform one. A full
-    /// recalculation takes as long as the document is big — a minute for 600,000 formulas — and
+    /// Make `RecalcMode::Document` owe a recalculation that would take long rather than perform it.
+    /// A full one takes as long as the document is big — a minute for 600,000 formulas — and
     /// [`App::enter`] holds the write lock while it runs. A shell that cannot wait learns one is
     /// owed from [`App::take_recalc_owed`] and runs [`App::recalc_in_place`] off its UI thread.
     pub fn defer_recalc(&self, on: bool) {
@@ -1557,23 +1565,31 @@ impl App {
         force: bool,
         progress: impl FnMut(usize, usize),
     ) -> Result<Option<Recalc>> {
-        let (version, updates, spoiled) = {
+        let (version, done, spoiled) = {
             let state = self.state.read().unwrap();
-            let (updates, errors) = recalculated_with(&state.doc, progress);
-            let spoiled = beyond_this_build(&state.doc, state.undo.last(), &errors);
-            (state.version, updates, spoiled)
+            // One asked for goes through every formula.
+            let settled = state
+                .doc
+                .edits
+                .settled
+                .as_deref()
+                .filter(|_| merge && !force);
+            let due = settled.and_then(|settled| Some((settled, settled.due(&state.doc)?)));
+            let due = due.as_ref().map(|(settled, due)| (*settled, due));
+            let done = recalc::calculate(&state.doc, due, progress).reading(&state.doc);
+            let spoiled = recalc::beyond_this_build(&state.doc, state.undo.last(), &done.errors());
+            (state.version, done, spoiled)
         };
         let written = self.mutate(|state| {
             if state.version != version {
                 return Err(Unchanged);
             }
             state.recalc_owed = false;
-            let changed = updates.len();
-            if changed > 0 && (spoiled == 0 || force) {
-                let inverse = state
-                    .doc
-                    .apply(Action::Batch(updates))
-                    .expect("every sheet index came from the document itself");
+            let changed = done.differences.len();
+            let settled = state.doc.edits.settled.take().map(|settled| *settled);
+            if (spoiled == 0 || force)
+                && let Some(inverse) = done.store(&mut state.doc, settled)
+            {
                 match state.undo.pop() {
                     Some(edit) if merge => state.undo.push(Action::Batch(vec![inverse, edit])),
                     Some(edit) => {
@@ -1595,10 +1611,10 @@ impl App {
     /// does, without writing; it costs a full recalculation. `spoiled` is as on [`Recalc`].
     pub fn stale(&self) -> Recalc {
         let state = self.state.read().unwrap();
-        let (updates, errors) = recalculated(&state.doc);
+        let done = recalc::calculate(&state.doc, None, |_, _| {});
         Recalc {
-            changed: updates.len(),
-            spoiled: errors.len(),
+            changed: done.differences.len(),
+            spoiled: done.errors().len(),
         }
     }
 
@@ -1706,6 +1722,8 @@ impl App {
     pub fn open_document(&self, doc: Document) -> Result<()> {
         self.mutate(|state| {
             state.doc = doc;
+            // Whoever had it may have changed it past `Document::apply`.
+            state.doc.edits.settled = None;
             state.undo.clear();
             state.redo.clear();
             state.shown_fits.clear();
@@ -2299,12 +2317,12 @@ impl App {
                     "the merge does not fit the document".to_owned(),
                 ))
             })?;
-            let (updates, errors) = recalculated(&state.doc);
-            let spoiled = beyond_this_build(&state.doc, [&inverse], &errors);
+            let done = recalc::calculate(&state.doc, None, |_, _| {});
+            let spoiled = recalc::beyond_this_build(&state.doc, [&inverse], &done.errors());
             let mut inverses = vec![inverse];
             if spoiled > 0 {
                 outcome.stale.push(tr!("{spoiled} cells hold results this program cannot compute, so no formula was recalculated", spoiled = spoiled));
-            } else if let Some(inverse) = state.doc.apply(Action::Batch(updates)) {
+            } else if let Some(inverse) = done.store(&mut state.doc, None) {
                 inverses.insert(0, inverse);
             }
             state.undo.push(Action::Batch(inverses));
@@ -2416,14 +2434,14 @@ pub(crate) fn meta_of(doc: &Document) -> grind_core::odf::Meta {
     doc.meta.onto(read)
 }
 
-/// Whether an edit recalculates the document behind it (`doc/sheet-shell.md` C3). An enum so that
-/// recalculating only the dependents can arrive as a variant.
+/// Whether an edit recalculates the document behind it (`doc/sheet-shell.md` C3).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RecalcMode {
     /// Leave the rest of the document alone; [`App::stale`] is how a caller finds out.
     #[default]
     No,
-    /// Recalculate every formula, in the same undo entry as the edit.
+    /// Recalculate what depends on the edit, in the same undo entry: every formula, unless they
+    /// were all up to date before.
     Document,
 }
 
@@ -2885,24 +2903,30 @@ fn commit_after(
     }
     let recalc = match mode {
         RecalcMode::No => None,
-        RecalcMode::Document if state.defer_recalc => {
-            state.recalc_owed = true;
-            None
-        }
         RecalcMode::Document => {
-            let (updates, errors) = recalculated(&state.doc);
-            let changed = updates.len();
-            let spoiled = beyond_this_build(&state.doc, inverses.iter().rev(), &errors);
-            // Spoiling is the one case where the edit outlives its own recalculation.
-            if spoiled == 0 && changed > 0 {
-                inverses.push(
-                    state
-                        .doc
-                        .apply(Action::Batch(updates))
-                        .expect("every sheet index came from the document itself"),
-                );
+            let mut settled = state.doc.edits.settled.take();
+            let due = settled.as_mut().and_then(|settled| {
+                settled.refresh(&state.doc);
+                settled.due(&state.doc)
+            });
+            let due = settled.as_deref().zip(due.as_ref());
+            if state.defer_recalc
+                && !due.is_some_and(|(settled, due)| due.light(settled, &state.doc))
+            {
+                state.recalc_owed = true;
+                state.doc.edits.settled = settled;
+                None
+            } else {
+                let done = recalc::calculate(&state.doc, due, |_, _| {});
+                let changed = done.differences.len();
+                let spoiled =
+                    recalc::beyond_this_build(&state.doc, inverses.iter().rev(), &done.errors());
+                // Spoiling is the one case where the edit outlives its own recalculation.
+                if spoiled == 0 {
+                    inverses.extend(done.store(&mut state.doc, settled.map(|s| *s)));
+                }
+                Some(Recalc { changed, spoiled })
             }
-            Some(Recalc { changed, spoiled })
         }
     };
     if !inverses.is_empty() {
@@ -3068,136 +3092,6 @@ pub(crate) fn validate_name(name: &str) -> Result<()> {
         ));
     }
     Ok(())
-}
-
-/// Every formula cell whose stored value disagrees with a fresh evaluation, as the actions that
-/// fix them, and which would replace a good value with an error — one walk for [`App::recalc`]
-/// and [`App::stale`].
-fn recalculated(doc: &Document) -> (Vec<Action>, Vec<(usize, Pos)>) {
-    recalculated_with(doc, |_, _| {})
-}
-
-/// [`recalculated`], reporting `(done, total)` formulas as it walks them.
-fn recalculated_with(
-    doc: &Document,
-    progress: impl FnMut(usize, usize),
-) -> (Vec<Action>, Vec<(usize, Pos)>) {
-    let differences = differences(doc, progress);
-    let errors = (differences.iter())
-        .filter(|(.., error)| *error)
-        .map(|(sheet, pos, ..)| (*sheet, *pos))
-        .collect();
-    let updates = differences
-        .into_iter()
-        .map(|(sheet, pos, value, _)| Action::SetCell { sheet, pos, value })
-        .collect();
-    (updates, errors)
-}
-
-/// How many of `errors`, cells whose good value would become an error, hold a value from a program
-/// that knows more: before the edit `undone` takes back they had one too, and this build made an
-/// error of it. The rest are the edit's own doing, as `=1/[.A1]` is once 0 is typed into A1.
-fn beyond_this_build<'a>(
-    doc: &Document,
-    undone: impl IntoIterator<Item = &'a Action>,
-    errors: &[(usize, Pos)],
-) -> usize {
-    if errors.is_empty() {
-        return 0;
-    }
-    let mut before = Document {
-        sheets: doc.sheets.clone(),
-        names: doc.names.clone(),
-        null_date: doc.null_date,
-        null_year: doc.null_year,
-        locale: doc.locale.clone(),
-        ..Document::default()
-    };
-    let mut cells: Vec<(usize, Option<Pos>)> = (errors.iter())
-        .map(|(sheet, pos)| (*sheet, Some(*pos)))
-        .collect();
-    for action in undone {
-        if before.apply(action.clone()).is_none() {
-            return errors.len();
-        }
-        for (sheet, pos) in &mut cells {
-            *pos = pos.and_then(|pos| action.carries(*sheet, pos));
-        }
-    }
-    let mut engine = formula::eval::Engine::new(&before);
-    let mut fails = |sheet: usize, pos: Pos| {
-        let at = formula::eval::Address::new(sheet, pos);
-        let held = before.sheets.get(sheet).map(|s| s.get(pos));
-        held.is_some_and(|value| !is_error(&value))
-            && is_error(&formula::eval::to_cell(engine.value(at)))
-    };
-    (cells.into_iter())
-        .filter(|(sheet, pos)| pos.is_some_and(|pos| fails(*sheet, pos)))
-        .count()
-}
-
-/// Every formula cell whose computed value differs from its cached one: where, what it computes,
-/// and whether it is this build's gap (a good value replaced by an error, [`Recalc::spoiled`]).
-/// Shared by recalculation and [`lint::STALE_VALUE`], so the two cannot disagree.
-fn differences(
-    doc: &Document,
-    mut progress: impl FnMut(usize, usize),
-) -> Vec<(usize, Pos, CellValue, bool)> {
-    let mut out = Vec::new();
-    // The engine borrows the document immutably and memoises per cell, so this is one pass
-    // whatever the dependency order.
-    let mut engine = formula::eval::Engine::new(doc);
-    // A file may span one array formula over a whole sheet. Past this many elements in all, an
-    // array's first cell is calculated and the others keep what they hold.
-    let mut elements_left = MAX_ARRAY_ELEMENTS;
-    let cells: Vec<(usize, Pos)> = doc
-        .sheets
-        .iter()
-        .enumerate()
-        .flat_map(|(index, sheet)| {
-            // An array formula's other cells hold its result too, and no formula of their own.
-            let filled = sheet.matrices().filter(|(_, span)| {
-                let left = elements_left.checked_sub(u64::from(span.rows) * u64::from(span.cols));
-                elements_left = left.unwrap_or(elements_left);
-                left.is_some()
-            });
-            let filled: Vec<(Pos, Span)> = filled.collect();
-            let elements = filled.into_iter().flat_map(|(anchor, span)| {
-                let end = span.end(anchor);
-                (anchor.row..=end.row)
-                    .flat_map(move |row| (anchor.col..=end.col).map(move |col| Pos::new(row, col)))
-                    .filter(move |&pos| pos != anchor)
-            });
-            let formulas = sheet.formulas().map(|(pos, _)| pos);
-            formulas.chain(elements).map(move |pos| (index, pos))
-        })
-        .collect();
-    for (done, &(index, pos)) in (1..).zip(&cells) {
-        if done % 2048 == 0 {
-            progress(done, cells.len());
-        }
-        let at = formula::eval::Address::new(index, pos);
-        let value = formula::eval::to_cell(engine.value(at));
-        let previous = doc.sheets[index].get(pos);
-        if same_value(&value, &previous) {
-            continue;
-        }
-        let spoiled = is_error(&value) && !is_error(&previous) && !previous.is_empty();
-        out.push((index, pos, value, spoiled));
-    }
-    out
-}
-
-/// Whether a formula's computed value is what its cache holds: equal, or numbers equal to the ten
-/// significant digits a cache may be written to — a spreadsheet service exports `0.3333333333`
-/// for a third, and that is not a stale value.
-fn same_value(computed: &CellValue, cached: &CellValue) -> bool {
-    match (computed, cached) {
-        (CellValue::Number(a), CellValue::Number(b)) => {
-            a == b || (a - b).abs() <= 5e-10 * a.abs().max(b.abs())
-        }
-        _ => computed == cached,
-    }
 }
 
 /// Every formula, conditional-format rule and validation on another sheet whose range across sheets
@@ -3366,10 +3260,11 @@ fn conditions_rewritten(
 /// The cells [`lint::STALE_VALUE`] reports: the differences this build can settle, the spoiled
 /// ones dropped.
 fn stale_cells(doc: &Document) -> Vec<(usize, Pos, CellValue)> {
-    differences(doc, |_, _| {})
+    recalc::calculate(doc, None, |_, _| {})
+        .differences
         .into_iter()
-        .filter(|(.., spoiled)| !spoiled)
-        .map(|(sheet, pos, value, _)| (sheet, pos, value))
+        .filter(|cell| !cell.error)
+        .map(|cell| (cell.sheet, cell.pos, cell.value))
         .collect()
 }
 
