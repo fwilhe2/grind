@@ -8,19 +8,12 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Problem
 
-The grid is drawn by grind in every window, so a screen reader sees only what grind tells it, and that is
-little:
+The grid is drawn by grind in every window, so a screen reader finds only what grind tells it. Since 2026-12-28 that
+is a table of rows and cells with their headings in the browser (`doc/web-shell.md`, "Read aloud"), GNOME
+(`doc/sheet-shell.md`, "Theme, accessibility"), Windows (`doc/windows-shell.md`, "Accessibility") and on the Mac
+(`doc/macos-shell.md`, decision 10).
 
-- **GNOME** gives the grid the role of one and speaks the active cell on each move
-  (`grind_sheet::place::announcement`): address, text, name, comment, links and findings. There are no
-  cells to explore. `doc/sheet-shell.md` calls the rest "a future milestone of its own".
-- **The Mac** announces the same. Its text page is a real text area.
-- **Windows** has the system caret and no UI Automation tree (`doc/windows-shell.md`, *Accessibility*).
-
-The browser has a grid of real cells since 2026-12-28 (`doc/web-shell.md`, "Read aloud").
-
-So in the windows somebody who does not see the screen can hear where they are, and cannot read a row, learn which
-heading a number belongs to, or review what they selected.
+What is missing is proof: the Mac's has compiled and never run, and nobody has listened to any of them.
 
 ## Proposal
 
@@ -46,9 +39,12 @@ Decisions:
 - [x] GNOME and Mac: the heading said when a move goes to another column.
 - [x] GNOME: the cells in view as accessible children, read back over AT-SPI in a test.
 - [x] Windows: the grid and its cells in UI Automation, read back in CI.
-- [ ] Mac: the same in `NSAccessibility`, read back by a drive's `a11y` step.
+- [ ] Mac: the same in `NSAccessibility`, read back by a drive's `a11y` step. Built; done when
+      `.github/scripts/mac-frames.sh` has passed on a Mac runner ("a screen reader does not find B1" is its failure).
+- [ ] Windows on arm64: the drive passes. Its runner keeps the window behind, so it reads the selected cell and not
+      the focused one; x64 has passed.
 - [ ] Someone who works with a screen reader uses it, and what they find becomes issues.
-- [ ] `doc/feature-matrix.md` (*Accessibility floor*), the shell documents, the user guide and `CHANGELOG.md`.
+- [x] `doc/feature-matrix.md` (*Accessibility floor*), the shell documents, the user guide and `CHANGELOG.md`.
 
 ## Caveats
 
