@@ -376,21 +376,19 @@ impl Ui {
         let header = adw::HeaderBar::new();
         header.set_title_widget(Some(&title));
 
-        let open = gtk::Button::from_icon_name("document-open-symbolic");
-        open.set_tooltip_text(Some(tr!("Open")));
-        open.set_action_name(Some("win.open"));
-        header.pack_start(&open);
-        let save = gtk::Button::from_icon_name("document-save-symbolic");
-        save.set_tooltip_text(Some(tr!("Save")));
-        save.set_action_name(Some("win.save"));
-        header.pack_start(&save);
+        header.pack_start(&icon_button(
+            "document-open-symbolic",
+            "win.open",
+            tr!("Open"),
+        ));
+        header.pack_start(&icon_button(
+            "document-save-symbolic",
+            "win.save",
+            tr!("Save"),
+        ));
 
-        let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
-        undo.set_action_name(Some("win.undo"));
-        undo.set_tooltip_text(Some(tr!("Undo")));
-        let redo = gtk::Button::from_icon_name("edit-redo-symbolic");
-        redo.set_action_name(Some("win.redo"));
-        redo.set_tooltip_text(Some(tr!("Redo")));
+        let undo = icon_button("edit-undo-symbolic", "win.undo", tr!("Undo"));
+        let redo = icon_button("edit-redo-symbolic", "win.redo", tr!("Redo"));
         let history = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         history.add_css_class("linked");
         history.append(&undo);
@@ -417,21 +415,13 @@ impl Ui {
         header.pack_end(&chrome::view_menu(&grid));
 
         for (icon, action, tooltip) in HEADER_BUTTONS {
-            header.pack_end(
-                &gtk::Button::builder()
-                    .icon_name(*icon)
-                    .action_name(*action)
-                    .tooltip_text(grind_core::said(tooltip))
-                    .build(),
-            );
+            header.pack_end(&icon_button(icon, action, grind_core::said(tooltip)));
         }
 
         let banner = adw::Banner::new("");
         let spelling_badge = chrome::number_badge();
         let spelling_picker = chrome::spelling_picker();
-        let add_sheet = gtk::Button::from_icon_name("list-add-symbolic");
-        add_sheet.set_tooltip_text(Some(tr!("Add Sheet")));
-        add_sheet.set_action_name(Some("win.sheet-add"));
+        let add_sheet = icon_button("list-add-symbolic", "win.sheet-add", tr!("Add Sheet"));
         add_sheet.add_css_class("flat");
         let tabs = chrome::Tabs::new(&grid, app, &add_sheet);
         let strip = formatting::strip(&grid, app);
@@ -4501,6 +4491,15 @@ pub(crate) fn spreadsheet_save_filters(first: Form) -> gio::ListStore {
         filters.append(&filter);
     }
     filters
+}
+
+/// A button that is an icon running a window's action.
+fn icon_button(icon: &str, action: &str, tooltip: &str) -> gtk::Button {
+    gtk::Button::builder()
+        .icon_name(icon)
+        .action_name(action)
+        .tooltip_text(tooltip)
+        .build()
 }
 
 /// A token crossing from wherever a change was made to the main loop.
