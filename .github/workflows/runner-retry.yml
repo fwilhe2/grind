@@ -3,19 +3,39 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 name: Runner retry
 
-# The failed jobs of a run are run again, up to three times, when every job that failed either got
-# no hosted runner (GitHub cancels one not picked up within about 15 minutes, which happens to the
-# macOS arm64 runners) or failed on the network: a registry timeout, a 5xx, a reset connection, a
-# download GitHub refused. Any other failure leaves the run alone, and so does main having moved on.
+# Nobody has to press "Re-run failed jobs". When a run failed because no hosted runner took a job, a
+# runner was lost or the network failed, its failed jobs are run again; a release's are, whatever
+# failed, unless it was refused. `.github/scripts/reruns.py` has the rules, doc/releasing.md what
+# they come to.
 #
-# A release is run again whatever failed, up to three times, and up to nine while all it lacks is a
-# runner or the network: it builds from its tag what main's checks have passed, and left
-# as it is it stays a draft. One that failed before its tag was pushed is left alone, unless it was
-# for want of a runner or on the network.
+# Each run is looked at when it ends. Every hour the runs that count, those of main's newest commit
+# and the newest release, are looked at again: an outage may outlast the first tries, or take the
+# run of this workflow with it.
 on:
   workflow_run:
-    workflows: [Release, artifacts, macos, ci, Container Image, CLI Debian Image, mutants]
+    workflows:
+      - Release
+      - artifacts
+      - ci
+      - CLI Debian Image
+      - Container Image
+      - coverage
+      - craft-corpus
+      - deny
+      - Documents
+      - fuzz
+      - gtk
+      - macos
+      - mutants
+      - proofs
+      - screenshots
+      - serverless
+      - setup-action
+      - win32
     types: [completed]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
 
 permissions:
   actions: write
@@ -24,20 +44,19 @@ permissions:
 
 jobs:
   retry:
-    if: ${{ github.event.workflow_run.conclusion != 'success' }}
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/scripts
       - env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
           RUN: ${{ github.event.workflow_run.id }}
-          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          WORKFLOW: ${{ github.event.workflow_run.name }}
-          EVENT: ${{ github.event.workflow_run.event }}
-          BRANCH: ${{ github.event.workflow_run.head_branch }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-        run: .github/scripts/rerun-failed.sh
+        run: |
+          if [ -n "$RUN" ]; then
+            .github/scripts/reruns.py finished "$RUN"
+          else
+            .github/scripts/reruns.py sweep
+          fi

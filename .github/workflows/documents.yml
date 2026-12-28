@@ -35,6 +35,7 @@ jobs:
   spreadsheet:
     name: Create, edit and convert a spreadsheet
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     container: ghcr.io/fwilhe2/grind:dev-debian
     steps:
       - name: Which build is this
@@ -136,6 +137,7 @@ jobs:
   text:
     name: Create, edit and convert a text document
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     container: ghcr.io/fwilhe2/grind:dev-debian
     steps:
       # One binary, two applications: `grind text` is the word processor, and the
@@ -187,6 +189,7 @@ jobs:
   generated:
     name: Generate a document from data
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     container: ghcr.io/fwilhe2/grind:dev-debian
     steps:
       # The other way to make a document: a script that *returns* one. This is the

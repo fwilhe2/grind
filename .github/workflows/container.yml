@@ -55,6 +55,7 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     env:
       IMAGE: ghcr.io/fwilhe2/grind
       TAG: ${{ inputs.version || 'dev' }}
@@ -152,6 +153,7 @@ jobs:
           - suffix: -debian
             latest: debian
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     permissions:
       contents: read
       packages: write
@@ -213,6 +215,7 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     env:
       STATIC: ghcr.io/fwilhe2/grind-web-static
       SERVER: ghcr.io/fwilhe2/grind-web-server
@@ -302,6 +305,7 @@ jobs:
       matrix:
         image: [grind-web-static, grind-web-server]
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     permissions:
       contents: read
       packages: write

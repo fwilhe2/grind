@@ -24,6 +24,7 @@ concurrency:
 jobs:
   reuse:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
@@ -32,6 +33,7 @@ jobs:
     # A dependency no code uses, or one only the tests use outside `[dev-dependencies]`, is
     # compiled into every binary for nothing.
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
@@ -43,6 +45,7 @@ jobs:
     # A broken expression or `needs:` in a workflow otherwise shows only when its run fails.
     # Shellcheck's notes stay quiet: the `run:` blocks quote backticks on purpose.
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install actionlint
@@ -63,6 +66,8 @@ jobs:
           SHELLCHECK_OPTS: -S warning
       # What picks a release's version, which otherwise runs only at a release.
       - run: python3 scripts/release-notes-test.py
+      # What runs a failed run again, a release's among them.
+      - run: python3 .github/scripts/reruns-test.py
       # What a release carries to run its WASI component with.
       - run: python3 scripts/grind-wasi-test.py
 
@@ -70,6 +75,7 @@ jobs:
     # `rustfmt.toml` is only worth having if something checks it: the whole workspace,
     # `ui_sheet_gtk` included, because formatting compiles nothing and needs no GTK.
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cargo fmt --all --check
@@ -78,6 +84,7 @@ jobs:
     # Warnings are errors here, which is the only setting that keeps a lint list at zero.
     # `ui_sheet_gtk` is linted by the shells' own workflow, where the GTK packages are.
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install --no-self-update && rustup target add wasm32-wasip3
@@ -99,6 +106,7 @@ jobs:
     # rather than repeating them — so a link in one that no longer resolves is a broken
     # reference in the documentation, not a cosmetic warning.
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
       RUSTDOCFLAGS: -D warnings
     steps:
@@ -112,6 +120,7 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install --no-self-update
@@ -159,6 +168,7 @@ jobs:
     # The three are separate `run:` steps rather than one `--test roundtrip --test loop_e`, so
     # that a red loop C, a red loop D and a red loop E are three different lines in the log.
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install --no-self-update
@@ -192,6 +202,7 @@ jobs:
     # sw/qa is much larger and mostly *not* ODF, which is why loop A for text filters by
     # extension rather than trusting the directory.
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install --no-self-update

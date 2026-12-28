@@ -251,9 +251,10 @@ compile nothing and use published binaries; `mac-session.yml` is dispatch-only;
 `doc/github-action.md`) on every runner kind; `deny.yml` checks Cargo.lock against RustSec on
 every push and weekly (`deny.toml`); `dependabot-third-party.yml` commits the regenerated licence
 list on Dependabot's branches; `dependabot-toolchain.yml` merges its pull request for a new Rust
-once every check on it has passed; `runner-retry.yml` reruns a run's failed jobs when each got no
-hosted runner or failed on the network (a registry timeout, a 5xx), up to three times, a release's
-whatever failed, and never a push main has moved on from (`.github/scripts/rerun-failed.sh`); registry
+once every check on it has passed; `runner-retry.yml` reruns a run's failed jobs when
+they got no runner, lost it or failed on the network, a release's whatever failed, as each run ends and
+hourly for main's newest commit and the newest release (`.github/scripts/reruns.py`, tested by
+`reruns-test.py`; the rules: `doc/releasing.md` §2). A new workflow goes on its list; registry
 pushes retry in place (`.github/scripts/retry.sh`).
 
 Things that bite if forgotten:
@@ -280,8 +281,8 @@ A release is **Actions → Release** (`release.yml`, `workflow_dispatch`), whose
 `dry_run`. Nobody chooses the version: `scripts/release-notes.py next` computes it from the latest
 release tag, the headings under `## Unreleased` and main's own version (`doc/releasing.md` §1).
 
-It runs main's failed push checks again and refuses unless they all pass
-(`.github/scripts/main-passed.sh`), commits the release
+It waits for main's push checks, running failed ones again, and refuses only when one goes on failing
+by itself (`reruns.py main-passed`), commits the release
 (`CHANGELOG.md`'s `## Unreleased` filed under the version by `scripts/release-notes.py`), tags
 `vX.Y.Z`, commits the next `-dev` with an empty `## Unreleased` and the tag's line count in
 `examples/loc/` (`update.sh`), and pushes both atomically.
@@ -296,7 +297,8 @@ A dry run does all of it on a scratch branch and publishes nothing; run one afte
   (`.github/scripts/check-version.sh`). Packages carry `-dev` as `~dev` so they sort before
   their release; the Mac bundle and the extension carry the number alone.
 - A build that fails after the push: `runner-retry.yml` re-runs the failed jobs, which build from
-  the tag, so every job after `version` must be able to run twice. A new run
+  the tag, so every job must be able to run twice (`version` finds what it pushed by the commit's
+  `Release-Run:` line). A new run
   releases the version after it and leaves this one a draft.
 - Images, and the WASI component on ghcr.io (`grind-wasi`, `.github/scripts/wasi-push.sh`): `dev` is
   the newest build of main, `latest` the newest release.

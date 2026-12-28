@@ -5,8 +5,8 @@ name: Release
 
 # A release, by hand: main carries `X.Y.Z-dev` between releases, and this
 #
-#   1. refuses unless every workflow a push to main ran on its commit has passed, once those that
-#      failed have been run again (.github/scripts/main-passed.sh);
+#   1. waits until every workflow a push to main ran on its newest commit has passed, running those
+#      that failed again, and refuses when one goes on failing by itself (.github/scripts/reruns.py);
 #   2. computes the version from CHANGELOG.md's Unreleased section, the latest release tag and
 #      main's own version (`scripts/release-notes.py next`), says in the run's summary what
 #      decided it, commits it with that section cut, tags it, commits the next `-dev` on top,
@@ -30,8 +30,8 @@ name: Release
 # A tag pushed with GITHUB_TOKEN starts no workflow, which is why the builds are jobs of this
 # one rather than a workflow of their own on `push: tags`. When a build fails after the push,
 # runner-retry.yml re-runs the failed jobs, which build from the tag; a whole new run would release
-# the version after it and leave this one a draft. So every job after `version` can run twice, and
-# the push is the last thing `version` does: run again after it, it would release the next version.
+# the version after it and leave this one a draft. So every job can run twice: `version`, should its
+# runner be lost right after the push, finds the commit this run made and goes on with that.
 
 on:
   workflow_dispatch:
@@ -54,14 +54,33 @@ jobs:
     permissions:
       contents: write
       actions: write # to run main's failed checks again
+      checks: read # to see why they failed
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      commit: ${{ steps.commit.outputs.commit }}
-      notes: ${{ steps.commit.outputs.notes }}
+      version: ${{ steps.pushed.outputs.version || steps.version.outputs.version }}
+      commit: ${{ steps.pushed.outputs.commit || steps.commit.outputs.commit }}
+      notes: ${{ steps.pushed.outputs.notes || steps.commit.outputs.notes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          fetch-depth: 100
+      - name: What an earlier attempt of this run has pushed
+        id: pushed
+        if: ${{ github.run_attempt > 1 && !inputs.dry_run }}
+        run: |
+          commit="$(git log -1 --format=%H --grep "^Release-Run: $GITHUB_RUN_ID\$")"
+          [ -n "$commit" ] || exit 0
+          version="$(git log -1 --format=%s "$commit")"
+          version="${version#Release }"
+          echo "::notice::an earlier attempt pushed v$version; going on with that"
+          git checkout -q "$commit^"
+          scripts/release-notes.py cut "$version" "$RUNNER_TEMP/notes.md" "$GITHUB_REPOSITORY"
+          eof="notes-$(uuidgen)"
+          {
+            echo "commit=$commit"
+            echo "version=$version"
+            echo "notes<<$eof"; cat "$RUNNER_TEMP/notes.md"; echo; echo "$eof"
+          } >> "$GITHUB_OUTPUT"
       - run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -72,26 +91,43 @@ jobs:
           tool: cargo-edit
 
       # Only a commit every check passed on is released; one still being checked is waited for,
-      # except by a dry run, which releases nothing and names what is unfinished in its warning.
+      # and a newer one that is pushed meanwhile takes its place. A dry run releases nothing: it
+      # waits for nothing, and names what is unfinished in its warning.
       # A commit this workflow pushed (`Start …-dev`) started none, so a release right after a
       # release waits for the next push.
       - name: main's checks passed
-        timeout-minutes: 300
+        if: ${{ !steps.pushed.outputs.commit }}
+        timeout-minutes: 330
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
-        run: .github/scripts/main-passed.sh "$(git rev-parse HEAD)"
+        run: |
+          while :; do
+            status=0
+            .github/scripts/reruns.py main-passed "$(git rev-parse HEAD)" || status=$?
+            [ "$status" = 3 ] || exit "$status"
+            .github/scripts/retry.sh git fetch origin main
+            git reset --hard FETCH_HEAD
+          done
 
       - name: The release version
         id: version
+        if: ${{ !steps.pushed.outputs.commit }}
         run: |
+          # `next` asks the remote for its tags; GitHub being away is no reason to refuse.
+          .github/scripts/retry.sh git ls-remote --tags origin > "$RUNNER_TEMP/tags"
           why="$RUNNER_TEMP/why.md"
-          version="$(scripts/release-notes.py next 2> "$why")" || { cat "$why"; exit 1; }
+          version="$(scripts/release-notes.py next 2> "$why")" || {
+            cat "$why"
+            echo "::error title=Release refused::no version comes out of CHANGELOG.md"
+            exit 1
+          }
           tee -a "$GITHUB_STEP_SUMMARY" < "$why"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Commit the release, and the next -dev
         id: commit
+        if: ${{ !steps.pushed.outputs.commit }}
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -100,7 +136,7 @@ jobs:
 
           scripts/set-version.sh "$VERSION"
           scripts/release-notes.py cut "$VERSION" "$RUNNER_TEMP/notes.md" "$GITHUB_REPOSITORY"
-          git commit -am "Release $VERSION"
+          git commit -am "Release $VERSION" -m "Release-Run: $GITHUB_RUN_ID"
           git tag -a "v$VERSION" -m "grind $VERSION"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           eof="notes-$(uuidgen)"
@@ -116,7 +152,7 @@ jobs:
           # The draft starts again empty, and its lines live on under the release's heading.
           drafted="$(awk '/^## /{in_draft = ($0 == "## Unreleased")} in_draft && /^- /' CHANGELOG.md)"
           if [ -n "$drafted" ] || ! grep -q "^## $VERSION — " CHANGELOG.md; then
-            echo "::error::CHANGELOG.md's Unreleased was not cut into $VERSION: ${drafted:-no $VERSION heading}"
+            echo "::error title=Release refused::CHANGELOG.md's Unreleased was not cut into $VERSION: ${drafted:-no $VERSION heading}"
             exit 1
           fi
           git commit -am "Start $next"
@@ -124,7 +160,7 @@ jobs:
           { echo "## grind $VERSION, then $next"; echo; cat "$RUNNER_TEMP/notes.md"; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Push the tag and main
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && !steps.pushed.outputs.commit }}
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: .github/scripts/retry.sh git push --atomic origin HEAD:main "v$VERSION"
@@ -132,12 +168,13 @@ jobs:
       # Somewhere the build jobs can fetch the release commit from; deleted by `dry-run-done`.
       - name: Push the release commit to release-dry-run
         if: ${{ inputs.dry_run }}
-        run: git push --force origin "${{ steps.commit.outputs.commit }}:refs/heads/release-dry-run"
+        run: .github/scripts/retry.sh git push --force origin "${{ steps.commit.outputs.commit }}:refs/heads/release-dry-run"
 
   # The job runs in a dry run too, with nothing to do: what needs a skipped job is skipped.
   draft:
     needs: version
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
@@ -180,6 +217,7 @@ jobs:
           - os: windows-11-arm
             target: aarch64-pc-windows-msvc
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -308,6 +346,7 @@ jobs:
     needs: [version, artifacts, installer]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     env:
@@ -407,6 +446,7 @@ jobs:
     needs: [version, binaries, attach, images, wasi-registry]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
       id-token: write
@@ -417,7 +457,12 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Download what is attached
-        run: gh release download "v$VERSION" --dir release
+        run: |
+          for attempt in 1 2 3; do
+            gh release download "v$VERSION" --dir release --clobber && exit 0
+            sleep $((attempt * 30))
+          done
+          exit 1
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: release/*
@@ -428,6 +473,7 @@ jobs:
     needs: [version, binaries, artifacts, installer, images]
     if: ${{ always() && inputs.dry_run && needs.version.outputs.commit }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:

@@ -118,6 +118,7 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: aarch64
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     env:
       PY: python3
       ARCH: ${{ matrix.arch }}
@@ -361,6 +362,7 @@ jobs:
       matrix:
         app: [Sheet, Text]
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     env:
       APP: io.github.fwilhe2.${{ matrix.app }}
     steps:
@@ -850,6 +852,7 @@ jobs:
   windows-test-iso:
     needs: windows
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1026,6 +1029,7 @@ jobs:
   # whatever `grind` the user has, so it has nothing of this build's to carry.
   vscode:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1040,6 +1044,7 @@ jobs:
 
   wasm:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
       PY: python3
     steps:
@@ -1156,6 +1161,7 @@ jobs:
   # binary rather than by `-p grind-cli`, for the reason in the `macos` job.
   wasi:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
       WASM: target/wasm32-wasip3/release/grind.wasm
       WASMTIME_VERSION: 52.0.1
@@ -1255,6 +1261,7 @@ jobs:
   report:
     needs: [linux, windows, wasm, wasi]
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: read
       # `gh run download` reads another workflow run's artifacts. Without this the baseline
