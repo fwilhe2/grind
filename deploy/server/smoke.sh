@@ -48,7 +48,8 @@ await
 [ "$(status "$api/docs")" = 401 ] || fail "the documents are listed without a login"
 [ "$(status -u grind:wrong "$api/docs")" = 401 ] || fail "any password will do"
 echo "ok   a login is asked for"
-login "$page/" | grep -q grind_web.js || fail "the page is not served"
+# Read to the end: `grep -q` stops at its match, and a curl still writing would fail the check.
+login "$page/" | grep grind_web.js >/dev/null || fail "the page is not served"
 echo "ok   and the page is behind it"
 
 document="$root/sheet/tests/data/kb/minimal-with-styles.fods"
