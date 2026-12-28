@@ -367,8 +367,9 @@ impl Shell {
 
     async fn save_remote(self: Rc<Self>) {
         if self.undisturbed(self.save_until_saved()).await.is_none() {
-            self.save_after();
+            return self.save_after();
         }
+        self.refresh_library().await;
     }
 
     /// Write the open document over the version it was opened at. When somebody saved another
@@ -423,7 +424,6 @@ impl Shell {
                     }
                     self.set_message(says);
                     self.refresh_saving();
-                    self.refresh_library().await;
                     if !self.asked_again()
                         || self.drafts.document() != document
                         || !self.unsaved(self.mode.get())
@@ -493,7 +493,6 @@ impl Shell {
         self.versions.borrow_mut().clear();
         self.set_message(self.saved_on_server(&doc.name, &doc));
         self.lives_at(doc, Some(bytes.into()));
-        self.refresh_library().await;
         Ok(())
     }
 
@@ -511,7 +510,6 @@ impl Shell {
             Ok(doc) => {
                 self.set_message(tr!("Renamed to {name}", name = doc.name));
                 self.lives_at(doc, base);
-                self.refresh_library().await;
                 Ok(())
             }
             Err(server::Refused::Stale) => Err(tr!(
@@ -646,6 +644,7 @@ impl Shell {
             Ok(()) => {
                 dom.dialog.close();
                 let _ = self.show(self.mode.get());
+                self.refresh_library().await;
             }
             Err(why) => dom.problem.set_text_content(Some(&why)),
         }

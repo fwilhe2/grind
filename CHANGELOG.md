@@ -17,6 +17,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- In the browser with `grind serve`, renaming, saving or deleting a document right after another of
+  these is no longer refused with “Still busy with the server” while the list of documents loads.
+
 ## 0.11.0 — 2026-12-28
 
 ### Breaking changes

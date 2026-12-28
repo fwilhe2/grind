@@ -2439,7 +2439,12 @@ impl Shell {
         }
     }
 
+    /// List the server's documents again. Never inside [`Shell::undisturbed`], where the next thing
+    /// asked for would be refused until the list is there.
     async fn refresh_library(&self) {
+        if self.offers.borrow().is_none() {
+            return;
+        }
         match server::list().await {
             Ok(docs) => *self.library.borrow_mut() = docs,
             Err(error) => self.set_message(tr!("The server's documents: {error}", error = error)),
@@ -2745,12 +2750,11 @@ impl Shell {
                 self.nowhere_saved();
                 self.versions.borrow_mut().clear();
                 self.set_message(tr!("Deleted {name} from the server", name = name));
-                self.refresh_library().await;
             }
             deleted
         });
         match deleted.await {
-            Some(Ok(())) => {}
+            Some(Ok(())) => self.refresh_library().await,
             Some(Err(server::Refused::Stale)) => self.set_message(tr!(
                 "Somebody saved {name} since you opened it, so it was not deleted",
                 name = name
@@ -2811,8 +2815,9 @@ impl Shell {
         }
         let work = self.undisturbed(self.restore_and_show(&id, &etag, &version.rev, &name));
         if work.await.is_none() {
-            self.set_message(tr!("Still busy with the server; try again").to_owned());
+            return self.set_message(tr!("Still busy with the server; try again").to_owned());
         }
+        self.refresh_library().await;
     }
 
     async fn restore_and_show(&self, id: &str, etag: &str, rev: &str, name: &str) {
@@ -2830,7 +2835,6 @@ impl Shell {
                 return self.set_message(tr!("Not restored: {why}", why = refused.why()));
             }
         };
-        self.refresh_library().await;
         if self.drafts.document() != document {
             return;
         }

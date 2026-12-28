@@ -52,6 +52,8 @@ dom.window.fetch = async (url, init = {}) => {
   if (/^[a-z]+:\/\//i.test(url)) throw new Error(`fetch left the page's own files: ${url}`);
   sent.push(`${init.method ?? "GET"} ${url}`);
   if (!url.startsWith("api/")) return { ok: false, status: 404 };
+  // A slow list, which nothing the page does next may have to wait for.
+  if (url === "api/v1/docs" && !init.method) await new Promise((resolve) => setTimeout(resolve, 200));
   return nodeFetch(`http://127.0.0.1:${port}/${url}`,
     { ...init, headers: { ...init.headers, "Remote-User": "anna" } });
 };
