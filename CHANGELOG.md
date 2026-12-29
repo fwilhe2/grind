@@ -18,6 +18,8 @@ lands, and the release workflow publishes the section as it stands.
 - A column of numbers can have data bars: a bar behind each number, as long as the number is large. `grind sheet data-bar
   book.ods B2:B20` adds them, with options for the colours, the axis, the ends and the lengths. They are saved the way
   LibreOffice saves its own, so both programs show the same ones. Every window, the terminal, print and PDF draw them.
+  *Data Bars…*, beside the conditional formats, asks for one line, such as `B2:B20 teal, to 90%, solid`; emptied, it takes
+  them away. In the terminal it is `:data-bar`.
 - Opening a large file on the Mac no longer freezes the other windows: a small window says what is opening, and Cancel
   gives it up.
 - The Windows and Mac apps and the browser no longer freeze while they recalculate a large spreadsheet: the status bar,
@@ -29,6 +31,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- On Windows, emptying the field of *Accepted Entries…*, a link or a comment takes it away, and a long explanation above
+  a field is shown whole.
 - A conditional format added with grind also shows in LibreOffice when the file already has conditional formats made
   there, such as a data bar or a rule on another sheet. If one of yours is missing in LibreOffice, remove and add
   it again.

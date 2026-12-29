@@ -144,6 +144,8 @@ pub enum Command {
     Comment,
     /// The entries the active cell's list offers, in a menu under it — Insert ▸ Choose from List.
     ChooseEntry,
+    /// The selected cells' data bars — Format ▸ Conditional Formatting ▸ Data Bars….
+    DataBars,
     /// What may be typed into the selected cells — Insert ▸ Accepted Entries….
     AcceptEntries,
     /// Where the active cell's text links to — Insert ▸ Link This Cell….
@@ -467,6 +469,7 @@ impl Command {
             Command::Comment,
             Command::ChooseEntry,
             Command::AcceptEntries,
+            Command::DataBars,
             Command::LinkCell,
             Command::FollowLink,
             Command::DefineName,
@@ -563,6 +566,7 @@ impl Command {
                 | Command::Columns(Track::Size)
                 | Command::Comment
                 | Command::AcceptEntries
+                | Command::DataBars
                 | Command::LinkCell
                 | Command::DefineName
                 | Command::ExportCsv
@@ -727,6 +731,7 @@ impl Command {
             | Command::Comment
             | Command::ChooseEntry
             | Command::AcceptEntries
+            | Command::DataBars
             | Command::LinkCell
             | Command::FollowLink
             | Command::DefineName
@@ -1168,6 +1173,7 @@ static CONDITIONAL: Menu = Menu {
     items: &[
         command("Add Rule…", None, Command::AddRule),
         command("Remove Rule…", None, Command::RemoveRule),
+        command("Data Bars…", None, Command::DataBars),
     ],
 };
 

@@ -348,7 +348,8 @@ fn data_bars_are_added_edited_listed_and_removed() {
     assert_eq!(
         listed.lines().nth(1).unwrap(),
         format!(
-            "My data 1\tD1:D9 {green}, from 10%, to largest, axis colour #777777, 5 to 90% long"
+            "My data 1\tD1:D9 {green}, from 10%, to largest, axis automatic, axis colour #777777, \
+             5 to 90% long"
         )
     );
     ok(&["data-bar", &file, "My data", "--remove", "1"]);

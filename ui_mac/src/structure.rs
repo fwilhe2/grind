@@ -64,6 +64,7 @@ impl Pane {
                 | Command::DeleteCols
                 | Command::ChooseEntry
                 | Command::AcceptEntries
+                | Command::DataBars
         );
         if ends_edit && !self.settled() {
             return;
@@ -270,6 +271,18 @@ impl Pane {
                     return;
                 };
                 grind_sheet::validation::accept(&self.app, sheet, selection, &line).map(|_| ())
+            }
+            Command::DataBars => {
+                let Some(line) = prompt::edit(
+                    mtm,
+                    tr!("Data Bars"),
+                    said(grind_sheet::BAR_LINE_HELP),
+                    tr!("Set"),
+                    &grind_sheet::bar_line(&self.app, sheet, selection),
+                ) else {
+                    return;
+                };
+                grind_sheet::set_bar_line(&self.app, sheet, selection, &line).map(|_| ())
             }
             Command::LinkCell => {
                 let at = selection.active;

@@ -5,10 +5,12 @@
 //! Data bars through `App` (`grind_sheet::DataBar`): what a window is handed for each cell, and what
 //! editing the sheet does to them.
 
+use grind_sheet::nav::Selection;
 use grind_sheet::rule::Rule;
 use grind_sheet::style::CellStyle;
 use grind_sheet::{
-    App, BarAxis as Axis, BarEnd as End, BarSide as Which, CellValue, DataBar, Form, Pos,
+    App, BarAxis as Axis, BarEnd as End, BarSide as Which, CellValue, DataBar, Form, Pos, bar_line,
+    set_bar_line,
 };
 
 const BLUE: &str = "#3366cc";
@@ -348,4 +350,136 @@ fn a_renamed_sheets_bar_names_it_as_it_is_called_now() {
         "{text}"
     );
     assert_eq!(open(text.as_bytes()).bars(0).unwrap(), [column(5)]);
+}
+
+fn cells(from: (u32, u32), to: (u32, u32)) -> Selection {
+    Selection {
+        anchor: Pos::new(from.0, from.1),
+        active: Pos::new(to.0, to.1),
+    }
+}
+
+#[test]
+fn one_line_adds_changes_and_takes_away_a_bar() {
+    let app = five();
+    let all = cells((4, 0), (0, 0));
+    assert_eq!(bar_line(&app, 0, all), "A1:A5 blue");
+    assert_eq!(app.bars(0).unwrap(), []);
+    set_bar_line(&app, 0, all, "A1:A5 blue").unwrap();
+    let blue = DataBar::over(Pos::new(0, 0), Pos::new(4, 0), DataBar::COLORS[0].1);
+    assert_eq!(app.bars(0).unwrap(), std::slice::from_ref(&blue));
+
+    // Any cell of it is enough to change it, and its cells need not be said again.
+    let inside = cells((2, 0), (2, 0));
+    assert_eq!(bar_line(&app, 0, inside), "A1:A5 blue");
+    set_bar_line(&app, 0, inside, "Teal, to 90%, solid").unwrap();
+    let mut teal = blue;
+    teal.set_color(DataBar::COLORS[1].1);
+    teal.ends.1 = End::Percent(90.0);
+    teal.gradient = false;
+    assert_eq!(app.bars(0).unwrap(), std::slice::from_ref(&teal));
+    assert_eq!(bar_line(&app, 0, inside), "A1:A5 teal, to 90%, solid");
+
+    // The same line is no change, and nothing to undo.
+    set_bar_line(&app, 0, inside, "A1:A5 teal, to 90%, solid").unwrap();
+    assert!(app.undo());
+    assert_eq!(bar_line(&app, 0, inside), "A1:A5 blue");
+    assert!(app.redo());
+
+    // Elsewhere is a second one, in the cells selected when none are said.
+    let elsewhere = cells((0, 2), (4, 2));
+    set_bar_line(&app, 0, elsewhere, "green").unwrap();
+    assert_eq!(bar_line(&app, 0, elsewhere), "C1:C5 green");
+    set_bar_line(&app, 0, elsewhere, " ").unwrap();
+    assert_eq!(app.bars(0).unwrap(), [teal]);
+    set_bar_line(&app, 0, elsewhere, "").unwrap();
+    assert_eq!(app.bars(0).unwrap().len(), 1);
+}
+
+#[test]
+fn a_line_says_everything_about_a_bar() {
+    let app = five();
+    let at = cells((0, 0), (0, 0));
+    let plain = column(5);
+    let blue = DataBar::over(Pos::new(0, 0), Pos::new(4, 0), DataBar::COLORS[0].1);
+    for bar in [
+        full(),
+        plain.clone(),
+        DataBar {
+            negative: None,
+            ..blue.clone()
+        },
+        DataBar {
+            negative: Some(DataBar::COLORS[2].1.into()),
+            ..blue.clone()
+        },
+        DataBar {
+            lengths: (10.0, 90.0),
+            axis: Axis::Middle,
+            ..blue.clone()
+        },
+        DataBar {
+            lengths: (10.0, 90.0),
+            ..blue.clone()
+        },
+        DataBar {
+            axis: Axis::None,
+            ..blue.clone()
+        },
+        DataBar {
+            ends: (
+                End::Number(-2.5),
+                End::Formula("MAX([.A1];\"a, b\";{1;2})".into()),
+            ),
+            ..blue.clone()
+        },
+        DataBar {
+            ends: (End::Extreme, End::Extreme),
+            ..blue.clone()
+        },
+    ] {
+        app.set_bars(0, vec![bar.clone()]).unwrap();
+        let line = bar_line(&app, 0, at);
+        app.set_bars(0, vec![plain.clone()]).unwrap();
+        set_bar_line(&app, 0, at, &line).unwrap_or_else(|why| panic!("{line}: {why}"));
+        assert_eq!(app.bars(0).unwrap(), [bar], "{line}");
+    }
+    app.set_bars(0, vec![full()]).unwrap();
+    assert_eq!(
+        bar_line(&app, 0, at),
+        "A1:A5 C1:C5 #118844, negative #aa5500, from percentile 5, to =$E$1*2, axis none, \
+         axis colour #777777, 10 to 87.5% long, solid, no number"
+    );
+}
+
+#[test]
+fn a_line_with_lengths_alone_is_of_bars_without_an_axis() {
+    let app = five();
+    let at = cells((0, 0), (4, 0));
+    set_bar_line(&app, 0, at, "blue, 20 to 80% long").unwrap();
+    let bar = &app.bars(0).unwrap()[0];
+    assert_eq!((bar.axis, bar.lengths), (Axis::None, (20.0, 80.0)));
+}
+
+#[test]
+fn a_line_that_says_no_bar_changes_nothing() {
+    let app = five();
+    app.add_sheet("Other").unwrap();
+    app.set_bars(0, vec![column(5)]).unwrap();
+    let at = cells((0, 0), (0, 0));
+    for (line, about) in [
+        ("A1:A5 bluish", "bluish"),
+        ("A1:A5 red", "red"),
+        ("Other.A1:A5 blue", "one sheet"),
+        ("blue, to largish", "largish"),
+        ("blue, to =1+(", "1+("),
+        ("blue, axis left", "axis left"),
+        ("blue, striped", "striped"),
+        ("blue, 90 to 10% long", "shortest"),
+        ("blue, negative greenish", "greenish"),
+    ] {
+        let why = set_bar_line(&app, 0, at, line).unwrap_err().to_string();
+        assert!(why.contains(about), "{line}: {why}");
+        assert_eq!(app.bars(0).unwrap(), [column(5)], "{line}");
+    }
 }

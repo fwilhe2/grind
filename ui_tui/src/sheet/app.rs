@@ -2032,6 +2032,8 @@ impl App {
             "comment!" => self.cmd_set_comment(""),
             "choose" => self.cmd_choose(),
             "accept" => self.cmd_accept(),
+            "data-bar" => self.cmd_data_bar(),
+            "data-bar!" => self.cmd_set_data_bar(""),
             "accept!" => self.cmd_set_accept(""),
             "link" => self.cmd_link(),
             "link!" => self.cmd_set_link(""),
@@ -2053,6 +2055,7 @@ impl App {
             "format-table" => self.cmd_table(""),
             _ if let Some(rest) = cmd.strip_prefix("comment ") => self.cmd_set_comment(rest),
             _ if let Some(rest) = cmd.strip_prefix("accept ") => self.cmd_set_accept(rest),
+            _ if let Some(rest) = cmd.strip_prefix("data-bar ") => self.cmd_set_data_bar(rest),
             _ if let Some(rest) = cmd.strip_prefix("link ") => self.cmd_set_link(rest),
             _ if let Some(rest) = cmd.strip_prefix("align ") => self.cmd_align(rest.trim()),
             _ if cmd == "rotate" || cmd.starts_with("rotate ") => self.cmd_rotate(&cmd[6..]),
@@ -3298,6 +3301,19 @@ impl App {
     fn cmd_set_accept(&mut self, line: &str) {
         let selection = self.rule_cells();
         let said = grind_sheet::validation::accept(&self.core, self.sheet, selection, line);
+        self.status = said.map_or_else(|e| e.to_string(), str::to_owned);
+        self.leave_visual();
+    }
+
+    /// `:data-bar` — the bars of the selection's cells, or what would put some there.
+    fn cmd_data_bar(&mut self) {
+        let line = grind_sheet::bar_line(&self.core, self.sheet, self.rule_cells());
+        self.status = [":data-bar", &line].join(" ");
+    }
+
+    /// `:data-bar <line>` / `:data-bar!` — bars behind the selected numbers, changed bars, or none.
+    fn cmd_set_data_bar(&mut self, line: &str) {
+        let said = grind_sheet::set_bar_line(&self.core, self.sheet, self.rule_cells(), line);
         self.status = said.map_or_else(|e| e.to_string(), str::to_owned);
         self.leave_visual();
     }
@@ -5969,6 +5985,22 @@ mod tests {
         app.run_command("accept!");
         app.run_command("accept");
         assert!(app.status.starts_with("No rule"), "{}", app.status);
+    }
+
+    #[test]
+    fn data_bars_are_set_said_and_taken_away() {
+        let mut app = app();
+        app.active = Pos::new(9, 5);
+        app.run_command("data-bar");
+        assert_eq!(app.status, ":data-bar F10 blue");
+        app.run_command("data-bar F10:F12 teal, solid");
+        assert_eq!(app.status, "Data bars added");
+        app.run_command("data-bar");
+        assert_eq!(app.status, ":data-bar F10:F12 teal, solid");
+        app.run_command("data-bar bluish");
+        assert!(app.status.contains("bluish"), "{}", app.status);
+        app.run_command("data-bar!");
+        assert_eq!(app.core.bars(0).unwrap(), []);
     }
 
     /// An address that names no sheet is on the one in front.

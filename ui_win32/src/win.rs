@@ -2783,6 +2783,7 @@ fn grid_context(hwnd: HWND, lparam: LPARAM) -> &'static [Command] {
             Command::Comment,
             Command::ChooseEntry,
             Command::AcceptEntries,
+            Command::DataBars,
             Command::LinkCell,
             Command::FollowLink,
             Command::NumberFormat,
@@ -5054,6 +5055,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::Comment => comment_on_cell(hwnd),
         Command::ChooseEntry => open_list_menu(hwnd),
         Command::AcceptEntries => accept_entries(hwnd),
+        Command::DataBars => data_bars(hwnd),
         Command::LinkCell => link_cell(hwnd),
         Command::FollowLink => {
             if !follow_link(hwnd) {
@@ -6405,7 +6407,7 @@ fn link_cell(hwnd: HWND) {
         "Where {address} goes: a web or mail address, or #Sheet1.A1 for a cell:",
         address = address
     );
-    let Some(to) = dialog::prompt(hwnd, tr!("Link Cell"), &ask, &was) else {
+    let Some(to) = dialog::edit_line(hwnd, tr!("Link Cell"), &ask, &was) else {
         return;
     };
     with_sheet(hwnd, |state| {
@@ -6493,7 +6495,7 @@ fn accept_entries(hwnd: HWND) {
     }) else {
         return;
     };
-    let Some(line) = dialog::prompt(
+    let Some(line) = dialog::edit_line(
         hwnd,
         tr!("Accepted Entries"),
         said(validation::LINE_HELP),
@@ -6503,6 +6505,32 @@ fn accept_entries(hwnd: HWND) {
     };
     with_sheet(hwnd, |state| {
         let said = validation::accept(&state.app, sheet, selection, &line);
+        state.say(Some(
+            said.map_or_else(|error| error.to_string(), str::to_owned),
+        ));
+    });
+    refresh(hwnd);
+}
+
+/// Format ▸ Data Bars… — the selected cells' data bars.
+fn data_bars(hwnd: HWND) {
+    let Some((sheet, selection, was)) = with_sheet(hwnd, |state| {
+        let (sheet, selection) = (state.current, state.selection);
+        let was = grind_sheet::bar_line(&state.app, sheet, selection);
+        (sheet, selection, was)
+    }) else {
+        return;
+    };
+    let Some(line) = dialog::edit_line(
+        hwnd,
+        tr!("Data Bars"),
+        said(grind_sheet::BAR_LINE_HELP),
+        &was,
+    ) else {
+        return;
+    };
+    with_sheet(hwnd, |state| {
+        let said = grind_sheet::set_bar_line(&state.app, sheet, selection, &line);
         state.say(Some(
             said.map_or_else(|error| error.to_string(), str::to_owned),
         ));
@@ -6571,7 +6599,7 @@ fn comment_on_cell(hwnd: HWND) {
         "What to say about {address}; empty takes the comment away:",
         address = address
     );
-    let Some(text) = dialog::prompt(hwnd, tr!("Comment on Cell"), &ask, &was) else {
+    let Some(text) = dialog::edit_line(hwnd, tr!("Comment on Cell"), &ask, &was) else {
         return;
     };
     with_sheet(hwnd, |state| {
@@ -9057,6 +9085,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::Comment
         | Command::ChooseEntry
         | Command::AcceptEntries
+        | Command::DataBars
         | Command::LinkCell
         | Command::FollowLink
         | Command::DefineName
@@ -10401,6 +10430,7 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::Comment
         | Command::ChooseEntry
         | Command::AcceptEntries
+        | Command::DataBars
         | Command::LinkCell
         | Command::FollowLink
         | Command::DefineName

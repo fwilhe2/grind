@@ -77,6 +77,8 @@ Spreadsheet:
                             red-text, green-text, bold and strike
   :rules  :rule! [n]      — the sheet's rules (Enter jumps), or drop rule n / every
                             rule touching the selection
+  :data-bar [line]        — bars behind the numbers: teal, or B2:B9 teal, to 90%, solid;
+                            :data-bar! removes them
   :width [n|auto]  :fit  :height [n]   :hide  :show   — the columns the selection covers
   :fit rows  :fit all     — the selected rows back to their content, or every column and row
   :fit open  :fit keep    — open every document fitted, on screen only (again: stop), or

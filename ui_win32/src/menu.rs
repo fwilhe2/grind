@@ -164,6 +164,8 @@ pub enum Command {
     Comment,
     /// The entries the active cell's list offers, in a menu under it.
     ChooseEntry,
+    /// The selected cells' data bars, asked for in a prompt; emptied, none.
+    DataBars,
     /// What may be typed into the selected cells, asked for in a prompt; emptied, anything.
     AcceptEntries,
     /// Where the active cell's text links to, asked for in a prompt; emptied, it is plain text.
@@ -537,6 +539,7 @@ impl Command {
         Command::Comment,
         Command::ChooseEntry,
         Command::AcceptEntries,
+        Command::DataBars,
         Command::LinkCell,
         Command::FollowLink,
         Command::DefineName,
@@ -1475,6 +1478,10 @@ pub const MENUS: &[Menu] = &[
                 command: Command::RemoveRule,
                 label: "Re&move Conditional Format…",
             },
+            Item::Verb {
+                command: Command::DataBars,
+                label: "Dat&a Bars…",
+            },
             Item::Separator,
             Item::Verb {
                 command: Command::FormatTable,
@@ -1988,6 +1995,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::Comment
         | Command::ChooseEntry
         | Command::AcceptEntries
+        | Command::DataBars
         | Command::LinkCell
         | Command::FollowLink
         | Command::DefineName
@@ -2655,6 +2663,7 @@ mod tests {
             Command::Comment,
             Command::ChooseEntry,
             Command::AcceptEntries,
+            Command::DataBars,
             Command::LinkCell,
             Command::FollowLink,
             Command::DefineName,

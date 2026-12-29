@@ -1005,6 +1005,19 @@ impl Ui {
         self.request_repaint();
     }
 
+    /// *Data bars…* — the selected cells' bars; emptied, none.
+    fn edit_bars(&self) {
+        let (sheet, selection) = (self.sheet.get(), self.selection.get());
+        let was = grind_sheet::bar_line(&self.app, sheet, selection);
+        let hint = grind_core::said(grind_sheet::BAR_LINE_HELP);
+        let Some(line) = Self::ask(&tr!("Data bars. {hint}", hint = hint), &was) else {
+            return;
+        };
+        let said = grind_sheet::set_bar_line(&self.app, sheet, selection, &line);
+        self.set_message(said.map_or_else(|error| error.to_string(), str::to_owned));
+        self.request_repaint();
+    }
+
     /// Every chart on this sheet, over the cells it floats above, read fresh each repaint. A
     /// chart's position is an ODF length from the table's corner, so it is placed from that corner
     /// less what has been scrolled past.
@@ -1630,6 +1643,7 @@ impl Ui {
             "sheet.format-table" => self.format_table(None),
             "sheet.format-table-totals" => self.format_table_with_totals(),
             "rule.add" => self.add_rule(),
+            "bar.edit" => self.edit_bars(),
             "rule.remove" => self.remove_rule(),
             "rule.clear" => self.clear_rules(),
 
@@ -4656,23 +4670,30 @@ fn bar_css(bar: &grind_sheet::Bar, style: Option<&CellStyle>, dark: bool) -> Str
     let layer = |colors: (Rgb, Rgb), inset: f64, least: f64| {
         let short = 4.0 * wide + 2.0 * inset;
         let (left, right) = (crate::ink::hex(colors.0), crate::ink::hex(colors.1));
-        format!(
-            "linear-gradient(to right,{left},{right}) calc({:.2}% + {:.2}px) 50% / \
-             max({least}px,calc({:.2}% - {short:.2}px)) calc(100% - {}px) no-repeat",
-            pull * 100.0,
-            2.0 + inset - 4.0 * first - pull * short,
-            wide * 100.0,
-            4.0 + 2.0 * inset,
-        )
+        let place = pull * 100.0;
+        let past = 2.0 + inset - 4.0 * first - pull * short;
+        [
+            &format!("linear-gradient(90deg,{left},{right})"),
+            &format!("calc({place:.2}% + {past:.2}px)"),
+            "50% /",
+            &format!("max({least}px,calc({:.2}% - {short:.2}px))", wide * 100.0),
+            &format!("calc(100% - {}px)", 4.0 + 2.0 * inset),
+            "no-repeat",
+        ]
+        .join(" ")
     };
     let mut layers = Vec::new();
     if let Some((_, ink)) = paint.axis {
         let (at, ink) = (bar.axis.unwrap_or_default(), crate::ink::hex(ink));
-        layers.push(format!(
-            "linear-gradient({ink},{ink}) calc({:.2}% + {:.2}px) 0 / 1px 100% no-repeat",
-            at * 100.0,
-            2.0 - 3.0 * at,
-        ));
+        layers.push(
+            [
+                &format!("linear-gradient({ink},{ink})"),
+                &format!("calc({:.2}% + {:.2}px)", at * 100.0, 2.0 - 3.0 * at),
+                "0 / 1px 100%",
+                "no-repeat",
+            ]
+            .join(" "),
+        );
     }
     if paint.bar.is_some() {
         layers.push(layer(paint.fill, 1.0, 0.0));
@@ -4680,8 +4701,11 @@ fn bar_css(bar: &grind_sheet::Bar, style: Option<&CellStyle>, dark: bool) -> Str
     }
     let mut css = String::new();
     if !layers.is_empty() {
-        let fill = fill_css.unwrap_or_default();
-        let _ = write!(css, "background:{} {fill};", layers.join(","));
+        let layers = layers.join(",");
+        let _ = write!(css, "background:{layers};");
+        if let Some(fill) = &fill_css {
+            let _ = write!(css, "background-color:{fill};");
+        }
     }
     if !bar.show_value {
         css.push_str("color:transparent;");
@@ -5373,7 +5397,7 @@ mod tests {
             show_value,
         };
         let css = bar_css(&bar(0.0, 0.25, true), None, false);
-        assert!(css.contains("linear-gradient(to right,#"), "{css}");
+        assert!(css.contains("linear-gradient(90deg,#"), "{css}");
         assert!(css.contains("max(2px,calc(25.00% - 1.00px))"), "{css}");
         assert!(!css.contains("transparent"), "{css}");
         assert_eq!(css.matches("linear-gradient").count(), 2, "{css}");

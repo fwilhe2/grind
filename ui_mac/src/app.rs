@@ -418,6 +418,7 @@ impl Delegate {
             | Command::Comment
             | Command::ChooseEntry
             | Command::AcceptEntries
+            | Command::DataBars
             | Command::LinkCell
             | Command::FollowLink
             | Command::DefineName

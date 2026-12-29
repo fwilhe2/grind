@@ -3460,6 +3460,45 @@ msgstr "Keine Regel hier"
 msgid "The rule stays as it was"
 msgstr "Die Regel bleibt, wie sie war"
 
+msgid "Data Bars"
+msgstr "Datenbalken"
+
+msgid "Data Bars…"
+msgstr "Datenbalken …"
+
+msgid "Data bars…"
+msgstr "Datenbalken …"
+
+msgid "Data bars. {hint}"
+msgstr "Datenbalken. {hint}"
+
+msgid "Grey"
+msgstr "Grau"
+
+msgid "Data bars added"
+msgstr "Datenbalken hinzugefügt"
+
+msgid "Data bars changed"
+msgstr "Datenbalken geändert"
+
+msgid "Data bars removed"
+msgstr "Datenbalken entfernt"
+
+msgid "No data bars here"
+msgstr "Keine Datenbalken hier"
+
+msgid "The data bars stay as they were"
+msgstr "Die Datenbalken bleiben, wie sie waren"
+
+msgid "The cells and a colour: blue, teal, green, purple, orange, grey or one like #3366cc. After commas, only what should be different: from 10%, to 500, to =D1, axis middle, axis none, 10 to 90% long, negative orange, solid, no number. Leave it empty for no bars."
+msgstr "Die Zellen und eine Farbe: blau, blaugrün, grün, violett, orange, grau oder eine wie #3366cc. Nach Kommas nur, was anders sein soll: from 10% und to 500 oder to =D1 für die Enden, axis middle oder axis none für die Achse, 10 to 90% long für die Länge, negative orange, solid für eine Farbe ohne Verlauf, no number für Balken ohne Zahl. Leer lassen für keine Balken."
+
+msgid "\"{text}\" is neither cells nor a colour: write blue, teal, green, purple, orange, grey or one like #3366cc"
+msgstr "„{text}“ sind weder Zellen noch eine Farbe: blau, blaugrün, grün, violett, orange, grau oder eine wie #3366cc"
+
+msgid "\"{text}\" says nothing about a data bar: write to 90%, axis middle, 10 to 90% long, negative orange, solid or no number"
+msgstr "„{text}“ sagt nichts über einen Datenbalken: to 90%, axis middle, 10 to 90% long, negative orange, solid oder no number"
+
 msgid "Rule removed: anything may be typed here"
 msgstr "Regel entfernt: hier darf alles eingegeben werden"
 
@@ -5631,6 +5670,8 @@ msgid ""
 "                            red-text, green-text, bold and strike\n"
 "  :rules  :rule! [n]      — the sheet's rules (Enter jumps), or drop rule n / every\n"
 "                            rule touching the selection\n"
+"  :data-bar [line]        — bars behind the numbers: teal, or B2:B9 teal, to 90%, solid;\n"
+"                            :data-bar! removes them\n"
 "  :width [n|auto]  :fit  :height [n]   :hide  :show   — the columns the selection covers\n"
 "  :fit rows  :fit all     — the selected rows back to their content, or every column and row\n"
 "  :fit open  :fit keep    — open every document fitted, on screen only (again: stop), or\n"
@@ -5739,6 +5780,8 @@ msgstr ""
 "                            red-text, green-text, bold und strike\n"
 "  :rules  :rule! [n]      – die Regeln des Blatts (Enter springt), oder Regel n / jede Regel\n"
 "                            entfernen, die die Auswahl berührt\n"
+"  :data-bar [Zeile]       – Balken hinter den Zahlen: blaugrün, oder B2:B9 blaugrün, to 90%,\n"
+"                            solid; :data-bar! entfernt sie\n"
 "  :width [n|auto]  :fit  :height [n]   :hide  :show   – die Spalten, die die Auswahl umfasst\n"
 "  :fit rows  :fit all     – die ausgewählten Zeilen an ihren Inhalt, oder alle Spalten und Zeilen\n"
 "  :fit open  :fit keep    – jedes Dokument angepasst öffnen, nur am Bildschirm (noch einmal:\n"

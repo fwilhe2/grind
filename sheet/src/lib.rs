@@ -84,7 +84,8 @@ pub use grind_core::{
 pub use action::{Action, Footprint};
 pub use app::{ErrorCause, Sorted, Turned};
 pub use bar::{
-    Axis as BarAxis, DataBar, Drawn as Bar, End as BarEnd, Paint as BarPaint, Which as BarSide,
+    Axis as BarAxis, BAR_LINE_HELP, DataBar, Drawn as Bar, End as BarEnd, Paint as BarPaint,
+    Which as BarSide, bar_line, set_bar_line,
 };
 pub use calc::{Tape, TapeInk, TapeLine, TapeSpan};
 pub use chart::{

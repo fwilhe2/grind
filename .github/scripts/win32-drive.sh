@@ -96,6 +96,7 @@ saved sheet
 for value in 11 22 33 44 55; do
     holds sheet empty.fods "office:value=\"$value\""
 done
+holds sheet empty.fods 'positive-color="#2f9e8f"'
 # Wine's UI Automation waits for itself now and then, and does not say what a cell is.
 if [ -z "${RUN:-}" ]; then
     drive a11y empty.fods

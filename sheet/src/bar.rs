@@ -9,12 +9,14 @@
 //! bar looks like is worked out here as fractions of the cell ([`Drawn`]).
 
 use grind_core::color::{self, Rgb};
-use grind_core::tr;
+use grind_core::{said, tr, tr_later};
 use serde::{Deserialize, Serialize};
 
+use crate::formula::display;
 use crate::formula::eval::{Address, Engine};
 use crate::model::{CellValue, Document, Pos, Sheet};
-use crate::{Error, Result, a1};
+use crate::nav::Selection;
+use crate::{Error, Result};
 
 /// The value the shortest or the longest bar stands for.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -182,12 +184,12 @@ impl DataBar {
     /// What a window offers: a name, the colour, and that of negative numbers beside it, apart from
     /// it for an eye that does not tell red from green. A new bar has the first.
     pub const COLORS: [(&str, &str, &str); 6] = [
-        ("Blue", "#4a86c8", "#e0853a"),
-        ("Teal", "#2f9e8f", "#c8649b"),
-        ("Green", "#6aa84f", "#9a6fc4"),
-        ("Purple", "#8e6fc4", "#d9a02b"),
-        ("Orange", "#e0853a", "#4a86c8"),
-        ("Grey", "#7d8a99", "#c26a4a"),
+        (tr_later!("Blue"), "#4a86c8", "#e0853a"),
+        (tr_later!("Teal"), "#2f9e8f", "#c8649b"),
+        (tr_later!("Green"), "#6aa84f", "#9a6fc4"),
+        (tr_later!("Purple"), "#8e6fc4", "#d9a02b"),
+        (tr_later!("Orange"), "#e0853a", "#4a86c8"),
+        (tr_later!("Grey"), "#7d8a99", "#c26a4a"),
     ];
 
     /// Change its colour, and the negative one with it unless that was chosen apart.
@@ -225,30 +227,65 @@ impl DataBar {
     /// Its ranges, colour, and what differs from a new bar: `B2:B9 #3366cc, to 90%, solid`.
     #[must_use]
     pub fn words(&self) -> String {
+        let negative = self.negative.as_deref();
+        self.said(&self.color, negative, End::words)
+    }
+
+    /// [`DataBar::words`] as [`set_bar_line`] reads them back: the colours a window offers by name,
+    /// and formulas as a formula bar shows them.
+    fn line(&self) -> String {
+        let named = |color: &str| {
+            let one = (DataBar::COLORS.iter()).find(|(_, one, _)| *one == color);
+            one.map_or_else(
+                || color.to_owned(),
+                |(name, _, _)| said(name).to_lowercase(),
+            )
+        };
+        let negative = (self.negative != beside(&self.color))
+            .then(|| (self.negative.as_deref()).map_or_else(|| "same".to_owned(), named));
+        self.said(
+            &named(&self.color),
+            negative.as_deref(),
+            |end, which| match end {
+                End::Formula(formula) => {
+                    display::to_display(formula).unwrap_or_else(|_| end.words(which))
+                }
+                _ => end.words(which),
+            },
+        )
+    }
+
+    fn said(
+        &self,
+        color: &str,
+        negative: Option<&str>,
+        end: impl Fn(&End, Which) -> String,
+    ) -> String {
         let ranges: Vec<String> = (self.ranges.iter())
-            .map(|(start, end)| format!("{}:{}", a1::format(None, *start), a1::format(None, *end)))
+            .map(|(start, end)| crate::rule::range_hint(*start, *end))
             .collect();
-        let mut out = format!("{} {}", ranges.join(" "), self.color);
+        let mut out = format!("{} {color}", ranges.join(" "));
         let mut say = |words: &str| {
             out.push_str(", ");
             out.push_str(words);
         };
-        if let Some(negative) = &self.negative {
+        if let Some(negative) = negative {
             say(&format!("negative {negative}"));
         }
         if self.ends.0 != End::Automatic {
-            say(&format!("from {}", self.ends.0.words(Which::Shortest)));
+            say(&format!("from {}", end(&self.ends.0, Which::Shortest)));
         }
         if self.ends.1 != End::Automatic {
-            say(&format!("to {}", self.ends.1.words(Which::Longest)));
+            say(&format!("to {}", end(&self.ends.1, Which::Longest)));
         }
-        if self.axis != Axis::Automatic {
+        let lengths = self.lengths != (0.0, 100.0);
+        if self.axis != Axis::Automatic || lengths {
             say(&format!("axis {}", self.axis.word()));
         }
         if let Some(color) = &self.axis_color {
             say(&format!("axis colour {color}"));
         }
-        if self.lengths != (0.0, 100.0) {
+        if lengths {
             say(&format!("{} to {}% long", self.lengths.0, self.lengths.1));
         }
         if !self.gradient {
@@ -388,6 +425,194 @@ impl DataBar {
             show_value: self.show_value,
         })
     }
+}
+
+/// What a window says beside the field [`set_bar_line`] reads.
+pub const BAR_LINE_HELP: &str = tr_later!(
+    "The cells and a colour: blue, teal, green, purple, orange, grey or one like #3366cc. After commas, only what should be different: from 10%, to 500, to =D1, axis middle, axis none, 10 to 90% long, negative orange, solid, no number. Leave it empty for no bars."
+);
+
+/// The data bar the selection touches, as [`set_bar_line`] takes it; without one, a new one over the
+/// selection.
+#[must_use]
+pub fn bar_line(app: &crate::App, sheet: usize, selection: Selection) -> String {
+    let bars = app.bars(sheet).unwrap_or_default();
+    if let Some(at) = touched(&bars, selection) {
+        return bars[at].line();
+    }
+    let (start, end) = selection.rect();
+    DataBar::over(start, end, DataBar::COLORS[0].1).line()
+}
+
+/// Change the data bar the selection touches, or add one, from one line: cells and a colour, then
+/// after commas what a new bar has otherwise. Cells left out are the bar's own, or the selection. An
+/// empty line takes the bar away. What to say about it.
+pub fn set_bar_line(
+    app: &crate::App,
+    sheet: usize,
+    selection: Selection,
+    line: &str,
+) -> Result<&'static str> {
+    let mut bars = app.bars(sheet)?;
+    let at = touched(&bars, selection);
+    if line.trim().is_empty() {
+        let Some(at) = at else {
+            return Ok(tr!("No data bars here"));
+        };
+        app.remove_bar(sheet, at)?;
+        return Ok(tr!("Data bars removed"));
+    }
+    let ranges = at.map_or_else(|| vec![selection.rect()], |at| bars[at].ranges.clone());
+    let bar = from_line(app, sheet, ranges, line)?;
+    let said = match at {
+        Some(at) if bars[at] == bar => return Ok(tr!("The data bars stay as they were")),
+        Some(at) => {
+            bars[at] = bar;
+            tr!("Data bars changed")
+        }
+        None => {
+            bars.push(bar);
+            tr!("Data bars added")
+        }
+    };
+    app.set_bars(sheet, bars)?;
+    Ok(said)
+}
+
+/// The first bar with a cell in the selection.
+fn touched(bars: &[DataBar], selection: Selection) -> Option<usize> {
+    let (from, to) = selection.rect();
+    bars.iter().position(|bar| {
+        (bar.ranges.iter()).any(|(start, end)| {
+            start.row <= to.row && from.row <= end.row && start.col <= to.col && from.col <= end.col
+        })
+    })
+}
+
+fn from_line(
+    app: &crate::App,
+    sheet: usize,
+    ranges: Vec<(Pos, Pos)>,
+    line: &str,
+) -> Result<DataBar> {
+    let pieces = split(line, |c| c == ',');
+    let (head, rest) = pieces.split_first().unwrap_or((&"", &[]));
+    let mut said = Vec::new();
+    let mut color = None;
+    for word in split(head, char::is_whitespace) {
+        if let Some(named) = colored(word) {
+            color = Some(named);
+        } else {
+            // `red` is a column's letters too, which are only meant as cells in `RED:RED`.
+            let area = crate::validation::cells_of(app, sheet, word).ok();
+            let cells = area.filter(|_| word.contains(|c: char| c == ':' || c.is_ascii_digit()));
+            let (on, area) = cells.ok_or_else(|| {
+                Error::Formula(tr!(
+                    "\"{text}\" is neither cells nor a colour: write blue, teal, green, purple, orange, grey or one like #3366cc",
+                    text = word
+                ))
+            })?;
+            if on != sheet {
+                let why = tr!("the ranges of a data bar are on one sheet");
+                return Err(Error::Formula(why.to_owned()));
+            }
+            said.push(area);
+        }
+    }
+    let color = color.unwrap_or_else(|| DataBar::COLORS[0].1.to_owned());
+    let mut bar = DataBar::over(Pos::new(0, 0), Pos::new(0, 0), color);
+    bar.ranges = if said.is_empty() { ranges } else { said };
+    let mut axis = None;
+    for piece in rest {
+        let lower = piece.to_lowercase();
+        let (word, what) = piece.split_once(char::is_whitespace).unwrap_or((piece, ""));
+        let what = what.trim();
+        match (word.to_lowercase().as_str(), what) {
+            _ if lower == "solid" => bar.gradient = false,
+            _ if lower == "no number" => bar.show_value = false,
+            ("negative", "same") => bar.negative = None,
+            ("negative", _) => bar.negative = Some(color_of(what)?),
+            ("from", _) => bar.ends.0 = end_of(what, Which::Shortest)?,
+            ("to", _) => bar.ends.1 = end_of(what, Which::Longest)?,
+            ("axis", _) if let Some(color) = lower.strip_prefix("axis colour") => {
+                bar.axis_color = Some(color_of(color.trim())?);
+            }
+            ("axis", _) if let Some(named) = Axis::named(&what.to_lowercase()) => {
+                axis = Some(named);
+            }
+            _ => bar.lengths = lengths_of(&lower).ok_or_else(|| not_of_a_bar(piece))?,
+        }
+    }
+    // Lengths are for bars without an axis, so naming them alone asks for such bars.
+    bar.axis = axis.unwrap_or(match bar.lengths {
+        (0.0, 100.0) => Axis::Automatic,
+        _ => Axis::None,
+    });
+    Ok(bar)
+}
+
+fn not_of_a_bar(text: &str) -> Error {
+    Error::Formula(tr!(
+        "\"{text}\" says nothing about a data bar: write to 90%, axis middle, 10 to 90% long, negative orange, solid or no number",
+        text = text
+    ))
+}
+
+/// `10 to 90% long`.
+fn lengths_of(text: &str) -> Option<(f64, f64)> {
+    let (short, long) = text.strip_suffix("long")?.split_once(" to ")?;
+    let percent = |text: &str| text.trim().trim_end_matches('%').trim().parse().ok();
+    Some((percent(short)?, percent(long)?))
+}
+
+fn end_of(text: &str, which: Which) -> Result<End> {
+    if !text.starts_with('=') {
+        return End::read(text, which);
+    }
+    let formula = display::from_display(text).map_err(|why| {
+        Error::Formula(tr!(
+            "\"{text}\" is not a formula: {why}",
+            text = text,
+            why = why.message
+        ))
+    })?;
+    End::read(&formula, which)
+}
+
+/// One of [`DataBar::COLORS`] by its name, in English or as the window says it, or `#rrggbb`.
+fn colored(text: &str) -> Option<String> {
+    let lower = text.to_lowercase();
+    let named = (DataBar::COLORS.iter())
+        .find(|(name, _, _)| name.to_lowercase() == lower || said(name).to_lowercase() == lower);
+    if let Some((_, color, _)) = named {
+        return Some((*color).to_owned());
+    }
+    color::parse(text).map(|_| text.to_owned())
+}
+
+fn color_of(text: &str) -> Result<String> {
+    colored(text)
+        .ok_or_else(|| Error::Formula(tr!("\"{text}\" is not a colour like #3366cc", text = text)))
+}
+
+/// The pieces of `text` between separators outside quotes and brackets, without the empty ones.
+fn split(text: &str, separates: impl Fn(char) -> bool) -> Vec<&str> {
+    let (mut quote, mut depth) = (None, 0_u32);
+    let pieces = text.split(|c: char| {
+        match (quote, c) {
+            (Some(open), _) if open == c => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'') => quote = Some(c),
+            (None, '(' | '[' | '{') => depth += 1,
+            (None, ')' | ']' | '}') => depth = depth.saturating_sub(1),
+            (None, _) => return depth == 0 && separates(c),
+        }
+        false
+    });
+    pieces
+        .map(str::trim)
+        .filter(|piece| !piece.is_empty())
+        .collect()
 }
 
 /// The negative colour that goes with one of [`DataBar::COLORS`].

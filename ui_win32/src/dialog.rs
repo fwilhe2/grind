@@ -837,7 +837,6 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
     let content = {
         let measure = Measure::new(&body_font)?;
         let s = |v: f64| scale(v, dpi);
-        let label_line = s(20.0) + s(modal::size::LABEL_GAP);
         match &spec.body {
             Body::Message(text) | Body::Waiting { text, .. } => {
                 let widest = text
@@ -850,10 +849,13 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
                 );
                 (w, f64::from(measure.height(text, w.round() as i32)))
             }
-            Body::Field { label, .. } => (
-                (f64::from(measure.width(label))).max(s(352.0)),
-                label_line + s(modal::size::CONTROL_H),
-            ),
+            Body::Field { label, .. } => {
+                let most = s(modal::size::MAX_W - modal::size::PAD * 2.0);
+                let w = f64::from(measure.width(label)).clamp(s(352.0), most);
+                let lines = f64::from(measure.height(label, w.round() as i32)).max(s(20.0));
+                let gap = s(modal::size::LABEL_GAP);
+                (w, lines + gap + s(modal::size::CONTROL_H))
+            }
             Body::Reader { .. } => (s(600.0), s(440.0)),
             Body::List { .. } | Body::Filter(_) => {
                 let (rows, field) = match &spec.body {
@@ -1222,14 +1224,21 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
             }
             1 | 2 => {
                 let reading = body_kind == 2;
+                // A field is under its label, which has as many lines as it needs.
+                let control = scale(modal::size::CONTROL_H, dpi);
+                let above = if reading {
+                    label_h
+                } else {
+                    (body.h - control).max(0.0)
+                };
                 let well = Rect {
                     x: body.x,
-                    y: body.y + label_h,
+                    y: body.y + above,
                     w: body.w,
                     h: if reading {
                         (body.h - label_h).max(0.0)
                     } else {
-                        scale(modal::size::CONTROL_H, dpi)
+                        control
                     },
                 };
                 // Inside the frame: a single line is centred on it, the reader fills it less a
@@ -2010,7 +2019,10 @@ fn paint_body(modal: &mut Modal, out: HDC, body: Rect) {
         }
         Body::Field { label: text, .. } => {
             let text = text.clone();
-            label(modal, &text);
+            {
+                let _font = Selected::font(out, &modal.body_font);
+                gdi::paragraph(out, &text, rect_of(body), theme.text, false);
+            }
             // Fluent's TextBox: a control's ground and stroke, a stronger line along the bottom,
             // and that line in the accent, two pixels thick, while it has the keyboard.
             text_box(modal, out, modal.well, modal.focused);

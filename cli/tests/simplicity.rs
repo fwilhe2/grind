@@ -203,7 +203,7 @@ fn a_tag_is_a_prefix_and_one_or_two_digits() {
 
 /// Functions of more than 200 lines, and the lines of the longest one, over every crate.
 const LONG_FUNCTIONS: usize = 51;
-const LONGEST_FUNCTION: usize = 1048;
+const LONGEST_FUNCTION: usize = 1040;
 
 /// Every function's name and length, from its `fn` line to the brace that closes it: in formatted
 /// code, the first `}` alone at the same depth.

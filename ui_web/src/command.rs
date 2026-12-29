@@ -900,6 +900,7 @@ pub const SHEET: &[Command] = &[
     // undo step — `App::format_table`. No dialog: like `sheet.filter`, the selection *is*
     // the range, its first row is the heading, and the name auto-generates.
     cmd("sheet.format-table", "Format as table", "Sheets", "", false),
+    cmd("bar.edit", "Data bars…", "Rules", "", false),
     // Conditional formatting (`doc/conditional-format.md` §4): a rule over the selection, asked
     // for in two prompts — the condition, then the look — and taken away by number or by the
     // range it touches. What a look writes is `grind_sheet::rule::Look`'s, as in every shell.

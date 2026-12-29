@@ -22,3 +22,19 @@ key return
 type 55
 key ctrl+s
 snap saved
+# Data bars in their dialog, taken away with an empty line, and put there again.
+menu Format/Data Bars…
+key ctrl+a
+type A1:A7 orange
+key return
+menu Format/Data Bars…
+key ctrl+a
+key delete
+key return
+menu Format/Data Bars…
+snap ask
+key ctrl+a
+type A1:A7 teal, to 90%
+key return
+key ctrl+s
+snap bars

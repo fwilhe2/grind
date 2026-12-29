@@ -830,6 +830,7 @@ pub fn cell_menu_model() -> gio::Menu {
         Some(tr!("Conditional Formatting…")),
         Some("win.conditional-formats"),
     );
+    range.append(Some(tr!("Data Bars…")), Some("win.data-bars"));
     range.append(Some(tr!("Insert Chart…")), Some("win.chart-insert"));
     model.append_section(None, &range);
 

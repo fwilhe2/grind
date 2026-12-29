@@ -497,6 +497,22 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("and both come back off", [shown(), byId("numbers").textContent], ["42", "1,234.5"]);
 
+  const barPrompt = dom.window.prompt;
+  let offeredBar = "";
+  dom.window.prompt = (_, was) => { offeredBar = was; return "teal, solid"; };
+  const ground = () => document.querySelector("td.active").getAttribute("style") ?? "";
+  await command("Data bars");
+  await frame();
+  check("a new data bar is offered over the selection", offeredBar.endsWith(" blue"), true);
+  check("and drawn behind the number", [ground().includes("linear-gradient"), shown()], [true, "42"]);
+  dom.window.prompt = () => "";
+  await command("Data bars");
+  await frame();
+  check("an empty line takes it away", ground().includes("linear-gradient"), false);
+  dom.window.prompt = barPrompt;
+  await command("Undo");
+  await command("Undo");
+
   type("=SU");
   await frame();
   check("the assist band offers a completion for a prefix", assistText().includes("SUM"), true);

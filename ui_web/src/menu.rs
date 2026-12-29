@@ -73,6 +73,7 @@ pub(crate) const CELLS: &[&[&str]] = &[
         "sheet.follow-link",
         "name.define",
         "rule.add",
+        "bar.edit",
         "chart.preview",
     ],
 ];
