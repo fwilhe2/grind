@@ -229,9 +229,10 @@ fn compare(was: &Sheet, now: &Sheet) -> Changed {
         .collect();
     out.restyled = ranges(restyled);
 
-    let parts: [(&'static str, bool); 15] = [
+    let parts: [(&'static str, bool); 16] = [
         ("merges", was.merges().ne(now.merges())),
         ("conditional formats", was.rules() != now.rules()),
+        ("data bars", was.bars() != now.bars()),
         (
             "validation",
             !crate::validation::same(was.validations(), now.validations()),
@@ -434,6 +435,15 @@ mod tests {
         );
         assert_eq!(found.names.len(), 1);
         assert_eq!(found.names[0].before, None);
+    }
+
+    #[test]
+    fn a_data_bar_is_a_change() {
+        let was = book(&[("S", &[(0, 0, "1")])]);
+        let mut now = was.clone();
+        let bar = crate::bar::DataBar::over(Pos::new(0, 0), Pos::new(0, 0), "#3366cc");
+        now.sheets[0].set_bars(vec![bar]);
+        assert_eq!(diff(&was, &now).sheets[0].also, ["data bars"]);
     }
 
     #[test]

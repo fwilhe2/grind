@@ -16,6 +16,7 @@ use grind_core::projection::kdl::KdlValue;
 
 use super::Projection;
 use crate::a1;
+use crate::bar::{Axis, End, Which};
 use crate::formula::date;
 use crate::model::{CellValue, Document, NumberKind, Pos, Sheet};
 use crate::numfmt::{self, Format, Kind, Part};
@@ -101,6 +102,7 @@ pub(crate) fn project(doc: &Document) -> Projection {
         comments(&mut out, sheet);
         links(&mut out, sheet);
         rules(&mut out, sheet);
+        bars(&mut out, sheet);
         validations(&mut out, sheet);
         filter(&mut out, sheet);
         out.close();
@@ -743,6 +745,46 @@ fn rules(out: &mut Emitter, sheet: &Sheet) {
             out.prop("base", a1::format(None, rule.base));
         }
         style_props(out, &rule.style);
+        out.end();
+    }
+}
+
+/// `data-bar` — one per data bar, the first on a cell first: its ranges as words, and what a new one
+/// has otherwise.
+fn bars(out: &mut Emitter, sheet: &Sheet) {
+    if sheet.bars().is_empty() {
+        return;
+    }
+    out.blank();
+    for bar in sheet.bars() {
+        out.begin("data-bar");
+        for (start, end) in &bar.ranges {
+            out.arg_word(&range(*start, *end));
+        }
+        out.prop("color", bar.color.as_str());
+        out.prop_some("negative", bar.negative.as_deref());
+        if bar.axis != Axis::Automatic {
+            out.prop("axis", bar.axis.word());
+        }
+        out.prop_some("axis-color", bar.axis_color.as_deref());
+        if bar.ends.0 != End::Automatic {
+            out.prop("from", bar.ends.0.words(Which::Shortest));
+        }
+        if bar.ends.1 != End::Automatic {
+            out.prop("to", bar.ends.1.words(Which::Longest));
+        }
+        if bar.lengths.0 != 0.0 {
+            out.prop("shortest", bar.lengths.0);
+        }
+        if bar.lengths.1 != 100.0 {
+            out.prop("longest", bar.lengths.1);
+        }
+        if !bar.gradient {
+            out.prop("gradient", false);
+        }
+        if !bar.show_value {
+            out.prop("value", false);
+        }
         out.end();
     }
 }

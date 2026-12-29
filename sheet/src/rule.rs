@@ -91,7 +91,7 @@ impl Rule {
     }
 }
 
-fn within(pos: Pos, start: Pos, end: Pos) -> bool {
+pub(crate) fn within(pos: Pos, start: Pos, end: Pos) -> bool {
     (start.row..=end.row).contains(&pos.row) && (start.col..=end.col).contains(&pos.col)
 }
 

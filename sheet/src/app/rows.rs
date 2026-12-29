@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::bar::DataBar;
 use crate::filter::Filter;
 use crate::formula::rows::{Edit, Line, moved_in_formula, range, single};
 use crate::model::Span;
@@ -265,6 +266,23 @@ fn moved_rules(
     (moved != rules).then_some(moved)
 }
 
+/// [`moved_rules`] of the edited sheet's data bars.
+fn moved_bars(
+    bars: &[DataBar],
+    edit: Edit,
+    rewrite: impl Fn(&str) -> Option<String>,
+) -> Option<Vec<DataBar>> {
+    let moved: Vec<DataBar> = (bars.iter())
+        .filter_map(|bar| {
+            let base = bar.ranges.first()?.0;
+            let (ranges, _) = moved_place(&bar.ranges, base, edit)?;
+            let bar = bar.rewritten(&rewrite).unwrap_or_else(|| bar.clone());
+            Some(DataBar { ranges, ..bar })
+        })
+        .collect();
+    (moved != bars).then_some(moved)
+}
+
 /// [`moved_rules`] of what the edited sheet's cells accept.
 fn moved_validations(
     held: &[Validation],
@@ -448,6 +466,9 @@ fn moved(state: &mut State, sheet: usize, mut structural: Vec<Action>, edit: Edi
         }
         if let Some(rules) = moved_rules(s.rules(), edit, rewrite) {
             rewrites.push(Action::SetRules { sheet, rules });
+        }
+        if let Some(bars) = moved_bars(s.bars(), edit, rewrite) {
+            rewrites.push(Action::SetBars { sheet, bars });
         }
         if let Some(validations) = moved_validations(s.validations(), edit, rewrite) {
             rewrites.push(Action::SetValidations { sheet, validations });

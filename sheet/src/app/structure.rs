@@ -5,6 +5,7 @@
 //! conditional formats, and tables.
 
 use crate::a1;
+use crate::bar::DataBar;
 use crate::filter::Picker;
 use crate::validation::{self, Accepts, Validation};
 use crate::{
@@ -138,7 +139,7 @@ impl App {
                 anchor,
                 span: Some(span),
             });
-            self::apply_batch(state, sheet, actions)?;
+            apply_batch(state, sheet, actions)?;
             Ok(true)
         })
     }
@@ -158,7 +159,7 @@ impl App {
                     span: None,
                 })
                 .collect();
-            self::apply_batch(state, sheet, actions)
+            apply_batch(state, sheet, actions)
         })
     }
 
@@ -288,7 +289,7 @@ impl App {
             if actions.is_empty() {
                 return Ok(());
             }
-            self::apply_batch(state, sheet, actions).map(|_| ())
+            apply_batch(state, sheet, actions).map(|_| ())
         })
     }
 
@@ -337,7 +338,7 @@ impl App {
             if s.rules() == rules.as_slice() {
                 return Ok(());
             }
-            self::apply_batch(state, sheet, vec![Action::SetRules { sheet, rules }]).map(|_| ())
+            apply_batch(state, sheet, vec![Action::SetRules { sheet, rules }]).map(|_| ())
         })
     }
 
@@ -358,6 +359,42 @@ impl App {
         }
         let removed = rules.remove(index);
         self.set_rules(sheet, rules)?;
+        Ok(removed)
+    }
+
+    /// A sheet's data bars ([`crate::bar`]); a cell in several has the first.
+    pub fn bars(&self, sheet: usize) -> Result<Vec<DataBar>> {
+        let state = self.state.read().unwrap();
+        let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+        Ok(s.bars().to_vec())
+    }
+
+    /// Replace a sheet's data bars, the whole list, as one undo step. One that cannot be drawn is
+    /// refused.
+    pub fn set_bars(&self, sheet: usize, bars: Vec<DataBar>) -> Result<()> {
+        if let Some(why) = bars.iter().find_map(DataBar::wrong) {
+            return Err(Error::Formula(why));
+        }
+        self.mutate(|state| {
+            let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+            if s.bars() == bars.as_slice() {
+                return Ok(());
+            }
+            apply_batch(state, sheet, vec![Action::SetBars { sheet, bars }]).map(|_| ())
+        })
+    }
+
+    /// Take away the data bar at `index`.
+    pub fn remove_bar(&self, sheet: usize, index: usize) -> Result<DataBar> {
+        let mut bars = self.bars(sheet)?;
+        if index >= bars.len() {
+            return Err(Error::BadSheet(tr!(
+                "no data bar {number}",
+                number = index + 1
+            )));
+        }
+        let removed = bars.remove(index);
+        self.set_bars(sheet, bars)?;
         Ok(removed)
     }
 
@@ -421,7 +458,7 @@ impl App {
                 return Ok(());
             }
             let edit = Action::SetValidations { sheet, validations };
-            self::apply_batch(state, sheet, vec![edit]).map(|_| ())
+            apply_batch(state, sheet, vec![edit]).map(|_| ())
         })
     }
 

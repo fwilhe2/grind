@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use grind_core::projection::kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use grind_core::projection::{Shape, Source, entry_span, node_span};
 
+use crate::bar::{Axis, DataBar, End, Which};
 use crate::model::{CellValue, Comment, Document, Hyperlink, NumberKind, Pos, Sheet};
 use crate::numfmt::{self, Format, Kind, Map, Op, Part};
 use crate::odf::MAX_MATERIALISED_CELLS;
@@ -215,6 +216,11 @@ fn sheet(node: &KdlNode, source: &mut Source, budget: &mut u64) -> Result<Sheet>
                     style: cell_style(child)?,
                 });
                 sheet.set_rules(rules);
+            }
+            "data-bar" => {
+                let mut bars = sheet.bars().to_vec();
+                bars.push(data_bar(child)?);
+                sheet.set_bars(bars);
             }
             "validation" => {
                 let held = crate::validation::placed(sheet.validations(), validation(child)?);
@@ -720,7 +726,8 @@ fn covered(node: &KdlNode) -> Result<(Vec<(Pos, Pos)>, Pos)> {
         .map(|index| rectangle(node, index))
         .collect::<Result<_>>()?;
     let Some((first, _)) = ranges.first().copied() else {
-        return Err(at(node, "a rule needs a range".to_owned()));
+        let name = node.name().value();
+        return Err(at(node, format!("a {name} needs a range")));
     };
     let Some(address) = string_prop(node, "base") else {
         return Ok((ranges, first));
@@ -732,6 +739,39 @@ fn covered(node: &KdlNode) -> Result<(Vec<(Pos, Pos)>, Pos)> {
         }
         _ => Err(at(node, format!("{address:?} is not one cell"))),
     }
+}
+
+/// A `data-bar` node; what it does not say is as a new one has it.
+fn data_bar(node: &KdlNode) -> Result<DataBar> {
+    let (ranges, _) = covered(node)?;
+    let color = string_prop(node, "color")
+        .ok_or_else(|| at(node, "a data bar needs a color".to_owned()))?;
+    let end = |name: &str, which: Which| match string_prop(node, name) {
+        Some(text) => End::read(&text, which).map_err(|e| at(node, e.to_string())),
+        None => Ok(End::Automatic),
+    };
+    let length = |name: &str, usual: f64| match node.get(name) {
+        None => Ok(usual),
+        Some(KdlValue::Integer(n)) => Ok(*n as f64),
+        Some(KdlValue::Float(n)) => Ok(*n),
+        Some(_) => Err(at(node, format!("{name} is a number"))),
+    };
+    let axis = string_prop(node, "axis").map_or(Ok(Axis::Automatic), |word| {
+        let unknown = || at(node, format!("{word:?} is not automatic, middle or none"));
+        Axis::named(&word).ok_or_else(unknown)
+    });
+    let bar = DataBar {
+        ranges,
+        color: colour(&color),
+        negative: string_prop(node, "negative").as_deref().map(colour),
+        axis_color: string_prop(node, "axis-color").as_deref().map(colour),
+        axis: axis?,
+        lengths: (length("shortest", 0.0)?, length("longest", 100.0)?),
+        ends: (end("from", Which::Shortest)?, end("to", Which::Longest)?),
+        gradient: bool_prop(node, "gradient").unwrap_or(true),
+        show_value: bool_prop(node, "value").unwrap_or(true),
+    };
+    bar.wrong().map_or(Ok(bar), |why| Err(at(node, why)))
 }
 
 /// A `validation` node: what some cells accept.

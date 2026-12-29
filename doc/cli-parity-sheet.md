@@ -123,6 +123,9 @@ stops ratcheting.
 - `remove_rule` — `grind sheet rule <sheet> --remove <n>`
 - `set_rules` — `grind sheet rule <range> --clear`, which sets the sheet's rules to the ones that
   do not touch the range; every other edit of the list is `add_rule` and `remove_rule` in turn
+- `bars` — `grind project`, whose `data-bar` nodes are a sheet's data bars
+- `set_bars` — a projection's `data-bar` nodes, converted with `grind convert`
+- `remove_bar` — the same, with its node taken out
 - `set_validation` — `grind sheet validate <range> --list … | --from <range> | --whole <test> | …`
 - `clear_validation` — `grind sheet validate <range> --clear`
 - `validations` — `grind sheet validate` with no range, which prints what every rule on every sheet

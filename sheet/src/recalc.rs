@@ -216,6 +216,7 @@ impl Settled {
             | Action::SetLinks { .. }
             | Action::SetValidations { .. }
             | Action::SetRules { .. }
+            | Action::SetBars { .. }
             | Action::SetMeta { .. }
             | Action::SetSheetHidden { .. }
             | Action::SetFrozen { .. }

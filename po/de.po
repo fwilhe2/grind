@@ -3631,6 +3631,24 @@ msgstr "ein Link braucht eine Adresse"
 msgid "{cell} holds no text, and only text can be a link: give it one"
 msgstr "{cell} enthält keinen Text, und nur Text kann ein Link sein: geben Sie einen an"
 
+msgid "a data bar needs a range to apply to"
+msgstr "ein Datenbalken braucht einen Bereich, für den er gilt"
+
+msgid "no data bar {number}"
+msgstr "kein Datenbalken {number}"
+
+msgid "\"{text}\" is not a colour like #3366cc"
+msgstr "„{text}“ ist keine Farbe wie #3366cc"
+
+msgid "\"{text}\" is not where a bar ends: write auto, {extreme}, a number, 10%, percentile 10 or a formula"
+msgstr "„{text}“ ist kein Ende eines Balkens: schreiben Sie auto, {extreme}, eine Zahl, 10%, percentile 10 oder eine Formel"
+
+msgid "a percentage is from 0 to 100"
+msgstr "eine Prozentangabe liegt zwischen 0 und 100"
+
+msgid "the shortest and longest bar are percentages of the cell, the shortest first"
+msgstr "der kürzeste und der längste Balken sind Prozent der Zelle, der kürzeste zuerst"
+
 msgid "a rule needs a range to apply to"
 msgstr "eine Regel braucht einen Bereich, für den sie gilt"
 

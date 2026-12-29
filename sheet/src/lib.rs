@@ -25,6 +25,7 @@ mod notebook;
 // The document and what changes it.
 pub mod a1;
 pub mod action;
+pub mod bar;
 pub mod chart;
 pub mod filter;
 pub mod formula;
@@ -287,6 +288,8 @@ pub struct Viewport {
     /// What `grind lint` finds wrong with each cell drawn here that has anything, worst first —
     /// empty unless the read asked for it ([`view::Overlays::findings`]).
     findings: Vec<(Pos, Vec<lint::Finding>)>,
+    /// The data bars of the cells that have one, in address order.
+    bars: Vec<(Pos, bar::Drawn)>,
 }
 
 /// One merged range as a renderer draws it: the whole area, with what its top-left cell shows.
@@ -302,6 +305,8 @@ pub struct Merged {
     pub text: String,
     /// How the top-left cell looks — the look of the whole area.
     pub style: Option<style::CellStyle>,
+    /// The top-left cell's data bar, as wide as the whole area.
+    pub bar: Option<bar::Drawn>,
 }
 
 impl Merged {
@@ -398,6 +403,14 @@ impl Viewport {
             .iter()
             .find(|(pos, _)| *pos == Pos::new(row, col))
             .map(|(_, ticked)| *ticked)
+    }
+
+    /// The data bar behind this cell's number, drawn over its fill.
+    #[must_use]
+    pub fn bar(&self, row: u32, col: u32) -> Option<&bar::Drawn> {
+        let at = Pos::new(row, col);
+        let i = self.bars.binary_search_by_key(&at, |(pos, _)| *pos);
+        Some(&self.bars[i.ok()?].1)
     }
 
     /// Every checkbox in this rectangle, with whether it is ticked.
@@ -550,6 +563,12 @@ impl Viewports {
         self.parts.iter().find_map(|part| part.checkbox(row, col))
     }
 
+    /// [`Viewport::bar`].
+    #[must_use]
+    pub fn bar(&self, row: u32, col: u32) -> Option<&bar::Drawn> {
+        self.part(row, col)?.bar(row, col)
+    }
+
     /// [`Viewport::comment`].
     #[must_use]
     pub fn comment(&self, row: u32, col: u32) -> Option<&Comment> {
@@ -603,6 +622,9 @@ pub struct UndoOffer {
     version: u64,
 }
 
+/// What the ends of a sheet's data bars stand for, one for each bar ([`bar::DataBar::measured`]).
+type BarEnds = Arc<[Option<(f64, f64)>]>;
+
 /// What an [`App::mutate`] closure returns, as its `Err`, when it changed nothing.
 struct Unchanged;
 
@@ -645,6 +667,9 @@ pub struct App {
     analysis: RwLock<Option<Arc<view::Analysis>>>,
     /// [`lint::marks`], cached and dropped as the analysis is; locked after it.
     marks: RwLock<Option<Arc<lint::Marks>>>,
+    /// What the ends of each sheet's data bars stand for, cached and dropped as the analysis is: a
+    /// bar's range is read whole, and every frame of a long column asks.
+    bar_ends: RwLock<std::collections::HashMap<usize, BarEnds>>,
     /// The dictionary spelling is checked against ([`App::set_lexicon`]) — beside the document
     /// rather than in it, since it is never written (`doc/spelling.md`, decision 5). Locked after
     /// `state`.
@@ -680,6 +705,7 @@ impl App {
                 *self.refs.write().unwrap() = None;
                 *self.analysis.write().unwrap() = None;
                 *self.marks.write().unwrap() = None;
+                self.bar_ends.write().unwrap().clear();
             }
             result
         };
@@ -1933,6 +1959,18 @@ impl App {
         // evaluates a rule (`doc/conditional-format.md` §2).
         let mut engine =
             (!s.rules().is_empty()).then(|| formula::eval::Engine::over_cached(&state.doc));
+        let bar_ends = self.bar_ends(&state.doc, sheet);
+        let bar = |pos: Pos| {
+            let (bar, ends) = (s.bars().iter().zip(&*bar_ends)).find(|(bar, _)| bar.covers(pos))?;
+            bar.drawn(&s.get(pos), (*ends)?)
+        };
+        let shown = |pos: Pos, bar: Option<&bar::Drawn>| {
+            if bar.is_some_and(|bar| !bar.show_value) {
+                return String::new();
+            }
+            render_in(s, pos, state.doc.null_date, state.doc.locale.as_ref())
+        };
+        let mut bars = Vec::new();
         let default_pt = default_font_pt(&state.doc);
         let mut look = |pos: Pos| -> Option<style::CellStyle> {
             let own = s.style(pos);
@@ -1973,12 +2011,9 @@ impl App {
             for col in cols.clone() {
                 let pos = Pos::new(row, col);
                 let value = s.get(pos);
-                texts.push(render_in(
-                    s,
-                    pos,
-                    state.doc.null_date,
-                    state.doc.locale.as_ref(),
-                ));
+                let bar = bar(pos);
+                texts.push(shown(pos, bar.as_ref()));
+                bars.extend(bar.map(|bar| (pos, bar)));
                 styles.push(look(pos));
                 general.push(
                     matches!(value, CellValue::Number(_))
@@ -2012,7 +2047,8 @@ impl App {
                     anchor,
                     end: span.end(anchor),
                     value: s.get(anchor),
-                    text: render_in(s, anchor, state.doc.null_date, state.doc.locale.as_ref()),
+                    text: shown(anchor, bar(anchor).as_ref()),
+                    bar: bar(anchor),
                     style: look(anchor),
                 })
                 .collect()
@@ -2083,7 +2119,22 @@ impl App {
             locale: state.doc.locale.clone(),
             misspelt,
             findings,
+            bars,
         })
+    }
+
+    /// [`bar::DataBar::measured`] of each of a sheet's data bars, measured if missing.
+    fn bar_ends(&self, doc: &Document, sheet: usize) -> BarEnds {
+        if let Some(ends) = self.bar_ends.read().unwrap().get(&sheet) {
+            return ends.clone();
+        }
+        let bars = doc.sheet(sheet).map_or(&[][..], Sheet::bars);
+        let mut engine = formula::eval::Engine::over_cached(doc);
+        let ends: BarEnds = (bars.iter())
+            .map(|bar| bar.measured(doc, &mut engine, sheet))
+            .collect();
+        (self.bar_ends.write().unwrap()).insert(sheet, ends.clone());
+        ends
     }
 
     /// The document-wide analysis, built if missing. `doc` is passed in because every caller
@@ -3253,7 +3304,7 @@ fn rules_rewritten(
 }
 
 /// The edits that `rewrite` the formulas in the conditions of a sheet, the one now at `index`: its
-/// conditional formats' and those of what its cells accept.
+/// conditional formats', its data bars' ends and those of what its cells accept.
 fn conditions_rewritten(
     sheet: &Sheet,
     index: usize,
@@ -3265,6 +3316,12 @@ fn conditions_rewritten(
             sheet: index,
             rules,
         });
+    }
+    let bars: Vec<_> = (sheet.bars().iter())
+        .map(|bar| bar.rewritten(&rewrite).unwrap_or_else(|| bar.clone()))
+        .collect();
+    if bars != sheet.bars() {
+        actions.push(Action::SetBars { sheet: index, bars });
     }
     let mut changed = false;
     let validations = (sheet.validations().iter())

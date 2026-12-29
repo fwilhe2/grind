@@ -131,6 +131,11 @@ pub enum Action {
         sheet: usize,
         rules: Vec<crate::rule::Rule>,
     },
+    /// A sheet's data bars ([`crate::bar`]), the whole list: a cell in several has the first.
+    SetBars {
+        sheet: usize,
+        bars: Vec<crate::bar::DataBar>,
+    },
     /// A named expression (§5.11), `None` deleting it — document-level. See [`Document::names`]
     /// for its key and spelling.
     SetName {
@@ -476,7 +481,7 @@ impl Action {
             Self::RemoveChart { .. } => Deed::DeleteChart,
             Self::ReshapeChart { .. } | Self::ReplaceChart { .. } => Deed::ChartChange,
             Self::SetFilter { .. } => Deed::Filter,
-            Self::SetRules { .. } => Deed::Rules,
+            Self::SetRules { .. } | Self::SetBars { .. } => Deed::Rules,
             Self::SetValidations { .. } => Deed::Validation,
             Self::SetName { .. } => Deed::Name,
             Self::SetLocale { .. } => Deed::Locale,
@@ -571,6 +576,7 @@ impl Action {
             }
             Self::SetFilter { .. }
             | Self::SetRules { .. }
+            | Self::SetBars { .. }
             | Self::SetValidations { .. }
             | Self::SetName { .. }
             | Self::SetLocale { .. }
@@ -806,6 +812,15 @@ impl Document {
                 Some(Action::SetRules {
                     sheet,
                     rules: previous,
+                })
+            }
+            Action::SetBars { sheet, bars } => {
+                let s = self.sheet_mut(sheet)?;
+                let previous = s.bars().to_vec();
+                s.set_bars(bars);
+                Some(Action::SetBars {
+                    sheet,
+                    bars: previous,
                 })
             }
             Action::SetValidations { sheet, validations } => {
@@ -1066,6 +1081,7 @@ impl Document {
             | Action::SetPrint { .. }
             | Action::SetMerge { .. }
             | Action::SetRules { .. }
+            | Action::SetBars { .. }
             | Action::SetValidations { .. }
             | Action::SetLocale { .. }
             | Action::InsertChart { .. }
@@ -1129,6 +1145,11 @@ impl Document {
             Action::SetRules { sheet: i, .. } => {
                 if let Some(s) = self.sheets.get_mut(*i) {
                     s.touch_rules();
+                }
+            }
+            Action::SetBars { sheet: i, .. } => {
+                if let Some(p) = sheet(self, *i) {
+                    p.bars = true;
                 }
             }
             Action::SetValidations { sheet: i, .. } => {
@@ -1251,6 +1272,7 @@ impl Document {
             | Action::SetComment { sheet, .. }
             | Action::SetLinks { sheet, .. }
             | Action::SetRules { sheet, .. }
+            | Action::SetBars { sheet, .. }
             | Action::SetValidations { sheet, .. }
             | Action::InsertRows { sheet, .. }
             | Action::RemoveRows { sheet, .. }

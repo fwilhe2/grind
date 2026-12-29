@@ -148,6 +148,9 @@ pub(crate) struct Provenance {
     /// `calcext:conditional-formats` copy stale.
     #[serde(default)]
     pub rules: bool,
+    /// Whether the data bars changed.
+    #[serde(default)]
+    pub bars: bool,
     /// The ranges of the rules replaced since: a save takes their conditions off the file's cells.
     #[serde(default)]
     pub ruled: Vec<(Pos, Pos)>,
@@ -316,6 +319,9 @@ pub struct Sheet {
     /// (`doc/conditional-format.md`, [`crate::rule`]).
     #[serde(default)]
     rules: Vec<crate::rule::Rule>,
+    /// Its data bars; a cell in several has the first ([`crate::bar`]).
+    #[serde(default)]
+    bars: Vec<crate::bar::DataBar>,
     /// What its cells accept (`doc/ods-format.md` §3.11), no cell in two of them.
     #[serde(default)]
     validations: Vec<crate::validation::Validation>,
@@ -359,6 +365,7 @@ impl Sheet {
             comments: BTreeMap::new(),
             links: BTreeMap::new(),
             rules: Vec::new(),
+            bars: Vec::new(),
             validations: Vec::new(),
             hidden: false,
             frozen: (0, 0),
@@ -429,6 +436,16 @@ impl Sheet {
     /// ([`crate::Action::SetRules`]).
     pub fn set_rules(&mut self, rules: Vec<crate::rule::Rule>) {
         self.rules = rules;
+    }
+
+    /// The data bars; a cell in several has the first.
+    #[must_use]
+    pub fn bars(&self) -> &[crate::bar::DataBar] {
+        &self.bars
+    }
+
+    pub fn set_bars(&mut self, bars: Vec<crate::bar::DataBar>) {
+        self.bars = bars;
     }
 
     /// Note that the rules are written again, on every cell they cover now.
