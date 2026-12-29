@@ -338,12 +338,17 @@ impl DataBar {
     /// Its ranges, colour, and what differs from a new bar: `B2:B9 #3366cc, to 90%, solid`.
     #[must_use]
     pub fn words(&self) -> String {
+        let ranges = self.ranges.iter();
+        let mut words = ranges
+            .map(|(start, end)| crate::rule::range_hint(*start, *end))
+            .collect::<Vec<_>>();
         let negative = self.negative.as_deref();
-        self.said(&self.color, negative, End::words)
+        words.push(self.said(&self.color, negative, End::words));
+        words.join(" ")
     }
 
-    /// [`DataBar::words`] as [`set_bar_line`] reads them back: the colours a window offers by name,
-    /// and formulas as a formula bar shows them.
+    /// [`DataBar::words`] without its cells as [`set_bar_line`] reads them back: the colours a window
+    /// offers by name, and formulas as a formula bar shows them.
     fn line(&self) -> String {
         let named = |color: &str| {
             let one = (DataBar::COLORS.iter()).find(|(_, one, _)| *one == color);
@@ -372,10 +377,7 @@ impl DataBar {
         negative: Option<&str>,
         end: impl Fn(&End, Which) -> String,
     ) -> String {
-        let ranges: Vec<String> = (self.ranges.iter())
-            .map(|(start, end)| crate::rule::range_hint(*start, *end))
-            .collect();
-        let mut out = format!("{} {color}", ranges.join(" "));
+        let mut out = color.to_owned();
         let mut say = |words: &str| {
             out.push_str(", ");
             out.push_str(words);
@@ -538,23 +540,6 @@ impl DataBar {
     }
 }
 
-/// What a window says beside the field [`set_bar_line`] reads.
-pub const BAR_LINE_HELP: &str = tr_later!(
-    "The cells and a colour: blue, teal, green, purple, orange, grey or one like #3366cc. After commas, only what should be different: from 10%, to 500, to =D1, axis middle, axis none, 10 to 90% long, negative orange, solid, no number. Leave it empty for no bars."
-);
-
-/// The data bar the selection touches, as [`set_bar_line`] takes it; without one, a new one over the
-/// selection.
-#[must_use]
-pub fn bar_line(app: &crate::App, sheet: usize, selection: Selection) -> String {
-    let bars = app.bars(sheet).unwrap_or_default();
-    if let Some(at) = touched(&bars, selection) {
-        return bars[at].line();
-    }
-    let (start, end) = selection.rect();
-    DataBar::over(start, end, DataBar::COLORS[0].1).line()
-}
-
 /// Change the data bar the selection touches, or add one, from one line: cells and a colour, then
 /// after commas what a new bar has otherwise. Cells left out are those of [`BarChoice`]. An empty
 /// line takes the bars away. What to say about it.
@@ -593,11 +578,6 @@ pub fn set_bar_line(
     } else {
         tr!("Data bars added")
     })
-}
-
-/// The first bar with a cell in the selection.
-fn touched(bars: &[DataBar], selection: Selection) -> Option<usize> {
-    (bars.iter()).position(|bar| bar.touches(selection.rect()))
 }
 
 /// The cells `text` names, an error where they are on another sheet, `None` where it names none.

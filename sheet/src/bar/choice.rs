@@ -91,6 +91,12 @@ impl BarChoice {
         app.set_bars(self.sheet, bars)
     }
 
+    /// How they look in words, as [`super::set_bar_line`] takes them for the same selection.
+    #[must_use]
+    pub fn line(&self) -> String {
+        self.look.line()
+    }
+
     /// Measure the columns together, or each by itself.
     pub fn together(&self, app: &App, together: bool) -> Result<()> {
         let now = self.again(app)?;

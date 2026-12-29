@@ -188,6 +188,8 @@ pub struct App {
     charts_text: String,
     /// `:charts` — the sheet's charts as a list to take hold of (`chartpane.rs`).
     chart_pane: super::chartpane::Charts,
+    /// `:data-bar` — the bars of the selected cells, being chosen (`barpane.rs`).
+    bar_pane: Option<super::barpane::Bars>,
     /// The selected chart, as its sheet and its index there: what `:chart <words>`, `:chart here`
     /// and `:chart!` mean, else the sheet's last (`doc/chart-handling.md`).
     chart_selected: Option<(usize, usize)>,
@@ -279,6 +281,7 @@ impl App {
             charts: crate::help::Help::default(),
             charts_text: String::new(),
             chart_pane: super::chartpane::Charts::default(),
+            bar_pane: None,
             chart_selected: None,
             touched: None,
             text_completion: None,
@@ -461,6 +464,9 @@ impl App {
         if self.properties.is_open() {
             let lines = self.properties_text.lines().count();
             self.properties.on_key(key.code, lines, self.help_height());
+            return;
+        }
+        if self.on_bar_pane_key(key.code) {
             return;
         }
         if self.chart_pane.is_open() {
@@ -1281,6 +1287,7 @@ impl App {
             || self.report.is_open()
             || self.properties.is_open()
             || self.chart_pane.is_open()
+            || self.bar_pane.is_some()
             || self.charts.is_open()
             || self.code.is_open()
             || self.problems.is_open()
@@ -3305,10 +3312,35 @@ impl App {
         self.leave_visual();
     }
 
-    /// `:data-bar` — the bars of the selection's cells, or what would put some there.
+    /// `:data-bar` — the bars of the selection's cells, in a pane beside them.
     fn cmd_data_bar(&mut self) {
-        let line = grind_sheet::bar_line(&self.core, self.sheet, self.rule_cells());
-        self.status = [":data-bar", &line].join(" ");
+        match grind_sheet::BarChoice::at(&self.core, self.sheet, self.rule_cells()) {
+            Ok(choice) => self.bar_pane = Some(super::barpane::Bars::new(choice)),
+            Err(why) => self.status = why.to_string(),
+        }
+    }
+
+    /// A key while that pane has them. `false` when there is none.
+    fn on_bar_pane_key(&mut self, code: KeyCode) -> bool {
+        let Some(pane) = &mut self.bar_pane else {
+            return false;
+        };
+        self.status.clear();
+        if code == KeyCode::Char('e') {
+            let buf = ["data-bar", &pane.words()].join(" ");
+            self.mode = Mode::Command { buf };
+            self.bar_pane = None;
+            return true;
+        }
+        match pane.on_key(&self.core, code) {
+            Ok(true) => {}
+            Ok(false) => {
+                self.bar_pane = None;
+                self.leave_visual();
+            }
+            Err(why) => self.status = why.to_string(),
+        }
+        true
     }
 
     /// `:data-bar <line>` / `:data-bar!` — bars behind the selected numbers, changed bars, or none.
@@ -4835,6 +4867,11 @@ impl App {
         if let Mode::Command { buf } = &self.mode {
             frame.set_cursor_position(chrome::command_cursor(status_area, mode, buf));
         }
+        if let Some(pane) = &self.bar_pane {
+            let before = cols.iter().take_while(|(col, _)| *col != self.active.col);
+            let across: u16 = before.map(|(_, width)| width).sum();
+            pane.draw(frame, grid_area, grid_area.x + ROW_HEADER_WIDTH + across);
+        }
     }
 }
 
@@ -5991,16 +6028,60 @@ mod tests {
     fn data_bars_are_set_said_and_taken_away() {
         let mut app = app();
         app.active = Pos::new(9, 5);
-        app.run_command("data-bar");
-        assert_eq!(app.status, ":data-bar F10 blue");
         app.run_command("data-bar F10:F12 teal, solid");
         assert_eq!(app.status, "Data bars added");
-        app.run_command("data-bar");
-        assert_eq!(app.status, ":data-bar F10:F12 teal, solid");
         app.run_command("data-bar bluish");
         assert!(app.status.contains("bluish"), "{}", app.status);
         app.run_command("data-bar!");
         assert_eq!(app.core.bars(0).unwrap(), []);
+    }
+
+    #[test]
+    fn data_bars_are_chosen_beside_the_cells() {
+        let mut app = app();
+        app.put_text("north\t30\t7\nsouth\t10\t5\nwest\t20\t9");
+        app.active = Pos::new(1, 1);
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Char('l'));
+        app.run_command("data-bar");
+        let shown = screen(&mut app, 80, 24).join("\n");
+        for word in ["B1:B3 C1:C3", "Teal", "Gradient", "Longest Bar", "30"] {
+            assert!(shown.contains(word), "{word}: {shown}");
+        }
+        assert_eq!(app.core.bars(0).unwrap(), [], "opening it changes nothing");
+        press(&mut app, KeyCode::Down);
+        press(&mut app, KeyCode::Enter);
+        let bars = app.core.bars(0).unwrap();
+        assert_eq!(bars.len(), 2, "one for each column");
+        assert_eq!(bars[0].color, "#2f9e8f");
+        // The gradient, after the six colours.
+        for _ in 0..5 {
+            press(&mut app, KeyCode::Char('j'));
+        }
+        press(&mut app, KeyCode::Char(' '));
+        assert!(app.core.bars(0).unwrap().iter().all(|bar| !bar.gradient));
+        press(&mut app, KeyCode::Char('G'));
+        press(&mut app, KeyCode::Right);
+        let ends = app.core.bars(0).unwrap()[1].ends.clone();
+        assert_eq!(ends.1, grind_sheet::BarEnd::Extreme);
+        press(&mut app, KeyCode::Char('e'));
+        assert_matches!(&app.mode, Mode::Command { buf } if buf == "data-bar teal, to largest, solid");
+        type_str(&mut app, ", from 5");
+        press(&mut app, KeyCode::Enter);
+        let bars = app.core.bars(0).unwrap();
+        assert_eq!(bars.len(), 2, "still both columns");
+        for bar in bars {
+            assert_eq!(bar.ends.0, grind_sheet::BarEnd::Number(5.0));
+        }
+        app.active = Pos::new(1, 2);
+        app.run_command("data-bar");
+        press(&mut app, KeyCode::Char('x'));
+        assert_eq!(
+            app.core.bars(0).unwrap().len(),
+            1,
+            "one cell is its own column"
+        );
+        assert!(!screen(&mut app, 80, 24).join("\n").contains("Teal"));
     }
 
     /// An address that names no sheet is on the one in front.

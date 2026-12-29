@@ -9,8 +9,8 @@ use grind_sheet::nav::Selection;
 use grind_sheet::rule::Rule;
 use grind_sheet::style::CellStyle;
 use grind_sheet::{
-    App, BarAxis as Axis, BarEnd as End, BarSide as Which, CellValue, DataBar, Form, Pos, bar_line,
-    set_bar_line,
+    App, BarAxis as Axis, BarChoice, BarEnd as End, BarSide as Which, CellValue, DataBar, Form,
+    Pos, set_bar_line,
 };
 
 const BLUE: &str = "#3366cc";
@@ -357,6 +357,12 @@ fn cells(from: (u32, u32), to: (u32, u32)) -> Selection {
         anchor: Pos::new(from.0, from.1),
         active: Pos::new(to.0, to.1),
     }
+}
+
+/// The selection's bars as a line, their cells first.
+fn bar_line(app: &App, sheet: usize, at: Selection) -> String {
+    let choice = BarChoice::at(app, sheet, at).unwrap();
+    [choice.cells.clone(), choice.line()].join(" ")
 }
 
 #[test]
