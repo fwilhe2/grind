@@ -24,7 +24,7 @@ use web_sys::{
 use crate::element;
 
 /// The most milliseconds of reading between two chances for the page to answer.
-const SLICE: f64 = 40.0;
+pub(crate) const SLICE: f64 = 40.0;
 
 /// A smaller file is imported on the page, sooner than a worker has started.
 const WORTH_A_WORKER: usize = 128 * 1024;

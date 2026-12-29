@@ -40,22 +40,22 @@ pub(crate) fn measure(room: f64) -> f64 {
 /// the same. `None` for one with notes, which need a page to stand at the foot of.
 // ponytail: every edit lays the whole document out again and cuts it from the top, which a
 // Markdown file is short enough for. Cut again from the edit, as `recut` does, when one is not.
-pub(super) fn typeset(
-    app: &App,
-    setter: &Typesetter,
+pub(super) async fn typeset(
+    of: (&App, &Typesetter),
     measure: f64,
     previous: Option<&Document>,
+    pause: &mut Option<&mut impl AsyncFnMut()>,
 ) -> Option<Document> {
-    banded(app, setter, measure, previous, BAND)
+    banded(of, measure, previous, BAND, pause).await
 }
 
 /// [`typeset`] in bands at least `tall` points tall.
-fn banded(
-    app: &App,
-    setter: &Typesetter,
+async fn banded(
+    (app, setter): (&App, &Typesetter),
     measure: f64,
     previous: Option<&Document>,
     tall: f64,
+    pause: &mut Option<&mut impl AsyncFnMut()>,
 ) -> Option<Document> {
     if !app.notes().is_empty() {
         return None;
@@ -81,6 +81,7 @@ fn banded(
     let maps = Maps::over(app, setter, &viewport, &paper.widths);
     let columns = maps.columns();
     let column = &columns[0];
+    maps.measure(column, pause).await;
     let picture =
         |view: &BlockView, measure: f64| maps.figure(view, measure).map(|figure| figure.height);
     let Paginated { pages, .. } = grind_text::page::paginate_slots(
@@ -127,6 +128,7 @@ fn banded(
             },
             |same| Arc::clone(same),
         ));
+        super::rest(pause).await;
     }
     Some(set)
 }
@@ -198,6 +200,8 @@ mod tests {
     use super::*;
     use crate::Fonts;
     use crate::session::Session;
+    use crate::text::NoPause;
+    use grind_core::at_once;
 
     fn guide() -> App {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../doc/user-guide.md");
@@ -227,9 +231,22 @@ mod tests {
     fn bands_change_nothing_but_where_the_column_is_cut() {
         let app = guide();
         let setter = Typesetter::new(Fonts::bundled());
-        let whole = banded(&app, &setter, MEASURE, None, ENDLESS).unwrap();
+        let whole = at_once(banded(
+            (&app, &setter),
+            MEASURE,
+            None,
+            ENDLESS,
+            &mut None::<&mut NoPause>,
+        ))
+        .unwrap();
         assert_eq!(whole.pages.len(), 1);
-        let cut = typeset(&app, &setter, MEASURE, None).unwrap();
+        let cut = at_once(typeset(
+            (&app, &setter),
+            MEASURE,
+            None,
+            &mut None::<&mut NoPause>,
+        ))
+        .unwrap();
         assert!(cut.pages.len() > 40, "{}", cut.pages.len());
         for (a, b) in lines(&whole).iter().zip(&lines(&cut)) {
             assert!(

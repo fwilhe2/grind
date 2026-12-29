@@ -11,7 +11,7 @@ SPDX-License-Identifier: CC-BY-4.0
 Changes are on main with something left that no test here can do: it needs a real Windows machine, or a
 person who works in German.
 
-- **Opening a large file on Windows** (`issues/open-off-the-ui-thread.md`). The worker
+- **Opening a large file on Windows** (`doc/windows-shell.md`). The worker
   (`ui_win32/src/opening.rs`) is tested on Linux and the window's half is only type-checked: nobody
   has seen the dialog.
 - **The German interface** (`issues/interface-language.md`). `po/de.po` has not been read through by
@@ -45,6 +45,4 @@ features: a step done here ticks its box there in the same commit.
 ## Caveats
 
 - **A step that fails is a bug of its feature**: note it in that feature's issue, not here.
-- **Out of scope**: the Mac and the browser, which still open files on their UI thread
-  (`issues/open-off-the-ui-thread.md`), and driving the Windows window in CI
-  (`issues/windows-window-tested-in-ci.md`), which would replace part of the look by hand.
+- **Out of scope**: driving the Windows window in CI (`issues/windows-window-tested-in-ci.md`), which would replace part of the look by hand.

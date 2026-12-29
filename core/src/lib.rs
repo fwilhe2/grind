@@ -37,6 +37,7 @@ mod settings;
 pub mod spell;
 pub mod style;
 pub mod third_party;
+mod turns;
 pub mod utf16;
 mod window;
 mod words;
@@ -54,6 +55,7 @@ pub use settings::{
     Answer, Changes, HasDictionary, LIST as SETTINGS, Problem, Setting, Settings, Source, Takes,
     config_home,
 };
+pub use turns::at_once;
 pub use window::{Remembered, recall_window, remember_window, state_file};
 pub use words::{Catalogue, fill, language_or, said, said_keys, said_of, speak};
 

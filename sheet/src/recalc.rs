@@ -13,8 +13,8 @@
 //! worse than a slow one.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
+
+use grind_core::at_once;
 
 use crate::action::Action;
 use crate::formula::eval::{Address, Area, Engine, TURN_MS, from_cell, to_cell};
@@ -496,14 +496,6 @@ pub(crate) async fn calculate_in_turns(
     pause: impl AsyncFnMut(usize, usize),
 ) -> Calculated {
     calculate_with(doc, due, Some(now), |_, _| {}, pause).await
-}
-
-/// What `work` comes to, which waits for nothing.
-fn at_once<T>(work: impl Future<Output = T>) -> T {
-    match pin!(work).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(done) => done,
-        Poll::Pending => unreachable!("only a pause waits"),
-    }
 }
 
 async fn calculate_with(

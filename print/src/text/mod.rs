@@ -12,6 +12,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use grind_core::at_once;
 use grind_core::layout::{Fragment, wrap};
 use grind_core::page::{PageGeometry, pt};
 use grind_core::style::{TextStyle, length_mm};
@@ -83,9 +84,43 @@ pub fn typeset_after(
     options: &Options,
     previous: Option<&Document>,
 ) -> Document {
+    at_once(set((app, setter), options, previous, None::<&mut NoPause>))
+}
+
+/// [`typeset`] for a thread that has more to do than set pages, such as a browser page's only one:
+/// `pause` is awaited after each paragraph measured and each page drawn, and ends at once or when
+/// the thread is ready to go on.
+// ponytail: reading what the document says of its blocks and cutting the measured ones into pages
+// stay in one go each, up to 0.4 s for 960 pages in a browser. Pause in there too when that is too
+// long.
+pub async fn typeset_in_turns(
+    app: &App,
+    setter: &Typesetter,
+    options: &Options,
+    pause: &mut impl AsyncFnMut(),
+) -> Document {
+    set((app, setter), options, None, Some(pause)).await
+}
+
+/// The pause of a thread that has nothing else to do.
+type NoPause = fn() -> std::future::Ready<()>;
+
+/// Wait for the thread's other work, where there is any.
+async fn rest(pause: &mut Option<&mut impl AsyncFnMut()>) {
+    if let Some(pause) = pause {
+        pause().await;
+    }
+}
+
+async fn set(
+    (app, setter): (&App, &Typesetter),
+    options: &Options,
+    previous: Option<&Document>,
+    mut pause: Option<&mut impl AsyncFnMut()>,
+) -> Document {
     setter.hint(app.font_generics());
-    if let Some(set) =
-        (options.column).and_then(|measure| column::typeset(app, setter, measure, previous))
+    if let Some(measure) = options.column
+        && let Some(set) = column::typeset((app, setter), measure, previous, &mut pause).await
     {
         return set;
     }
@@ -114,9 +149,11 @@ pub fn typeset_after(
     let viewport = app.get_viewport(0..app.block_count());
     let (kinds, starts) = page_kinds(app, &viewport);
     let paper = Paper::new(app, setter, options, kinds);
+    rest(&mut pause).await;
     let maps = Maps::over(app, setter, &viewport, &paper.widths);
     let columns = maps.columns();
     let column = &columns[0];
+    maps.measure(column, &mut pause).await;
     let measures: Vec<(&dyn grind_text::Faces, f64)> = columns
         .iter()
         .map(|column| (column as &dyn grind_text::Faces, column.width))
@@ -141,28 +178,20 @@ pub fn typeset_after(
     let mut outline = Vec::new();
     let mut keys = Vec::with_capacity(pages.len());
     let mut relative = Vec::with_capacity(pages.len());
-    let drawn = pages
-        .iter()
-        .enumerate()
-        .map(|(number, page)| {
-            let heads = (numbering[number], &chapters[number]);
-            relative.push(maps.key(column, paper.seed, page, heads));
-            let key = page_key(page, relative[number]);
-            keys.push(key);
-            outline.extend(maps.headings(
-                &paper.sheets[page.slot],
-                page,
-                number,
-                numbering[number].0,
-            ));
-            match kept.get(&key) {
-                // Drawn before as it is now.
-                Some(same) => Arc::clone(same),
-                None => Arc::new(maps.draw(column, &paper.sheets[page.slot], page, heads)),
-            }
-        })
-        .collect();
-    let mut drawn: Vec<Arc<Page>> = drawn;
+    let mut drawn: Vec<Arc<Page>> = Vec::with_capacity(pages.len());
+    for (number, page) in pages.iter().enumerate() {
+        let heads = (numbering[number], &chapters[number]);
+        relative.push(maps.key(column, paper.seed, page, heads));
+        let key = page_key(page, relative[number]);
+        keys.push(key);
+        outline.extend(maps.headings(&paper.sheets[page.slot], page, number, numbering[number].0));
+        drawn.push(match kept.get(&key) {
+            // Drawn before as it is now.
+            Some(same) => Arc::clone(same),
+            None => Arc::new(maps.draw(column, &paper.sheets[page.slot], page, heads)),
+        });
+        rest(&mut pause).await;
+    }
     if let Some(last) = pages.last()
         && !endnotes.is_empty()
     {
@@ -982,6 +1011,18 @@ impl<'a> Maps<'a> {
             self.caption_face(view),
             figure_look(self.app, view),
         )
+    }
+
+    /// Lay every block out where there is a `pause` to take between them: the typesetter keeps
+    /// what it measures, so that the cut, which takes none, finds it done.
+    async fn measure(&self, column: &Column<'_>, pause: &mut Option<&mut impl AsyncFnMut()>) {
+        if pause.is_none() {
+            return;
+        }
+        for view in self.viewport.iter() {
+            self.layout(column, view, column.width);
+            rest(pause).await;
+        }
     }
 
     /// The block laid out `width` wide, as the flow and the drawing lay it out.

@@ -142,15 +142,20 @@ const check = (label, actual, expected) => {
     globalThis.fetch = async (url) =>
       new Response(readFileSync(new URL(url)), { headers: { "Content-Type": "application/wasm" } });
     globalThis.postMessage = (data, transfer) => parentPort.postMessage(data, transfer);
+    globalThis.onmessage = null;
     parentPort.on("message", (data) => globalThis.onmessage({ data }));
   ` + script.replace("./grind_web.js", "./grind_web.mjs"));
   let workers = 0;
+  let answers = 0;
   globalThis.Worker = class {
     constructor(url) {
       workers += 1;
       check("the worker is the page's own", String(url), "worker.js");
       this.thread = new threads.Worker(workerFile);
-      this.thread.on("message", (data) => this.onmessage?.(new MessageEvent("message", { data })));
+      this.thread.on("message", (data) => {
+        answers += data === null ? 0 : 1;
+        this.onmessage?.(new MessageEvent("message", { data }));
+      });
       this.thread.on("error", (error) => this.onerror?.(error));
     }
     postMessage(data) {
@@ -444,6 +449,7 @@ const check = (label, actual, expected) => {
   await until(() => byId("name").textContent === "large.fods", "a large file opens");
   clearInterval(answering);
   check("the page answers meanwhile", turns > 10, true);
+  check("the worker did the import", answers, 1);
   check("and has the document, with the dialog gone",
     [byId("surface").hidden, dialog.open, shown()], [false, false, "row 0"]);
 
@@ -461,6 +467,50 @@ const check = (label, actual, expected) => {
   pick("large.fods", large);
   await until(() => byId("name").textContent === "large.fods", "or opened");
   check("the same document", shown(), "row 0");
+
+  // How long the page goes without an answer while something is done.
+  const heartbeat = () => {
+    const began = performance.now();
+    let last = began;
+    let longest = 0;
+    const beating = setInterval(() => {
+      longest = Math.max(longest, performance.now() - last);
+      last = performance.now();
+    }, 1);
+    return () => {
+      clearInterval(beating);
+      const times = [performance.now() - began, longest].map(Math.round);
+      console.log(`     ${times[0]} ms, the page without an answer for ${times[1]} at most`);
+      return longest;
+    };
+  };
+
+  // --- a long text ----------------------------------------------------------
+  byId("close").click();
+  await frame();
+  // No two paragraphs alike, since what is measured once is not measured again.
+  const word = (n) => (n * 7919 % 456976 + 456976).toString(26);
+  const written = (first, count) => {
+    const paragraphs = Array.from({ length: count }, (_, p) =>
+      `<text:p>${Array.from({ length: 60 }, (_, w) => word((first + p) * 60 + w)).join(" ")}</text:p>`);
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text>${paragraphs.join("")}</office:text></office:body></office:document>`;
+  };
+  const flow = byId("flow");
+  const paged = () => flow.classList.contains("paged") && flow.querySelectorAll("canvas.sheet").length;
+  const read = heartbeat();
+  pick("long.fodt", written(0, 2000));
+  await until(() => byId("name").textContent === "long.fodt", "a long text opens");
+  await frame();
+  check("and says that its pages are being set", [paged(), flow.textContent], [false, "Setting the pages…"]);
+  await until(() => paged() > 100, "which come after it");
+  check("the page answers while they are set", read() < 500, true);
+  pick("long.fodt", written(2000, 2000));
+  await frame();
+  await frame();
+  pick("short.fodt", written(9000, 1));
+  await until(() => byId("name").textContent === "short.fodt" && paged(), "another document does not wait for them");
+  check("and has its own pages", paged(), 1);
 
   // --- a long recalculation -------------------------------------------------
   byId("close").click();
@@ -484,13 +534,7 @@ const check = (label, actual, expected) => {
   const cell = (row, col) =>
     document.querySelector(`td[data-row="${row}"][data-col="${col}"]`).textContent;
   const recalculating = () => byId("message").textContent.startsWith("Recalculating… ");
-  const began = performance.now();
-  let last = began;
-  let longest = 0;
-  const beating = setInterval(() => {
-    longest = Math.max(longest, performance.now() - last);
-    last = performance.now();
-  }, 1);
+  const recalculated = heartbeat();
   await enter("5");
   check("what is typed is there before what depends on it", [cell(0, 0), cell(0, 2)], ["5", "100000"]);
   await until(recalculating, "a long recalculation says how far it has got");
@@ -502,10 +546,8 @@ const check = (label, actual, expected) => {
   check("and the formula bar has it", byId("formula").value, "=A2*2");
   await until(() => cell(2, 0) === "12", "and is done afterwards");
   await until(() => !recalculating(), "with the message line given back");
-  clearInterval(beating);
+  const longest = recalculated();
   check("in order", [cell(0, 0), cell(1, 0), cell(0, 2)], ["5", "6", "100023"]);
-  const times = [performance.now() - began, longest].map(Math.round);
-  console.log(`     ${times[0]} ms, the page without an answer for ${times[1]} at most`);
   check("the page answers all along", longest < 500, true);
 
   // --- what it asked for ----------------------------------------------------

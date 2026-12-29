@@ -736,38 +736,36 @@ Read off the ○ and ◐ cells above, largest first.
 
 1. **Text undo is not on the CLI** (§2 ᶜ): `grind_text::Action` is not serialisable, so there is
    no text session to carry it between invocations. Every window undoes.
-2. **Setting the pages of a long text document blocks the browser.** A workbook of 1.6 million styled cells takes about a minute to open, and
-   `grind-sheet-gtk` reads it on a worker thread (`Ui::load_then` over `grind_open::open`, which
-   reads, imports and parses and touches no window) and shows a toast while the window
-   stays drawn. It also defers recalculation (`App::defer_recalc`) and pays it on a worker under
-   a read lock, with the window's actions off. `grind-text-gtk` does the same for a document
-   (`Ui::load`) and sets its pages on the worker too (`grind_print::session::Prepared`), which is
-   the larger half: a Word document of 1,001 pages takes 0.47 s to import, 0.13 s to read and
-   0.70 s to find fonts for and set (release build, 4 cores, 2026-12-25). The terminal opens both kinds on a worker
-   (`ui_tui/src/opening.rs`), over the document already open, and Esc stops waiting. It recalculates
-   on one too (`open/src/recalculating.rs`), says how far it has got, and does what was typed
-   meanwhile afterwards. Windows opens both kinds on a worker as well, a new spreadsheet recalculated
-   there too (`ui_win32/src/opening.rs`), and shows a dialog to cancel it after a moment. An edit that needs
-   every formula calculated again (`doc/speed.md` §2) is recalculated on that worker too
-   (`ui_win32/src/recalculating.rs`, `doc/windows-shell.md` §14). The browser imports in a Web Worker and reads a spreadsheet in turns
-   (`doc/web-shell.md`, "Opening a large file"): a workbook of 500,000 cells is on screen after 6 s and holds the
-   page for 0.2 s at the longest, where it held it for 5.8 s (Chromium, 2026-12-28); a text document's pages are still
-   set in one go, 0.5 s for 46 of them. It recalculates in turns too (`doc/web-shell.md`, "A long recalculation"). The Mac opens both kinds on a worker, pages included (`ui_mac/src/opening.rs`), and after a
-   moment shows a small window with Cancel; an edit that needs every formula is recalculated on that worker too
-   (`ui_mac/src/recalculating.rs`). The shared half is
-   `grind_open::open`, then `App::open_document` for a spreadsheet and `App::take_over` and
-   `Session::adopt` for a text document.
-3. **Checkboxes in cells** are added and removed only from the CLI (§6 ᶜᵇ); every client draws and
+2. **Checkboxes in cells** are added and removed only from the CLI (§6 ᶜᵇ); every client draws and
    ticks one.
-4. **Who wrote a comment on a cell, when, and whether it stays open** are set only from the CLI
+3. **Who wrote a comment on a cell, when, and whether it stays open** are set only from the CLI
    (§6 ᶜᵐ); every client reads, adds, changes and removes the comment.
-5. **Blocks by address** — insert, delete, move — are the CLI's and the terminal's; the windows
+4. **Blocks by address** — insert, delete, move — are the CLI's and the terminal's; the windows
    move and delete the block at the caret (§7 ᵍᵖ).
-6. **The two GNOME windows have no welcome screen and do not start the other kind in place**, by
+5. **The two GNOME windows have no welcome screen and do not start the other kind in place**, by
    decision: one binary per document type (`doc/suite.md`).
-7. **The browser zooms a text document only by its own zoom**, which scales the pages (§7 ᵖᵐ).
-8. **The terminal**, by construction: no zoom, no dragging, no pictures, one font at one size, and
+6. **The browser zooms a text document only by its own zoom**, which scales the pages (§7 ᵖᵐ).
+7. **The terminal**, by construction: no zoom, no dragging, no pictures, one font at one size, and
    colours, borders and charts as near as character cells come (§§3–7).
+
+Opening a large file is no such difference: in every client the window answers meanwhile. The desktop windows and
+the terminal read it on a worker (`grind_open::open`, then `App::open_document` for a spreadsheet, or
+`grind_print::session::Prepared`, `App::take_over` and `Session::adopt` for a text document), and the browser in a Web
+Worker and in turns (`doc/web-shell.md`, "Opening a large file"). How long it takes, on one machine with
+release builds (2026-12-29, the files of `doc/craft-corpus.md`):
+
+| File | The desktop | The browser | The page's longest silence |
+|---|---|---|---|
+| `.xlsx`, 168,816 cells, 25,554 formulas | 1.4 s | 3.1 s | 0.11 s |
+| `.xlsx`, 701,442 cells, 105,986 formulas | 11 s, the window's start and first picture included | 10.6 s | 0.30 s |
+| `.xlsx`, 1,402,279 cells, 211,820 formulas | 17 s, the same | 22 s | 0.57 s |
+| `.docx`, 476 pages | 3.3 s | 3.6 s | 0.48 s |
+| `.docx`, 1,426 pages | 7.7 s | 8.8 s | 1.1 s |
+
+The desktop is the GNOME window for the two larger workbooks; for the smallest it is the import and the reading alone, and
+for Word files the CLI's import and PDF export, one after the other, which do that work and write two files. The browser is the built page in Node
+(`ui_web/smoke-static.js`'s harness), without the drawing. On GitHub's Mac runners the windows went 0.2 to 0.5 s without an answer while
+a CSV of 1,000,000 cells was read (`mac-frames.sh`).
 
 ## 9. Absent from every client
 

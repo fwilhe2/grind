@@ -1773,12 +1773,11 @@ impl Shell {
             let Some(module) = shell.print_module().await else {
                 return;
             };
-            let pages = js_sys::Reflect::get(&module, &"Pages".into())
-                .and_then(JsCast::dyn_into::<js_sys::Function>)
-                .and_then(|class| js_sys::Reflect::construct(&class, &js_sys::Array::of1(&fonts)));
-            match pages {
-                Ok(pages) => {
-                    shell.text.attach(pages);
+            let setter = js_sys::Reflect::get(&module, &"pages_in_turns".into())
+                .and_then(JsCast::dyn_into::<js_sys::Function>);
+            match setter {
+                Ok(setter) => {
+                    shell.text.attach(setter, fonts);
                     shell.set_message(String::new());
                 }
                 Err(error) => web_sys::console::error_1(&error),

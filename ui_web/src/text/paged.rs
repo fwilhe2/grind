@@ -7,11 +7,18 @@
 //! where its text is in the strip's CSS pixels. This module holds the canvases and asks; it knows
 //! no font.
 
+use std::cell::Cell;
 use std::collections::HashSet;
+use std::rc::Rc;
 
-use grind_text::Caret;
+use grind_text::{Caret, Form};
+use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen_futures::JsFuture;
 use web_sys::{CanvasRenderingContext2d, Document, HtmlCanvasElement, HtmlElement};
+
+use super::Ui;
+use crate::opening::{SLICE, next_turn};
 
 /// The print module's `Pages`, and the canvases its pages are drawn on.
 pub struct Paged {
@@ -54,18 +61,65 @@ fn pair(at: Caret) -> JsValue {
     js_sys::Uint32Array::from(&[at.block as u32, at.offset as u32][..]).into()
 }
 
+impl Drop for Paged {
+    /// The print module holds a document and its pages for each of these.
+    fn drop(&mut self) {
+        let _ = call(&self.pages, "free", &[]);
+    }
+}
+
 /// A rectangle in the strip: x, y, width, height.
 pub type Rect = [f64; 4];
 
 impl Paged {
-    pub fn new(pages: JsValue) -> Self {
-        Paged {
-            pages,
-            seen: None,
+    /// The pages of `wanted`'s document, set by the print module's `pages_in_turns`; `None` when
+    /// `wanted` no longer answers with it.
+    pub async fn in_turns(
+        setter: &js_sys::Function,
+        fonts: &js_sys::Array,
+        wanted: &(impl Fn() -> Option<Rc<Ui>> + Clone + 'static),
+    ) -> Result<Option<Self>, JsValue> {
+        let since = Rc::new(Cell::new(js_sys::Date::now()));
+        let still = wanted.clone();
+        let pause = Closure::<dyn Fn() -> Result<JsValue, JsValue>>::new(move || {
+            if still().is_none() {
+                return Err(JsValue::NULL);
+            }
+            if js_sys::Date::now() - since.get() < SLICE {
+                return Ok(JsValue::UNDEFINED);
+            }
+            let since = since.clone();
+            Ok(wasm_bindgen_futures::future_to_promise(async move {
+                next_turn().await;
+                since.set(js_sys::Date::now());
+                Ok(JsValue::UNDEFINED)
+            })
+            .into())
+        });
+        let Some(ui) = wanted() else { return Ok(None) };
+        let changes = ui.edits();
+        let bytes = (ui.app.save_bytes(Form::Flat)).map_err(|error| error.to_string())?;
+        let args = js_sys::Array::of(&[
+            js_sys::Uint8Array::from(bytes.as_slice()).into(),
+            fonts.into(),
+            ui.app.is_markdown().into(),
+            super::PAGE_SCALE.into(),
+            ui.width().into(),
+            pause.as_ref().clone(),
+        ]);
+        drop((ui, bytes));
+        let setting: js_sys::Promise = setter.apply(&JsValue::NULL, &args)?.dyn_into()?;
+        let set = JsFuture::from(setting).await;
+        if wanted().is_none() {
+            return Ok(None);
+        }
+        Ok(Some(Paged {
+            pages: set?,
+            seen: Some(changes),
             stale: HashSet::new(),
             canvases: Vec::new(),
             drawn: 0.0,
-        }
+        }))
     }
 
     /// Set the pages again from the document's bytes when it changed since they were, on paper

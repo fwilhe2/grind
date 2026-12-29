@@ -295,8 +295,17 @@ slow halves of opening leave it in different ways (`ui_web/src/opening.rs`):
   background is held back a second for.
 
 Meanwhile a dialog says what is opening, visible after 0.3 s; its Cancel leaves the page as it was, and
-a second file is refused. A text document's own reading and the setting of its pages still hold the
-page, about half a second for one of 46 pages.
+a second file is refused.
+
+**A text document's pages** are set in turns once it is open (`Ui::set_pages`, the print module's
+`pages_in_turns`): the page gets its turn between two paragraphs measured and between two pages
+drawn. Until they are there the pane says "Setting the pages…", which a short document is too quick
+for anybody to see. Another document opened meanwhile gives them up. An edit made meanwhile is in
+the document, whose pages are then set again as after any edit.
+
+Three things still hold the page, each on its own: reading a text document, handing it to the print module, and
+what the module looks up about every block. For 182 pages of text none is longer than 0.2 s, where setting them in
+one go took 1.1 s; for 1,426 pages the longest is 1.1 s (`doc/feature-matrix.md` §8 has the times).
 
 ## A long recalculation
 

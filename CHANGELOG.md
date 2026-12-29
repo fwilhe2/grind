@@ -20,6 +20,7 @@ lands, and the release workflow publishes the section as it stands.
 - The Windows and Mac apps and the browser no longer freeze while they recalculate a large spreadsheet: the status bar,
   the Mac's title bar or the browser's message line says how far it has got, and what you type meanwhile is done
   afterwards, in order.
+- Opening a long text document in the browser no longer freezes the page while its pages are set.
 - The Mac app no longer pauses shortly after each edit in a large document while it looks for problems to list in
   the sidebar.
 

@@ -28,3 +28,4 @@ grind-text = { path = "../text" }
 grind-print = { path = "../print", default-features = false }
 wasm-bindgen = "0.2"
 js-sys = "0.3"
+wasm-bindgen-futures = "0.4"

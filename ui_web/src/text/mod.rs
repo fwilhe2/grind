@@ -17,7 +17,7 @@ use grind_core::{tr, tr_n};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -79,8 +79,15 @@ pub struct Ui {
     pending: Arc<AtomicBool>,
     /// How many times the document has changed, counted by its observer.
     changes: Arc<AtomicU64>,
-    /// The printed pages, once the print module has loaded (`doc/page-model.md` decision 3).
+    /// The printed pages, once the print module has loaded (`doc/page-model.md` decision 3) and
+    /// set them.
     paged: RefCell<Option<paged::Paged>>,
+    /// The print module's `pages_in_turns` and the fonts, once they are here.
+    setter: RefCell<Option<(js_sys::Function, js_sys::Array)>>,
+    /// Which setting of pages in turns is the one wanted: a document arriving gives up the others.
+    setting: Cell<u32>,
+    /// This one, for work that goes on after a call has returned.
+    this: Weak<Ui>,
     /// The pane's width when the pages were last placed.
     placed: Cell<i32>,
     // Everything below is *presentation*. None of it is the document, which is why the core
@@ -123,12 +130,16 @@ impl Ui {
         pending: Arc<AtomicBool>,
         changes: Arc<AtomicU64>,
     ) -> Result<Rc<Self>, JsValue> {
-        let ui = Rc::new(Ui {
+        let dom = Dom::find(document)?;
+        let ui = Rc::new_cyclic(|this| Ui {
             app,
-            dom: Dom::find(document)?,
+            dom,
             pending,
             changes,
             paged: RefCell::new(None),
+            setter: RefCell::new(None),
+            setting: Cell::new(0),
+            this: this.clone(),
             placed: Cell::new(0),
             editor: RefCell::default(),
             touched: RefCell::default(),
@@ -165,6 +176,7 @@ impl Ui {
             .open_bytes(name, bytes)
             .map_err(|e| e.to_string())?;
         self.opened();
+        self.set_pages();
         Ok(())
     }
 
@@ -172,7 +184,14 @@ impl Ui {
     pub fn open_again(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
         let mut editor = self.editor.borrow().clone();
         let scroll = self.dom.pane.scroll_top();
-        self.open(name, bytes)?;
+        self.app
+            .open_bytes(name, bytes)
+            .map_err(|e| e.to_string())?;
+        self.opened();
+        let known = (self.paged.borrow_mut().as_mut()).map(paged::Paged::forget);
+        if known.is_none() {
+            self.set_pages();
+        }
         editor.clamp(&self.app);
         self.editor.replace(editor);
         self.dom.pane.set_scroll_top(scroll);
@@ -185,6 +204,7 @@ impl Ui {
             .open_read_only(name, bytes)
             .map_err(|e| e.to_string())?;
         self.opened();
+        self.set_pages();
         Ok(())
     }
 
@@ -193,18 +213,47 @@ impl Ui {
         self.editor.replace(Editor::default());
         self.images.borrow_mut().clear();
         self.dom.pane.set_scroll_top(0);
-        if let Some(paged) = self.paged.borrow_mut().as_mut() {
-            paged.forget();
-        }
     }
 
-    /// Show the document as its printed pages from here on, `pages` being the print module's
-    /// `Pages` with the fonts already in it.
-    pub fn attach(&self, pages: JsValue) {
-        self.dom.flow.set_text_content(None);
-        self.dom.flow.set_class_name("flow paged");
-        *self.paged.borrow_mut() = Some(paged::Paged::new(pages));
-        self.request_repaint();
+    /// Show documents as their printed pages from here on, set by the print module's
+    /// `pages_in_turns` in `fonts`.
+    pub fn attach(&self, setter: js_sys::Function, fonts: js_sys::Array) {
+        self.setter.replace(Some((setter, fonts)));
+        self.set_pages();
+    }
+
+    /// Set the pages of a document that has just arrived, the browser getting its turn in between.
+    fn set_pages(&self) {
+        let turn = self.setting.get().wrapping_add(1);
+        self.setting.set(turn);
+        self.paged.replace(None);
+        let Some((setter, fonts)) = self.setter.borrow().clone() else {
+            return;
+        };
+        let this = self.this.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let wanted = move || this.upgrade().filter(|ui| ui.setting.get() == turn);
+            let set = paged::Paged::in_turns(&setter, &fonts, &wanted).await;
+            let Some(ui) = wanted() else { return };
+            match set {
+                Ok(Some(paged)) => {
+                    ui.dom.flow.set_text_content(None);
+                    ui.dom.flow.set_class_name("flow paged");
+                    ui.paged.replace(Some(paged));
+                    ui.request_repaint();
+                }
+                Ok(None) => {}
+                Err(error) => web_sys::console::error_1(&error),
+            }
+        });
+    }
+
+    /// The width of the view the pages are set for.
+    fn width(&self) -> f64 {
+        match self.dom.pane.client_width() {
+            0 => UNMEASURED,
+            width => f64::from(width),
+        }
     }
 
     /// Whether the document is shown as its pages.
@@ -279,10 +328,7 @@ impl Ui {
             self.app.is_markdown(),
             || self.app.save_bytes(Form::Flat).ok(),
         );
-        let width = match pane.client_width() {
-            0 => UNMEASURED,
-            width => f64::from(width),
-        };
+        let width = self.width();
         // Never wider than the window: a narrow one, a phone's, shows the page whole and smaller.
         let scale = paged.fitting(PAGE_SCALE, width);
         paged.place(scale, width);

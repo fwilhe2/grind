@@ -13,7 +13,10 @@
 //! its pages placed in a strip, and every question about where text is answered in the strip's
 //! CSS pixels, so the main module positions elements and knows no font.
 
+use std::cell::RefCell;
+use std::pin::pin;
 use std::rc::Rc;
+use std::task::Poll;
 
 use grind_print::raster::Rasteriser;
 use grind_print::strip::{ColumnGrip, Strip};
@@ -313,6 +316,27 @@ impl PageView {
         }
     }
 
+    /// `document` set as [`PageView::set`] and [`PageView::place`] would, `pause` awaited every so
+    /// often (`grind_print::text::typeset_in_turns`).
+    pub async fn in_turns(
+        files: Vec<Vec<u8>>,
+        document: &[u8],
+        paperless: bool,
+        (scale, width): (f64, f64),
+        pause: &mut impl AsyncFnMut(),
+    ) -> Result<Self, String> {
+        let mut view = PageView::new(files);
+        pause().await;
+        view.app = open(document)?;
+        view.paperless(paperless);
+        pause().await;
+        let options = view.options(scale, width);
+        let set =
+            grind_print::text::typeset_in_turns(&view.app, &view.setter, &options, pause).await;
+        view.show(set, scale, width);
+        Ok(view)
+    }
+
     /// Whether the document [`PageView::set`] is given next has no paper — which its bytes, ODF
     /// whatever the document is, do not say.
     pub fn paperless(&mut self, on: bool) {
@@ -330,13 +354,22 @@ impl PageView {
     /// Set the document for a view `width` pixels wide at `scale` pixels per point, answering
     /// the pages that differ from before.
     fn typeset(&mut self, scale: f64, width: f64) -> Vec<u32> {
-        self.set_for = (self.paperless, width.to_bits(), scale.to_bits());
-        let options = if self.paperless {
+        let options = self.options(scale, width);
+        let set = grind_print::text::typeset(&self.app, &self.setter, &options);
+        self.show(set, scale, width)
+    }
+
+    fn options(&self, scale: f64, width: f64) -> grind_print::text::Options {
+        if self.paperless {
             grind_print::text::Options::in_room(Strip::room(scale, width))
         } else {
             grind_print::text::Options::default()
-        };
-        let set = grind_print::text::typeset(&self.app, &self.setter, &options);
+        }
+    }
+
+    /// Show `set`, answering its pages that differ from those shown before.
+    fn show(&mut self, set: grind_print::ops::Document, scale: f64, width: f64) -> Vec<u32> {
+        self.set_for = (self.paperless, width.to_bits(), scale.to_bits());
         let damaged = set
             .pages
             .iter()
@@ -506,6 +539,45 @@ impl PageView {
 #[wasm_bindgen]
 pub struct Pages(PageView);
 
+/// [`PageView::in_turns`], for the page. `pause` answers with a promise to wait for, or with
+/// nothing when it is not time yet; when it throws or the promise fails, that ends the work.
+#[wasm_bindgen]
+pub async fn pages_in_turns(
+    document: Vec<u8>,
+    fonts: js_sys::Array,
+    paperless: bool,
+    scale: f64,
+    width: f64,
+    pause: js_sys::Function,
+) -> Result<Pages, JsValue> {
+    let ended = RefCell::new(None);
+    let mut turn = async || {
+        let waited = match pause.call0(&JsValue::NULL) {
+            Ok(answer) => match answer.dyn_into::<js_sys::Promise>() {
+                Ok(promise) => wasm_bindgen_futures::JsFuture::from(promise).await,
+                Err(answer) => Ok(answer),
+            },
+            Err(error) => Err(error),
+        };
+        if let Err(error) = waited {
+            ended.replace(Some(error));
+            std::future::pending::<()>().await;
+        }
+    };
+    let files = files(&fonts);
+    let at = (scale, width);
+    let mut setting = pin!(PageView::in_turns(
+        files, &document, paperless, at, &mut turn
+    ));
+    std::future::poll_fn(|context| match setting.as_mut().poll(context) {
+        Poll::Ready(set) => Poll::Ready(set.map(Pages).map_err(|error| JsValue::from_str(&error))),
+        Poll::Pending => ended
+            .take()
+            .map_or(Poll::Pending, |error| Poll::Ready(Err(error))),
+    })
+    .await
+}
+
 fn caret(block: u32, offset: u32) -> Caret {
     Caret {
         block: block as usize,
@@ -667,6 +739,28 @@ mod tests {
                 .unwrap();
         }
         app.save_bytes(grind_text::Form::Flat).unwrap()
+    }
+
+    /// A document opened in turns shows what one opened at once does, on paper and without.
+    #[test]
+    fn a_view_set_in_turns_is_the_same() {
+        let long = "All work and no play makes a dull document. ".repeat(60);
+        let document = document(&[&long, &long, &long]);
+        for paperless in [false, true] {
+            let mut whole = PageView::new(bundled());
+            whole.paperless(paperless);
+            whole.set(&document).unwrap();
+            whole.place(2.0, 700.0);
+            let mut pause = async || {};
+            let view =
+                PageView::in_turns(bundled(), &document, paperless, (2.0, 700.0), &mut pause);
+            let mut view = grind_core::at_once(view).unwrap();
+            assert_eq!(view.shown.set.pages, whole.shown.set.pages);
+            assert_eq!(view.size(), whole.size());
+            assert_eq!(view.continuous(), paperless);
+            assert!(view.place(2.0, 700.0).is_empty(), "set for that width");
+            assert!(view.set(&document).unwrap().is_empty(), "nothing changed");
+        }
     }
 
     /// Without paper the pages touch, wrap at the view's width, and keep a line where it was.
