@@ -205,6 +205,15 @@ pub fn lint_with(doc: &Document, options: &Options, lexicon: Option<&dyn Lexicon
     report
 }
 
+/// [`lint_with`], each finding with its line and column in the `.grind` file `doc` was read from.
+pub(crate) fn located(doc: &Document, options: &Options, lexicon: Option<&dyn Lexicon>) -> Report {
+    let mut report = lint_with(doc, options, lexicon);
+    if let Some(source) = doc.projection_source.as_deref() {
+        report.locate_in(source);
+    }
+    report
+}
+
 /// Every cell a finding covers, each with the findings on it — what the grid marks
 /// ([`crate::view::Overlays::findings`]). A finding about many cells (a column of numbers stored
 /// as text) marks every one of them; spelling has its own underline and is left out.

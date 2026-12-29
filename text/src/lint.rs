@@ -150,6 +150,25 @@ pub fn lint_with(doc: &Document, options: &Options, lexicon: Option<&dyn Lexicon
     report
 }
 
+/// [`lint_with`] and [`grammar`], each finding with its line and column in the `.grind` file `doc`
+/// was read from.
+pub(crate) fn located(
+    doc: &Document,
+    options: &Options,
+    lexicon: Option<&dyn Lexicon>,
+    checker: Option<&dyn crate::grammar::Checker>,
+    language: Option<&str>,
+) -> Report {
+    let mut report = lint_with(doc, options, lexicon);
+    if let Some(checker) = checker {
+        grammar(doc, options, checker, language, &mut report);
+    }
+    if let Some(source) = doc.projection_source.as_deref() {
+        report.locate_in(source);
+    }
+    report
+}
+
 /// Add what `checker` finds to `report`: [`STYLE`] for style, [`GRAMMAR`] for the rest. Each block
 /// is checked in `language`, the one the document states, or none for the checker to guess.
 pub fn grammar(

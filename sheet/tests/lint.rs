@@ -83,6 +83,23 @@ fn linting_writes_nothing() {
     }
 }
 
+/// A worker finds what [`App::lint`] finds, in the document as it was when the check was made.
+#[test]
+fn a_check_apart_is_of_the_document_it_was_made_of() {
+    let app = App::new();
+    let at = grind_sheet::Pos { row: 0, col: 0 };
+    app.enter(0, at, "=[.Z99]*2", grind_sheet::RecalcMode::Document)
+        .unwrap();
+    let found = app.lint(&everything()).diagnostics;
+
+    let check = app.lint_apart();
+    app.enter(0, at, "1", grind_sheet::RecalcMode::Document)
+        .unwrap();
+    let apart = std::thread::spawn(move || check(&everything()));
+    assert_eq!(apart.join().unwrap().diagnostics, found);
+    assert_ne!(app.lint(&everything()).diagnostics, found);
+}
+
 /// Every rule, over every document, without a panic — and the ones that fire, named.
 ///
 /// The assertion is deliberately weak about *which* documents say what: these files are

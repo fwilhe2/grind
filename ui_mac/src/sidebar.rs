@@ -10,13 +10,15 @@
 //! [`Places`]. A section heading is an unselectable group row, and any other row goes where it
 //! says.
 //!
-//! The rows are re-read when the document changes, not when the cursor moves, and only once
-//! changes pause ([`SETTLE`]), since a Problems section is `grind lint` over the whole document.
+//! The rows are re-read when the document changes, not when the cursor moves, and only once changes
+//! pause ([`SETTLE`]). Problems is `grind lint` over the whole document, which can take as long as a
+//! recalculation: a worker finds them, and the list shows those found before until it has.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use grind_core::lint::Options;
+use grind_core::lint::{Options, Report};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -42,9 +44,18 @@ const WIDTH: f64 = 200.0;
 /// How long changes must pause before the rows are read again, in seconds.
 const SETTLE: f64 = 0.25;
 
+/// How often to look whether the worker has found the problems, in seconds.
+const LOOK: f64 = 0.03;
+
+/// A document's problems, found on whatever thread it is called on.
+type Check = Box<dyn FnOnce() -> Report + Send>;
+
 /// What the sidebar lists and where its rows go — both panes answer it.
 pub trait Places {
-    fn rows(&self) -> Vec<Row>;
+    /// The rows, with the problems of `report`.
+    fn rows(&self, report: &Report) -> Vec<Row>;
+    /// The search for the problems of the document as it is now.
+    fn check(&self) -> Check;
     fn go(&self, go: &Go);
     /// The row that says where the document is — the sheet showing — kept selected.
     fn here(&self, rows: &[Row]) -> Option<usize>;
@@ -93,6 +104,12 @@ pub struct List {
     menu_name: RefCell<Option<String>>,
     /// The refresh waiting for changes to pause.
     pending: RefCell<Option<Retained<NSTimer>>>,
+    /// The problems last found.
+    report: RefCell<Report>,
+    /// Where the worker looking for problems answers.
+    checking: RefCell<Option<Receiver<Report>>>,
+    /// The document changed since that worker started.
+    again: Cell<bool>,
 }
 
 // SAFETY: `NSObject` is the real superclass, each `#[unsafe(method)]` below has the Rust types of
@@ -202,7 +219,17 @@ define_class!(
         #[unsafe(method(refreshSettled:))]
         fn refresh_settled(&self, _timer: &NSTimer) {
             self.ivars().pending.borrow_mut().take();
-            self.refresh();
+            // Values about to be recalculated are not problems.
+            if crate::recalculating::running() {
+                self.refresh_soon();
+            } else {
+                self.refresh();
+            }
+        }
+
+        #[unsafe(method(checked:))]
+        fn checked(&self, timer: &NSTimer) {
+            self.take_report(timer);
         }
 
         #[unsafe(method(nameVerb:))]
@@ -372,17 +399,70 @@ impl Sidebar {
         *self.ivars().pending.borrow_mut() = Some(timer);
     }
 
-    /// Read the rows again, and keep the row that says where the document is selected.
+    /// Read the rows again, and have a worker look for problems.
     pub fn refresh(&self) {
+        self.show();
         let list = self.ivars();
-        let rows = list.places.rows();
+        if list.checking.borrow().is_some() {
+            list.again.set(true);
+            return;
+        }
+        let (send, answer) = channel();
+        let check = list.places.check();
+        let worker = std::thread::Builder::new()
+            .name("checking".to_owned())
+            .stack_size(grind_open::READER_STACK)
+            // Nobody is listening when the window has closed.
+            .spawn(move || drop(send.send(check())));
+        if worker.is_err() {
+            return;
+        }
+        list.checking.replace(Some(answer));
+        // SAFETY: `checked:` is this list's own method, taking the timer; the timer holds the
+        // list only until the worker has answered.
+        unsafe {
+            NSTimer::scheduledTimerWithTimeInterval_target_selector_userInfo_repeats(
+                LOOK,
+                self,
+                sel!(checked:),
+                None,
+                true,
+            )
+        };
+    }
+
+    /// Show the problems the worker found, once it has, and look again if the document changed.
+    fn take_report(&self, timer: &NSTimer) {
+        let list = self.ivars();
+        let answer = match list.checking.borrow().as_ref().map(Receiver::try_recv) {
+            Some(Err(TryRecvError::Empty)) => return,
+            Some(Ok(report)) => Some(report),
+            Some(Err(TryRecvError::Disconnected)) | None => None,
+        };
+        timer.invalidate();
+        list.checking.replace(None);
+        if let Some(report) = answer {
+            list.report.replace(report);
+            self.show();
+        }
+        if list.again.take() {
+            self.refresh();
+        }
+    }
+
+    /// Show the rows as they are now, and keep the row that says where the document is selected.
+    fn show(&self) {
+        let list = self.ivars();
+        let rows = list.places.rows(&list.report.borrow());
         let here = list.places.here(&rows);
-        *list.rows.borrow_mut() = rows;
+        let changed = list.rows.replace(rows) != *list.rows.borrow();
         let Some(table) = list.table.borrow().as_ref().and_then(Weak::load) else {
             return;
         };
         list.quiet.set(true);
-        table.reloadData();
+        if changed {
+            table.reloadData();
+        }
         match here {
             Some(at) => table
                 .selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(at), false),
@@ -394,11 +474,16 @@ impl Sidebar {
 }
 
 impl Places for Pane {
-    fn rows(&self) -> Vec<Row> {
+    fn check(&self) -> Check {
+        let lint = self.app.lint_apart();
+        Box::new(move || lint(&Options::default()))
+    }
+
+    fn rows(&self, report: &Report) -> Vec<Row> {
         let traced = self.trace.get().zip(self.traced());
         places::sheet(
             &self.app,
-            &self.app.lint(&Options::default()),
+            report,
             self.calculations.borrow().as_deref(),
             traced.as_ref().map(|(at, found)| (*at, found)),
         )
@@ -448,11 +533,16 @@ impl Places for Pane {
 }
 
 impl Places for TextPane {
-    fn rows(&self) -> Vec<Row> {
+    fn check(&self) -> Check {
         // Spelling as well, in the document's own language (`doc/spelling.md`): the page draws
         // no underlines yet, and Problems is where the words show up instead.
         grind_spell::ensure(&self.app);
-        places::text(&self.app, &self.app.lint(&Options::default()))
+        let lint = self.app.lint_apart();
+        Box::new(move || lint(&Options::default()))
+    }
+
+    fn rows(&self, report: &Report) -> Vec<Row> {
+        places::text(&self.app, report)
     }
 
     fn go(&self, go: &Go) {
@@ -559,6 +649,9 @@ pub fn split(
             quiet: Cell::new(false),
             menu_name: RefCell::new(None),
             pending: RefCell::new(None),
+            report: RefCell::new(Report::default()),
+            checking: RefCell::new(None),
+            again: Cell::new(false),
         });
         // SAFETY: `init` is `NSObject`'s designated initialiser.
         unsafe { msg_send![super(this), init] }

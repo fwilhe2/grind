@@ -408,6 +408,8 @@ stops ratcheting.
 - `open_document` — not exposed: `open_bytes` with the slow half (`read_bytes`) already done,
   so a shell can run that on a worker thread. Every subcommand's open is the one-call form.
 
+- `lint_apart` — not exposed: `lint` from a copy, for a shell to run on a worker thread.
+
 ## Beyond `App`
 
 Reachable from the CLI, but not `App` methods, so the test does not track them:

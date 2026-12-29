@@ -64,10 +64,9 @@ Decisions:
       queue afterwards; `mac-frames.sh` types during one and times how long the windows go without an answer.
 - [x] Browser (`ui_web/src/sheet/recalculating.rs`): recalculation in turns, the message line, and what is typed
       entered afterwards; `ui_web/smoke-static.js` types during one and times how long the page goes without an answer.
-- [ ] Mac: the sidebar's Problems on a worker. `Places::rows` (`ui_mac/src/sidebar.rs`) runs `App::lint` over the whole
-      document on the UI thread once edits pause, and its stale-value rule calculates every formula: about 440 ms of
-      no answer on `ui_win32/drive/recalc.fods` (macOS 15 runner, 2026-12-29). GNOME lints on a worker already. Then
-      lower the 500 ms limit of `mac-frames.sh`'s "a long recalculation".
+- [x] Mac: the sidebar's Problems on a worker (`Sidebar::refresh`, `App::lint_apart`), from a copy of the document. On
+      the UI thread it left `ui_win32/drive/recalc.fods` without an answer for 440 to 630 ms.
+- [ ] Lower the 500 ms limit of `mac-frames.sh`'s "a long recalculation" to what the runners then measure.
 - [ ] `doc/feature-matrix.md` gap 2 closed; `CHANGELOG.md`.
 
 ## Caveats

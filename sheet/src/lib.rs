@@ -2286,13 +2286,18 @@ impl App {
     /// `.grind` gets each finding's line and column in that file
     /// ([`grind_core::lint::Report::locate_in`]).
     pub fn lint(&self, options: &grind_core::lint::Options) -> grind_core::lint::Report {
-        let state = self.state.read().unwrap();
         let lexicon = self.lexicon.read().unwrap().clone();
-        let mut report = lint::lint_with(&state.doc, options, lexicon.as_deref());
-        if let Some(source) = state.doc.projection_source.as_deref() {
-            report.locate_in(source);
-        }
-        report
+        lint::located(&self.state.read().unwrap().doc, options, lexicon.as_deref())
+    }
+
+    /// [`App::lint`] of the document as it is now, to be run on another thread: from a copy, so
+    /// that the document can be edited meanwhile.
+    pub fn lint_apart(
+        &self,
+    ) -> impl FnOnce(&grind_core::lint::Options) -> grind_core::lint::Report + Send + use<> {
+        let lexicon = self.lexicon.read().unwrap().clone();
+        let doc = self.state.read().unwrap().doc.clone();
+        move |options| lint::located(&doc, options, lexicon.as_deref())
     }
 
     /// What changed from `before` to this document, cell by cell ([`diff`]). A read of both.

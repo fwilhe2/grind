@@ -1330,21 +1330,34 @@ impl App {
         let lexicon = self.lexicon.read().unwrap().clone();
         let checker = self.checker.read().unwrap().clone();
         let language = self.language();
-        let state = self.state.read().unwrap();
-        let mut report = lint::lint_with(&state.doc, options, lexicon.as_deref());
-        if let Some(checker) = checker {
-            lint::grammar(
-                &state.doc,
+        let doc = &self.state.read().unwrap().doc;
+        lint::located(
+            doc,
+            options,
+            lexicon.as_deref(),
+            checker.as_deref(),
+            language.as_deref(),
+        )
+    }
+
+    /// [`App::lint`] of the document as it is now, to be run on another thread: from a copy, so
+    /// that the document can be edited meanwhile.
+    pub fn lint_apart(
+        &self,
+    ) -> impl FnOnce(&grind_core::lint::Options) -> grind_core::lint::Report + Send + use<> {
+        let lexicon = self.lexicon.read().unwrap().clone();
+        let checker = self.checker.read().unwrap().clone();
+        let language = self.language();
+        let doc = self.state.read().unwrap().doc.clone();
+        move |options| {
+            lint::located(
+                &doc,
                 options,
-                checker.as_ref(),
+                lexicon.as_deref(),
+                checker.as_deref(),
                 language.as_deref(),
-                &mut report,
-            );
+            )
         }
-        if let Some(source) = state.doc.projection_source.as_deref() {
-            report.locate_in(source);
-        }
-        report
     }
 
     /// Every bookmark a person named, and the block it sits in: a table of contents' anchors are

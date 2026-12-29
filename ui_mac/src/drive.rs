@@ -727,7 +727,17 @@ mod mac {
                 Step::Sidebar(text) => document
                     .and_then(|document| document.downcast_ref::<Document>())
                     .ok_or_else(|| "there is no document".to_owned())
-                    .and_then(|document| document.choose_place(text)),
+                    .and_then(|document| {
+                        // Problems are found on a worker, so their rows come later.
+                        let until = Instant::now() + Duration::from_secs(5);
+                        loop {
+                            let chosen = document.choose_place(text);
+                            if chosen.is_ok() || Instant::now() > until {
+                                return chosen;
+                            }
+                            pump(&app, 0.05);
+                        }
+                    }),
                 Step::Open(path, give_up) => {
                     open(&app, mtm, path, *give_up).map(|line| println!("{line}"))
                 }

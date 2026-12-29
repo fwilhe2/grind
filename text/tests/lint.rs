@@ -89,6 +89,22 @@ fn linting_writes_nothing() {
     }
 }
 
+/// A worker finds what [`App::lint`] finds, in the document as it was when the check was made.
+#[test]
+fn a_check_apart_is_of_the_document_it_was_made_of() {
+    let app = App::new();
+    let heading = |level| grind_text::BlockKind::Heading { level };
+    app.insert(0, heading(1), "One").unwrap();
+    app.insert(1, heading(3), "Two").unwrap();
+    let found = app.lint(&everything()).diagnostics;
+
+    let check = app.lint_apart();
+    app.set_kind(1, heading(2)).unwrap();
+    let apart = std::thread::spawn(move || check(&everything()));
+    assert_eq!(apart.join().unwrap().diagnostics, found);
+    assert_ne!(app.lint(&everything()).diagnostics, found);
+}
+
 /// A style a document *declares* is not reported, and the same document read back from its own
 /// projection reports every style it uses.
 ///

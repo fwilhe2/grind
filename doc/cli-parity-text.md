@@ -221,6 +221,7 @@ had no width and therefore no lines.
   as it was
 - `open_document` — `grind text export-pdf letter.docx out.pdf` and `export-md`, which hold what the Word
   import read without a file in between
+- `lint_apart` — not exposed: `lint` from a copy, for a shell to run on a worker thread.
 - `take_over` — not exposed: `open_bytes` with the slow half already done in an `App` of a
   worker thread's own, so that a window can hold what was read. An invocation has no thread to
   keep free
