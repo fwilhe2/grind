@@ -424,6 +424,34 @@ impl Rasteriser {
                     pixmap.fill_rect(rect, &paint(*color), scaled, None);
                 }
             }
+            Op::Shade {
+                x,
+                y,
+                width,
+                height,
+                left,
+                right,
+            } => {
+                let stop = |at, c: &Rgb| {
+                    let color = tiny_skia::Color::from_rgba8(c.0, c.1, c.2, 255);
+                    tiny_skia::GradientStop::new(at, color)
+                };
+                let shader = tiny_skia::LinearGradient::new(
+                    tiny_skia::Point::from_xy(*x, *y),
+                    tiny_skia::Point::from_xy(x + width, *y),
+                    vec![stop(0.0, left), stop(1.0, right)],
+                    tiny_skia::SpreadMode::Pad,
+                    Transform::identity(),
+                );
+                let rect = tiny_skia::Rect::from_xywh(*x, *y, *width, *height);
+                if let (Some(rect), Some(shader)) = (rect, shader) {
+                    let shaded = Paint {
+                        shader,
+                        ..paint(*left)
+                    };
+                    pixmap.fill_rect(rect, &shaded, scaled, None);
+                }
+            }
             Op::Line {
                 from,
                 to,
@@ -1387,6 +1415,23 @@ mod tests {
         assert_eq!(raster.pixel(5, 5), [255, 255, 255, 255]);
         assert!(dark(&raster, 70, 25));
         assert!(!dark(&raster, 70, 35));
+    }
+
+    #[test]
+    fn a_shade_goes_from_one_colour_to_the_other() {
+        let mut page = blank();
+        page.ops.push(Op::Shade {
+            x: 10.0,
+            y: 10.0,
+            width: 80.0,
+            height: 10.0,
+            left: Rgb(0, 0, 200),
+            right: Rgb(200, 0, 0),
+        });
+        let raster = render(&page, &Fonts::bundled(), 1.0);
+        let red = |x| raster.pixel(x, 15)[0];
+        assert!(red(11) < 10 && (90..=110).contains(&red(50)) && red(88) > 190);
+        assert_eq!(raster.pixel(5, 15), [255, 255, 255, 255]);
     }
 
     #[test]

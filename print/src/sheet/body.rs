@@ -187,6 +187,41 @@ fn fill_in(out: &mut Vec<Op>, rect: Rect, color: (u8, u8, u8)) {
     out.push(new);
 }
 
+/// The bar behind a number in `cell`: filled, bordered, and the line it starts from.
+fn bar_in(out: &mut Vec<Op>, cell: Rect, style: Option<&CellStyle>, bar: &grind_sheet::Bar) {
+    // A window's pixels, of which 4 are 3 points.
+    const PIXEL: f64 = 0.75;
+    let at = [cell.x0, cell.y0, cell.width(), cell.height()].map(|at| at / PIXEL);
+    let ground = style.and_then(fill).unwrap_or(WHITE);
+    let own = style.and_then(|style| grind_core::color::parse(style.color.as_deref()?));
+    let ink = document_ink(own, style.and_then(fill), WHITE, BLACK, false);
+    let paint = bar.paint(at, ground, ink, 8.0);
+    let filled = |[x, y, w, h]: [f64; 4], color| {
+        let [x0, y0, x1, y1] = [x, y, x + w, y + h].map(|at| at * PIXEL);
+        Rect { x0, y0, x1, y1 }.filled(color)
+    };
+    if let Some([x, y, w, h]) = paint.bar {
+        let line = paint.line;
+        let ((r, g, b), (r2, g2, b2)) = paint.fill;
+        out.push(Op::Shade {
+            x: (x * PIXEL) as f32,
+            y: (y * PIXEL) as f32,
+            width: (w * PIXEL) as f32,
+            height: (h * PIXEL) as f32,
+            left: Rgb(r, g, b),
+            right: Rgb(r2, g2, b2),
+        });
+        let edges = [
+            [x, y, w, line],
+            [x, y + h - line, w, line],
+            [x, y, line, h],
+            [x + w - line, y, line, h],
+        ];
+        out.extend(edges.map(|edge| filled(edge, paint.border)));
+    }
+    out.extend((paint.axis).map(|(line, ink)| filled(line, ink)));
+}
+
 fn has_border(style: &CellStyle) -> bool {
     let cell = Rect {
         x0: 0.0,
@@ -304,6 +339,14 @@ impl Block<'_> {
         }
     }
 
+    /// The data bar of the cell or merge at `at`.
+    fn bar(&self, at: Pos) -> Option<&grind_sheet::Bar> {
+        match self.cells.merge_at(at.row, at.col) {
+            Some(merge) => merge.bar.as_ref(),
+            None => self.cells.bar(at.row, at.col),
+        }
+    }
+
     /// The room `text`, `wide` and placed by `align`, has in the cell at `at` and the empty ones
     /// beside it.
     fn free(&self, at: Pos, cell: Rect, wide: f64, align: Align) -> Rect {
@@ -371,6 +414,17 @@ pub(super) fn draw(
     }
     for block in &blocks {
         let bounds = block.bounds();
+        block.each(|at, _, _, style, rect, _| {
+            let Some(bar) = block.bar(at) else { return };
+            shows |= block.own;
+            let cut = !rect.within(bounds);
+            out.extend(cut.then(|| bounds.clip()));
+            bar_in(&mut out, rect, style, bar);
+            out.extend(cut.then_some(Op::Restore));
+        });
+    }
+    for block in &blocks {
+        let bounds = block.bounds();
         block.each(|_, _, _, style, rect, _| {
             let strokes = style.map_or_default(|style| strokes(rect, style));
             shows |= block.own && !strokes.is_empty();
@@ -385,7 +439,8 @@ pub(super) fn draw(
     for block in &blocks {
         block.each(|at, value, text, style, rect, merged| {
             let blank = !page.shows.zeros && matches!(value, CellValue::Number(0.0));
-            if text.is_empty() || blank {
+            let alone = block.bar(at).is_some_and(|bar| !bar.show_value);
+            if text.is_empty() || blank || alone {
                 return;
             }
             shows |= block.own;

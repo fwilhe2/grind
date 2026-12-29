@@ -496,3 +496,46 @@ fn a_vendored_document_has_as_many_pages_as_in_libreoffice() {
     }
     assert!(seen >= 20, "{seen}");
 }
+
+#[test]
+fn a_data_bar_is_printed_behind_its_number_or_without_it() {
+    use grind_sheet::{CellValue, DataBar, Pos};
+    let app = App::new();
+    for row in 0..3 {
+        app.set_cell(0, Pos::new(row, 0), CellValue::Number(f64::from(row) + 1.0))
+            .unwrap();
+    }
+    let bar = DataBar::over(Pos::new(0, 0), Pos::new(2, 0), "#4a86c8");
+    let alone = DataBar {
+        show_value: false,
+        ..bar.clone()
+    };
+    app.set_bars(0, vec![bar]).unwrap();
+    let doc = printed(&app);
+    let ops = &doc.pages[0].ops;
+    let widths: Vec<f32> = (ops.iter())
+        .filter_map(|op| match op {
+            Op::Shade { width, .. } => Some(*width),
+            _ => None,
+        })
+        .collect();
+    let [one, two, three] = widths[..] else {
+        panic!("{widths:?}");
+    };
+    assert!(
+        (two - 2.0 * one).abs() < 0.3 && (three - 3.0 * one).abs() < 0.3,
+        "{widths:?}"
+    );
+    let number = |op: &Op| matches!(op, Op::Text { text, .. } if text == "3");
+    let last_text = ops.iter().position(number);
+    let last_bar = ops.iter().rposition(|op| matches!(op, Op::Shade { .. }));
+    assert!(last_bar < last_text, "the bars are behind the numbers");
+    let furniture = ["Sheet1", "Page ", "1"];
+    assert_eq!(said(&doc, 0), [&furniture[..], &["1", "2", "3"]].concat());
+
+    app.set_bars(0, vec![alone]).unwrap();
+    let doc = printed(&app);
+    assert_eq!(said(&doc, 0), furniture);
+    let shades = |op: &&Op| matches!(op, Op::Shade { .. });
+    assert_eq!(doc.pages[0].ops.iter().filter(shades).count(), 3);
+}

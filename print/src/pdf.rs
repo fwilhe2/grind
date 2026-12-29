@@ -19,9 +19,10 @@ use krilla::color::rgb;
 use krilla::destination::XyzDestination;
 use krilla::geom::{PathBuilder, Point, Size, Transform};
 use krilla::image::Image;
+use krilla::num::NormalizedF32;
 use krilla::outline::{Outline, OutlineNode};
 use krilla::page::PageSettings;
-use krilla::paint::{Fill, Stroke};
+use krilla::paint::{Fill, LinearGradient, SpreadMethod, Stop, Stroke};
 use krilla::surface::Surface;
 use krilla::tagging::{
     Artifact, ArtifactType, ContentTag, Identifier, ListNumbering, SpanTag, Tag, TagGroup, TagTree,
@@ -88,7 +89,7 @@ pub fn write(doc: &Document, fonts: &Fonts, metadata: &Metadata) -> Result<Vec<u
         for op in &page.ops {
             let tag = match op {
                 Op::Text { mark, .. } | Op::Image { mark, .. } => *mark,
-                Op::Rect { .. } | Op::Line { .. } => Mark::Decoration,
+                Op::Rect { .. } | Op::Shade { .. } | Op::Line { .. } => Mark::Decoration,
                 Op::Link { .. } => continue,
                 Op::Clip {
                     x,
@@ -298,6 +299,45 @@ fn draw(surface: &mut Surface<'_>, op: &Op, fonts: &Fonts, faces: &mut HashMap<F
                 surface.set_stroke(None);
                 surface.set_fill(Some(Fill {
                     paint: paint(*color),
+                    ..Fill::default()
+                }));
+                surface.draw_path(&path);
+            }
+        }
+        Op::Shade {
+            x,
+            y,
+            width,
+            height,
+            left,
+            right,
+        } => {
+            let mut path = PathBuilder::new();
+            if let Some(rect) = krilla::geom::Rect::from_xywh(*x, *y, *width, *height) {
+                path.push_rect(rect);
+            }
+            if let Some(path) = path.finish() {
+                let stop = |offset, color: &Rgb| Stop {
+                    offset,
+                    color: rgb::Color::new(color.0, color.1, color.2).into(),
+                    opacity: NormalizedF32::ONE,
+                };
+                let across = LinearGradient {
+                    x1: *x,
+                    y1: *y,
+                    x2: x + width,
+                    y2: *y,
+                    transform: Transform::default(),
+                    spread_method: SpreadMethod::Pad,
+                    stops: vec![
+                        stop(NormalizedF32::ZERO, left),
+                        stop(NormalizedF32::ONE, right),
+                    ],
+                    anti_alias: false,
+                };
+                surface.set_stroke(None);
+                surface.set_fill(Some(Fill {
+                    paint: across.into(),
                     ..Fill::default()
                 }));
                 surface.draw_path(&path);

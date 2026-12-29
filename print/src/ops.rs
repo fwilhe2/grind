@@ -131,6 +131,15 @@ pub enum Op {
         height: f32,
         color: Rgb,
     },
+    /// A rectangle going from one colour at its left edge to another at its right: a data bar.
+    Shade {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        left: Rgb,
+        right: Rgb,
+    },
     /// A straight stroke: an underline, a strike-through, a table's rule.
     Line {
         from: (f32, f32),
@@ -196,6 +205,13 @@ impl Op {
                 }
             }
             Op::Rect {
+                x,
+                y,
+                width,
+                height,
+                ..
+            }
+            | Op::Shade {
                 x,
                 y,
                 width,
