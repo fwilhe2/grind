@@ -661,9 +661,9 @@ say "== a large file"
 # than 1,048,576 cells is refused.
 awk 'BEGIN { for (i = 1; i <= 200000; i++) printf "%d,item %d,%d.5,%d,%d\n", i, i, i * 3, i % 7, i % 11 }' \
     > "$out/big.csv"
-printf 'open %s\ngiveup %s\nopen %s\nopen %s\n' "$out/big.csv" "$out/big.csv" "$out/spoken.fods" \
-    "$out/spoken.fods" > "$out/big.drive"
-"$grind" sheet new "$out/spoken.fods" > /dev/null
+printf 'open %s\ngiveup %s\nopen %s\nopen %s\n' "$out/big.csv" "$out/big.csv" "$out/small.fods" \
+    "$out/small.fods" > "$out/big.drive"
+"$grind" sheet new "$out/small.fods" > /dev/null
 bounded 240 "$mac" "$out/sample/sample.fods" --drive "$out/big.drive" --out "$out/big" \
     > "$out/big.txt" || fail "the drive that opens a large file failed: $(cat "$out/big.txt")"
 grep '^open:' "$out/big.txt"
