@@ -55,10 +55,10 @@ impl BarsMenu {
         self.show(choice)?;
         self.root.set_hidden(false);
         self.place()?;
-        let color = "#bars-colors [aria-pressed=true], #bars-colors button";
-        if let Some(first) = self.root.query_selector(color)?
-            && let Ok(first) = first.dyn_into::<HtmlElement>()
-        {
+        let colors: Element = element(&self.document, "bars-colors")?;
+        let pressed = colors.query_selector("[aria-pressed=true]")?;
+        let first = pressed.or_else(|| colors.first_element_child());
+        if let Some(first) = first.and_then(|first| first.dyn_into::<HtmlElement>().ok()) {
             first.focus()?;
         }
         Ok(())
@@ -332,7 +332,7 @@ pub(super) fn wire(ui: &Rc<Ui>) -> Result<(), JsValue> {
     })?;
     // Opened, the options need more room than was left below.
     let more = ui.clone();
-    let details: Element = (ui.bars.root.query_selector("details")?).ok_or("no details")?;
+    let details: Element = element(&ui.bars.document, "bars-more")?;
     listen(&details, "toggle", move |_: Event| {
         if more.bars.is_open() {
             report(more.bars.place());

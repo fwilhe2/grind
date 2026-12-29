@@ -3469,9 +3469,6 @@ msgstr "Datenbalken …"
 msgid "Data bars…"
 msgstr "Datenbalken …"
 
-msgid "Data bars. {hint}"
-msgstr "Datenbalken. {hint}"
-
 msgid "Grey"
 msgstr "Grau"
 
