@@ -160,6 +160,7 @@ EOF
 
     sheet format-table "$book" A3:G15 --name Ledger 2>/dev/null
     sheet style "$book" A3:G3 --bold --color white --background "$ink"
+    sheet data-bar "$book" F4:F15 --color "$bar"
     sheet rule "$book" E4:F15 'AND(NOT([.$Z4]);[.$E4]<[.$F$2])' --bold --color "$late"
 
     # What was invoiced per month, with the chart drawn from it underneath. That way round, a
