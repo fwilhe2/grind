@@ -639,8 +639,9 @@ say "   the welcome window renders reproducibly in both appearances"
 
 say "== a large file"
 # Read on a worker, so the windows answer meanwhile, a small window says so, and its Cancel leaves
-# everything as it was. The document already open is the one the drive was started with.
-awk 'BEGIN { for (i = 1; i <= 300000; i++) printf "%d,item %d,%d.5,%d,%d\n", i, i, i * 3, i % 7, i % 11 }' \
+# everything as it was. The document already open is the one the drive was started with. A CSV of more
+# than 1,048,576 cells is refused.
+awk 'BEGIN { for (i = 1; i <= 200000; i++) printf "%d,item %d,%d.5,%d,%d\n", i, i, i * 3, i % 7, i % 11 }' \
     > "$out/big.csv"
 printf 'open %s\ngiveup %s\nopen %s\nopen %s\n' "$out/big.csv" "$out/big.csv" "$out/spoken.fods" \
     "$out/spoken.fods" > "$out/big.drive"

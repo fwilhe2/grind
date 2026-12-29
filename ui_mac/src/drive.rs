@@ -142,7 +142,7 @@ pub fn stroke(key: &Key) -> Stroke {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::replay;
+pub use mac::{playing, replay};
 
 thread_local! {
     /// What the views were told since a transcript last asked — `keyDown:`, the selector the
@@ -171,6 +171,7 @@ pub fn heard() -> String {
 /// takes, in-process and so with no Accessibility or Input Monitoring permission.
 #[cfg(target_os = "macos")]
 mod mac {
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
 
     use objc2::rc::Retained;
@@ -612,6 +613,13 @@ mod mac {
         ))
     }
 
+    /// Whether a script is playing.
+    static PLAYING: AtomicBool = AtomicBool::new(false);
+
+    pub fn playing() -> bool {
+        PLAYING.load(Ordering::Relaxed)
+    }
+
     /// Replay `drive`'s script against the application `launch` just opened, and answer the
     /// process's exit code: zero when every step ran.
     pub fn replay(mtm: MainThreadMarker, drive: &Drive, document: Option<&NSDocument>) -> i32 {
@@ -633,6 +641,7 @@ mod mac {
             eprintln!("grind-mac: {}: {error}", drive.out.display());
             return 2;
         }
+        PLAYING.store(true, Ordering::Relaxed);
         let app = NSApplication::sharedApplication(mtm);
         app.activate();
         // Deprecated, and still the one call that may take focus from a runner's own session;

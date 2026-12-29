@@ -104,8 +104,13 @@ pub fn read(mtm: MainThreadMarker, title: &str, text: &str) {
     alert.runModal();
 }
 
-/// Say what went wrong, in an alert with nothing to answer but OK.
+/// Say what went wrong, in an alert with nothing to answer but OK. Nobody would press it while a
+/// script plays, so there it ends the run.
 pub fn tell(mtm: MainThreadMarker, message: &str, detail: &str) {
+    if crate::drive::playing() {
+        eprintln!("grind-mac: it said: {message} {detail}");
+        std::process::exit(1);
+    }
     let alert = NSAlert::new(mtm);
     alert.setMessageText(&NSString::from_str(message));
     alert.setInformativeText(&NSString::from_str(detail));
