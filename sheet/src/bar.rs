@@ -8,6 +8,10 @@
 //! A sheet keeps its [`DataBar`]s beside its rules, and a cell in several has the first. What a cell's
 //! bar looks like is worked out here as fractions of the cell ([`Drawn`]).
 
+mod choice;
+
+pub use choice::{BarChoice, bar_columns};
+
 use grind_core::color::{self, Rgb};
 use grind_core::{said, tr, tr_later};
 use serde::{Deserialize, Serialize};
@@ -84,6 +88,80 @@ impl End {
             .map_or(Ok(read), |why| Err(Error::Formula(why)))
     }
 
+    /// What a window lists to choose an end from; [`End::kind`] is the place in it.
+    #[must_use]
+    pub fn kinds(which: Which) -> [&'static str; 6] {
+        let extreme = match which {
+            Which::Shortest => tr!("Smallest number"),
+            Which::Longest => tr!("Largest number"),
+        };
+        let own = [tr!("Automatic"), extreme, tr!("Number")];
+        let [automatic, extreme, number] = own;
+        let rest = [tr!("Percent"), tr!("Percentile"), tr!("Formula")];
+        let [percent, percentile, formula] = rest;
+        [automatic, extreme, number, percent, percentile, formula]
+    }
+
+    #[must_use]
+    pub fn kind(&self) -> usize {
+        match self {
+            End::Automatic => 0,
+            End::Extreme => 1,
+            End::Number(_) => 2,
+            End::Percent(_) => 3,
+            End::Percentile(_) => 4,
+            End::Formula(_) => 5,
+        }
+    }
+
+    /// What is in the field beside the list, empty where there is none.
+    #[must_use]
+    pub fn value(&self) -> String {
+        match self {
+            End::Automatic | End::Extreme => String::new(),
+            End::Number(n) | End::Percent(n) | End::Percentile(n) => n.to_string(),
+            End::Formula(formula) => {
+                display::to_display(formula).unwrap_or_else(|_| format!("={formula}"))
+            }
+        }
+    }
+
+    /// What one just chosen from the list is, `None` for a formula, which has to be typed.
+    #[must_use]
+    pub fn first(kind: usize, which: Which) -> Option<End> {
+        let (percent, number) = match which {
+            Which::Shortest => (10.0, 0.0),
+            Which::Longest => (90.0, 100.0),
+        };
+        [
+            End::Automatic,
+            End::Extreme,
+            End::Number(number),
+            End::Percent(percent),
+            End::Percentile(percent),
+        ]
+        .into_iter()
+        .nth(kind)
+    }
+
+    /// One from the list with what was typed beside it.
+    pub fn typed(kind: usize, text: &str, which: Which) -> Result<End> {
+        let text = text.trim();
+        let number = || {
+            let number = text.trim_end_matches('%').trim_end().parse();
+            number.map_err(|_| Error::Formula(tr!("“{text}” is not a number", text = text)))
+        };
+        let end = match kind {
+            0 => End::Automatic,
+            1 => End::Extreme,
+            2 => End::Number(number()?),
+            3 => End::Percent(number()?),
+            4 => End::Percentile(number()?),
+            _ => return end_of(&format!("={}", text.trim_start_matches('=')), which),
+        };
+        end.wrong().map_or(Ok(end), |why| Err(Error::Formula(why)))
+    }
+
     /// Why it stands for nothing, for a person.
     pub(crate) fn wrong(&self) -> Option<String> {
         match self {
@@ -134,6 +212,16 @@ impl Axis {
             Axis::Automatic => "automatic",
             Axis::Middle => "middle",
             Axis::None => "none",
+        }
+    }
+
+    /// What a window calls it.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Axis::Automatic => tr!("At zero"),
+            Axis::Middle => tr!("In the middle"),
+            Axis::None => tr!("At the left edge"),
         }
     }
 
@@ -201,6 +289,23 @@ impl DataBar {
         self.color = color;
     }
 
+    /// Three bars like it in another colour, for a picture to choose that by: a long one, a short
+    /// one and a negative one.
+    #[must_use]
+    pub fn sample(&self, color: &str) -> [Drawn; 3] {
+        let negative = beside(color).unwrap_or_else(|| color.to_owned());
+        let bar = |to: f64, color: &str| Drawn {
+            from: 0.3,
+            to,
+            axis: Some(0.3),
+            color: color.to_owned(),
+            axis_color: None,
+            gradient: self.gradient,
+            show_value: false,
+        };
+        [bar(1.0, color), bar(0.65, color), bar(0.05, &negative)]
+    }
+
     /// A bar over one range with everything else as a new one has it.
     #[must_use]
     pub fn over(start: Pos, end: Pos, color: impl Into<String>) -> Self {
@@ -222,6 +327,12 @@ impl DataBar {
     #[must_use]
     pub fn covers(&self, pos: Pos) -> bool {
         (self.ranges.iter()).any(|(start, end)| crate::rule::within(pos, *start, *end))
+    }
+
+    fn touches(&self, (from, to): (Pos, Pos)) -> bool {
+        self.ranges.iter().any(|(start, end)| {
+            start.row <= to.row && from.row <= end.row && start.col <= to.col && from.col <= end.col
+        })
     }
 
     /// Its ranges, colour, and what differs from a new bar: `B2:B9 #3366cc, to 90%, solid`.
@@ -445,56 +556,77 @@ pub fn bar_line(app: &crate::App, sheet: usize, selection: Selection) -> String 
 }
 
 /// Change the data bar the selection touches, or add one, from one line: cells and a colour, then
-/// after commas what a new bar has otherwise. Cells left out are the bar's own, or the selection. An
-/// empty line takes the bar away. What to say about it.
+/// after commas what a new bar has otherwise. Cells left out are those of [`BarChoice`]. An empty
+/// line takes the bars away. What to say about it.
 pub fn set_bar_line(
     app: &crate::App,
     sheet: usize,
     selection: Selection,
     line: &str,
 ) -> Result<&'static str> {
-    let mut bars = app.bars(sheet)?;
-    let at = touched(&bars, selection);
+    let choice = BarChoice::at(app, sheet, selection)?;
     if line.trim().is_empty() {
-        let Some(at) = at else {
-            return Ok(tr!("No data bars here"));
-        };
-        app.remove_bar(sheet, at)?;
-        return Ok(tr!("Data bars removed"));
+        choice.remove(app)?;
+        return Ok(if choice.there {
+            tr!("Data bars removed")
+        } else {
+            tr!("No data bars here")
+        });
     }
-    let ranges = at.map_or_else(|| vec![selection.rect()], |at| bars[at].ranges.clone());
-    let bar = from_line(app, sheet, ranges, line)?;
-    let said = match at {
-        Some(at) if bars[at] == bar => return Ok(tr!("The data bars stay as they were")),
-        Some(at) => {
-            bars[at] = bar;
-            tr!("Data bars changed")
-        }
-        None => {
-            bars.push(bar);
-            tr!("Data bars added")
-        }
-    };
-    app.set_bars(sheet, bars)?;
-    Ok(said)
+    let was = app.bars(sheet)?;
+    let bar = from_line(app, sheet, line)?;
+    if bar.ranges.is_empty() {
+        choice.change(app, |one| {
+            let ranges = std::mem::take(&mut one.ranges);
+            *one = DataBar {
+                ranges,
+                ..bar.clone()
+            };
+        })?;
+    } else {
+        choice.become_one(app, &bar)?;
+    }
+    Ok(if app.bars(sheet)? == was {
+        tr!("The data bars stay as they were")
+    } else if choice.there {
+        tr!("Data bars changed")
+    } else {
+        tr!("Data bars added")
+    })
 }
 
 /// The first bar with a cell in the selection.
 fn touched(bars: &[DataBar], selection: Selection) -> Option<usize> {
-    let (from, to) = selection.rect();
-    bars.iter().position(|bar| {
-        (bar.ranges.iter()).any(|(start, end)| {
-            start.row <= to.row && from.row <= end.row && start.col <= to.col && from.col <= end.col
-        })
+    (bars.iter()).position(|bar| bar.touches(selection.rect()))
+}
+
+/// The cells `text` names, an error where they are on another sheet, `None` where it names none.
+fn area_of(app: &crate::App, sheet: usize, text: &str) -> Option<Result<(Pos, Pos)>> {
+    let (on, area) = crate::validation::cells_of(app, sheet, text).ok()?;
+    Some(if on == sheet {
+        Ok(area)
+    } else {
+        let why = tr!("the ranges of a data bar are on one sheet");
+        Err(Error::Formula(why.to_owned()))
     })
 }
 
-fn from_line(
-    app: &crate::App,
-    sheet: usize,
-    ranges: Vec<(Pos, Pos)>,
-    line: &str,
-) -> Result<DataBar> {
+/// Cells with spaces, commas or semicolons between them.
+fn areas(app: &crate::App, sheet: usize, text: &str) -> Result<Vec<(Pos, Pos)>> {
+    let words = split(text, |c| c.is_whitespace() || c == ',' || c == ';');
+    let area = |word: &str| {
+        area_of(app, sheet, word).unwrap_or_else(|| {
+            Err(Error::Formula(tr!(
+                "\"{text}\" names no cells",
+                text = word
+            )))
+        })
+    };
+    words.into_iter().map(area).collect()
+}
+
+/// The bar a line says, over no cells where it names none.
+fn from_line(app: &crate::App, sheet: usize, line: &str) -> Result<DataBar> {
     let pieces = split(line, |c| c == ',');
     let (head, rest) = pieces.split_first().unwrap_or((&"", &[]));
     let mut said = Vec::new();
@@ -504,24 +636,20 @@ fn from_line(
             color = Some(named);
         } else {
             // `red` is a column's letters too, which are only meant as cells in `RED:RED`.
-            let area = crate::validation::cells_of(app, sheet, word).ok();
-            let cells = area.filter(|_| word.contains(|c: char| c == ':' || c.is_ascii_digit()));
-            let (on, area) = cells.ok_or_else(|| {
+            let area = area_of(app, sheet, word)
+                .filter(|_| word.contains(|c: char| c == ':' || c.is_ascii_digit()));
+            let area = area.ok_or_else(|| {
                 Error::Formula(tr!(
                     "\"{text}\" is neither cells nor a colour: write blue, teal, green, purple, orange, grey or one like #3366cc",
                     text = word
                 ))
-            })?;
-            if on != sheet {
-                let why = tr!("the ranges of a data bar are on one sheet");
-                return Err(Error::Formula(why.to_owned()));
-            }
+            })??;
             said.push(area);
         }
     }
     let color = color.unwrap_or_else(|| DataBar::COLORS[0].1.to_owned());
     let mut bar = DataBar::over(Pos::new(0, 0), Pos::new(0, 0), color);
-    bar.ranges = if said.is_empty() { ranges } else { said };
+    bar.ranges = said;
     let mut axis = None;
     for piece in rest {
         let lower = piece.to_lowercase();

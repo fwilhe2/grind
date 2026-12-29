@@ -1216,6 +1216,10 @@ pub(crate) struct DataBar {
     pub(crate) file: PathBuf,
     /// Ranges: B2:B20, B:B, or Data.B2:B20 — or with `--edit` or `--remove`, a sheet name
     pub(crate) ranges: Vec<String>,
+    /// A data bar for each column by itself, without its heading and totals; one cell of a table
+    /// stands for its whole column
+    #[arg(long, conflicts_with = "remove")]
+    pub(crate) by_column: bool,
     /// Change the data bar with this number (as listed)
     #[arg(long, value_name = "NUMBER")]
     pub(crate) edit: Option<usize>,

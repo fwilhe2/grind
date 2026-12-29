@@ -16,7 +16,8 @@ lands, and the release workflow publishes the section as it stands.
 ### Changes
 
 - A column of numbers can have data bars: a bar behind each number, as long as the number is large. `grind sheet data-bar
-  book.ods B2:B20` adds them, with options for the colours, the axis, the ends and the lengths. They are saved the way
+  book.ods B2:B20` adds them, with options for the colours, the axis, the ends and the lengths; with `--by-column` each column
+  gets its own, and one cell of a table is enough for its whole column. They are saved the way
   LibreOffice saves its own, so both programs show the same ones. Every window, the terminal, print and PDF draw them.
   *Data Bars…*, beside the conditional formats, asks for one line, such as `B2:B20 teal, to 90%, solid`; emptied, it takes
   them away. In the terminal it is `:data-bar`. An Excel workbook's data bars come along when it is opened.

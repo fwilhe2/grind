@@ -10767,6 +10767,33 @@ msgstr "Hinter jede Zahl eines Bereichs einen Balken zeichnen, so lang, wie die 
 msgid "Ranges: B2:B20, B:B, or Data.B2:B20 — or with `--edit` or `--remove`, a sheet name"
 msgstr "Bereiche: B2:B20, B:B oder Daten.B2:B20 – oder mit `--edit` oder `--remove` der Name eines Blatts"
 
+msgid "\"{text}\" names no cells"
+msgstr "„{text}“ benennt keine Zellen"
+
+msgid "At zero"
+msgstr "Bei null"
+
+msgid "In the middle"
+msgstr "In der Mitte"
+
+msgid "At the left edge"
+msgstr "Am linken Rand"
+
+msgid "Smallest number"
+msgstr "Kleinste Zahl"
+
+msgid "Largest number"
+msgstr "Größte Zahl"
+
+msgid "Percentile"
+msgstr "Perzentil"
+
+msgid "Formula"
+msgstr "Formel"
+
+msgid "A data bar for each column by itself, without its heading and totals; one cell of a table stands for its whole column"
+msgstr "Ein Datenbalken für jede Spalte einzeln, ohne ihre Überschrift und die Ergebniszeile; eine Zelle einer Tabelle steht für ihre ganze Spalte"
+
 msgid "Change the data bar with this number (as listed)"
 msgstr "Den Datenbalken mit dieser Nummer (wie aufgelistet) ändern"
 

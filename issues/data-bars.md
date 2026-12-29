@@ -99,7 +99,7 @@ It should look really nice, not only be correct. A first proposal, to be judged 
 - [x] Read and write `.ods`, leaving a bar nobody changed as its own bytes; loop C. `sheet/src/merge.rs` knows
       the element.
 - [x] `grind sheet data-bar` to add, edit, list and remove, with a flag for each property; the projection's node and loop F; the parity file.
-- [ ] Agree on the look first: one window drawn with `--render-to`, light and dark, positive and negative, narrow and
+- [x] Agree on the look first: one window drawn with `--render-to`, light and dark, positive and negative, narrow and
       wide columns, beside Excel's and LibreOffice's pictures, and approved by the author.
 - [x] Draw it in every window, in the PDF and in the terminal, with the number readable on top in dark mode too.
 - [x] Add, edit and remove it in every window, beside the conditional-format rules: a range and a colour first, the
@@ -109,6 +109,28 @@ It should look really nice, not only be correct. A first proposal, to be judged 
 - [x] `examples/sample-sheet.sh`, whose output is held to the schema: the bar needs a sample of its own or a named
       exception there.
 - [x] The user guide, `doc/feature-matrix.md`, `CHANGELOG.md`.
+
+### Making bars, again
+
+The look is approved; the one line of text every window asked for is not. In its place, the same choices in
+each platform's own controls:
+
+- **One cell in a table is its whole column**, without the heading and the totals row; a selection over
+  several columns, or a row across them, is each of those columns, with a bar and a scale of its own.
+  *One scale for all columns* measures them together.
+- **Colours are pictures of bars**, positive and negative, with any other colour behind *Custom*. A click
+  draws the bars at once and is one undo step; the choices stay open beside the cells.
+- **The rest is behind it**: solid or gradient, with or without the number, the start, the two ends, the
+  lengths, the colour of negative numbers, the cells.
+
+- [x] Core: the columns a selection means, and one change to all of its bars as one undo step.
+- [x] `grind sheet data-bar --by-column`.
+- [ ] GTK: a popover beside the cells, from the cell menu, the column menu and the palette.
+- [ ] Browser: the same in a popover.
+- [ ] Windows: colours as pictures in the Format menu, the rest in a dialog.
+- [ ] macOS: colours as pictures in the Format menu, the rest in a popover.
+- [ ] Terminal: a pane that shows each choice in the sheet as the cursor moves over it.
+- [ ] The user guide, `doc/feature-matrix.md`, `CHANGELOG.md`.
 
 ## Caveats
 

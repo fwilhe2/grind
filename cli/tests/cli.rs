@@ -277,6 +277,33 @@ fn dependencies_lists_what_a_cell_reads_and_what_reads_it() {
 }
 
 #[test]
+fn each_column_gets_data_bars_of_its_own() {
+    let dir = Sandbox::new("bars-by-column");
+    let file = s(&dir.path("book.fods"));
+    ok(&["new", &file]);
+    let cells = [
+        "B1", "Price", "C1", "Sold", "B2", "4", "C2", "30", "B3", "2", "C3", "80",
+    ];
+    for cell in cells.chunks(2) {
+        ok(&["set", &file, cell[0], cell[1]]);
+    }
+    ok(&["set", &file, "C4", "=SUM([.C2:.C3])"]);
+    let listed = |of: &str| -> Vec<String> {
+        let words = |line: &str| line.split(['\t', '#']).nth(1).unwrap().trim().to_owned();
+        ok(&["data-bar", of]).lines().map(words).collect()
+    };
+    ok(&["data-bar", &file, "B2", "--by-column", "--solid"]);
+    assert_eq!(listed(&file), ["B2:B3"]);
+    ok(&["data-bar", &file, "Sheet1", "--remove", "1"]);
+    ok(&["data-bar", &file, "B:C", "--by-column"]);
+    assert_eq!(listed(&file), ["B2:B3", "C2:C3"]);
+    ok(&["data-bar", &file, "B2:C3", "--edit", "1"]);
+    ok(&["data-bar", &file, "--edit", "1", "--by-column"]);
+    assert_eq!(listed(&file), ["B2:B3", "C2:C3", "C2:C3"]);
+    assert!(!sheet(&["data-bar", &file, "--by-column"]).status.success());
+}
+
+#[test]
 fn data_bars_are_added_edited_listed_and_removed() {
     let dir = Sandbox::new("bars");
     let file = s(&dir.path("book.fods"));

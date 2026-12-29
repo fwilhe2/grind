@@ -202,6 +202,7 @@ grind sheet data-bar 1: <FILE> (required)
 grind sheet data-bar 2: <RANGES>
 grind sheet data-bar --axis <automatic|middle|none>
 grind sheet data-bar --axis-color <…>
+grind sheet data-bar --by-column
 grind sheet data-bar --color <…>
 grind sheet data-bar --edit <…>
 grind sheet data-bar --from <…>

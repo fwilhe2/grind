@@ -1244,6 +1244,18 @@ fn run_data_bar(args: &verb::DataBar, cli: &Cli) -> Result<Report, Failure> {
     bar.lengths.1 = args.longest.unwrap_or(bar.lengths.1);
     bar.gradient = (bar.gradient || args.gradient) && !args.solid;
     bar.show_value = (bar.show_value || args.number) && !args.no_number;
+    if args.by_column {
+        let bar = bars.remove(index);
+        let mut columns = Vec::new();
+        for area in &bar.ranges {
+            columns.extend(grind_sheet::bar_columns(&app, sheet, *area).say()?);
+        }
+        let each = columns.into_iter().map(|area| DataBar {
+            ranges: vec![area],
+            ..bar.clone()
+        });
+        bars.splice(index..index, each);
+    }
     let changed = bars != app.bars(sheet).say()?;
     app.set_bars(sheet, bars).say()?;
     finish(&app, cli, &args.file, changed)
@@ -1265,6 +1277,7 @@ fn changes(args: &verb::DataBar) -> bool {
         || args.gradient
         || args.no_number
         || args.number
+        || args.by_column
 }
 
 fn run_validate(args: &verb::Validate, cli: &Cli) -> Result<Report, Failure> {

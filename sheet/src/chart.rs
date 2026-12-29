@@ -526,24 +526,26 @@ pub(crate) fn region_around(sheet: &crate::Sheet, start: Pos, end: Pos) -> (Pos,
     let filled = |row: u32, col: u32| !matches!(sheet.get(Pos::new(row, col)), CellValue::Empty);
     let (mut top, mut left, mut bottom, mut right) = (start.row, start.col, end.row, end.col);
     loop {
-        let (l, r) = (left.saturating_sub(1), right + 1);
-        let (t, b) = (top.saturating_sub(1), bottom + 1);
-        let grow_up = top > 0 && (l..=r).any(|col| filled(top - 1, col));
-        let grow_down = (l..=r).any(|col| filled(bottom + 1, col));
-        let grow_left = left > 0 && (t..=b).any(|row| filled(row, left - 1));
-        let grow_right = (t..=b).any(|row| filled(row, right + 1));
-        if !(grow_up || grow_down || grow_left || grow_right) {
+        let was = (top, left, bottom, right);
+        // Rows as far as they go before a look at the sides, which reads every row.
+        let across = left.saturating_sub(1)..=right + 1;
+        while top > 0 && across.clone().any(|col| filled(top - 1, col)) {
+            top -= 1;
+        }
+        while across.clone().any(|col| filled(bottom + 1, col)) {
+            bottom += 1;
+        }
+        let down = top.saturating_sub(1)..=bottom + 1;
+        left -= u32::from(left > 0 && down.clone().any(|row| filled(row, left - 1)));
+        right += u32::from(down.clone().any(|row| filled(row, right + 1)));
+        if was == (top, left, bottom, right) {
             return (Pos::new(top, left), Pos::new(bottom, right));
         }
-        top -= u32::from(grow_up);
-        bottom += u32::from(grow_down);
-        left -= u32::from(grow_left);
-        right += u32::from(grow_right);
     }
 }
 
 /// The three answers [`guess`] reads out of a block, when nobody gave them.
-fn read_shape(sheet: &crate::Sheet, start: Pos, end: Pos) -> Shape {
+pub(crate) fn read_shape(sheet: &crate::Sheet, start: Pos, end: Pos) -> Shape {
     let value = |pos: Pos| sheet.get(pos);
     let is_text = |pos: Pos| matches!(value(pos), CellValue::Text(ref t) if !t.is_empty());
     let is_number = |pos: Pos| {

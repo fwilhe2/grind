@@ -126,8 +126,9 @@ stops ratcheting.
 - `bars` — `grind sheet data-bar` with no range, which prints every data bar on every sheet,
   numbered per sheet
 - `set_bars` — `grind sheet data-bar <range>… [--color …] [--negative …] [--from …] [--to …]
-  [--axis …] [--axis-color …] [--shortest …] [--longest …] [--solid] [--no-number]`, which adds
-  one, and the same with `--edit <n>`, which changes one
+  [--axis …] [--axis-color …] [--shortest …] [--longest …] [--solid] [--no-number] [--by-column]`,
+  which adds one, or with the last one for each column, and the same with `--edit <n>`, which
+  changes one
 - `remove_bar` — `grind sheet data-bar <sheet> --remove <n>`
 - `set_validation` — `grind sheet validate <range> --list … | --from <range> | --whole <test> | …`
 - `clear_validation` — `grind sheet validate <range> --clear`
