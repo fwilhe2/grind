@@ -465,17 +465,20 @@ A **rule** draws cells differently while a formula is true: for example, every q
 
 In the terminal the commands are `:rule yellow =B3>10`, `:rules` and `:rule!`; in the browser the palette lists them under **Rules**.
 
-**Data bars** put a bar behind each number of a range, as long as the number is large, so that you can compare a column at a glance. Select the numbers and choose **Data Bars…** from the context menu (the palette in the browser, the Format menu on Windows, Format ▸ Conditional Formatting on a Mac). The dialog asks for one line and fills in the start: the cells and a colour, such as `B2:B20 blue`. The colours are blue, teal, green, purple, orange and grey, or one of your own such as `#3366cc`. To change the bars later, select any of their cells and choose **Data Bars…** again; empty the line to take them away.
+**Data bars** put a bar behind each number, as long as the number is large, so that you can compare a column at a glance. Click any number of a table and choose **Data Bars…** from the context menu of the cell or of the column's letter: the bars are for the whole column, without its heading and its totals. Select cells in several columns, and each of them gets bars of its own. In GNOME and the browser there is a button too, and on Windows and a Mac the command is also in the Format menu.
 
-After the colour, with commas between, write only what should be different:
+The choices open beside the cells, and each one shows in the sheet at once. First come the colours, drawn as the bars they make. The rest is under them, in GNOME and the browser behind **More Options**:
 
-- `from 0, to 500` says what the shortest and the longest bar stand for. Otherwise the bars start at zero and the largest number has the longest one. `to 90%`, `to percentile 90` and `to =D1` work too.
-- `negative orange` is the colour of negative numbers, whose bars point the other way. `negative same` gives them the colour of the others.
-- `axis middle` starts the bars in the middle of the cell. `axis none` starts them all at its left edge, and `10 to 90% long` then says how long the shortest and the longest are.
-- `solid` fills them with one colour from end to end.
-- `no number` shows the bar without its number.
+- **Gradient** fades the bars towards their end; without it they have one colour from end to end.
+- **Show the Numbers** is on; without it a cell shows its bar alone.
+- **One Scale for All Columns** measures the selected columns together, so that a bar in one can be compared with a bar in another.
+- **Custom Colour** and **Negative Numbers** take any other colour. The bars of negative numbers point the other way.
+- **Bars Start** moves the start of the bars to the middle of the cell or to its left edge. There you can also set how long the shortest and the longest are, in percent of the cell.
+- **Shortest Bar** and **Longest Bar** say what the two stand for: a number, a percentage, a percentile or a formula such as `=D1`. Otherwise the bars start at zero and the largest number has the longest one.
 
-In the terminal the command is `:data-bar teal, to 500`, and on the command line `grind sheet data-bar` has an option for each of these. LibreOffice shows the same bars, and the ones in an Excel workbook come across when you open it.
+To change the bars later, select any of their cells and choose **Data Bars…** again. **Remove Data Bars** takes them away.
+
+In the terminal `:data-bar` opens the same choices in a pane: up and down move, Enter and the left and right arrows choose. `:data-bar teal, to 500, solid` says them in words instead, for every selected column. On the command line `grind sheet data-bar` has an option for each. LibreOffice shows the same bars, and the ones in an Excel workbook come across when you open it.
 
 ## **3.22 The scratch calculator**
 
@@ -811,7 +814,7 @@ Type `:` and a command, then **Enter**.
 | `:filter` | Filter buttons over the table; again to remove them. With words after it, as in :filter cafe, only the rows with those words in the cursor's column stay, and :filter > 5000 keeps the numbers above 5000 |
 | `:format-table --totals` | Format the table, with a totals row |
 | `:rule yellow =B3>10` | A conditional format; `:rules` lists them, `:rule!` removes them |
-| `:data-bar teal` | Bars behind the numbers of the selected cells; `:data-bar` alone shows how to change the ones there, `:data-bar!` removes them (spreadsheet) |
+| `:data-bar teal` | Bars behind the numbers of the selected cells; `:data-bar` alone opens a pane to choose them, `:data-bar!` removes them (spreadsheet) |
 | Space | Tick or untick a checkbox |
 | `:welcome` | Back to the welcome pane |
 
