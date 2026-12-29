@@ -73,6 +73,22 @@ Decisions:
   (`calcext:min-length`, `max-length`), and both ends, each automatic, the smallest or largest value, a number, a
   percent, a percentile or a formula. A new bar needs only a range; the rest has defaults.
 
+### How it looks
+
+It should look really nice, not only be correct. A first proposal, to be judged on pictures:
+
+- **The end of a bar is always visible.** LibreOffice's gradient fades to white, so the end, which is what
+  carries the value, cannot be seen. Excel's thin border in the bar's colour shows it. grind's gradient stops at a
+  light tint and has that border.
+- **A little space around the bar**, the same on all sides, so that the bars of a column stay apart and the grid
+  lines stay whole.
+- **The number comes first**: readable on the darkest part of the bar, in the light and the dark theme.
+- **A small set of colours chosen to go together**, with a dark variant of each, and any other colour by hand. The
+  negative colour differs in more than red against green.
+- **Sharp at every zoom and display scale**: edges on whole pixels, a thin axis line, no bar for zero.
+- **The same picture in every window and in the PDF**: the core decides the colours and the geometry. The
+  terminal uses eighth blocks, so its bars are finer than a character.
+
 ## To do
 
 - [ ] Write the measurements above into `doc/ods-format.md` §3.6. Measure what is missing: the defaults of absent
@@ -85,6 +101,8 @@ Decisions:
 - [ ] Read and write `.ods`, leaving a bar nobody changed as its own bytes; loop C. `sheet/src/merge.rs` knows
       the element.
 - [ ] `grind sheet data-bar` to add, edit, list and remove, with a flag for each property; the projection's node and loop F; the parity file.
+- [ ] Agree on the look first: one window drawn with `--render-to`, light and dark, positive and negative, narrow and
+      wide columns, beside Excel's and LibreOffice's pictures, and approved by the author.
 - [ ] Draw it in every window, in the PDF and in the terminal, with the number readable on top in dark mode too.
 - [ ] Add, edit and remove it in every window, beside the conditional-format rules: a range and a colour first, the
       lengths, ends and axis behind them. What a dialog's fields mean is decided once, in the core.
@@ -98,6 +116,8 @@ Decisions:
 
 - **Strict validation.** A document with a data bar fails `jing -i`. That is accepted: the
   alternative was to draw and keep the bars of files that have them and never write one.
+- **The look is grind's own.** The file holds the colours and lengths but not the border or the tint, so
+  LibreOffice draws the same bar in its own way.
 - **LibreOffice may change its extension.** It is not a standard, so loop C is what notices.
 - **Scrolling.** The range's ends must not be worked out again for every frame of a long column.
 - **Out of scope:** colour scales, icon sets, sparklines, and data bars from a `grind build` script.
