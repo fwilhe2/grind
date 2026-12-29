@@ -10709,6 +10709,63 @@ msgstr "Wieder zu reinem Text machen"
 msgid "Draw a range differently while a formula is true — a conditional-format rule — or list or take away a sheet's rules"
 msgstr "Einen Bereich anders darstellen, solange eine Formel wahr ist – eine Regel zur bedingten Formatierung – oder die Regeln eines Blatts auflisten oder entfernen"
 
+msgid "data bars are numbered from 1"
+msgstr "Datenbalken sind ab 1 nummeriert"
+
+msgid "the ranges of a data bar are on one sheet"
+msgstr "die Bereiche eines Datenbalkens liegen auf einem Blatt"
+
+msgid "Draw a bar behind each number of a range, as long as the number is large — or list, change or take away a sheet's data bars"
+msgstr "Hinter jede Zahl eines Bereichs einen Balken zeichnen, so lang, wie die Zahl groß ist – oder die Datenbalken eines Blatts auflisten, ändern oder entfernen"
+
+msgid "Draw a bar behind each number of a range, as long as the number is large — or list, change or take away a sheet's data bars\n\n`sheet data-bar book.ods B2:B20` starts every bar at zero and draws the largest number the whole cell wide; a negative one points the other way in its own colour. Several ranges are measured together. `--from` and `--to` say what the shortest and the longest bar stand for: auto, smallest or largest, a number, 10%, 'percentile 10' or '=[.C1]*2' in ODF syntax. `--edit 2` changes the sheet's second data bar, only in what is given; `--remove 2` takes it away. Of two on one cell the first is drawn. With no range, prints every data bar, across every sheet, numbered per sheet."
+msgstr "Hinter jede Zahl eines Bereichs einen Balken zeichnen, so lang, wie die Zahl groß ist – oder die Datenbalken eines Blatts auflisten, ändern oder entfernen\n\n`sheet data-bar mappe.ods B2:B20` lässt jeden Balken bei null beginnen und zeichnet die größte Zahl über die ganze Zelle; eine negative zeigt in ihrer eigenen Farbe in die andere Richtung. Mehrere Bereiche werden zusammen gemessen. `--from` und `--to` sagen, wofür der kürzeste und der längste Balken stehen: auto, smallest oder largest (die kleinste oder größte Zahl), eine Zahl, 10%, 'percentile 10' oder '=[.C1]*2' in ODF-Schreibweise. `--edit 2` ändert den zweiten Datenbalken des Blatts, nur in dem, was angegeben ist; `--remove 2` entfernt ihn. Von zweien auf einer Zelle wird der erste gezeichnet. Ohne Bereich werden alle Datenbalken aller Blätter ausgegeben, je Blatt nummeriert."
+
+msgid "Ranges: B2:B20, B:B, or Data.B2:B20 — or with `--edit` or `--remove`, a sheet name"
+msgstr "Bereiche: B2:B20, B:B oder Daten.B2:B20 – oder mit `--edit` oder `--remove` der Name eines Blatts"
+
+msgid "Change the data bar with this number (as listed)"
+msgstr "Den Datenbalken mit dieser Nummer (wie aufgelistet) ändern"
+
+msgid "Take away the data bar with this number (as listed)"
+msgstr "Den Datenbalken mit dieser Nummer (wie aufgelistet) entfernen"
+
+msgid "The bars' colour: a palette name (navy, red, silver, …) or #rrggbb"
+msgstr "Die Farbe der Balken: ein Name der Palette (navy, red, silver, …) oder #rrggbb"
+
+msgid "The colour of a negative number's bar, or \"same\""
+msgstr "Die Farbe des Balkens einer negativen Zahl, oder \"same\" für dieselbe"
+
+msgid "What the shortest bar stands for"
+msgstr "Wofür der kürzeste Balken steht"
+
+msgid "What the longest bar stands for"
+msgstr "Wofür der längste Balken steht"
+
+msgid "Where the bars start: at zero, in the middle of the cell, or with \"none\" at the left edge, negative ones too"
+msgstr "Wo die Balken beginnen: bei null, in der Mitte der Zelle, oder mit \"none\" am linken Rand, negative auch"
+
+msgid "The colour of the line where they start"
+msgstr "Die Farbe der Linie, an der sie beginnen"
+
+msgid "The length of the shortest bar in percent of the cell, for bars without an axis"
+msgstr "Die Länge des kürzesten Balkens in Prozent der Zelle, für Balken ohne Achse"
+
+msgid "The length of the longest"
+msgstr "Die Länge des längsten"
+
+msgid "One colour from end to end"
+msgstr "Eine Farbe von Anfang bis Ende"
+
+msgid "Lighter towards the end, as a new one is"
+msgstr "Zum Ende hin heller, wie ein neuer es ist"
+
+msgid "Draw the bar alone, without the number"
+msgstr "Nur den Balken zeichnen, ohne die Zahl"
+
+msgid "Draw the number too, as a new one does"
+msgstr "Auch die Zahl zeichnen, wie bei einem neuen"
+
 msgid "A range: B5:D9, or Data.B5:D9 — or with `--remove`, a sheet name"
 msgstr "Ein Bereich: B5:D9 oder Data.B5:D9 – mit `--remove` ein Blattname"
 

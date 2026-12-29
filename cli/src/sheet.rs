@@ -19,6 +19,7 @@ use crate::args::{ScaleEnd, ValidateAccepts};
 use grind_sheet::clip::Operation;
 use grind_sheet::filter::Condition;
 use grind_sheet::validation::{self, Accepts, Measure, Test};
+use grind_sheet::{BarAxis, BarEnd, BarSide, DataBar};
 
 /// What a rename did besides the renaming, for a name and for a sheet.
 fn renamed(count: usize, name: &str) -> String {
@@ -74,6 +75,7 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
         Command::Comment(args) => run_comment(args, cli),
         Command::Link(args) => run_link(args, cli),
         Command::Rule(args) => run_rule(args, cli),
+        Command::DataBar(args) => run_data_bar(args, cli),
         Command::Validate(args) => run_validate(args, cli),
         Command::Extract(args) => run_extract(args, cli),
         Command::Name(args) => run_name(args, cli),
@@ -1162,6 +1164,107 @@ fn run_rule(args: &verb::Rule, cli: &Cli) -> Result<Report, Failure> {
     )
     .say()?;
     finish(&app, cli, file, true)
+}
+
+fn run_data_bar(args: &verb::DataBar, cli: &Cli) -> Result<Report, Failure> {
+    let app = load(&args.file, cli)?;
+    let mut sheet = 0;
+    let mut ranges = Vec::new();
+    for spec in &args.ranges {
+        if (args.edit.or(args.remove)).is_some()
+            && let Ok(named) = a1::sheet(&app, spec)
+        {
+            sheet = named;
+            continue;
+        }
+        let (on, area) = validation::cells_of(&app, sheet, spec).say()?;
+        if !ranges.is_empty() && on != sheet {
+            return Err(tr!("the ranges of a data bar are on one sheet")
+                .to_owned()
+                .into());
+        }
+        sheet = on;
+        ranges.push(area);
+    }
+    let mut bars = app.bars(sheet).say()?;
+    let index = match args.edit.or(args.remove) {
+        Some(0) => return Err(tr!("data bars are numbered from 1").to_owned().into()),
+        Some(number) if number > bars.len() => {
+            return Err(tr!("no data bar {number}", number = number).into());
+        }
+        Some(number) => number - 1,
+        None => bars.len(),
+    };
+    if args.remove.is_some() {
+        app.remove_bar(sheet, index).say()?;
+        return finish(&app, cli, &args.file, true);
+    }
+    if args.edit.is_none() {
+        let Some((start, end)) = ranges.first() else {
+            if changes(args) {
+                return Err(tr!("a data bar needs a range to apply to")
+                    .to_owned()
+                    .into());
+            }
+            let mut listed = Vec::new();
+            for i in 0..app.sheet_count() {
+                let name = app.sheet_name(i).unwrap_or_default();
+                for (n, bar) in app.bars(i).say()?.iter().enumerate() {
+                    listed.push((format!("{name} {}", n + 1), bar.words()));
+                }
+            }
+            return Ok(lines(listed.into_iter()));
+        };
+        let (_, color, _) = DataBar::COLORS[0];
+        bars.push(DataBar::over(*start, *end, color));
+    }
+    let bar = &mut bars[index];
+    if !ranges.is_empty() {
+        bar.ranges = ranges;
+    }
+    if let Some(color) = &args.color {
+        bar.set_color(color.as_str());
+    }
+    if let Some(negative) = &args.negative {
+        bar.negative = (negative != "same").then(|| negative.clone());
+    }
+    if let Some(from) = &args.from {
+        bar.ends.0 = BarEnd::read(from, BarSide::Shortest).say()?;
+    }
+    if let Some(to) = &args.to {
+        bar.ends.1 = BarEnd::read(to, BarSide::Longest).say()?;
+    }
+    if let Some(axis) = args.axis.as_deref().and_then(BarAxis::named) {
+        bar.axis = axis;
+    }
+    if let Some(color) = &args.axis_color {
+        bar.axis_color = Some(color.clone());
+    }
+    bar.lengths.0 = args.shortest.unwrap_or(bar.lengths.0);
+    bar.lengths.1 = args.longest.unwrap_or(bar.lengths.1);
+    bar.gradient = (bar.gradient || args.gradient) && !args.solid;
+    bar.show_value = (bar.show_value || args.number) && !args.no_number;
+    let changed = bars != app.bars(sheet).say()?;
+    app.set_bars(sheet, bars).say()?;
+    finish(&app, cli, &args.file, changed)
+}
+
+/// Whether the flags say anything of a data bar.
+fn changes(args: &verb::DataBar) -> bool {
+    let words = [
+        &args.color,
+        &args.negative,
+        &args.from,
+        &args.to,
+        &args.axis,
+        &args.axis_color,
+    ];
+    words.iter().any(|word| word.is_some())
+        || args.shortest.or(args.longest).is_some()
+        || args.solid
+        || args.gradient
+        || args.no_number
+        || args.number
 }
 
 fn run_validate(args: &verb::Validate, cli: &Cli) -> Result<Report, Failure> {

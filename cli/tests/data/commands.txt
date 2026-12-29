@@ -197,6 +197,23 @@ grind sheet correct 2: <ADDRESS> (required)
 grind sheet correct 3: <WORD> (required)
 grind sheet correct 4: <WITH> (required)
 grind sheet correct --at <…>
+grind sheet data-bar
+grind sheet data-bar 1: <FILE> (required)
+grind sheet data-bar 2: <RANGES>
+grind sheet data-bar --axis <automatic|middle|none>
+grind sheet data-bar --axis-color <…>
+grind sheet data-bar --color <…>
+grind sheet data-bar --edit <…>
+grind sheet data-bar --from <…>
+grind sheet data-bar --gradient
+grind sheet data-bar --longest <…>
+grind sheet data-bar --negative <…>
+grind sheet data-bar --no-number
+grind sheet data-bar --number
+grind sheet data-bar --remove <…>
+grind sheet data-bar --shortest <…>
+grind sheet data-bar --solid
+grind sheet data-bar --to <…>
 grind sheet delete-cols
 grind sheet delete-cols 1: <FILE> (required)
 grind sheet delete-cols 2: <AT> (required)

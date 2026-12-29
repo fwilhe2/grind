@@ -277,6 +277,103 @@ fn dependencies_lists_what_a_cell_reads_and_what_reads_it() {
 }
 
 #[test]
+fn data_bars_are_added_edited_listed_and_removed() {
+    let dir = Sandbox::new("bars");
+    let file = s(&dir.path("book.fods"));
+    ok(&["new", &file]);
+    ok(&["add", &file, "My data"]);
+    for (cell, value) in [("A1", "-2"), ("A2", "4"), ("'My data'.C1", "1")] {
+        ok(&["set", &file, cell, "--", value]);
+    }
+    ok(&["data-bar", &file, "A1:A9"]);
+    ok(&[
+        "data-bar",
+        &file,
+        "'My data'.C1:C9",
+        "E1:E9",
+        "--color",
+        "green",
+        "--negative",
+        "#aa5500",
+        "--from",
+        "10%",
+        "--to",
+        "=[.G1]*2",
+        "--axis",
+        "none",
+        "--axis-color",
+        "#777777",
+        "--shortest",
+        "5",
+        "--longest",
+        "90",
+        "--solid",
+        "--no-number",
+    ]);
+    let listed = ok(&["data-bar", &file]);
+    let lines: Vec<&str> = listed.lines().collect();
+    assert!(lines[0].starts_with("Sheet1 1\tA1:A9 #"), "{listed}");
+    let green = "#2ecc40";
+    assert_eq!(
+        lines[1],
+        format!(
+            "My data 1\tC1:C9 E1:E9 {green}, negative #aa5500, from 10%, to =[.G1]*2, axis none, \
+             axis colour #777777, 5 to 90% long, solid, no number"
+        )
+    );
+    // An edit changes what it names and nothing else; a range moves the bar.
+    ok(&[
+        "data-bar",
+        &file,
+        "My data",
+        "--edit",
+        "1",
+        "--to",
+        "largest",
+        "--gradient",
+        "--number",
+    ]);
+    ok(&[
+        "data-bar",
+        &file,
+        "'My data'.D1:D9",
+        "--edit",
+        "1",
+        "--negative",
+        "same",
+        "--axis",
+        "automatic",
+    ]);
+    let listed = ok(&["data-bar", &file]);
+    assert_eq!(
+        listed.lines().nth(1).unwrap(),
+        format!(
+            "My data 1\tD1:D9 {green}, from 10%, to largest, axis colour #777777, 5 to 90% long"
+        )
+    );
+    ok(&["data-bar", &file, "My data", "--remove", "1"]);
+    assert_eq!(ok(&["data-bar", &file]).lines().count(), 1);
+    for wrong in [
+        &["data-bar", &file, "A1:A9", "--from", "wide"][..],
+        &[
+            "data-bar",
+            &file,
+            "A1:A9",
+            "--shortest",
+            "95",
+            "--longest",
+            "5",
+        ],
+        &["data-bar", &file, "--edit", "7", "--solid"],
+        &["data-bar", &file, "--remove", "0"],
+        &["data-bar", &file, "--color", "red"],
+    ] {
+        assert!(!sheet(wrong).status.success(), "{wrong:?}");
+    }
+    assert_eq!(ok(&["data-bar", &file]).lines().count(), 1);
+}
+
+#[test]
 fn new_refuses_to_overwrite_without_force() {
     let dir = Sandbox::new("force");
     let file = dir.path("book.ods");
@@ -1694,6 +1791,8 @@ fn the_sample_script_still_builds_its_document() {
          Budget 2\tO2:O9\ta whole number from 1 to 5\trefused\tRating: One to five\n\
          Budget 3\tP2:P9\ta date no earlier than 2026-01-01\twarned about\n"
     );
+    let bars = ok(&["data-bar", &s(&dir.path("out/bars.fods"))]);
+    assert_eq!(bars.lines().count(), 2, "{bars}");
     // The functions beyond the Small Group, over the budget's own rows: rent is the one
     // category both over budget and unpaid, and 2026-08-16 is a Sunday.
     assert_eq!(ok(&["get", &book, "M1", "--raw"]).trim(), "1");

@@ -935,6 +935,25 @@ sheet view "$out/imported.fods" B3 --formulas
 # To export a workbook there is no need for that file.
 "$GRIND" sheet export-csv --strict "$here/../xlsx/tests/data/sample.xlsx"
 
+# Data bars: a column compared at a glance. ODF has no spelling for them, so they are written the
+# way LibreOffice writes them, and in a document of their own: the one above stays valid ODF.
+say "data-bar: how each month went, up or down"
+bars="$out/bars.fods"
+"$GRIND" sheet new "$bars" --force
+"$GRIND" sheet paste "$bars" A1 - <<'TSV'
+Month	Sold	Saved	Rate
+January	420	-35	0.62
+February	510	60	0.71
+March	380	-80	0.55
+April	640	145	0.83
+TSV
+"$GRIND" sheet data-bar "$bars" B2:B5
+"$GRIND" sheet data-bar "$bars" C2:C5 --color teal
+"$GRIND" sheet data-bar "$bars" C2:C5 --edit 2 --negative orange --solid
+"$GRIND" sheet data-bar "$bars" D2:D5 --from 0 --to 1 --axis none --shortest 5 --no-number
+"$GRIND" sheet data-bar "$bars" --remove 3
+"$GRIND" sheet data-bar "$bars"
+
 # It is an ordinary document from here on: it lints, it projects, every verb takes it.
 say "the generated document is a document like any other"
 "$GRIND" lint "$out/generated.fods"

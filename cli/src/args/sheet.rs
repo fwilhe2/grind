@@ -327,6 +327,18 @@ pub(crate) enum Command {
     /// range. With no condition, prints every rule, across every sheet, numbered per sheet.
     Rule(Rule),
 
+    /// Draw a bar behind each number of a range, as long as the number is large — or list, change
+    /// or take away a sheet's data bars
+    ///
+    /// `sheet data-bar book.ods B2:B20` starts every bar at zero and draws the largest number the
+    /// whole cell wide; a negative one points the other way in its own colour. Several ranges are
+    /// measured together. `--from` and `--to` say what the shortest and the longest bar stand for:
+    /// auto, smallest or largest, a number, 10%, 'percentile 10' or '=[.C1]*2' in ODF syntax.
+    /// `--edit 2` changes the sheet's second data bar, only in what is given; `--remove 2` takes
+    /// it away. Of two on one cell the first is drawn. With no range, prints every data bar,
+    /// across every sheet, numbered per sheet.
+    DataBar(Box<DataBar>),
+
     /// Say what may be typed into cells, or list or take away what was said
     ///
     /// `sheet validate book.ods B2:B20 --list red green` offers a list and refuses anything else;
@@ -1197,6 +1209,63 @@ pub(crate) struct Rule {
     /// Border on every edge, as width, line and colour: "0.5pt solid navy"
     #[arg(long, value_parser = style::border)]
     pub(crate) border: Option<String>,
+}
+
+#[derive(Args)]
+pub(crate) struct DataBar {
+    pub(crate) file: PathBuf,
+    /// Ranges: B2:B20, B:B, or Data.B2:B20 — or with `--edit` or `--remove`, a sheet name
+    pub(crate) ranges: Vec<String>,
+    /// Change the data bar with this number (as listed)
+    #[arg(long, value_name = "NUMBER")]
+    pub(crate) edit: Option<usize>,
+    /// Take away the data bar with this number (as listed)
+    #[arg(long, value_name = "NUMBER", conflicts_with_all = ["edit", "color", "negative", "from", "to", "axis", "axis_color", "shortest", "longest", "solid", "gradient", "no_number", "number"])]
+    pub(crate) remove: Option<usize>,
+    /// The bars' colour: a palette name (navy, red, silver, …) or #rrggbb
+    #[arg(long, value_parser = style::color)]
+    pub(crate) color: Option<String>,
+    /// The colour of a negative number's bar, or "same"
+    #[arg(long, value_parser = negative)]
+    pub(crate) negative: Option<String>,
+    /// What the shortest bar stands for
+    #[arg(long, value_name = "END", allow_hyphen_values = true)]
+    pub(crate) from: Option<String>,
+    /// What the longest bar stands for
+    #[arg(long, value_name = "END", allow_hyphen_values = true)]
+    pub(crate) to: Option<String>,
+    /// Where the bars start: at zero, in the middle of the cell, or with "none" at the left edge,
+    /// negative ones too
+    #[arg(long, value_parser = ["automatic", "middle", "none"])]
+    pub(crate) axis: Option<String>,
+    /// The colour of the line where they start
+    #[arg(long, value_parser = style::color)]
+    pub(crate) axis_color: Option<String>,
+    /// The length of the shortest bar in percent of the cell, for bars without an axis
+    #[arg(long, value_name = "PERCENT")]
+    pub(crate) shortest: Option<f64>,
+    /// The length of the longest
+    #[arg(long, value_name = "PERCENT")]
+    pub(crate) longest: Option<f64>,
+    /// One colour from end to end
+    #[arg(long, conflicts_with = "gradient")]
+    pub(crate) solid: bool,
+    /// Lighter towards the end, as a new one is
+    #[arg(long)]
+    pub(crate) gradient: bool,
+    /// Draw the bar alone, without the number
+    #[arg(long, conflicts_with = "number")]
+    pub(crate) no_number: bool,
+    /// Draw the number too, as a new one does
+    #[arg(long)]
+    pub(crate) number: bool,
+}
+
+fn negative(value: &str) -> Result<String, String> {
+    if value == "same" {
+        return Ok(value.to_owned());
+    }
+    style::color(value)
 }
 
 #[derive(Args)]

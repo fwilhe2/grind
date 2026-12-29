@@ -98,7 +98,7 @@ It should look really nice, not only be correct. A first proposal, to be judged 
 - [x] Core: the model, undo, the bar in the viewport, and ranges that move when rows or columns are inserted.
 - [x] Read and write `.ods`, leaving a bar nobody changed as its own bytes; loop C. `sheet/src/merge.rs` knows
       the element.
-- [ ] `grind sheet data-bar` to add, edit, list and remove, with a flag for each property; the projection's node and loop F; the parity file.
+- [x] `grind sheet data-bar` to add, edit, list and remove, with a flag for each property; the projection's node and loop F; the parity file.
 - [ ] Agree on the look first: one window drawn with `--render-to`, light and dark, positive and negative, narrow and
       wide columns, beside Excel's and LibreOffice's pictures, and approved by the author.
 - [ ] Draw it in every window, in the PDF and in the terminal, with the number readable on top in dark mode too.
@@ -106,7 +106,7 @@ It should look really nice, not only be correct. A first proposal, to be judged 
       lengths, ends and axis behind them. What a dialog's fields mean is decided once, in the core.
 - [ ] Import from `.xlsx`, the 2007 form and the `x14` extension, with the facts in `doc/xlsx-format.md`; then
       `cf-databar` in `scripts/craft-corpus/expected.json`.
-- [ ] `examples/sample-sheet.sh`, whose output is held to the schema: the bar needs a sample of its own or a named
+- [x] `examples/sample-sheet.sh`, whose output is held to the schema: the bar needs a sample of its own or a named
       exception there.
 - [ ] The user guide, `doc/feature-matrix.md`, `CHANGELOG.md`.
 

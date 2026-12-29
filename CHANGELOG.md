@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A column of numbers can have data bars: a bar behind each number, as long as the number is large. `grind sheet data-bar
+  book.ods B2:B20` adds them, with options for the colours, the axis, the ends and the lengths. They are saved the way
+  LibreOffice saves its own, so both programs show the same ones.
 - Opening a large file on the Mac no longer freezes the other windows: a small window says what is opening, and Cancel
   gives it up.
 - The Windows and Mac apps and the browser no longer freeze while they recalculate a large spreadsheet: the status bar,

@@ -177,13 +177,34 @@ pub struct Drawn {
 }
 
 impl DataBar {
+    /// What a window offers: a name, the colour, and that of negative numbers beside it, apart from
+    /// it for an eye that does not tell red from green. A new bar has the first.
+    pub const COLORS: [(&str, &str, &str); 6] = [
+        ("Blue", "#4a86c8", "#e0853a"),
+        ("Teal", "#2f9e8f", "#c8649b"),
+        ("Green", "#6aa84f", "#9a6fc4"),
+        ("Purple", "#8e6fc4", "#d9a02b"),
+        ("Orange", "#e0853a", "#4a86c8"),
+        ("Grey", "#7d8a99", "#c26a4a"),
+    ];
+
+    /// Change its colour, and the negative one with it unless that was chosen apart.
+    pub fn set_color(&mut self, color: impl Into<String>) {
+        let color = color.into();
+        if self.negative == beside(&self.color) {
+            self.negative = beside(&color);
+        }
+        self.color = color;
+    }
+
     /// A bar over one range with everything else as a new one has it.
     #[must_use]
     pub fn over(start: Pos, end: Pos, color: impl Into<String>) -> Self {
+        let color = color.into();
         DataBar {
             ranges: vec![(start, end)],
-            color: color.into(),
-            negative: None,
+            negative: beside(&color),
+            color,
             axis_color: None,
             axis: Axis::Automatic,
             lengths: (0.0, 100.0),
@@ -365,6 +386,13 @@ impl DataBar {
             show_value: self.show_value,
         })
     }
+}
+
+/// The negative colour that goes with one of [`DataBar::COLORS`].
+fn beside(color: &str) -> Option<String> {
+    let mut all = DataBar::COLORS.iter();
+    let (_, _, negative) = all.find(|(_, one, _)| *one == color)?;
+    Some((*negative).to_owned())
 }
 
 /// A value as a bar measures it: `TRUE` is 1, and text is no number.

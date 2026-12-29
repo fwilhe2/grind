@@ -160,6 +160,23 @@ fn bars_move_with_their_cells_and_their_formulas_with_theirs() {
 }
 
 #[test]
+fn a_colour_of_the_set_brings_its_negative_one_until_another_is_chosen() {
+    let [(_, blue, orange), (_, teal, pink), ..] = DataBar::COLORS;
+    let mut bar = DataBar::over(Pos::new(0, 0), Pos::new(4, 0), blue);
+    assert_eq!(bar.negative.as_deref(), Some(orange));
+    bar.set_color(teal);
+    assert_eq!(bar.negative.as_deref(), Some(pink));
+    bar.set_color(BLUE);
+    assert_eq!(bar.negative, None);
+    bar.negative = Some("#aa5500".into());
+    bar.set_color(teal);
+    assert_eq!(
+        (bar.color.as_str(), bar.negative.as_deref()),
+        (teal, Some("#aa5500"))
+    );
+}
+
+#[test]
 fn an_end_is_written_in_a_few_words() {
     for (text, end) in [
         ("auto", End::Automatic),
