@@ -2092,6 +2092,7 @@ impl Context<Builder> for ConditionalFormats {
             ranges: crate::print::addresses(ranges)
                 .filter_map(crate::print::print_range)
                 .collect(),
+            written: ranges.to_owned(),
         }))
     }
 }
@@ -2099,6 +2100,7 @@ impl Context<Builder> for ConditionalFormats {
 /// One of them: its ranges, and a condition for each rule among what it holds.
 struct ConditionalFormat {
     ranges: Vec<(Pos, Pos)>,
+    written: String,
 }
 
 impl Context<Builder> for ConditionalFormat {
@@ -2120,7 +2122,33 @@ impl Context<Builder> for ConditionalFormat {
                     .push((rule, said("apply-style-name").to_owned()));
             }
         }
+        name.is(Ns::Calcext, "data-bar").then(|| {
+            let said = |name: &str| attrs.get(Ns::Calcext, name).map(str::to_owned);
+            Box::new(Bar(super::conditional::BarSaid::new(&self.written, said))) as Ctx
+        })
+    }
+}
+
+/// A data bar, once its two ends are read.
+struct Bar(super::conditional::BarSaid);
+
+impl Context<Builder> for Bar {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, _b: &mut Builder) -> Option<Ctx> {
+        if name.is(Ns::Calcext, "formatting-entry") {
+            let said = |name: &str| attrs.get(Ns::Calcext, name).map(str::to_owned);
+            self.0.entry(said);
+        }
         None
+    }
+
+    fn end(&mut self, b: &mut Builder) {
+        if let Some(bar) = std::mem::take(&mut self.0).bar()
+            && let Some(sheet) = b.doc.sheets.get_mut(b.sheet)
+        {
+            let mut bars = sheet.bars().to_vec();
+            bars.push(bar);
+            sheet.set_bars(bars);
+        }
     }
 }
 

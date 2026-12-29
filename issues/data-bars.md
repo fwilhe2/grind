@@ -93,10 +93,10 @@ It should look really nice, not only be correct. A first proposal, to be judged 
       against percentile, text, blank and error cells, two bars on one cell, and a bar with a rule.
 - [x] Fix the bug: a rule beside a kept `calcext:` block is written there too, with a loop C test over several sheets.
       A second format on the same cells, which LibreOffice says only there, is read as well.
-- [ ] Move data bars out of the "not doing" rows of `doc/not-doing.md` and `doc/conditional-format.md`; add the
+- [x] Move data bars out of the "not doing" rows of `doc/not-doing.md` and `doc/conditional-format.md`; add the
       item to R4 in `doc/plan.md`.
 - [x] Core: the model, undo, the bar in the viewport, and ranges that move when rows or columns are inserted.
-- [ ] Read and write `.ods`, leaving a bar nobody changed as its own bytes; loop C. `sheet/src/merge.rs` knows
+- [x] Read and write `.ods`, leaving a bar nobody changed as its own bytes; loop C. `sheet/src/merge.rs` knows
       the element.
 - [ ] `grind sheet data-bar` to add, edit, list and remove, with a flag for each property; the projection's node and loop F; the parity file.
 - [ ] Agree on the look first: one window drawn with `--render-to`, light and dark, positive and negative, narrow and

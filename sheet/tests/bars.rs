@@ -5,7 +5,11 @@
 //! Data bars through `App` (`grind_sheet::DataBar`): what a window is handed for each cell, and what
 //! editing the sheet does to them.
 
-use grind_sheet::{App, BarAxis as Axis, BarEnd as End, BarSide as Which, CellValue, DataBar, Pos};
+use grind_sheet::rule::Rule;
+use grind_sheet::style::CellStyle;
+use grind_sheet::{
+    App, BarAxis as Axis, BarEnd as End, BarSide as Which, CellValue, DataBar, Form, Pos,
+};
 
 const BLUE: &str = "#3366cc";
 
@@ -178,6 +182,16 @@ fn an_end_is_written_in_a_few_words() {
 }
 
 #[test]
+fn a_bar_says_what_is_not_as_a_new_one_has_it() {
+    assert_eq!(column(5).words(), "A1:A5 #3366cc");
+    assert_eq!(
+        full().words(),
+        "A1:A5 C1:C5 #118844, negative #aa5500, from percentile 5, to =[.$E$1]*2, axis none, \
+         axis colour #777777, 10 to 87.5% long, solid, no number"
+    );
+}
+
+#[test]
 fn a_projection_says_everything_about_a_bar() {
     let app = five();
     app.set_bars(0, vec![column(5), full()]).unwrap();
@@ -191,4 +205,129 @@ fn a_projection_says_everything_about_a_bar() {
     assert_eq!(back.bars(0).unwrap(), [column(5), full()]);
     let bad = text.replace("#118844", "greenish");
     assert!(App::new().open_bytes("a.grind", bad.as_bytes()).is_err());
+}
+
+// --- .ods and .fods ---
+
+const BESIDE: &[u8] = include_bytes!("data/samples/rules-beside-bars.fods");
+
+fn open(bytes: &[u8]) -> App {
+    let app = App::new();
+    app.open_bytes("bars.fods", bytes).unwrap();
+    app
+}
+
+fn flat(app: &App) -> String {
+    String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap()
+}
+
+/// The lines of `text` that say something of a data bar.
+fn said(text: &str) -> Vec<&str> {
+    (text.lines())
+        .filter(|line| line.contains("data-bar") || line.contains("formatting-entry"))
+        .collect()
+}
+
+fn yellow(end: Pos, condition: &str) -> Rule {
+    let style = CellStyle {
+        background: Some("#ffff00".into()),
+        ..CellStyle::default()
+    };
+    Rule::over(Pos::new(0, 0), end, condition, style)
+}
+
+#[test]
+fn bars_are_saved_and_opened_again() {
+    let app = five();
+    app.add_sheet("It's 2").unwrap();
+    app.set_bars(0, vec![column(5), full()]).unwrap();
+    app.set_bars(1, vec![full()]).unwrap();
+    for form in [Form::Flat, Form::Package] {
+        let back = open(&app.save_bytes(form).unwrap());
+        for sheet in 0..2 {
+            assert_eq!(back.bars(sheet).unwrap(), app.bars(sheet).unwrap());
+        }
+    }
+}
+
+#[test]
+fn a_bar_nobody_changed_is_left_as_the_file_has_it() {
+    let app = open(BESIDE);
+    assert_eq!(app.bars(0).unwrap(), [column(5)]);
+    app.set_cell(0, Pos::new(0, 0), CellValue::Number(9.0))
+        .unwrap();
+    let was = std::str::from_utf8(BESIDE).unwrap();
+    assert_eq!(said(&flat(&app)), said(was));
+}
+
+#[test]
+fn a_changed_bar_replaces_only_itself() {
+    let app = open(BESIDE);
+    let rules = app.rules(0).unwrap();
+    let wide = DataBar {
+        gradient: false,
+        ..column(5)
+    };
+    app.set_bars(0, vec![wide.clone(), full()]).unwrap();
+    let text = flat(&app);
+    assert_eq!(text.matches("<calcext:data-bar").count(), 2, "{text}");
+    assert_eq!(
+        text.matches("<calcext:condition ").count(),
+        std::str::from_utf8(BESIDE)
+            .unwrap()
+            .matches("<calcext:condition ")
+            .count()
+    );
+    let back = open(text.as_bytes());
+    assert_eq!(back.bars(0).unwrap(), [wide, full()]);
+    assert_eq!(back.rules(0).unwrap(), rules);
+}
+
+/// LibreOffice reads no `style:map` beside a block, so the first bar takes every sheet's rules there.
+#[test]
+fn the_first_bar_takes_the_rules_with_it_and_the_last_leaves_no_block() {
+    let app = five();
+    app.add_sheet("Two").unwrap();
+    app.add_rule(1, yellow(Pos::new(2, 0), "[.A1]>1")).unwrap();
+    let app = open(flat(&app).as_bytes());
+    assert!(!flat(&app).contains("calcext:condition"));
+    app.set_bars(0, vec![column(5)]).unwrap();
+    let text = flat(&app);
+    assert_eq!(text.matches("<calcext:condition ").count(), 1, "{text}");
+    let back = open(text.as_bytes());
+    assert_eq!(back.rules(1).unwrap(), app.rules(1).unwrap());
+    back.remove_bar(0, 0).unwrap();
+    back.set_rules(1, Vec::new()).unwrap();
+    assert!(!flat(&back).contains("conditional-formats"));
+}
+
+#[test]
+fn a_bar_that_cannot_be_read_stays_in_the_file() {
+    let was = std::str::from_utf8(BESIDE).unwrap();
+    let odd = was.replacen(
+        "calcext:type=\"auto-minimum\"",
+        "calcext:type=\"median\"",
+        1,
+    );
+    assert_ne!(odd, was);
+    let app = open(odd.as_bytes());
+    assert_eq!(app.bars(0).unwrap(), []);
+    app.set_bars(0, vec![full()]).unwrap();
+    let text = flat(&app);
+    assert!(text.contains("calcext:type=\"median\""), "{text}");
+    assert_eq!(open(text.as_bytes()).bars(0).unwrap(), [full()]);
+}
+
+/// LibreOffice drops a format on a sheet it does not find.
+#[test]
+fn a_renamed_sheets_bar_names_it_as_it_is_called_now() {
+    let app = open(BESIDE);
+    app.rename_sheet(0, "All bars").unwrap();
+    let text = flat(&app);
+    assert!(
+        text.contains("\"'All bars'.A1:'All bars'.A5\"")
+            || text.contains("&apos;All bars&apos;.A1"),
+        "{text}"
+    );
+    assert_eq!(open(text.as_bytes()).bars(0).unwrap(), [column(5)]);
 }

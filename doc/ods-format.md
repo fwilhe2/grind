@@ -391,8 +391,8 @@ percent of the cell, read off the drawn page):
   `percentile` *p* is `PERCENTILE` of the range (0, 1, 2, 3, 100 at 10 and 75: 0.4 and 3).
   `formula` is read with or without a leading `=` and written with one.
 - **`calcext:axis-position`** absent: bars start at zero, which lies where it falls between the ends.
-  −1…4 puts the axis at 20 %; all negative puts it at the right edge. `middle`: at 50 %, and each
-  side is as long as the larger of the two ends (−1 of 4 is 13 %). `none`: no axis, every bar
+  −1…4 puts the axis at 20 %; all negative puts it at the right edge. `middle`: at 50 %, for numbers
+  all on one side as well, and each side is as long as the larger of the two ends (−1 of 4 is 13 %). `none`: no axis, every bar
   from the left edge, a negative number's in the negative colour.
 - **`calcext:min-length` and `max-length`** (0 and 100 when absent) work **only with
   `axis-position="none"`**: the shortest end is drawn at one and the longest at the other, linearly (1…5 at
@@ -400,6 +400,7 @@ percent of the cell, read off the drawn page):
   kept and ignored.
 - **A number at the shortest end has no bar** unless `min-length` gives it one, so a range of equal
   numbers between `minimum` and `maximum` has none, and between the automatic ends a full one.
+- **Ends the wrong way round** (4 and 2): a number above the longest end has a full bar, any other none.
 - **Defaults**: `positive-color` and `axis-color` black, `negative-color` the positive one,
   `gradient` true, `show-value` true. LibreOffice writes `gradient` and `show-value` only when they are
   `false`, `min-length` only when it is not 0, and `max-length`, `positive-color` and `axis-color` always.

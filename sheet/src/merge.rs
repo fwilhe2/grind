@@ -13,6 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
+use crate::odf::conditional::BarSaid;
 use grind_core::odf::{Meta, Read, Unread, Vocabulary};
 use grind_core::{Clash, Outcome, Side, Taken, choose, merge_meta, tr_later};
 
@@ -691,6 +692,11 @@ fn sheet(p: &mut Planner, index: usize, sheets: [&Sheet; 3]) {
             rules,
         });
     }
+    let bars = sheets.map(|s| s.bars().to_vec());
+    let shown = |bars: &Vec<crate::DataBar>| bars.iter().map(crate::DataBar::words).collect();
+    if let Some(bars) = p.take(&name, tr_later!("data bars"), bars, shown) {
+        p.act(Action::SetBars { sheet: index, bars });
+    }
     let accepted = sheets.map(|s| Accepted(s.validations().to_vec()));
     let null_date = p.null_date;
     let shown = |accepted: &Accepted| {
@@ -1175,6 +1181,7 @@ struct Cells {
     in_row: bool,
     /// What the `calcext:conditional-format` open now is about.
     range: String,
+    bar: BarSaid,
 }
 
 impl Vocabulary for Cells {
@@ -1231,6 +1238,23 @@ impl Vocabulary for Cells {
                     None => Read::None,
                 }
             }
+            "calcext:data-bar" => {
+                let said = |name: &str| attribute(&format!("calcext:{name}"));
+                self.bar = BarSaid::new(&self.range, said);
+                if self.bar.known() {
+                    Read::Itself
+                } else {
+                    Read::None
+                }
+            }
+            "calcext:formatting-entry" => {
+                (self.bar).entry(|name| attribute(&format!("calcext:{name}")));
+                if self.bar.known() {
+                    Read::Whole
+                } else {
+                    Read::None
+                }
+            }
             "text:p" if self.in_cell => Read::Itself,
             "text:s" | "text:tab" | "text:line-break" if self.in_cell => Read::Whole,
             _ => Read::None,
@@ -1258,6 +1282,17 @@ impl Vocabulary for Cells {
             (_, "table:style-name" | "table:default-cell-style-name") => Read::Itself,
             ("table:table", "table:name" | "table:print-ranges" | "table:print")
             | ("calcext:conditional-format", "calcext:target-range-address")
+            | (
+                "calcext:data-bar",
+                "calcext:min-length"
+                | "calcext:max-length"
+                | "calcext:gradient"
+                | "calcext:show-value"
+                | "calcext:axis-position"
+                | "calcext:axis-color"
+                | "calcext:positive-color"
+                | "calcext:negative-color",
+            )
             | (
                 "table:table-column" | "table:table-row",
                 "table:number-columns-repeated" | "table:number-rows-repeated" | "table:visibility",

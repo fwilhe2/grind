@@ -472,6 +472,11 @@ fn ruled(app: &App, condition: &str) {
     app.set_rules(0, vec![rule]).unwrap();
 }
 
+fn barred(app: &App, color: &str) {
+    let bar = grind_sheet::DataBar::over(at("B1"), at("B3"), color);
+    app.set_bars(0, vec![bar]).unwrap();
+}
+
 fn accepting(app: &App, entries: [&str; 2]) {
     let accepts = Accepts::OneOf(entries.map(str::to_owned).to_vec());
     let rule = Validation::over(at("A1"), at("A3"), accepts);
@@ -569,6 +574,12 @@ const THINGS: &[Thing] = &[
         one: |a| ruled(a, "[.B1]>100"),
         other: |a| ruled(a, "[.B1]>500"),
         none: |a| a.set_rules(0, Vec::new()).unwrap(),
+    },
+    Thing {
+        says: ("Sheet1", "data bars"),
+        one: |a| barred(a, "#3366cc"),
+        other: |a| barred(a, "#118844"),
+        none: |a| a.set_bars(0, Vec::new()).unwrap(),
     },
     Thing {
         says: ("Sheet1", "validation"),

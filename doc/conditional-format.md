@@ -61,7 +61,7 @@ background leaves the cell's bold alone.
 
 | Not doing | Because |
 |---|---|
-| Colour scales, data bars, icon sets | A value-to-colour mapping and two kinds of drawing. They are a second and third rule engine, and LibreOffice spells them only in `calcext:`, which R4 lets in only when it is the sole way to get a measured behaviour |
+| Colour scales, icon sets | A value-to-colour mapping and one more kind of drawing. Each is another rule engine beside the rules and the data bars (`sheet/src/bar.rs`, no rule: a bar has no condition and no style), and LibreOffice spells them only in `calcext:`, which R4 lets in only when it is the sole way to get a measured behaviour |
 | The value-comparison rule types (`cell-content()>5`, between, duplicate, top-N, contains-text, date bands) | Each one is a formula: `[.A1]>5`, `COUNTIF(…)>1`. The import filter and the CLI write it as one. A spreadsheet application offers them as shortcuts, and a shortcut is a shell's business. The model does not need a second vocabulary for something the first can already say |
 | Stop-if-true, priorities spelled as numbers | Order in the list *is* the priority. A rule after a true rule is not consulted, which is the only stopping behaviour a first-match list has |
 | A rule that changes a cell's number format | It is a different style family (§5.2), and its reader would need a second resolution path. The applied style is `CellStyle` only. A rule in a file that carries a format is counted as a loss on import and kept by R6 in a file nobody restyled |

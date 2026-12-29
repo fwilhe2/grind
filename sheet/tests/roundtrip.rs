@@ -1821,6 +1821,71 @@ fn a_rule_added_beside_libreoffices_own_formats_survives_libreoffice() {
     }
 }
 
+/// Bars of every kind, as LibreOffice reads them and writes them again.
+#[test]
+fn data_bars_survive_libreoffice() {
+    use grind_sheet::{BarAxis, BarEnd, DataBar};
+    if !have_soffice() {
+        eprintln!("skipping loop C (data bars): no soffice on PATH");
+        return;
+    }
+    let app = grind_sheet::App::new();
+    app.rename_sheet(0, "It's bars").unwrap();
+    for row in 0..5 {
+        for col in 0..9 {
+            let value = CellValue::Number(f64::from(row) - f64::from(col));
+            app.set_cell(0, Pos::new(row, col), value).unwrap();
+        }
+    }
+    let bar = |col: u32| DataBar::over(Pos::new(0, col), Pos::new(4, col), "#3366cc");
+    let ends = |col: u32, low: BarEnd, high: BarEnd| DataBar {
+        ends: (low, high),
+        ..bar(col)
+    };
+    let mut two = bar(8);
+    two.ranges.push((Pos::new(6, 0), Pos::new(8, 1)));
+    let bars = vec![
+        bar(0),
+        ends(1, BarEnd::Extreme, BarEnd::Extreme),
+        ends(2, BarEnd::Number(-2.5), BarEnd::Number(3.0)),
+        ends(3, BarEnd::Percent(10.0), BarEnd::Percent(90.0)),
+        ends(4, BarEnd::Percentile(5.0), BarEnd::Percentile(95.0)),
+        ends(5, BarEnd::Automatic, BarEnd::Formula("[.$A$5]*2".into())),
+        DataBar {
+            axis: BarAxis::None,
+            lengths: (10.0, 90.0),
+            gradient: false,
+            show_value: false,
+            ..bar(6)
+        },
+        DataBar {
+            axis: BarAxis::Middle,
+            negative: Some("#aa5500".into()),
+            axis_color: Some("#777777".into()),
+            ..bar(7)
+        },
+        two,
+    ];
+    app.set_bars(0, bars.clone()).unwrap();
+    let lab = Lab::new("data-bars");
+    let staged = [
+        lab.input("flat.fods", &app.save_bytes(Form::Flat).unwrap()),
+        lab.input("package.ods", &app.save_bytes(Form::Package).unwrap()),
+    ];
+    let out = lab.convert(&staged);
+    for path in &staged {
+        let found = converted(&out, path).sheets[0].bars().to_vec();
+        for bar in &bars {
+            assert!(
+                found.contains(bar),
+                "{}: {bar:?}\nnot in {found:#?}",
+                path.display()
+            );
+        }
+        assert_eq!(found.len(), bars.len(), "{}", path.display());
+    }
+}
+
 // --- direction "back": LibreOffice -> ours -> LibreOffice -> ours ------------------------
 
 /// How many cells in this document actually hold something.

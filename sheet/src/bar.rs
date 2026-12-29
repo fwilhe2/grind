@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::formula::eval::{Address, Engine};
 use crate::model::{CellValue, Document, Pos, Sheet};
-use crate::{Error, Result};
+use crate::{Error, Result, a1};
 
 /// The value the shortest or the longest bar stands for.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -82,7 +82,7 @@ impl End {
     }
 
     /// Why it stands for nothing, for a person.
-    fn wrong(&self) -> Option<String> {
+    pub(crate) fn wrong(&self) -> Option<String> {
         match self {
             End::Number(n) if !n.is_finite() => Some(tr!("“{text}” is not a number", text = n)),
             End::Percent(p) | End::Percentile(p) if !(0.0..=100.0).contains(p) => {
@@ -197,6 +197,44 @@ impl DataBar {
     #[must_use]
     pub fn covers(&self, pos: Pos) -> bool {
         (self.ranges.iter()).any(|(start, end)| crate::rule::within(pos, *start, *end))
+    }
+
+    /// Its ranges, colour, and what differs from a new bar: `B2:B9 #3366cc, to 90%, solid`.
+    #[must_use]
+    pub fn words(&self) -> String {
+        let ranges: Vec<String> = (self.ranges.iter())
+            .map(|(start, end)| format!("{}:{}", a1::format(None, *start), a1::format(None, *end)))
+            .collect();
+        let mut out = format!("{} {}", ranges.join(" "), self.color);
+        let mut say = |words: &str| {
+            out.push_str(", ");
+            out.push_str(words);
+        };
+        if let Some(negative) = &self.negative {
+            say(&format!("negative {negative}"));
+        }
+        if self.ends.0 != End::Automatic {
+            say(&format!("from {}", self.ends.0.words(Which::Shortest)));
+        }
+        if self.ends.1 != End::Automatic {
+            say(&format!("to {}", self.ends.1.words(Which::Longest)));
+        }
+        if self.axis != Axis::Automatic {
+            say(&format!("axis {}", self.axis.word()));
+        }
+        if let Some(color) = &self.axis_color {
+            say(&format!("axis colour {color}"));
+        }
+        if self.lengths != (0.0, 100.0) {
+            say(&format!("{} to {}% long", self.lengths.0, self.lengths.1));
+        }
+        if !self.gradient {
+            say("solid");
+        }
+        if !self.show_value {
+            say("no number");
+        }
+        out
     }
 
     /// It with the formulas among its ends as `rewrite` has them, `None` when that changes none.

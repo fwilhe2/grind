@@ -23,7 +23,7 @@ use crate::model::{Checkbox, Comment, Document, Link, Pos, Provenance, Sheet, Sp
 use crate::sort::{SortKey, SortOrder};
 use crate::style::CellStyle;
 use crate::validation::{self, Accepts, Validation};
-use crate::{App, Form, RecalcMode, numfmt, rule};
+use crate::{App, BarEnd, DataBar, Form, RecalcMode, numfmt, rule};
 
 type Area = (Pos, Pos);
 
@@ -58,6 +58,8 @@ enum Step {
     },
     Rule(Area),
     NoRule,
+    Bar(Area, bool),
+    NoBar,
     Chart(Area),
     NoChart,
     Checkbox(Pos, Option<Pos>),
@@ -187,6 +189,8 @@ fn step() -> impl Strategy<Value = Step> {
         1 => (any::<bool>(), 0u32..7, any::<bool>())
             .prop_map(|(cols, at, hidden)| Step::Hide { cols, at, hidden }),
         1 => area().prop_map(Step::Rule),
+        1 => (area(), any::<bool>()).prop_map(|(at, plain)| Step::Bar(at, plain)),
+        1 => Just(Step::NoBar),
         1 => area().prop_map(Step::Chart),
         1 => (pos(), prop::option::of(pos())).prop_map(|(at, link)| Step::Checkbox(at, link)),
         1 => prop::sample::select(NAMES)
@@ -348,6 +352,17 @@ fn take(app: &App, sheet: usize, step: &Step) -> bool {
         Step::RemoveSheet => app.remove_sheet(sheet).is_ok(),
         Step::MoveSheet(to) => app.move_sheet(sheet, to).is_ok(),
         Step::HideSheet(hidden) => app.set_sheet_hidden(sheet, hidden).is_ok(),
+        Step::Bar((start, end), plain) => {
+            let mut bar = DataBar::over(start, end, "#3366cc");
+            if !plain {
+                bar.negative = Some("#aa5500".into());
+                bar.ends.1 = BarEnd::Formula("[One.$A$2]*2".into());
+            }
+            let mut bars = app.bars(sheet).unwrap_or_default();
+            bars.push(bar);
+            app.set_bars(sheet, bars).is_ok()
+        }
+        Step::NoBar => app.remove_bar(sheet, 0).is_ok(),
         Step::NoRule => app.remove_rule(sheet, 0).is_ok(),
         Step::NoChart => app.remove_chart(sheet, 0).is_ok(),
         Step::NoCheckbox => (app.checkboxes(sheet).ok())

@@ -646,7 +646,7 @@ fn owned(key: &str) -> bool {
         // LibreOffice's copy of the conditional formats the model reads — taken out, where a
         // save changes the rules, only for the kinds the `style:map`s now spell
         // (`super::conditional`).
-        | (CALCEXT, "conditional-formats" | "conditional-format" | "condition") => true,
+        | (CALCEXT, "conditional-formats" | "conditional-format" | "condition" | "data-bar" | "formatting-entry") => true,
         // A merge is the model's too: an unmerge takes covered cells away, and `verify` holds
         // the read-back to the same merges as the document.
         (TABLE, "table-cell" | "covered-table-cell") => match attribute {
@@ -794,8 +794,8 @@ fn content(
         pool.avoid(&envelope::automatic_style_names(&source.bytes));
         pool.adopt_bases(&source.bytes);
         pool.adopt_table_styles(doc, source);
-        pool.calcext = super::conditional::any_left(doc, source);
     }
+    pool.calcext = super::conditional::any(doc, origin);
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     // Declare only the namespaces this part actually uses (§1.4). A formula's `of:` is a prefix
     // LibreOffice resolves: undeclared, every such formula is `Err:510` (`doc/ods-format.md` §2).

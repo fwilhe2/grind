@@ -1151,6 +1151,17 @@ impl Document {
                 if let Some(p) = sheet(self, *i) {
                     p.bars = true;
                 }
+                // LibreOffice reads a rule beside a bar only in the bar's spelling, on any sheet
+                // (`odf::conditional`), so the first bar writes them all again.
+                let source = self.source.as_deref();
+                let spelled = |s: &crate::odf::source::Source| {
+                    s.tables.iter().any(|t| t.conditional_formats.is_some())
+                };
+                if source.is_some_and(|source| !spelled(source)) {
+                    for s in self.sheets.iter_mut().filter(|s| !s.rules().is_empty()) {
+                        s.touch_rules();
+                    }
+                }
             }
             Action::SetValidations { sheet: i, .. } => {
                 if let Some(p) = sheet(self, *i) {
