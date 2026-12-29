@@ -1767,6 +1767,60 @@ fn documents_we_write_survive_libreoffice() {
     );
 }
 
+/// LibreOffice reads no `style:map` of a document that has a `calcext:conditional-formats` on any
+/// sheet (`doc/ods-format.md` §3.6): a rule added to such a file is still there afterwards, on
+/// the sheet with a data bar, on one with rules alone and on one that had neither.
+#[test]
+fn a_rule_added_beside_libreoffices_own_formats_survives_libreoffice() {
+    use grind_sheet::rule::Rule;
+    use grind_sheet::style::CellStyle;
+    if !have_soffice() {
+        eprintln!("skipping loop C (rules beside bars): no soffice on PATH");
+        return;
+    }
+    let file =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/samples/rules-beside-bars.fods");
+    let app = grind_sheet::App::new();
+    app.open_bytes("bars.fods", &std::fs::read(file).unwrap())
+        .unwrap();
+    app.add_sheet("My Sheet").unwrap();
+    for sheet in 0..4 {
+        let style = CellStyle {
+            background: Some("#ffff00".into()),
+            ..CellStyle::default()
+        };
+        let rule = Rule::over(Pos::new(0, 0), Pos::new(6, 1), "[.$A1]>1", style);
+        app.add_rule(sheet, rule).unwrap();
+    }
+    app.rename_sheet(0, "Bars and rules").unwrap();
+    let lab = Lab::new("beside");
+    let staged: Vec<PathBuf> = [(Form::Flat, "fods"), (Form::Package, "ods")]
+        .into_iter()
+        .map(|(form, ext)| {
+            lab.input(
+                &format!("beside-{ext}.{ext}"),
+                &app.save_bytes(form).unwrap(),
+            )
+        })
+        .collect();
+    let out = lab.convert(&staged);
+    let rules = |doc: &Document| -> Vec<Vec<Rule>> {
+        doc.sheets
+            .iter()
+            .map(|sheet| sheet.rules().to_vec())
+            .collect()
+    };
+    let ours: Vec<Vec<Rule>> = (0..4).map(|sheet| app.rules(sheet).unwrap()).collect();
+    assert_eq!(ours.iter().map(Vec::len).collect::<Vec<_>>(), [2, 3, 1, 1]);
+    for path in &staged {
+        assert_eq!(rules(&converted(&out, path)), ours, "{}", path.display());
+        let name = path.file_stem().unwrap().to_str().unwrap();
+        let text = std::fs::read_to_string(out.join(format!("{name}.fods"))).unwrap();
+        assert!(text.contains("<calcext:data-bar"), "{name}: the bar");
+        assert!(text.contains("top-elements(1)"), "{name}: the top element");
+    }
+}
+
 // --- direction "back": LibreOffice -> ours -> LibreOffice -> ours ------------------------
 
 /// How many cells in this document actually hold something.

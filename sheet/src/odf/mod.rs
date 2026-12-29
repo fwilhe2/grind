@@ -6,6 +6,7 @@
 //! the spreadsheet half of styles (§5), on `grind-core`'s generic modules, re-exported below.
 
 mod charts;
+pub(crate) mod conditional;
 mod moved;
 mod pages;
 mod read;

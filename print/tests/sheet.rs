@@ -464,12 +464,13 @@ fn the_paper_asked_for_keeps_the_files_margins_and_way_up() {
 
 /// How many pages LibreOffice makes of each vendored document that is not one page, less the
 /// blank ones it adds for text running over the edge or a chart it does not draw there.
-const PAGES: [(&str, usize); 7] = [
+const PAGES: [(&str, usize); 8] = [
     ("Quarterly Sales Report", 7),
     ("Sales Dashboard", 2),
     ("aggregate", 3),
     ("minimal", 2),
     ("minimal-with-styles", 2),
+    ("rules-beside-bars", 3),
     ("rules-past-the-data", 4),
     ("spreadsheet", 2),
 ];

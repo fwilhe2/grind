@@ -26,6 +26,11 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A conditional format added with grind also shows in LibreOffice when the file already has conditional formats made
+  there, such as a data bar or a rule on another sheet. If one of yours is missing in LibreOffice, remove and add
+  it again.
+- A second conditional format on the same cells, made in LibreOffice, is drawn, and is no longer deleted when another
+  one on the sheet is changed. A data bar, colour scale or icon set stays when its sheet is renamed.
 - `grind build` no longer slows down sharply when a script formats many single cells or rows: 50,000 cells formatted one
   by one take 0.6 seconds instead of 5.
 - Merging two people's changes to a text document keeps the change to a paragraph that was both moved and changed.

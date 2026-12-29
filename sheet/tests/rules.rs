@@ -484,3 +484,100 @@ fn a_condition_reads_the_cell_as_far_across_as_its_own() {
         .collect();
     assert_eq!(filled, [2, 5]);
 }
+
+/// LibreOffice's own save of a rule in one format with a data bar beside a kind only it has, of
+/// two formats on the same cells, and of a sheet with neither (`doc/ods-format.md` §3.6).
+fn beside_bars() -> Vec<u8> {
+    std::fs::read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/samples/rules-beside-bars.fods"),
+    )
+    .unwrap()
+}
+
+/// The `calcext:conditional-formats` of each sheet, in order, `""` where there is none.
+fn blocks(saved: &[u8]) -> Vec<String> {
+    let text = std::str::from_utf8(saved).unwrap();
+    text.split("<table:table ")
+        .skip(1)
+        .map(|table| {
+            let at = table.find("<calcext:conditional-formats>");
+            let end = table.find("</calcext:conditional-formats>");
+            at.zip(end).map_or("", |(at, end)| &table[at..end]).into()
+        })
+        .collect()
+}
+
+#[test]
+fn a_second_format_on_the_same_cells_is_read_and_stays() {
+    let app = open(&beside_bars());
+    let first = Rule::over(Pos::new(0, 0), Pos::new(4, 0), "[.A1]>3", fill("#ff0000"));
+    let second = Rule::over(
+        Pos::new(0, 0),
+        Pos::new(4, 0),
+        "AND([.A1]>=2;[.A1]<=5)",
+        fill("#0000ff"),
+    );
+    assert_eq!(app.rules(1).unwrap(), [first.clone(), second.clone()]);
+    assert_eq!(background(&app, 1, 0), None, "that is another sheet");
+    let added = Rule::over(Pos::new(0, 2), Pos::new(1, 2), "[.C1]>0", fill("#00ff00"));
+    app.add_rule(1, added.clone()).unwrap();
+    let (back, bytes) = saved(&app);
+    assert_eq!(back.rules(1).unwrap(), [first, second, added]);
+    assert_eq!(blocks(&bytes)[0], blocks(&beside_bars())[0], "untouched");
+}
+
+#[test]
+fn a_rule_is_in_libreoffices_spelling_where_the_file_has_one_on_any_sheet() {
+    let app = open(&beside_bars());
+    app.add_rule(2, over((0, 0), (4, 0), "#00ff00")).unwrap();
+    app.add_sheet("My Sheet").unwrap();
+    app.add_rule(3, over((0, 0), (4, 0), "#00ff00")).unwrap();
+    let (back, bytes) = saved(&app);
+    assert_same_rules(&app, &back, "beside bars");
+    let blocks = blocks(&bytes);
+    for (block, range) in [
+        (&blocks[2], "Plain.A1:Plain.A5"),
+        (
+            &blocks[3],
+            "&apos;My Sheet&apos;.A1:&apos;My Sheet&apos;.A5",
+        ),
+    ] {
+        assert_eq!(block.matches("<calcext:condition ").count(), 1, "{block}");
+        assert!(block.contains(range), "{block}");
+        assert!(block.contains("\"formula-is([.A1]&gt;5)\""), "{block}");
+    }
+    // Without a rule again, without a block.
+    app.set_rules(2, Vec::new()).unwrap();
+    assert_eq!(self::blocks(&saved(&app).1)[2], "");
+}
+
+#[test]
+fn a_changed_rule_leaves_the_bar_and_the_kinds_only_libreoffice_has() {
+    let app = open(&beside_bars());
+    app.set_rules(0, vec![over((0, 0), (4, 0), "#00ff00")])
+        .unwrap();
+    let (back, bytes) = saved(&app);
+    assert_same_rules(&app, &back, "bars");
+    let block = &blocks(&bytes)[0];
+    assert_eq!(block.matches("<calcext:condition ").count(), 2, "{block}");
+    assert!(block.contains("<calcext:data-bar "), "{block}");
+    assert!(block.contains("top-elements(1)"), "{block}");
+    assert!(!block.contains("formula-is([.A1]&gt;3)"), "{block}");
+    app.set_rules(0, Vec::new()).unwrap();
+    let block = &blocks(&saved(&app).1)[0];
+    assert!(block.contains("<calcext:data-bar "), "{block}");
+    assert!(!block.contains("formula-is("), "{block}");
+}
+
+#[test]
+fn formats_follow_their_sheets_new_name() {
+    let app = open(&beside_bars());
+    app.set_rules(0, Vec::new()).unwrap();
+    let (app, _) = saved(&app);
+    // No rule is left on it, only what grind does not read.
+    app.rename_sheet(0, "It's").unwrap();
+    let block = &blocks(&saved(&app).1)[0];
+    assert!(!block.contains("Bars."), "{block}");
+    let named = "&apos;It&apos;&apos;s&apos;.A1:&apos;It&apos;&apos;s&apos;.A5";
+    assert_eq!(block.matches(named).count(), 2, "{block}");
+}

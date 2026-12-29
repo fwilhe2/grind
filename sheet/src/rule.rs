@@ -10,8 +10,8 @@
 //!
 //! Whether a rule holds is derived as the sheet is drawn ([`applied`]), never stored. On file it
 //! is ODF's `style:map` with `is-true-formula(…)` and `style:base-cell-address` on every cell
-//! style in the range, applying a named style from `office:styles`; LibreOffice's `calcext:` copy
-//! is neither needed nor written.
+//! style in the range, applying a named style from `office:styles`, and LibreOffice's `calcext:`
+//! copy beside it where the file has one (`crate::odf::conditional`).
 
 use grind_core::tr;
 use grind_core::tr_later;
@@ -47,6 +47,11 @@ impl Rule {
             condition: condition.into(),
             style,
         }
+    }
+
+    /// Whether `other` is the same rule, wherever each applies.
+    pub(crate) fn says(&self, other: &Rule) -> bool {
+        (&self.condition, self.base, &self.style) == (&other.condition, other.base, &other.style)
     }
 
     /// Whether `pos` is in one of its ranges.
@@ -112,6 +117,12 @@ pub fn applied<'d>(
 #[must_use]
 pub(crate) fn odf_condition(condition: &str) -> String {
     format!("is-true-formula({})", strip_intro(condition))
+}
+
+/// The same as LibreOffice's `calcext:condition` spells it: `formula-is(…)`.
+#[must_use]
+pub(crate) fn calcext_condition(condition: &str) -> String {
+    format!("formula-is({})", strip_intro(condition))
 }
 
 fn strip_intro(condition: &str) -> &str {
@@ -185,6 +196,30 @@ pub fn priority(n: usize, before: &[(usize, usize)]) -> Vec<usize> {
         }
     }
     order
+}
+
+/// `rule` after all of `rules`, as one with an earlier piece of itself where no cell gets another
+/// first rule by that: LibreOffice cuts a rule in two where another one shares only some of its
+/// cells (`doc/ods-format.md` §3.6).
+pub(crate) fn join(rules: &mut Vec<Rule>, mut rule: Rule) {
+    if let Some(at) = rules.iter().rposition(|other| other.says(&rule)) {
+        let clear = |ranges: &[(Pos, Pos)]| {
+            let between = &rules[at + 1..];
+            !(ranges.iter()).any(|(start, end)| between.iter().any(|r| r.touches(*start, *end)))
+        };
+        if clear(&rule.ranges) {
+            let earlier = &mut rules[at].ranges;
+            earlier.append(&mut rule.ranges);
+            *earlier = rectangles(std::mem::take(earlier));
+            return;
+        }
+        if clear(&rules[at].ranges) {
+            let mut ranges = rules.remove(at).ranges;
+            ranges.append(&mut rule.ranges);
+            rule.ranges = rectangles(ranges);
+        }
+    }
+    rules.push(rule);
 }
 
 /// Rectangles of cells joined where they can be — side by side on the same rows, then stacked on
@@ -567,6 +602,42 @@ mod tests {
         assert_eq!(priority(4, &[(2, 1), (1, 3)]), [0, 2, 1, 3]);
         // A circle is broken by numbering, after what is outside it.
         assert_eq!(priority(4, &[(1, 2), (2, 1), (3, 1)]), [0, 3, 1, 2]);
+    }
+
+    #[test]
+    fn a_rule_in_pieces_is_one_unless_that_changes_which_rule_is_first() {
+        let rule = |condition: &str, rows: (u32, u32)| Rule {
+            base: Pos::new(0, 0),
+            ..Rule::over(
+                Pos::new(rows.0, 0),
+                Pos::new(rows.1, 0),
+                condition,
+                CellStyle::default(),
+            )
+        };
+        let (a, b) = ("[.A1]>1", "[.A1]>2");
+        for (pieces, joined) in [
+            // Into the earlier one, and into the later one past a rule on its own cells only.
+            (
+                vec![rule(a, (0, 0)), rule(b, (0, 0)), rule(b, (1, 5))],
+                vec![rule(a, (0, 0)), rule(b, (0, 5))],
+            ),
+            (
+                vec![rule(b, (1, 5)), rule(a, (0, 0)), rule(b, (0, 0))],
+                vec![rule(a, (0, 0)), rule(b, (0, 5))],
+            ),
+            // `b` is second on row 1 and first on row 2, which one rule cannot say.
+            (
+                vec![rule(b, (2, 2)), rule(a, (1, 2)), rule(b, (1, 1))],
+                vec![rule(b, (2, 2)), rule(a, (1, 2)), rule(b, (1, 1))],
+            ),
+        ] {
+            let mut rules = Vec::new();
+            for piece in pieces {
+                join(&mut rules, piece);
+            }
+            assert_eq!(rules, joined);
+        }
     }
 
     #[test]

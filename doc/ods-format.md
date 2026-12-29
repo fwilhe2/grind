@@ -361,6 +361,55 @@ over ten ranges, `$E5=TRUE`, with a `dxf` that sets only a fill) to `.fods`, the
 - **Not carried by a rule**: a colour scale (`<cfRule type="colorScale">`, `H5` in the sample)
   comes out as a `calcext:color-scale` and no `style:map` at all.
 
+**LibreOffice's block beside the maps** — `MEASURED` (2026-12-29, LibreOffice 26.8.4, hand-written
+files converted to `.fods` and drawn as PDF; `sheet/tests/data/samples/rules-beside-bars.fods`):
+
+- **One `calcext:conditional-formats` on any sheet hides every `style:map` of the document.** The
+  same map draws in a file without one, and draws nothing and is not written back where another
+  sheet has a block, whether it holds a data bar, plain rules or nothing at all.
+- **A cell's maps say only the first of its formats.** Two `calcext:conditional-format`s over the
+  same cells are both kept in the block, but the cells' style gets the conditions of the
+  first one alone. So rules are read from both, and the block settles what both say.
+- **Of formats that share cells, the one that stands first wins**, whole, as with maps. One rule
+  per format, in the rules' order, says the same as one format with several conditions.
+- **One rule may come back as two formats**: a map list per distinct cell style becomes a format
+  each, so a rule that shares only some of its cells with another is in both.
+- **A rule and a data bar on one cell are both drawn**, from one format or from two: the bar over the
+  rule's background.
+- `calcext:apply-style-name` is the style's **display name**: `My_Red` finds
+  `style:name="My_5f_Red" style:display-name="My_Red"`, and `My_5f_Red` finds nothing.
+- `calcext:base-cell-address` need not be in the range. A `calcext:target-range-address` that names a
+  sheet the document does not have loses the format, so a renamed sheet's block is respelled.
+- The block is the last child of its table, after `table:named-expressions`.
+
+**A data bar** (`calcext:data-bar`, no ODF spelling) — `MEASURED` (the same day; lengths in
+percent of the cell, read off the drawn page):
+
+- **The ends** are its two `calcext:formatting-entry`, shortest first. `minimum`/`maximum` are the
+  range's smallest and largest number; `auto-minimum` is the smaller of that and 0, `auto-maximum`
+  the larger; `number` is itself; `percent` *p* is *p* % of the way from the smallest to the largest, and
+  `percentile` *p* is `PERCENTILE` of the range (0, 1, 2, 3, 100 at 10 and 75: 0.4 and 3).
+  `formula` is read with or without a leading `=` and written with one.
+- **`calcext:axis-position`** absent: bars start at zero, which lies where it falls between the ends.
+  −1…4 puts the axis at 20 %; all negative puts it at the right edge. `middle`: at 50 %, and each
+  side is as long as the larger of the two ends (−1 of 4 is 13 %). `none`: no axis, every bar
+  from the left edge, a negative number's in the negative colour.
+- **`calcext:min-length` and `max-length`** (0 and 100 when absent) work **only with
+  `axis-position="none"`**: the shortest end is drawn at one and the longest at the other, linearly (1…5 at
+  10 and 90: 10, 30, 50, 70, 90). A number past an end is drawn as that end. With an axis they are
+  kept and ignored.
+- **A number at the shortest end has no bar** unless `min-length` gives it one, so a range of equal
+  numbers between `minimum` and `maximum` has none, and between the automatic ends a full one.
+- **Defaults**: `positive-color` and `axis-color` black, `negative-color` the positive one,
+  `gradient` true, `show-value` true. LibreOffice writes `gradient` and `show-value` only when they are
+  `false`, `min-length` only when it is not 0, and `max-length`, `positive-color` and `axis-color` always.
+- **A gradient** runs from the colour at the axis to white at the bar's end; `gradient="false"` is
+  the one colour. `show-value="false"` leaves the number out.
+- **What has a bar**: numbers, and `TRUE` as 1. Text, a formula's text, a blank and an error have none and do
+  not count towards the ends.
+- **Two bars on one cell**: the first is drawn.
+- **Several ranges** are one set of numbers for the ends.
+
 ### 3.7 Frozen rows and columns — `MEASURED` (2026-12-01, LibreOffice 26.8.3)
 
 ODF has no element for them: they are LibreOffice's **view settings**, `config:` items in

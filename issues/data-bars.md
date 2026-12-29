@@ -17,14 +17,9 @@ LibreOffice both have them, and they make a column comparable at a glance withou
 - Nothing can add one. `doc/conditional-format.md` §1 and `doc/not-doing.md` decided against them, together
   with colour scales and icon sets.
 
-**A bug beside it, there today.** LibreOffice ignores every `style:map` rule in a document that has a
-`calcext:conditional-formats` block on any sheet. `grind sheet rule` writes only the `style:map`, and leaves the
-block where it holds a data bar, colour scale or icon set. So a rule added with grind to such a file is
-drawn by grind and missing in LibreOffice, on the other sheets too.
-
 ## What ODF and LibreOffice do
 
-Measured with LibreOffice 26.8.4; to be written into `doc/ods-format.md` §3.6 before any code.
+Measured with LibreOffice 26.8.4; `doc/ods-format.md` §3.6 has all of it.
 
 ODF 1.4 has no data bar. LibreOffice writes its own extension, inside the `table:table` it belongs to:
 
@@ -57,7 +52,8 @@ Decisions:
   document with a data bar does not validate strictly (R2). There is no standard spelling, which is the
   case R4 is for. Only a document with a data bar carries it; every other one stays valid.
 - **Once a document has such a block, its plain rules are written in both spellings**, `style:map` and
-  `calcext:condition`, or LibreOffice loses them. This fixes the bug above, and comes first.
+  `calcext:condition`, or LibreOffice loses them. Built (`sheet/src/odf/conditional.rs`); it asks which blocks
+  the file keeps, and has to ask for the document's data bars too once grind makes them.
 - **A data bar is not a `Rule`.** It has no condition and no style, and is drawn together with a rule on the same
   cell, so it is a list of its own beside `Sheet::rules`.
 - **The core works out the bar, the shells paint it.** `App::get_viewport` hands over each cell's start, length
@@ -67,8 +63,10 @@ Decisions:
   negative one points the other way. Excel's older bars, from the smallest value to the largest, are
   drawn as the file says: there a 0 can have half a bar.
 - **grind makes them itself**, on the command line and in every window, and not only keeps the ones a file has.
-- **A new bar is a gradient**, as both programs draw by default. A solid one in a file is drawn solid; how
-  LibreOffice spells it is not measured.
+- **A new bar is a gradient**, as both programs draw by default. A solid one in a file
+  (`calcext:gradient="false"`) is drawn solid.
+- **The lengths need `axis-position="none"`**: LibreOffice ignores `min-length` and `max-length` with an axis, so a
+  window offers them only without one.
 - **Everything about a bar can be edited**: its colours, the axis, the shortest and longest length
   (`calcext:min-length`, `max-length`), and both ends, each automatic, the smallest or largest value, a number, a
   percent, a percentile or a formula. A new bar needs only a range; the rest has defaults.
@@ -91,10 +89,10 @@ It should look really nice, not only be correct. A first proposal, to be judged 
 
 ## To do
 
-- [ ] Write the measurements above into `doc/ods-format.md` §3.6. Measure what is missing: the defaults of absent
-      attributes, solid fills, bars without the number, percent against percentile, text, blank and
-      error cells, two bars on one cell, and a bar with a rule.
-- [ ] Fix the bug: a rule beside a kept `calcext:` block is written there too, with a loop C test over two sheets.
+- [x] The measurements in `doc/ods-format.md` §3.6: defaults, solid fills, bars without the number, percent
+      against percentile, text, blank and error cells, two bars on one cell, and a bar with a rule.
+- [x] Fix the bug: a rule beside a kept `calcext:` block is written there too, with a loop C test over several sheets.
+      A second format on the same cells, which LibreOffice says only there, is read as well.
 - [ ] Move data bars out of the "not doing" rows of `doc/not-doing.md` and `doc/conditional-format.md`; add the
       item to R4 in `doc/plan.md`.
 - [ ] Core: the model, undo, the bar in the viewport, and ranges that move when rows or columns are inserted.

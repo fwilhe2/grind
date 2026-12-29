@@ -645,7 +645,7 @@ fn owned(key: &str) -> bool {
         )
         // LibreOffice's copy of the conditional formats the model reads — taken out, where a
         // save changes the rules, only for the kinds the `style:map`s now spell
-        // (`patched_conditional_formats`).
+        // (`super::conditional`).
         | (CALCEXT, "conditional-formats" | "conditional-format" | "condition") => true,
         // A merge is the model's too: an unmerge takes covered cells away, and `verify` holds
         // the read-back to the same merges as the document.
@@ -794,6 +794,7 @@ fn content(
         pool.avoid(&envelope::automatic_style_names(&source.bytes));
         pool.adopt_bases(&source.bytes);
         pool.adopt_table_styles(doc, source);
+        pool.calcext = super::conditional::any_left(doc, source);
     }
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     // Declare only the namespaces this part actually uses (§1.4). A formula's `of:` is a prefix
@@ -844,6 +845,9 @@ fn content(
     }
     if !charts && doc.sheets.iter().any(|s| s.links().next().is_some()) {
         let _ = write!(out, " xmlns:xlink=\"{XLINK}\"");
+    }
+    if pool.calcext {
+        let _ = write!(out, " xmlns:calcext=\"{CALCEXT}\"");
     }
     // Who wrote a comment, and when (§3.9).
     let dated = |c: &Comment| c.author.is_some() || c.date.is_some();
@@ -1254,7 +1258,7 @@ pub(super) fn indent_of(bytes: &[u8], start: usize) -> String {
 
 /// Text this writer produced for a block-level element, re-indented to sit after `after` in the
 /// file: the writer's own leading spaces dropped, the file's indentation in their place.
-fn beside(bytes: &[u8], after: usize, text: &str) -> String {
+pub(super) fn beside(bytes: &[u8], after: usize, text: &str) -> String {
     let indent = indent_of(bytes, after);
     let mut out = String::new();
     for line in text.lines().filter(|l| !l.trim().is_empty()) {
@@ -1383,7 +1387,7 @@ fn origin_body(
 
 /// A bracketless address with one sheet's name in it changed; `None` when it does not name that
 /// sheet.
-fn address_renamed(address: &str, from: &str, to: &str) -> Option<String> {
+pub(super) fn address_renamed(address: &str, from: &str, to: &str) -> Option<String> {
     let old = crate::a1::parse_bracketed(&format!("[{address}]")).ok()?;
     let new = crate::formula::rename::rename_in_reference(&old, from, to);
     // Each end on its own: a formula leaves the second sheet out where it is the first's.
@@ -1513,11 +1517,6 @@ fn patched_table(
         patches.extend(patched_forms(sheet, t, bytes, &pool.checkbox_ids));
     }
 
-    // Conditional formats: LibreOffice's own copy, without what the maps now say instead.
-    if sheet.origin.rules {
-        patches.extend(patched_conditional_formats(t, bytes));
-    }
-
     // Columns: the file's own unless a width or a hidden flag changed.
     if plan.scope.columns {
         let mut ours = String::new();
@@ -1605,6 +1604,9 @@ fn patched_table(
     {
         patches.push((with_leading_space(bytes, range.clone()), String::new()));
     }
+
+    // Conditional formats: LibreOffice's own copy, with the rules there are now.
+    patches.extend(super::conditional::patched(sheet, t, bytes, pool.calcext));
 
     apply(bytes, t.range.clone(), patches)
 }
@@ -2527,6 +2529,9 @@ struct Pool<'a> {
     checkbox_ids: String,
     /// What this save does to the charts of the file's tables ([`super::charts::changes`]).
     charts: Option<&'a HashMap<usize, super::charts::Changes>>,
+    /// Whether the rules this save writes are written in LibreOffice's spelling too
+    /// ([`super::conditional`]).
+    calcext: bool,
 }
 
 /// What a regenerating save writes of one sheet, when it is spliced back into the file's own
@@ -2578,6 +2583,7 @@ impl<'a> Pool<'a> {
             table_styles: Vec::new(),
             offsets: [0; 5],
             checkbox_ids: String::new(),
+            calcext: false,
             charts: None,
         };
         for (i, sheet) in doc.sheets.iter().enumerate() {
@@ -3749,6 +3755,13 @@ fn table(
     }
     let visibility = Visibility::of(sheet, null_date, locale);
     write_rows(out, sheet, 0..rows, null_date, pool, &visibility);
+    if let Some(block) = pool
+        .calcext
+        .then(|| super::conditional::fresh(sheet))
+        .flatten()
+    {
+        let _ = writeln!(out, "    {block}");
+    }
 
     out.push_str("   </table:table>\n");
     let written = out.split_off(from);
@@ -4223,27 +4236,31 @@ fn covering(sheet: &Sheet, pos: Pos) -> Vec<usize> {
 fn map_elements(sheet: &Sheet, rules: &[usize]) -> String {
     let mut out = String::new();
     for rule in rules.iter().filter_map(|i| sheet.rules().get(*i)) {
-        let mut base = crate::a1::reference(Some(&sheet.name), rule.base, rule.base);
-        base.start.sheet_absolute = false;
-        let base = crate::formula::parse::Expr::Ref(base).to_string();
-        let base = base.trim_start_matches('[').trim_end_matches(']');
         let _ = write!(
             out,
             "<style:map style:condition=\"{}\" style:apply-style-name=\"{}\" \
              style:base-cell-address=\"{}\"/>",
             esc(&crate::rule::odf_condition(&rule.condition)),
             rule_style_name(&rule.style),
-            esc(base)
+            esc(&rule_address(sheet, rule.base))
         );
     }
     out
+}
+
+/// A cell of `sheet` as the attributes of a conditional format name it: `Sheet1.B5`.
+pub(super) fn rule_address(sheet: &Sheet, pos: Pos) -> String {
+    let mut cell = crate::a1::reference(Some(&sheet.name), pos, pos);
+    cell.start.sheet_absolute = false;
+    let cell = crate::formula::parse::Expr::Ref(cell).to_string();
+    (cell.trim_start_matches('[').trim_end_matches(']')).to_owned()
 }
 
 /// The name a rule's style is declared under in `office:styles`, derived from what it says, so
 /// equal rules share one and a file this writer wrote before declares the same style under it
 /// (`envelope::merge` keeps the file's own). A common style, since LibreOffice draws nothing for a
 /// map naming an automatic one (`doc/ods-format.md` §3.6, measured).
-fn rule_style_name(style: &CellStyle) -> String {
+pub(super) fn rule_style_name(style: &CellStyle) -> String {
     // FNV-1a, spelled out here because `std`'s hasher is not promised to be stable across
     // builds, and this name ends up in files.
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
@@ -4288,77 +4305,6 @@ fn with_maps(element: &str, maps: &str) -> String {
             None => out,
         },
     }
-}
-
-/// The patches to LibreOffice's own copy of a sheet's conditional formats once the rules changed:
-/// every `calcext:conditional-format` made only of kinds the model reads is removed, since the
-/// `style:map`s now say it and LibreOffice would read the stale copy first. Anything else (a
-/// colour scale, a data bar) stays.
-fn patched_conditional_formats(
-    t: &super::source::Table,
-    bytes: &[u8],
-) -> Vec<(std::ops::Range<usize>, String)> {
-    let Some(block) = t.conditional_formats.clone() else {
-        return Vec::new();
-    };
-    let Ok(text) = std::str::from_utf8(&bytes[block.clone()]) else {
-        return Vec::new();
-    };
-    let mut patches = Vec::new();
-    let mut kept = false;
-    let mut cursor = 0;
-    while let Some(at) = text[cursor..].find("<calcext:conditional-format ") {
-        let start = cursor + at;
-        let Some(len) = text[start..].find("</calcext:conditional-format>") else {
-            break;
-        };
-        let end = start + len + "</calcext:conditional-format>".len();
-        let element = &text[start..end];
-        let children: Vec<&str> = element
-            .match_indices('<')
-            .skip(1)
-            .map(|(i, _)| &element[i..])
-            .filter(|child| !child.starts_with("</"))
-            .collect();
-        let superseded = children.iter().all(|child| {
-            child.starts_with("<calcext:condition ")
-                && xml::attribute(child, "calcext:value")
-                    .map(unescape)
-                    .is_some_and(|v| modelled_calcext(&v))
-        });
-        if superseded {
-            patches.push((
-                with_leading_space(bytes, block.start + start..block.start + end),
-                String::new(),
-            ));
-        } else {
-            kept = true;
-        }
-        cursor = end;
-    }
-    // Nothing left in it: the container goes too.
-    if !kept && !patches.is_empty() {
-        return vec![(with_leading_space(bytes, block), String::new())];
-    }
-    patches
-}
-
-/// Whether a `calcext:condition`'s value is one the model reads from the `style:map` beside it
-/// — `formula-is(…)`, `between(…)`, `not-between(…)` or a comparison (`>3`), the spellings
-/// LibreOffice gives the standard map's three kinds (`doc/ods-format.md` §3.6, measured).
-pub(crate) fn modelled_calcext(value: &str) -> bool {
-    let v = value.trim();
-    [
-        "formula-is(",
-        "between(",
-        "not-between(",
-        "<",
-        ">",
-        "=",
-        "!",
-    ]
-    .iter()
-    .any(|start| v.starts_with(start))
 }
 
 /// `table:visibility="collapse"` for a column hidden by hand — a column has no filter, so

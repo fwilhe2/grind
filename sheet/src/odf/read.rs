@@ -91,6 +91,11 @@ pub(super) struct Builder {
     /// rectangles, since a rule over a whole column is a million cells.
     rule_rects: HashMap<String, Vec<[u32; 4]>>,
     rule_styles: Vec<String>,
+    /// The rules of the current sheet in LibreOffice's spelling, each with the style it applies.
+    block_rules: Vec<(crate::rule::Rule, String)>,
+    /// A `table-cell` style's name as shown (`style:display-name`, else its own) to its name:
+    /// that spelling names styles so.
+    shown_names: HashMap<String, String>,
     /// What the file's rules for a cell's content say, and by which name.
     pub(super) validations: super::validations::Read,
     /// `table:default-cell-style-name` per column of the current sheet, and for the current row. A
@@ -305,6 +310,8 @@ impl Builder {
             cell_maps: HashMap::new(),
             rule_rects: HashMap::new(),
             rule_styles: Vec::new(),
+            block_rules: Vec::new(),
+            shown_names: HashMap::new(),
             validations: super::validations::Read::default(),
             col_styles: Vec::new(),
             col_edges: Vec::new(),
@@ -507,7 +514,8 @@ impl Builder {
     /// The current sheet's rules, out of the cells that carried a map (`doc/ods-format.md` §3.6):
     /// one rule per distinct (condition, applied style, base cell), LibreOffice's identity for
     /// one, over every cell whose style named it. Ordered by each style's map order, then by first
-    /// cell met.
+    /// cell met. LibreOffice's own spelling comes first and settles what both say: a cell's maps
+    /// hold only the first of its formats.
     fn finish_rules(&mut self) {
         let rects = std::mem::take(&mut self.rule_rects);
         let styles = std::mem::take(&mut self.rule_styles);
@@ -550,18 +558,26 @@ impl Builder {
             before.extend(chain.array_windows().map(|&[prev, next]| (prev, next)));
         }
         let order = crate::rule::priority(keys.len(), &before);
-        let rules = order
-            .into_iter()
-            .map(|i| {
-                let (condition, apply, base) = &keys[i];
-                crate::rule::Rule {
-                    ranges: crate::rule::rectangles(std::mem::take(&mut cells[i])),
-                    base: *base,
-                    condition: condition.clone(),
-                    style: self.inherited(apply).unwrap_or_default(),
-                }
-            })
-            .collect();
+        let mut rules = Vec::new();
+        for (rule, apply) in std::mem::take(&mut self.block_rules) {
+            let name = self.shown_names.get(&apply);
+            let style = name.and_then(|name| self.inherited(name));
+            let style = style.unwrap_or_default();
+            crate::rule::join(&mut rules, crate::rule::Rule { style, ..rule });
+        }
+        let spelled = rules.len();
+        for i in order {
+            let (condition, apply, base) = &keys[i];
+            let rule = crate::rule::Rule {
+                ranges: crate::rule::rectangles(std::mem::take(&mut cells[i])),
+                base: *base,
+                condition: condition.clone(),
+                style: self.inherited(apply).unwrap_or_default(),
+            };
+            if !rules[..spelled].iter().any(|other| rule.says(other)) {
+                rules.push(rule);
+            }
+        }
         if let Some(sheet) = self.doc.sheets.get_mut(self.sheet) {
             sheet.set_rules(rules);
         }
@@ -1947,6 +1963,7 @@ impl Context<Builder> for Table {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         self.record(name, attrs, b);
         match (name.ns, name.local.as_str()) {
+            (Ns::Calcext, "conditional-formats") if self.top => Some(Box::new(ConditionalFormats)),
             (Ns::Table, "table-row") => {
                 b.col = 0;
                 b.row_cells.clear();
@@ -2061,6 +2078,49 @@ impl Context<Builder> for Repeated {
                 *run = Some((run.map_or(from, |(first, _)| first), to - 1));
             }
         });
+    }
+}
+
+/// LibreOffice's own spelling of a sheet's conditional formats (`doc/ods-format.md` §3.6).
+struct ConditionalFormats;
+
+impl Context<Builder> for ConditionalFormats {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, _b: &mut Builder) -> Option<Ctx> {
+        let ranges = (name.is(Ns::Calcext, "conditional-format"))
+            .then(|| attrs.get(Ns::Calcext, "target-range-address"))??;
+        Some(Box::new(ConditionalFormat {
+            ranges: crate::print::addresses(ranges)
+                .filter_map(crate::print::print_range)
+                .collect(),
+        }))
+    }
+}
+
+/// One of them: its ranges, and a condition for each rule among what it holds.
+struct ConditionalFormat {
+    ranges: Vec<(Pos, Pos)>,
+}
+
+impl Context<Builder> for ConditionalFormat {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+        if name.is(Ns::Calcext, "condition") {
+            let said = |attribute| attrs.get(Ns::Calcext, attribute).unwrap_or_default();
+            let own = &b.doc.sheets.get(b.sheet)?.name;
+            let read = super::conditional::condition(said("value"), said("base-cell-address"), own);
+            if let Some((condition, base)) = read
+                && !self.ranges.is_empty()
+            {
+                let rule = crate::rule::Rule {
+                    ranges: crate::rule::rectangles(self.ranges.clone()),
+                    base,
+                    condition,
+                    style: CellStyle::default(),
+                };
+                b.block_rules
+                    .push((rule, said("apply-style-name").to_owned()));
+            }
+        }
+        None
     }
 }
 
@@ -2561,6 +2621,8 @@ impl Context<Builder> for Styles {
             if family != "table-cell" {
                 return Some(Box::new(super::context::Ignore));
             }
+            let shown = attrs.get(Ns::Style, "display-name").unwrap_or(&name);
+            b.shown_names.insert(shown.to_owned(), name.clone());
             if let Some(parent) = attrs.get(Ns::Style, "parent-style-name") {
                 b.style_parents.insert(name.clone(), parent.to_owned());
             }

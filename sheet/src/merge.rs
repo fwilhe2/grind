@@ -1223,12 +1223,13 @@ impl Vocabulary for Cells {
                 self.range = attribute("calcext:target-range-address").unwrap_or_default();
                 Read::Itself
             }
-            // LibreOffice's copy of what the cells' own styles say, which is what is read.
-            "calcext:condition"
-                if attribute("calcext:value")
-                    .is_some_and(|value| crate::odf::write::modelled_calcext(&value)) =>
-            {
-                Read::Whole
+            "calcext:condition" => {
+                let said = |name| attribute(name).unwrap_or_default();
+                let (value, base) = (said("calcext:value"), said("calcext:base-cell-address"));
+                match crate::odf::conditional::condition(&value, &base, &self.sheet) {
+                    Some(_) => Read::Whole,
+                    None => Read::None,
+                }
             }
             "text:p" if self.in_cell => Read::Itself,
             "text:s" | "text:tab" | "text:line-break" if self.in_cell => Read::Whole,

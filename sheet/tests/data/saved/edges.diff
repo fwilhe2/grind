@@ -1,7 +1,15 @@
 == bold where the tag holds a >
   </style:style>
++ ⏎  <style:style style:name="Rule1b5c560ac4149f16" style:family="table-cell">
++ <style:text-properties fo:color="#ff0000"/>
++ </style:style>
+  </style:style>
 + ⏎  <style:style style:name="ce2" style:family="table-cell">
 + <style:text-properties fo:font-weight="bold"/>
++ </style:style>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ <style:map style:condition="is-true-formula(AND([.A2]&gt;=1;[.A2]&lt;=3))" style:apply-style-name="Rule1b5c560ac4149f16" style:base-cell-address="Long.A2"/>
 + </style:style>
   ⏎     <table:table-cell table:formula='of:=IF([.A1]>
 - 2;"a>b";"no")' office:value-type="string" office:string-value="no">
@@ -20,7 +28,7 @@
 + ⏎    </table:table-row>
 + ⏎    <table:table-row>
 + ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
-+  all" table:style-name="ce2">
++  all" table:style-name="ce3">
 + <text:p>
 + it's > all
 + </text:p>
@@ -101,11 +109,60 @@
 + <style:map style:condition="is-true-formula([.A1]&gt;3)" style:apply-style-name="Rule1b5c560ac4149f16" style:base-cell-address="Long.A1"/>
 + </style:style>
 + ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:map style:condition="is-true-formula(AND([.A2]&gt;=1;[.A2]&lt;=3))" style:apply-style-name="Rule1b5c560ac4149f16" style:base-cell-address="Long.A2"/>
++ </style:style>
++ ⏎  <style:style style:name="ce4" style:family="table-cell">
 + <style:map style:condition="is-true-formula([.B3]&gt;2)" style:apply-style-name="Rule6a1b2591822d4e41" style:base-cell-address="Long.B3"/>
 + </style:style>
   ⏎    <table:table-row>
 - ⏎     <table:table-cell table:style-name="ce1" office:value-type="float" office:value="1">
 + ⏎     <table:table-cell table:style-name="ce2" office:value-type="float" office:value="1">
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="3">
++ ⏎    <table:table-row>
+  ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
+-  all">
++  all" table:style-name="ce3">
+  ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
++  all" table:style-name="ce3">
++ <text:p>
++ it's > all
++ </text:p>
++ </table:table-cell>
++ ⏎     <table:table-cell table:style-name="ce4"/>
++ <table:table-cell/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
++  all" table:style-name="ce3">
++ <text:p>
++ it's > all
++ </text:p>
++ </table:table-cell>
++ ⏎     <table:table-cell table:number-columns-repeated="2"/>
++ ⏎    </table:table-row>
+  ⏎    <calcext:conditional-formats>
+- ⏎     <calcext:conditional-format calcext:target-range-address="Long.A1:Long.A1">
+- ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="&gt;3" calcext:base-cell-address="Long.A1"/>
+- ⏎     </calcext:conditional-format>
+  ⏎     </calcext:conditional-format>
++ ⏎     <calcext:conditional-format calcext:target-range-address="Long.A1:Long.A1">
++ <calcext:condition calcext:apply-style-name="Rule1b5c560ac4149f16" calcext:value="formula-is([.A1]&gt;3)" calcext:base-cell-address="Long.A1"/>
++ </calcext:conditional-format>
+  ⏎     <calcext:conditional-format calcext:target-range-address="Long.A2:Long.A4">
+- ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="between(1,3)" calcext:base-cell-address="Long.A2"/>
+- ⏎     </calcext:conditional-format>
++ <calcext:condition calcext:apply-style-name="Rule1b5c560ac4149f16" calcext:value="formula-is(AND([.A2]&gt;=1;[.A2]&lt;=3))" calcext:base-cell-address="Long.A2"/>
++ </calcext:conditional-format>
++ ⏎     <calcext:conditional-format calcext:target-range-address="Long.B3:Long.B3">
++ <calcext:condition calcext:apply-style-name="Rule6a1b2591822d4e41" calcext:value="formula-is([.B3]&gt;2)" calcext:base-cell-address="Long.B3"/>
++ </calcext:conditional-format>
+== no rules
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="float" office:value="1">
++ ⏎     <table:table-cell office:value-type="float" office:value="1">
   ⏎    </table:table-row>
 - ⏎    <table:table-row table:number-rows-repeated="3">
 + ⏎    <table:table-row>
@@ -117,8 +174,7 @@
 + it's > all
 + </text:p>
 + </table:table-cell>
-+ ⏎     <table:table-cell table:style-name="ce3"/>
-+ <table:table-cell/>
++ ⏎     <table:table-cell table:number-columns-repeated="2"/>
 + ⏎    </table:table-row>
 + ⏎    <table:table-row>
 + ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
@@ -129,18 +185,6 @@
 + </table:table-cell>
 + ⏎     <table:table-cell table:number-columns-repeated="2"/>
 + ⏎    </table:table-row>
-  ⏎    <calcext:conditional-formats>
-- ⏎     <calcext:conditional-format calcext:target-range-address="Long.A1:Long.A1">
-- ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="&gt;3" calcext:base-cell-address="Long.A1"/>
-- ⏎     </calcext:conditional-format>
-  ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="duplicate" calcext:base-cell-address="Long.B1"/>
-- ⏎     </calcext:conditional-format>
-- ⏎     <calcext:conditional-format calcext:target-range-address="Long.A2:Long.A4">
-- ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="between(1,3)" calcext:base-cell-address="Long.A2"/>
-== no rules
-  ⏎    <table:table-row>
-- ⏎     <table:table-cell table:style-name="ce1" office:value-type="float" office:value="1">
-+ ⏎     <table:table-cell office:value-type="float" office:value="1">
   ⏎    <calcext:conditional-formats>
 - ⏎     <calcext:conditional-format calcext:target-range-address="Long.A1:Long.A1">
 - ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="&gt;3" calcext:base-cell-address="Long.A1"/>

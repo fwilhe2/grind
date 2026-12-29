@@ -16,7 +16,7 @@ one cell, and the import from `.xlsx` (`xlsx/src/rules.rs`, `doc/xlsx-format.md`
 5 is done too: every shell edits rules, through `grind_sheet::rule`'s editing half (`Look`,
 `add_from_input`, `summary`) so that none of them has a vocabulary of its own.
 
-Three things the build settled that §2 left open, each written down where it lives:
+Four things the build settled that §2 left open, each written down where it lives:
 
 - **A rule has several ranges and one base cell**, not `range: (Pos, Pos)`: both formats give a
   rule that shape (Excel's `sqref`, ODF's one `style:base-cell-address` however many cells carry
@@ -27,6 +27,10 @@ Three things the build settled that §2 left open, each written down where it li
 - **A rule is written over the whole range it was given**, blank cells as repeated ones: a rule over
   `A1:A1048576` is one element past the last filled row. What the sheet uses stays what its content
   spans, so printing, fitting and `Ctrl+End` do not follow a rule.
+
+- **LibreOffice's own block is read and, where a file has one, written.** It hides every `style:map`
+  of the document, and it holds second formats on a cell that no map says
+  (`doc/ods-format.md` §3.6). A file without one gets none (`sheet/src/odf/conditional.rs`).
 
 ## Why it is in
 
