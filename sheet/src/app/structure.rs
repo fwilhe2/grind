@@ -362,7 +362,7 @@ impl App {
         Ok(removed)
     }
 
-    /// A sheet's data bars ([`crate::bar`]); a cell in several has the first.
+    /// A sheet's data bars ([`crate::DataBar`]); a cell in several has the first.
     pub fn bars(&self, sheet: usize) -> Result<Vec<DataBar>> {
         let state = self.state.read().unwrap();
         let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;

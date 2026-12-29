@@ -2,11 +2,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Data bars through `App` (`grind_sheet::bar`): what a window is handed for each cell, and what
+//! Data bars through `App` (`grind_sheet::DataBar`): what a window is handed for each cell, and what
 //! editing the sheet does to them.
 
-use grind_sheet::bar::{Axis, DataBar, End, Which};
-use grind_sheet::{App, CellValue, Pos};
+use grind_sheet::{App, BarAxis as Axis, BarEnd as End, BarSide as Which, CellValue, DataBar, Pos};
 
 const BLUE: &str = "#3366cc";
 

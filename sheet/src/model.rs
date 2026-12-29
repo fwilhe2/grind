@@ -319,7 +319,7 @@ pub struct Sheet {
     /// (`doc/conditional-format.md`, [`crate::rule`]).
     #[serde(default)]
     rules: Vec<crate::rule::Rule>,
-    /// Its data bars; a cell in several has the first ([`crate::bar`]).
+    /// Its data bars; a cell in several has the first ([`crate::DataBar`]).
     #[serde(default)]
     bars: Vec<crate::bar::DataBar>,
     /// What its cells accept (`doc/ods-format.md` §3.11), no cell in two of them.

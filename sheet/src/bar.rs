@@ -84,7 +84,7 @@ impl End {
     /// Why it stands for nothing, for a person.
     fn wrong(&self) -> Option<String> {
         match self {
-            End::Number(n) if !n.is_finite() => Some(tr!("\"{text}\" is not a number", text = n)),
+            End::Number(n) if !n.is_finite() => Some(tr!("“{text}” is not a number", text = n)),
             End::Percent(p) | End::Percentile(p) if !(0.0..=100.0).contains(p) => {
                 Some(tr!("a percentage is from 0 to 100").to_owned())
             }

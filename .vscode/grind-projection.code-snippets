@@ -165,6 +165,14 @@
     ],
     "description": "A conditional-format rule: while the condition holds at a cell of the range, the style is drawn over the cell's own."
   },
+  "node: data-bar": {
+    "scope": "kdl",
+    "prefix": "data-bar",
+    "body": [
+      "data-bar ${1:B2:B20} color=\"${2:#3366cc}\""
+    ],
+    "description": "Bars behind the numbers of the range, as long as each is large within it."
+  },
   "node: validation": {
     "scope": "kdl",
     "prefix": "validation",

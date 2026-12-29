@@ -25,7 +25,7 @@ mod notebook;
 // The document and what changes it.
 pub mod a1;
 pub mod action;
-pub mod bar;
+mod bar;
 pub mod chart;
 pub mod filter;
 pub mod formula;
@@ -83,6 +83,7 @@ pub use grind_core::{
 
 pub use action::{Action, Footprint};
 pub use app::{ErrorCause, Sorted, Turned};
+pub use bar::{Axis as BarAxis, DataBar, Drawn as Bar, End as BarEnd, Which as BarSide};
 pub use calc::{Tape, TapeInk, TapeLine, TapeSpan};
 pub use chart::{
     Axis as ChartAxis, Chart, ChartData, ChartKind, Guess as ChartGuess, Legend as ChartLegend,

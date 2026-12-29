@@ -131,7 +131,7 @@ pub enum Action {
         sheet: usize,
         rules: Vec<crate::rule::Rule>,
     },
-    /// A sheet's data bars ([`crate::bar`]), the whole list: a cell in several has the first.
+    /// A sheet's data bars ([`crate::DataBar`]), the whole list: a cell in several has the first.
     SetBars {
         sheet: usize,
         bars: Vec<crate::bar::DataBar>,
