@@ -68,10 +68,8 @@ pub fn perform(
     match grind_open::dropped(&name, &bytes, Some(onto)) {
         grind_open::Dropped::Open => {
             let controller = NSDocumentController::sharedDocumentController(mtm);
-            if let Ok(controller) = controller.downcast::<Controller>()
-                && let Err(message) = controller.open_path(&path)
-            {
-                prompt::tell(mtm, tr!("The document could not be opened."), &message);
+            if let Ok(controller) = controller.downcast::<Controller>() {
+                controller.open_later(&path);
             }
         }
         grind_open::Dropped::Insert => insert(&path),

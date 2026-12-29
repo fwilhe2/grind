@@ -117,7 +117,7 @@ grind decides what a file is by reading it, not by its name. An Excel workbook, 
 
 **Recent documents.** The windows' open dialog lists the documents you used last under **Recent**; on Windows they are also added to the system's recent documents. The terminal's welcome pane lists the last nine, and the keys `1` to `9` open them. The browser keeps a copy of the last four documents you opened or saved, because a web page cannot reopen a file from your disk; they are on its welcome pane and in the command palette, and **Forget the recent documents** removes them.
 
-**A large file.** While one opens, the Windows program and the browser show a dialog with Cancel, and the terminal says so in its status line, where Esc stops it. Cancelled, the document you had stays as it was.
+**A large file.** While one opens, the Windows program, the browser and the Mac app show a dialog with Cancel, and the terminal says so in its status line, where Esc stops it. Cancelled, the document you had stays as it was.
 
 **Dropping a file.** Drop a document on a window to open it, as Open would: on a Mac it opens in a window of its own. Drop a picture on a text document to put it in below the paragraph you are in. A file grind does not open is refused with a message saying why. The terminal has no window to drop on.
 

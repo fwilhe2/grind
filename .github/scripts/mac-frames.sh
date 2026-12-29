@@ -637,6 +637,29 @@ cmp -s "$out/welcome-light-1.png" "$out/welcome-dark-1.png" \
     && fail "the welcome window's dark frame is its light one"
 say "   the welcome window renders reproducibly in both appearances"
 
+say "== a large file"
+# Read on a worker, so the windows answer meanwhile, a small window says so, and its Cancel leaves
+# everything as it was. The document already open is the one the drive was started with.
+awk 'BEGIN { for (i = 1; i <= 300000; i++) printf "%d,item %d,%d.5,%d,%d\n", i, i, i * 3, i % 7, i % 11 }' \
+    > "$out/big.csv"
+printf 'open %s\ngiveup %s\nopen %s\nopen %s\n' "$out/big.csv" "$out/big.csv" "$out/spoken.fods" \
+    "$out/spoken.fods" > "$out/big.drive"
+"$grind" sheet new "$out/spoken.fods" > /dev/null
+bounded 240 "$mac" "$out/sample/sample.fods" --drive "$out/big.drive" --out "$out/big" \
+    > "$out/big.txt" || fail "the drive that opens a large file failed: $(cat "$out/big.txt")"
+grep '^open:' "$out/big.txt"
+opened() {
+    grep '^open:' "$out/big.txt" | sed -n "$1p" | grep "$2" > /dev/null \
+        || fail "$3: $(cat "$out/big.txt")"
+}
+opened 1 'said so true, documents 1 then 2$' "the large file did not open with a window saying so"
+opened 2 'said so true, documents 2 then 2$' "Cancel did not give the large file up"
+opened 3 'documents 2 then 3$' "a small file did not open"
+opened 4 'documents 3 then 3$' "a file that was open was opened a second time"
+stall="$(sed -n 's/^open: .*without an answer \([0-9]*\) ms reading.*/\1/p' "$out/big.txt" | sed -n 1p)"
+[ "$stall" -lt 500 ] || fail "the windows gave no answer for $stall ms while a large file was read"
+say "   the windows answer while a large file is read, and Cancel gives it up"
+
 say "== the accessibility floor"
 # Decision 10's floor, read back in-process: the page is a text area whose value is the document
 # and whose selected range follows the caret; a move on the grid announces where it went.

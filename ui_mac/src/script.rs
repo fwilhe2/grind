@@ -17,6 +17,8 @@
 //! mark ´               an input method's marked text (Mac)
 //! commit é             an input method's commit (Mac)
 //! sidebar Data.C3      the sidebar row whose title holds this, chosen (Mac)
+//! open /tmp/big.fods   that file opened as File ▸ Open does, and how the windows answered (Mac)
+//! giveup /tmp/big.fods the same, and Cancel pressed when a window says it takes long (Mac)
 //! a11y                 what the document tells a screen reader, printed
 //! ```
 
@@ -43,6 +45,8 @@ pub enum Step {
     Commit(String),
     /// The sidebar row whose title holds this text, chosen.
     Sidebar(String),
+    /// The file at this path opened; with `true`, given up on the way.
+    Open(String, bool),
     /// The key view's accessibility attributes and the grid's last announcement, printed as an
     /// `a11y:` line — decision 10's floor, asserted rather than hoped for.
     Accessibility,
@@ -162,6 +166,7 @@ pub fn parse(script: &str) -> Result<Vec<Step>, (usize, String)> {
             "mark" if !rest.is_empty() => Step::Mark(rest.to_owned()),
             "commit" if !rest.is_empty() => Step::Commit(rest.to_owned()),
             "sidebar" if !rest.is_empty() => Step::Sidebar(rest.to_owned()),
+            "open" | "giveup" if !rest.is_empty() => Step::Open(rest.to_owned(), verb == "giveup"),
             "a11y" if rest.is_empty() => Step::Accessibility,
             other => return Err(fail(format!("`{other}` is not a step"))),
         };
@@ -240,6 +245,13 @@ mod tests {
         assert!(parse("mark").is_err(), "marked text is some text");
         assert!(parse("sidebar").is_err(), "a row is named by some text");
         assert_eq!(parse("a11y").unwrap(), [Step::Accessibility]);
+        assert_eq!(
+            parse("open a b.fods\ngiveup c.fods").unwrap(),
+            [
+                Step::Open("a b.fods".into(), false),
+                Step::Open("c.fods".into(), true)
+            ]
+        );
         assert!(parse("a11y now").is_err());
         assert_eq!(
             parse("sidebar Data.C3").unwrap(),

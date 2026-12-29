@@ -171,6 +171,8 @@ pub fn heard() -> String {
 /// takes, in-process and so with no Accessibility or Input Monitoring permission.
 #[cfg(target_os = "macos")]
 mod mac {
+    use std::time::{Duration, Instant};
+
     use objc2::rc::Retained;
     use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
     use objc2::{MainThreadMarker, MainThreadOnly, msg_send, sel};
@@ -571,6 +573,45 @@ mod mac {
             )
     }
 
+    /// Open the file at `path` as a person does, and say how long the windows went without an answer
+    /// while it was read, and while its window was made.
+    fn open(
+        app: &NSApplication,
+        mtm: MainThreadMarker,
+        path: &str,
+        give_up: bool,
+    ) -> Result<String, String> {
+        let controller = NSDocumentController::sharedDocumentController(mtm)
+            .downcast::<crate::document::Controller>()
+            .map_err(|_| "there is no document controller")?;
+        let before = controller.documents().count();
+        let started = Instant::now();
+        controller.open_later(std::path::Path::new(path));
+        let (mut longest, mut said, mut last) = (Duration::ZERO, false, Duration::ZERO);
+        while let Some(says) = controller.is_opening() {
+            longest = longest.max(last);
+            said |= says;
+            if says && give_up {
+                controller.give_up(None);
+            }
+            if started.elapsed() > Duration::from_secs(100) {
+                return Err(format!("{path} is still being opened"));
+            }
+            let turn = Instant::now();
+            pump(app, 0.01);
+            last = turn.elapsed();
+        }
+        let took = started.elapsed().as_millis();
+        pump(app, 1.0);
+        Ok(format!(
+            "open: {took} ms, without an answer {} ms reading and {} ms showing, said so {said}, \
+             documents {before} then {}",
+            longest.as_millis(),
+            last.as_millis(),
+            controller.documents().count(),
+        ))
+    }
+
     /// Replay `drive`'s script against the application `launch` just opened, and answer the
     /// process's exit code: zero when every step ran.
     pub fn replay(mtm: MainThreadMarker, drive: &Drive, document: Option<&NSDocument>) -> i32 {
@@ -636,6 +677,9 @@ mod mac {
                     .and_then(|document| document.downcast_ref::<Document>())
                     .ok_or_else(|| "there is no document".to_owned())
                     .and_then(|document| document.choose_place(text)),
+                Step::Open(path, give_up) => {
+                    open(&app, mtm, path, *give_up).map(|line| println!("{line}"))
+                }
                 Step::Save => match document {
                     Some(document) => {
                         // SAFETY: `saveDocument:` is an action, and a nil sender is allowed.

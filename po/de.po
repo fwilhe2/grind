@@ -9224,9 +9224,6 @@ msgstr "Das Bild beschreiben"
 msgid "{name} is a presentation, and grind opens spreadsheets and text documents"
 msgstr "{name} ist eine Präsentation, und grind öffnet Tabellen und Textdokumente"
 
-msgid "{name} is not a document grind opens"
-msgstr "{name} ist kein Dokument, das grind öffnet"
-
 msgid "nothing is open"
 msgstr "nichts ist geöffnet"
 

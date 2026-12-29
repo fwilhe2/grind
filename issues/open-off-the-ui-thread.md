@@ -9,14 +9,12 @@ SPDX-License-Identifier: CC-BY-4.0
 ## Problem
 
 Opening a large workbook takes time: one of 1.6 million styled cells takes about a minute
-(`doc/feature-matrix.md`, gap 2). Only the two GNOME windows, the terminal and, for opening, Windows do that
-work off their UI thread. The GNOME spreadsheet reads on a worker (`Ui::load_then`), shows a toast, defers
+(`doc/feature-matrix.md`, gap 2). The two GNOME windows and the terminal do that work off their UI thread, and Windows and the Mac
+the opening. The GNOME spreadsheet reads on a worker (`Ui::load_then`), shows a toast, defers
 recalculation (`App::defer_recalc`) and pays it on a worker under a read lock, with its actions off.
 
-The Mac reads, imports and recalculates on its UI thread, and Windows and the browser recalculate on
-it. While one works, it does not redraw, does not answer, and on Windows and the Mac is marked as not
-responding. A large `.docx` import has the same problem in the text
-windows. The shared half is `grind_open::open` (`open/src/lib.rs`).
+Windows, the Mac and the browser recalculate on it. While one works, it does not redraw, does not answer, and on Windows and the Mac is marked as not
+responding. The shared half is `grind_open::open` (`open/src/lib.rs`).
 
 ## Proposal
 
@@ -29,7 +27,7 @@ Decisions:
   `App::open_document`), as `Ui::load_then` does. A shell only starts the worker, shows that it is
   opening, and refuses a second open meanwhile.
 - **What the window shows while it waits** is each platform's own (`doc/native-chrome.md` §1): a
-  toast on GNOME, a dialog with Cancel on Windows, the document window's progress on
+  toast on GNOME, a dialog with Cancel on Windows, a small window with Cancel on
   the Mac, the status line in the terminal, a dialog with Cancel in the browser.
 - **The browser needs a Worker** for imports, which sends ODF back: it shares no memory with the page,
   so a document cannot be passed. The page reads that ODF in turns (`doc/web-shell.md`, "Opening a
@@ -52,7 +50,8 @@ Decisions:
 - [x] Windows (`ui_win32/src/opening.rs`): a worker thread, and after a moment a dialog over the window whose
       Cancel gives the open up. Checked for Windows and the worker tested; nobody has seen the dialog there yet.
       A file named on the command line is still read before there is a window.
-- [ ] Mac: off the main thread, back on it with the document.
+- [x] Mac (`ui_mac/src/opening.rs`): a worker under AppKit's own open, and after a moment a window with Cancel;
+      `mac-frames.sh` opens a large file and times how long the windows go without an answer.
 - [x] Terminal (`ui_tui/src/opening.rs`): a worker, the status line, keys refused meanwhile except
       Esc and Ctrl+C, which go back to the document that was open.
 - [x] Browser (`ui_web/src/opening.rs`): a Web Worker for imports, spreadsheets read in turns, a dialog with

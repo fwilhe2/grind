@@ -42,14 +42,19 @@ pub fn kind_of(type_name: &str) -> Option<DocumentKind> {
     }
 }
 
+/// Recognised and refused, which is better than an empty document of some other kind.
+pub fn presentation(name: &str) -> String {
+    tr!(
+        "{name} is a presentation, and grind opens spreadsheets and text documents",
+        name = name
+    )
+}
+
 /// The kind some bytes are, as the controller answers it: an ODF document's own, or the kind its
 /// import makes.
 pub fn sniff(name: &str, bytes: &[u8]) -> Result<DocumentKind, String> {
     match grind_open::kind(name, bytes) {
-        Some(DocumentKind::Presentation) => Err(tr!(
-            "{name} is a presentation, and grind opens spreadsheets and text documents",
-            name = name
-        )),
+        Some(DocumentKind::Presentation) => Err(presentation(name)),
         Some(kind) => Ok(kind),
         None => Err(tr!(
             "{file}: not an ODF spreadsheet or text document",
@@ -59,7 +64,7 @@ pub fn sniff(name: &str, bytes: &[u8]) -> Result<DocumentKind, String> {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{Controller, Document};
+pub use mac::{Controller, Document, error_of};
 
 #[cfg(target_os = "macos")]
 mod mac {
@@ -76,9 +81,9 @@ mod mac {
         ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
     };
     use objc2_app_kit::{
-        NSBackingStoreType, NSDocument, NSDocumentChangeType, NSDocumentController, NSOpenPanel,
-        NSSaveOperationType, NSSavePanel, NSSplitViewController, NSSplitViewItem, NSTextField,
-        NSView, NSWindow, NSWindowController, NSWindowStyleMask,
+        NSBackingStoreType, NSButton, NSDocument, NSDocumentChangeType, NSDocumentController,
+        NSOpenPanel, NSSaveOperationType, NSSavePanel, NSSplitViewController, NSSplitViewItem,
+        NSTextField, NSView, NSWindow, NSWindowController, NSWindowStyleMask,
     };
     use objc2_foundation::{
         NSArray, NSCocoaErrorDomain, NSData, NSDictionary, NSError, NSInteger,
@@ -89,6 +94,7 @@ mod mac {
     use crate::formatting::Formats;
     use crate::grid_view::{Pane, sheet_view};
     use crate::inspector::{self, Inspector};
+    use crate::opening::{Content, Done, Openings};
     use crate::page_view::{self, TextPane, page_view};
     use crate::sidebar::{Places, Sidebar};
     use crate::source_pane::{self, SourcePane};
@@ -96,34 +102,7 @@ mod mac {
     use crate::{accessory, banner, find_bar, grid_view, sidebar};
     use grind_core::tr;
 
-    /// What a document holds: one of the suite's two `App`s.
-    pub enum Content {
-        Sheet(Arc<grind_sheet::App>),
-        Text(Arc<grind_text::App>),
-    }
-
     impl Content {
-        fn open(name: &str, bytes: &[u8]) -> Result<Content, String> {
-            let fail = |error: &dyn std::fmt::Display| format!("{name}: {error}");
-            match grind_open::kind(name, bytes) {
-                Some(DocumentKind::Spreadsheet) => {
-                    let app = grind_sheet::App::new();
-                    app.open_bytes(name, bytes).map_err(|e| fail(&e))?;
-                    Ok(Content::Sheet(Arc::new(app)))
-                }
-                Some(DocumentKind::Text) => {
-                    let app = grind_text::App::new();
-                    // A Markdown file opens as itself, its pictures found beside it.
-                    app.open_markdown(name, bytes, &grind_open::beside(Path::new(name)))
-                        .map_err(|e| fail(&e))?;
-                    // Spelling, in the document's own language (`doc/spelling.md`).
-                    grind_spell::ensure(&app);
-                    Ok(Content::Text(Arc::new(app)))
-                }
-                _ => Err(tr!("{name} is not a document grind opens", name = name)),
-            }
-        }
-
         /// The document as the file at `path` asks for it: Markdown for a Markdown name, with any
         /// new picture written beside it; ODF in `form` otherwise.
         fn save(&self, form: Form, path: Option<&Path>) -> Result<Vec<u8>, String> {
@@ -159,6 +138,8 @@ mod mac {
     #[derive(Default)]
     pub struct State {
         content: RefCell<Option<Content>>,
+        /// A text document's pages as they were set while it was read, until its window has them.
+        pages: RefCell<Option<Box<grind_print::session::Prepared>>>,
         /// The spreadsheet's views' shared state, once its window exists.
         pane: RefCell<Option<Rc<Pane>>>,
         /// The text document's page, once its window exists.
@@ -195,6 +176,13 @@ mod mac {
         if error.is_null() {
             return;
         }
+        // SAFETY: `error` is a valid out-pointer the caller owns, and an out-parameter error is
+        // returned autoreleased by convention.
+        unsafe { *error = Retained::autorelease_ptr(error_of(0, message)) };
+    }
+
+    /// An error of Cocoa's domain that says `message`.
+    pub fn error_of(code: NSInteger, message: &str) -> Retained<NSError> {
         let description = NSString::from_str(message);
         let value: &AnyObject = &description;
         // SAFETY: the key is a Foundation constant.
@@ -202,11 +190,7 @@ mod mac {
         let info = NSDictionary::<NSString, AnyObject>::from_slices(&[key], &[value]);
         // SAFETY: the domain is a Foundation constant, and a dictionary of strings is a valid
         // user-info dictionary.
-        let made =
-            unsafe { NSError::errorWithDomain_code_userInfo(NSCocoaErrorDomain, 0, Some(&info)) };
-        // SAFETY: `error` is a valid out-pointer the caller owns, and an out-parameter error is
-        // returned autoreleased by convention.
-        unsafe { *error = Retained::autorelease_ptr(made) };
+        unsafe { NSError::errorWithDomain_code_userInfo(NSCocoaErrorDomain, code, Some(&info)) }
     }
 
     fn rect(x: f64, y: f64, w: f64, h: f64) -> NSRect {
@@ -385,7 +369,7 @@ mod mac {
                         *self.ivars().pane.borrow_mut() = Some(pane);
                     }
                     Some(Content::Text(app)) => {
-                        let pane = TextPane::new(app.clone());
+                        let pane = TextPane::new(app.clone(), self.ivars().pages.take());
                         let size = window.frame().size;
                         let scroll = page_view(&pane, size, mtm);
                         let places: Rc<dyn Places> = pane.clone();
@@ -553,23 +537,18 @@ mod mac {
     impl Document {
         fn read(&self, url: &NSURL) -> Result<(), String> {
             let path = url.to_file_path().ok_or(tr!("only a file can be opened"))?;
-            let name = path.display().to_string();
-            let bytes = std::fs::read(&path).map_err(|error| format!("{name}: {error}"))?;
-            let (name, bytes, imported) =
-                match grind_open::import_file(&path, &bytes).transpose()? {
-                    Some(imported) => {
-                        *self.ivars().import_report.borrow_mut() = Some(imported.report);
-                        (
-                            imported.name.clone(),
-                            imported.odf,
-                            Some((imported.name, imported.warning.unwrap_or_default())),
-                        )
-                    }
-                    None => (name, bytes, None),
-                };
-            let content = Content::open(&name, &bytes)?;
-            *self.ivars().content.borrow_mut() = Some(content);
-            *self.ivars().imported.borrow_mut() = imported;
+            let shared = NSDocumentController::sharedDocumentController(self.mtm());
+            let read = (shared.downcast::<Controller>().ok())
+                .and_then(|controller| controller.take_read(&path));
+            let read = read.map_or_else(|| crate::opening::read(&path), Ok)?;
+            let state = self.ivars();
+            if let Some(imported) = &read.imported {
+                *state.import_report.borrow_mut() = Some(imported.report.clone());
+            }
+            *state.imported.borrow_mut() = (read.imported)
+                .map(|imported| (imported.name, imported.warning.unwrap_or_default()));
+            *state.pages.borrow_mut() = read.pages;
+            *state.content.borrow_mut() = Some(read.content);
             Ok(())
         }
 
@@ -1012,6 +991,7 @@ mod mac {
         #[unsafe(super(NSDocumentController))]
         #[thread_kind = MainThreadOnly]
         #[name = "GrindDocumentController"]
+        #[ivars = Openings]
         pub struct Controller;
 
         impl Controller {
@@ -1037,7 +1017,11 @@ mod mac {
                 url: &NSURL,
                 error: *mut *mut NSError,
             ) -> Option<Retained<NSString>> {
-                type_of(url, error)
+                let read = (url.to_file_path()).and_then(|path| self.kind_read(&path));
+                match read.and_then(super::type_name) {
+                    Some(name) => Some(NSString::from_str(name)),
+                    None => type_of(url, error),
+                }
             }
 
             /// Opened as usual, and then an import is made untitled: it has no file of its own to
@@ -1054,6 +1038,17 @@ mod mac {
                     msg_send![super(self), makeDocumentWithContentsOfURL: url, ofType: type_name, error: error]
                 };
                 document.map(untitled_if_imported)
+            }
+
+            /// What File ▸ Open, Open Recent and the Finder come through.
+            #[unsafe(method(openDocumentWithContentsOfURL:display:completionHandler:))]
+            fn open_document(&self, url: &NSURL, display: bool, done: Option<&Done>) {
+                self.open_aside(url, display, done);
+            }
+
+            #[unsafe(method(giveUpOpening:))]
+            fn give_up_opening(&self, sender: &NSButton) {
+                self.give_up(Some(sender.tag()));
             }
 
             /// Every file, not only the types the system has heard of: a flat `.fods`, a
@@ -1119,9 +1114,9 @@ mod mac {
         /// Make the shared document controller. Called once, before anything asks for
         /// `NSDocumentController::sharedDocumentController`.
         pub fn install(mtm: MainThreadMarker) -> Retained<Controller> {
-            // SAFETY: `init` is `NSDocumentController`'s designated initialiser, and this class
-            // has no instance variables of its own to set.
-            unsafe { msg_send![Controller::alloc(mtm), init] }
+            let this = Controller::alloc(mtm).set_ivars(Openings::default());
+            // SAFETY: `init` is `NSDocumentController`'s designated initialiser.
+            unsafe { msg_send![super(this), init] }
         }
 
         /// An empty document of `kind`, shown.
@@ -1230,8 +1225,8 @@ mod mac {
             Ok(document)
         }
 
-        /// The document at `path`, opened and shown — the same path File ▸ Open takes, minus
-        /// the panel.
+        /// The document at `path`, opened and shown before this returns, for whoever goes on with
+        /// it. A person's open is [`Controller::open_later`].
         pub fn open_path(&self, path: &Path) -> Result<Retained<NSDocument>, String> {
             let url = NSURL::from_file_path(path).ok_or("not a file path")?;
             let type_name = self

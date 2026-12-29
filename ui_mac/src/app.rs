@@ -585,7 +585,12 @@ impl Delegate {
         }
         let controller = &self.ivars().controller;
         let opened = match (&opening.path, opening.kind) {
-            (Some(path), _) => controller.open_path(path).map(Some),
+            // A drive goes on with the document.
+            (Some(path), _) if opening.drive.is_some() => controller.open_path(path).map(Some),
+            (Some(path), _) => {
+                controller.open_later(path);
+                Ok(None)
+            }
             // The document is handed to a drive like an opened one is, so its transcript can say
             // where the selection is and its `save` has something to save.
             (None, Some(kind)) => controller.new_document(kind).map(Some),
@@ -657,13 +662,7 @@ impl Delegate {
                 _ => unsafe { self.ivars().controller.openDocument(None) },
             },
             Picked::Recent(path) => {
-                if let Err(message) = self.ivars().controller.open_path(&path) {
-                    alert(
-                        self.mtm(),
-                        tr!("The document could not be opened."),
-                        &message,
-                    );
-                }
+                self.ivars().controller.open_later(&path);
             }
         }
     }

@@ -141,7 +141,8 @@ fn now() -> Duration {
 }
 
 impl TextPane {
-    pub fn new(app: Arc<App>) -> Rc<TextPane> {
+    /// A page view of `app`, whose pages are set already where `pages` has them.
+    pub fn new(app: Arc<App>, pages: Option<Box<grind_print::session::Prepared>>) -> Rc<TextPane> {
         let pane = Rc::new(TextPane {
             app,
             text: CoreText::new(BASE_PT),
@@ -176,6 +177,9 @@ impl TextPane {
             grammar: RefCell::new(grind_grammar::setting::Setting::load()),
             grammar_offer: RefCell::new(None),
         });
+        if let Some(pages) = pages {
+            pane.session.adopt(*pages);
+        }
         pane.check_grammar();
         pane
     }

@@ -38,6 +38,10 @@ grind-spell = { path = "../spell" }
 # The built-in grammar checker, and the remembered grammar setting (doc/grammar.md).
 grind-grammar = { path = "../grammar" }
 objc2 = "0.6"
+# A large file read on a worker (`opening.rs`): the handler AppKit wants told when it is open, and
+# the way back to the main thread.
+block2 = "0.6"
+dispatch2 = { version = "0.3", default-features = false, features = ["std"] }
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std",
     "NSArray",
@@ -61,6 +65,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
 ] }
 objc2-app-kit = { version = "0.3", default-features = false, features = [
     "std",
+    "block2",
     "objc2-core-foundation",
     "objc2-core-graphics",
     "NSAccessibility",
@@ -105,6 +110,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSPopover",
     "NSPrintInfo",
     "NSPrintOperation",
+    "NSProgressIndicator",
     "NSResponder",
     "NSRunningApplication",
     "NSSavePanel",

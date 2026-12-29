@@ -69,6 +69,7 @@ mod keys;
 mod menu;
 mod metrics;
 mod notice;
+mod opening;
 mod ops;
 #[cfg(target_os = "macos")]
 mod page_view;

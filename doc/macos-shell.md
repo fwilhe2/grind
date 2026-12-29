@@ -205,6 +205,14 @@ convention". What makes it safe here rather than reckless:
 for tabs), and a document-based application with no windows is still running. The shell's own
 state is per document rather than per window, which is the shape `Pane` already was.
 
+**A file is read on a worker** (`opening.rs`). The panel, Open Recent and the Finder all come through
+`openDocumentWithContentsOfURL:display:completionHandler:`. `Controller` answers it by reading the file first,
+recalculation and a text's pages included, and only then calls AppKit's own, which makes the document of what was
+read. So Open Recent, the error shown and a file that is open already stay AppKit's. `NSDocument`'s own way
+(`canConcurrentlyReadDocumentsOfType:`) makes the document object on the worker, and ours belongs to the main
+thread. After 0.4 s a small window with a moving bar and Cancel says what is opening; it holds up no other window.
+Revert, and AppKit bringing windows back at a launch, still read on the main thread.
+
 ### 6. A welcome window, and a recent list for nothing — *W11 in the Mac's shape*
 
 `ui_win32` decision 11 applies unchanged in substance: a launch with nothing to open shows the
@@ -364,6 +372,7 @@ ui_mac/
     sheet/{geom,paint,select,state,search}.rs  *   the portable half of the grid, over the hoists
     text/{geom,face,state,input,paint}.rs      *   the portable half of the page (M6)
     app.rs             [M]  the application delegate and the menu bar built from `menu.rs`
+    opening.rs         [~]  a file read on a worker, and the window that says so
     document.rs        [~]  the type names and the byte sniff; the NSDocument subclass holding an `App`
     grid_view.rs       [M]  the grid, inside an NSScrollView
     page_view.rs       [M]  the page, and NSTextInputClient (M6)

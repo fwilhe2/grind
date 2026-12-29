@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Opening a large file on the Mac no longer freezes the other windows: a small window says what is opening, and Cancel
+  gives it up.
+
 ### Fixes
 
 ## 0.11.1 — 2026-12-28
