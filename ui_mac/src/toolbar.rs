@@ -46,7 +46,7 @@ pub struct Bar {
 }
 
 /// A colour a document stores, as the colour a well shows — `None` as `fallback`.
-fn ns_color(value: Option<&str>, fallback: Retained<NSColor>) -> Retained<NSColor> {
+pub fn ns_color(value: Option<&str>, fallback: Retained<NSColor>) -> Retained<NSColor> {
     match value.and_then(grind_core::color::parse) {
         Some((r, g, b)) => NSColor::colorWithSRGBRed_green_blue_alpha(
             f64::from(r) / 255.0,

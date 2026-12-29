@@ -128,7 +128,7 @@ each platform's own controls:
 - [x] GTK: a popover beside the cells, from the format bar, the cell menu, the column menu and the palette.
 - [x] Browser: the same in a popover.
 - [x] Windows: colours as pictures and the rest in a dialog beside the cells.
-- [ ] macOS: colours as pictures in the Format menu, the rest in a popover.
+- [x] macOS: colours as pictures and the rest in a popover beside the cells.
 - [ ] Terminal: a pane that shows each choice in the sheet as the cursor moves over it.
 - [ ] The user guide, `doc/feature-matrix.md`, `CHANGELOG.md`.
 

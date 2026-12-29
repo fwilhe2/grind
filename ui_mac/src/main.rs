@@ -39,6 +39,8 @@ mod args;
 #[cfg(target_os = "macos")]
 mod banner;
 #[cfg(target_os = "macos")]
+mod bars_popover;
+#[cfg(target_os = "macos")]
 mod chart_preview;
 #[cfg(target_os = "macos")]
 mod clipboard;

@@ -1677,6 +1677,7 @@ pub static GRID_CONTEXT: Menu = Menu {
         command("Comment on This Cell…", None, Command::Comment),
         command("Choose from List", None, Command::ChooseEntry),
         command("Accepted Entries…", None, Command::AcceptEntries),
+        command("Data Bars…", None, Command::DataBars),
         command("Link This Cell…", None, Command::LinkCell),
         command("Open Link", None, Command::FollowLink),
         command("Function…", None, Command::InsertFunction),
@@ -1735,6 +1736,8 @@ pub static COLUMN_CONTEXT: Menu = Menu {
         command("Fit Width to Content", None, Command::Columns(Track::Fit)),
         command("Hide", None, Command::Columns(Track::Hide)),
         command("Show", None, Command::Columns(Track::Show)),
+        Item::Separator,
+        command("Data Bars…", None, Command::DataBars),
     ],
 };
 

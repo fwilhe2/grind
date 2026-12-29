@@ -38,7 +38,7 @@ use crate::text::format::{self as page, Facts};
 use crate::tools::Heading;
 
 /// A colour as a document stores it.
-fn hex((r, g, b): Rgb) -> String {
+pub fn hex((r, g, b): Rgb) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 

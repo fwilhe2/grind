@@ -126,6 +126,8 @@ pub struct Pane {
     pub(crate) find_bar: RefCell<Option<Retained<FindBar>>>,
     /// The filter list opened last.
     filter_popover: RefCell<Option<Retained<crate::filter_popover::FilterPopover>>>,
+    /// The data bars' popover opened last.
+    bars_popover: RefCell<Option<Retained<crate::bars_popover::BarsPopover>>>,
     /// Whether formulas are read in plain English — View ▸ Friendly Formulas.
     pub friendly: Cell<bool>,
     /// What the last move announced (decision 10) — kept so a drive can read back what
@@ -207,6 +209,7 @@ impl Pane {
             document_listeners: RefCell::new(Vec::new()),
             find_bar: RefCell::new(None),
             filter_popover: RefCell::new(None),
+            bars_popover: RefCell::new(None),
             friendly: Cell::new(true),
             overlays: Cell::new(grind_sheet::view::Overlays::NONE),
             announced: RefCell::new(String::new()),
@@ -231,6 +234,27 @@ impl Pane {
         });
         pane.check_spelling();
         pane
+    }
+
+    /// The selected cells' data bars, in a popover beside the active one.
+    pub(crate) fn data_bars(&self) -> grind_sheet::Result<()> {
+        let selection = self.selection.get();
+        let choice = grind_sheet::BarChoice::at(&self.app, self.sheet.get(), selection)?;
+        let Some(view) = self.grid_view.borrow().as_ref().and_then(Weak::load) else {
+            return Ok(());
+        };
+        let beside = {
+            let grid = self.grid.borrow();
+            let cell = grid.cell(selection.active.row, selection.active.col);
+            let shown = rect(view.visibleRect());
+            let (x, y) = grid.frozen_at((cell.x, cell.y), (shown.x, shown.y));
+            let cell = Rect::new(x + HEADER_W, y + HEADER_H, cell.w, cell.h);
+            let seen = cell.intersection(&shown);
+            if seen.is_empty() { shown } else { seen }
+        };
+        let opened = crate::bars_popover::open(self.me.clone(), choice, &view, ns_rect(beside));
+        *self.bars_popover.borrow_mut() = Some(opened);
+        Ok(())
     }
 
     /// Undo, or with `back` false redo, and light up what came back.
