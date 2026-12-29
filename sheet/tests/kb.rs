@@ -231,6 +231,23 @@ fn jing(path: &Path) -> Option<Result<(), String>> {
     })
 }
 
+/// `flat` without the one element a document with data bars has outside the schema (R4's second item,
+/// `doc/plan.md`): everything else in it is held to the schema.
+fn without_bars(flat: &str) -> String {
+    let (open, close) = (
+        "<calcext:conditional-formats>",
+        "</calcext:conditional-formats>",
+    );
+    let mut out = String::new();
+    let mut rest = flat;
+    while let Some((before, after)) = rest.split_once(open) {
+        out.push_str(before);
+        rest = after.split_once(close).unwrap().1;
+    }
+    assert_ne!(rest, flat, "a document with data bars writes them");
+    out + rest
+}
+
 #[test]
 fn everything_we_write_is_valid_odf() {
     let dir = std::env::temp_dir().join(format!("sheet-kb-{}", std::process::id()));
@@ -241,6 +258,10 @@ fn everything_we_write_is_valid_odf() {
         let doc = regenerating(from, name);
         let path = dir.join(name);
         grind_sheet::write_file(&doc, &path, grind_sheet::Form::Flat).unwrap();
+        if doc.sheets.iter().any(|sheet| !sheet.bars().is_empty()) {
+            let written = std::fs::read_to_string(&path).unwrap();
+            std::fs::write(&path, without_bars(&written)).unwrap();
+        }
 
         match jing(&path) {
             None => {
