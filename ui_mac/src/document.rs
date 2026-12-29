@@ -125,6 +125,11 @@ mod mac {
             match self {
                 Content::Sheet(app) => {
                     app.set_anonymous(grind_core::Person::remembered().anonymous);
+                    // An autosave comes when it likes, and the file gets no stale value.
+                    if app.take_recalc_owed() || crate::recalculating::running() {
+                        app.recalc_in_place(true, false, |_, _| ())
+                            .map_err(|e| e.to_string())?;
+                    }
                     app.save_bytes(form).map_err(|e| e.to_string())
                 }
                 Content::Text(app) => {

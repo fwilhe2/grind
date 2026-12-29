@@ -637,6 +637,24 @@ cmp -s "$out/welcome-light-1.png" "$out/welcome-dark-1.png" \
     && fail "the welcome window's dark frame is its light one"
 say "   the welcome window renders reproducibly in both appearances"
 
+say "== a long recalculation"
+# What is typed while a worker recalculates waits for it, is stored in order and starts the next one,
+# and a save has the result.
+cp ui_win32/drive/recalc.fods "$out/recalc.fods"
+printf 'meanwhile 22 33\ntype 11\nkey return\nwait 12\nsnap done\nkey cmd+s\nwait 2\n' > "$out/recalc.drive"
+bounded 120 "$mac" "$out/recalc.fods" --drive "$out/recalc.drive" --out "$out/recalc" \
+    > "$out/recalc.txt" || fail "the drive that recalculates failed: $(cat "$out/recalc.txt")"
+grep '^recalculated:' "$out/recalc.txt" || fail "nothing was recalculated on a worker: $(cat "$out/recalc.txt")"
+grep '^recalculated:.* [1-9][0-9]* held$' "$out/recalc.txt" > /dev/null \
+    || fail "nothing typed during a recalculation waited for it: $(cat "$out/recalc.txt")"
+for value in 11 22 33 100066; do
+    grep -F "office:value=\"$value\"" "$out/recalc.fods" > /dev/null \
+        || fail "the saved spreadsheet does not have $value: $(cat "$out/recalc.txt")"
+done
+stall="$(sed -n 's/^recalculated:.*without an answer \([0-9]*\) ms.*/\1/p' "$out/recalc.txt" | sort -n | tail -n 1)"
+[ "$stall" -lt 500 ] || fail "the windows gave no answer for $stall ms during a recalculation"
+say "   the windows answer while a sheet is recalculated, and what is typed meanwhile is stored after it"
+
 say "== a large file"
 # Read on a worker, so the windows answer meanwhile, a small window says so, and its Cancel leaves
 # everything as it was. The document already open is the one the drive was started with. A CSV of more

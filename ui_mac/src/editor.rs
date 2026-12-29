@@ -517,10 +517,13 @@ impl Pane {
         self.settled()
     }
 
-    /// Store an open edit, and answer whether none is left open — a formula that will not parse
-    /// stays, and the cells under it must not move.
+    /// Store an open edit and calculate what it owes, and answer whether none is left open — a
+    /// formula that will not parse stays, and the cells under it must not move.
     pub(crate) fn settled(&self) -> bool {
         self.commit(None);
+        if let Some(pane) = self.me().upgrade() {
+            crate::recalculating::pay(&pane);
+        }
         !self.is_editing()
     }
 
@@ -873,12 +876,8 @@ impl Pane {
 
     /// Recalculate after all, and say what that did.
     pub fn recalculate_anyway(&self) {
-        match self.app.recalc() {
-            Ok(recalc) => self.say(Some((
-                &notice::recalculated(recalc.changed, recalc.spoiled),
-                None,
-            ))),
-            Err(error) => self.say(Some((&error.to_string(), None))),
+        if let Some(pane) = self.me().upgrade() {
+            crate::recalculating::recalculate(&pane);
         }
     }
 }

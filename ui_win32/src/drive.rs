@@ -33,8 +33,7 @@ pub fn reentered() {
 #[cfg(windows)]
 pub fn recalculated(took: std::time::Duration, longest: std::time::Duration, held: usize) {
     if playing() {
-        let (took, longest) = (took.as_millis(), longest.as_millis());
-        println!("recalculated: {took} ms, without an answer {longest} ms, {held} held");
+        println!("{}", crate::script::recalculated(took, longest, held));
     }
 }
 
@@ -270,9 +269,11 @@ mod play {
                     println!("{}", read.map_err(|error| error.to_string())?);
                     Ok(())
                 }
-                Step::Mark(_) | Step::Commit(_) | Step::Sidebar(_) | Step::Open(..) => {
-                    Err("this step is the Mac's alone".into())
-                }
+                Step::Mark(_)
+                | Step::Commit(_)
+                | Step::Sidebar(_)
+                | Step::Open(..)
+                | Step::Meanwhile(_) => Err("this step is the Mac's alone".into()),
             }
         }
 

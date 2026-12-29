@@ -13,8 +13,7 @@ Opening a large workbook takes time: one of 1.6 million styled cells takes about
 the opening. The GNOME spreadsheet reads on a worker (`Ui::load_then`), shows a toast, defers
 recalculation (`App::defer_recalc`) and pays it on a worker under a read lock, with its actions off.
 
-The Mac and the browser recalculate on it; Windows does not. While one works, it does not redraw, does not answer, and
-on the Mac is marked as not responding. The shared half is `grind_open::open` (`open/src/lib.rs`).
+The browser recalculates on it. While it works, the page does not redraw and does not answer. The shared half is `grind_open::open` (`open/src/lib.rs`).
 
 ## Proposal
 
@@ -61,7 +60,9 @@ Decisions:
 - [x] Terminal: recalculation on a worker (`open/src/recalculating.rs`), keys kept until it is done.
 - [x] Windows (`ui_win32/src/recalculating.rs`): the same worker, the status bar, and what is typed and clicked held
       until it is done; `win32-drive.sh` types during one and times how long the window goes without an answer.
-- [ ] Mac, browser: recalculation after an edit that takes long, the same way.
+- [x] Mac (`ui_mac/src/recalculating.rs`): the same worker, the title bar's second line, and events put back on the
+      queue afterwards; `mac-frames.sh` types during one and times how long the windows go without an answer.
+- [ ] Browser: recalculation after an edit that takes long. A Web Worker shares no memory with the page, so in turns.
 - [ ] `doc/feature-matrix.md` gap 2 closed; `CHANGELOG.md`.
 
 ## Caveats

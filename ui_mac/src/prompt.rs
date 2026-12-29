@@ -108,7 +108,8 @@ pub fn read(mtm: MainThreadMarker, title: &str, text: &str) {
 /// script plays, so there it ends the run.
 pub fn tell(mtm: MainThreadMarker, message: &str, detail: &str) {
     if crate::drive::playing() {
-        eprintln!("grind-mac: it said: {message} {detail}");
+        eprintln!("grind-mac: {message}");
+        eprintln!("{detail}");
         std::process::exit(1);
     }
     let alert = NSAlert::new(mtm);

@@ -445,6 +445,11 @@ impl Pane {
     /// read the sheet's axes again — an edit may have widened the used extent — resize the views,
     /// redraw them, tell the listeners, and mark the document edited.
     fn changed(&self) {
+        self.reread();
+        self.tell_change();
+    }
+
+    fn reread(&self) {
         // A sheet deleted — or one taken back by an undo — may be the one showing.
         let count = self.app.sheet_count().max(1);
         if self.sheet.get() >= count {
@@ -472,9 +477,34 @@ impl Pane {
             listener(selection);
         }
         self.edit_changed();
+    }
+
+    /// The document as a recalculation left it. One that belongs to the edit before it is no change
+    /// of its own.
+    pub(crate) fn recalculated(&self, change: bool) {
+        self.reread();
+        if change {
+            self.tell_change();
+        }
+    }
+
+    fn tell_change(&self) {
         if let Some(callback) = self.on_change.borrow().as_ref() {
             callback(self.turn.get());
         }
+    }
+
+    /// The window the grid is in.
+    pub(crate) fn window(&self) -> Option<Retained<objc2_app_kit::NSWindow>> {
+        self.grid_view
+            .borrow()
+            .as_ref()
+            .and_then(Weak::load)?
+            .window()
+    }
+
+    pub(crate) fn banner_hidden(&self) -> bool {
+        (self.banner.borrow().as_ref()).is_none_or(Banner::is_hidden)
     }
 
     /// Offer once per sheet to freeze row 1 when the user scrolls past a heading row.
@@ -1145,6 +1175,7 @@ fn frame_cursor(grip: grind_core::Grip) -> Retained<NSCursor> {
 /// Have the core tell `pane` about every change to its document from now on.
 pub fn watch(pane: &Rc<Pane>) {
     pane.app.set_observer(crate::watch::observer(pane));
+    pane.app.defer_recalc(true);
 }
 
 /// A colour AppKit resolves for the current drawing appearance, as three bytes. A colour with no
@@ -2488,5 +2519,8 @@ pub fn sheet_view(pane: &Rc<Pane>, size: NSSize, mtm: MainThreadMarker) -> Retai
 impl crate::watch::Watched for Pane {
     fn document_changed(&self) {
         self.changed();
+        if let Some(pane) = self.me.upgrade() {
+            crate::recalculating::soon(&pane);
+        }
     }
 }

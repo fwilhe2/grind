@@ -142,7 +142,7 @@ pub fn stroke(key: &Key) -> Stroke {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{playing, replay};
+pub use mac::{meanwhile, playing, recalculated, replay};
 
 thread_local! {
     /// What the views were told since a transcript last asked — `keyDown:`, the selector the
@@ -171,6 +171,7 @@ pub fn heard() -> String {
 /// takes, in-process and so with no Accessibility or Input Monitoring permission.
 #[cfg(target_os = "macos")]
 mod mac {
+    use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
 
@@ -190,7 +191,7 @@ mod mac {
     use super::{Stroke, stroke, stroke_for};
     use crate::args::Drive;
     use crate::document::Document;
-    use crate::script::{Step, parse};
+    use crate::script::{Key, Mods, Step, parse};
     use crate::text::input::NOT_FOUND;
 
     /// Let the run loop turn for `seconds`, dispatching whatever arrives — how a drive waits for
@@ -344,13 +345,21 @@ mod mac {
         {
             return send(app, &window, &item);
         }
+        for event in strokes(&window, stroke)? {
+            app.sendEvent(&event);
+        }
+        Ok(())
+    }
+
+    /// A key pressed and let go, for `window`.
+    fn strokes(window: &NSWindow, stroke: &Stroke) -> Result<[Retained<NSEvent>; 2], String> {
         let characters = NSString::from_str(&stroke.characters);
         // A real event's timestamp is the system's uptime; one at zero is older than anything
         // the text-input system has seen, and an active application's input context may drop
         // it as stale.
         let now = NSProcessInfo::processInfo().systemUptime();
-        for kind in [NSEventType::KeyDown, NSEventType::KeyUp] {
-            let event = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
+        let event = |kind| {
+            NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
                 kind,
                 NSPoint::new(0.0, 0.0),
                 flags(stroke),
@@ -362,10 +371,9 @@ mod mac {
                 false,
                 stroke.code,
             )
-            .ok_or("NSEvent would not build a key event")?;
-            app.sendEvent(&event);
-        }
-        Ok(())
+            .ok_or("NSEvent would not build a key event")
+        };
+        Ok([event(NSEventType::KeyDown)?, event(NSEventType::KeyUp)?])
     }
 
     fn click(
@@ -613,6 +621,36 @@ mod mac {
         ))
     }
 
+    /// What a script types once a recalculation runs.
+    static MEANWHILE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    /// Put what the script types during a recalculation on the queue, where a keyboard would.
+    pub fn meanwhile(app: &NSApplication) {
+        let words = std::mem::take(&mut *MEANWHILE.lock().unwrap());
+        let Some(window) = (!words.is_empty()).then(|| window(app).ok()).flatten() else {
+            return;
+        };
+        for word in words {
+            let done = Key {
+                mods: Mods::default(),
+                name: "return".to_owned(),
+            };
+            for stroke in word.chars().map(stroke_for).chain([stroke(&done)]) {
+                for event in strokes(&window, &stroke).into_iter().flatten() {
+                    app.postEvent_atStart(&event, false);
+                }
+            }
+        }
+    }
+
+    /// How long a recalculation took, how long the windows went without an answer, and how many
+    /// events wait for it.
+    pub fn recalculated(took: Duration, longest: Duration, held: usize) {
+        if playing() {
+            println!("{}", crate::script::recalculated(took, longest, held));
+        }
+    }
+
     /// Whether a script is playing.
     static PLAYING: AtomicBool = AtomicBool::new(false);
 
@@ -681,6 +719,10 @@ mod mac {
                 Step::Snap(name) => snap(&app, drive, name),
                 Step::Mark(text) => mark(&app, text),
                 Step::Commit(text) => commit(&app, text),
+                Step::Meanwhile(words) => {
+                    MEANWHILE.lock().unwrap().clone_from(words);
+                    Ok(())
+                }
                 Step::Accessibility => accessibility(&app, document).map(|line| println!("{line}")),
                 Step::Sidebar(text) => document
                     .and_then(|document| document.downcast_ref::<Document>())

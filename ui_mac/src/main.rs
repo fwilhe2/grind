@@ -80,6 +80,7 @@ mod plist;
 mod png;
 #[cfg(target_os = "macos")]
 mod prompt;
+mod recalculating;
 #[cfg(target_os = "macos")]
 mod render;
 mod script;

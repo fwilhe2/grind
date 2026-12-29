@@ -213,6 +213,17 @@ read. So Open Recent, the error shown and a file that is open already stay AppKi
 thread. After 0.4 s a small window with a moving bar and Cancel says what is opening; it holds up no other window.
 Revert, and AppKit bringing windows back at a launch, still read on the main thread.
 
+**A long recalculation runs on a worker too** (`recalculating.rs`). The core defers one that is not short
+(`App::defer_recalc`), and tells the window of the edit from inside the edit, so a timer pays it on the next turn of
+the run loop. The worker holds a read lock: the windows are drawn and nothing may be written. So the main thread goes
+on taking events off the queue, hands on what belongs to AppKit, and holds keys, clicks and scrolling in every
+window. Afterwards they go back to the front of the queue, in order. An event carries its own modifier keys, so ⌘S
+stays ⌘S. The window's subtitle says how far it has got after 0.4 s.
+
+Save, closing and quitting pay what is owed first (`Pane::settled`), and an autosave, which comes when it likes,
+calculates on the main thread rather than write a stale value. Where a banner has to be shown at the end it moves the
+cells, so the held clicks are forgotten, and what was typed after them.
+
 ### 6. A welcome window, and a recent list for nothing — *W11 in the Mac's shape*
 
 `ui_win32` decision 11 applies unchanged in substance: a launch with nothing to open shows the
@@ -373,6 +384,7 @@ ui_mac/
     text/{geom,face,state,input,paint}.rs      *   the portable half of the page (M6)
     app.rs             [M]  the application delegate and the menu bar built from `menu.rs`
     opening.rs         [~]  a file read on a worker, and the window that says so
+    recalculating.rs   [~]  a sheet recalculated on one, and what is typed meanwhile
     document.rs        [~]  the type names and the byte sniff; the NSDocument subclass holding an `App`
     grid_view.rs       [M]  the grid, inside an NSScrollView
     page_view.rs       [M]  the page, and NSTextInputClient (M6)

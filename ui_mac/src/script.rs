@@ -19,6 +19,7 @@
 //! sidebar Data.C3      the sidebar row whose title holds this, chosen (Mac)
 //! open /tmp/big.fods   that file opened as File ▸ Open does, and how the windows answered (Mac)
 //! giveup /tmp/big.fods the same, and Cancel pressed when a window says it takes long (Mac)
+//! meanwhile 22 33      each typed, with Return, once a long recalculation runs (Mac)
 //! a11y                 what the document tells a screen reader, printed
 //! ```
 
@@ -47,6 +48,8 @@ pub enum Step {
     Sidebar(String),
     /// The file at this path opened; with `true`, given up on the way.
     Open(String, bool),
+    /// Each typed, with Return after it, once the next long recalculation is running.
+    Meanwhile(Vec<String>),
     /// The key view's accessibility attributes and the grid's last announcement, printed as an
     /// `a11y:` line — decision 10's floor, asserted rather than hoped for.
     Accessibility,
@@ -167,12 +170,27 @@ pub fn parse(script: &str) -> Result<Vec<Step>, (usize, String)> {
             "commit" if !rest.is_empty() => Step::Commit(rest.to_owned()),
             "sidebar" if !rest.is_empty() => Step::Sidebar(rest.to_owned()),
             "open" | "giveup" if !rest.is_empty() => Step::Open(rest.to_owned(), verb == "giveup"),
+            "meanwhile" if !rest.is_empty() => {
+                Step::Meanwhile(rest.split_whitespace().map(str::to_owned).collect())
+            }
             "a11y" if rest.is_empty() => Step::Accessibility,
             other => return Err(fail(format!("`{other}` is not a step"))),
         };
         steps.push(step);
     }
     Ok(steps)
+}
+
+/// What a drive prints of a recalculation: how long it took, how long the window went without
+/// looking at its events, and how many of them waited for it.
+#[cfg(any(windows, target_os = "macos"))]
+pub fn recalculated(
+    took: std::time::Duration,
+    longest: std::time::Duration,
+    held: usize,
+) -> String {
+    let (took, longest) = (took.as_millis(), longest.as_millis());
+    format!("recalculated: {took} ms, without an answer {longest} ms, {held} held")
 }
 
 /// A snapshot's name becomes a file name, so it is letters, digits, `-` and `_` only.
@@ -217,6 +235,14 @@ mod tests {
         assert_eq!(steps[4], Step::Wait(0.5));
         assert_eq!(steps[5], Step::Snap("bold".into()));
         assert_eq!(steps[6], Step::Save);
+    }
+
+    #[test]
+    fn cells_are_typed_during_a_recalculation() {
+        assert_eq!(
+            parse("meanwhile 22 33").unwrap(),
+            [Step::Meanwhile(vec!["22".into(), "33".into()])]
+        );
     }
 
     #[test]
