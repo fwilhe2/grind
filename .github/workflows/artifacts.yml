@@ -197,7 +197,7 @@ jobs:
       # Prebuilt, from `install-action`'s own manifest — this used to be `cargo install
       # cargo-deb --locked`, which compiled a few hundred crates on every run to produce a
       # tool whose version nothing here pins.
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-deb
 
@@ -1070,7 +1070,7 @@ jobs:
 
       # Prebuilt rather than `cargo install wasm-bindgen-cli --version …`, which compiled the
       # tool from source on every cold cache.
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: wasm-bindgen@${{ steps.wasm_bindgen.outputs.version }}
 
