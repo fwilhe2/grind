@@ -125,7 +125,7 @@ use crate::theme::{self, Mode, Theme};
 use crate::welcome;
 use grind_core::DocumentKind;
 use grind_sheet::clip;
-use grind_sheet::{App, Filter, Pos, RecalcMode, TableOptions, a1, csv, find};
+use grind_sheet::{App, BarChoice, Filter, Pos, RecalcMode, TableOptions, a1, csv, find};
 use grind_text::caret::{Editor, Intent, Unit};
 use grind_text::table_look::Axis;
 use grind_text::{Caret, markdown};
@@ -2770,6 +2770,7 @@ fn grid_context(hwnd: HWND, lparam: LPARAM) -> &'static [Command] {
             Command::ShowColumns,
             Command::ColumnWidth,
             Command::FitColumns,
+            Command::DataBars,
         ],
         _ => &[
             Command::Cut,
@@ -6512,30 +6513,16 @@ fn accept_entries(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Format ▸ Data Bars… — the selected cells' data bars.
+/// Format ▸ Data Bars… — the selected cells' data bars, chosen beside them.
 fn data_bars(hwnd: HWND) {
-    let Some((sheet, selection, was)) = with_sheet(hwnd, |state| {
-        let (sheet, selection) = (state.current, state.selection);
-        let was = grind_sheet::bar_line(&state.app, sheet, selection);
-        (sheet, selection, was)
-    }) else {
-        return;
-    };
-    let Some(line) = dialog::edit_line(
-        hwnd,
-        tr!("Data Bars"),
-        said(grind_sheet::BAR_LINE_HELP),
-        &was,
-    ) else {
-        return;
-    };
-    with_sheet(hwnd, |state| {
-        let said = grind_sheet::set_bar_line(&state.app, sheet, selection, &line);
-        state.say(Some(
-            said.map_or_else(|error| error.to_string(), str::to_owned),
-        ));
+    let choice = with_sheet(hwnd, |state| {
+        let app = state.app.clone();
+        BarChoice::at(&app, state.current, state.selection).map(|choice| (app, choice))
     });
-    refresh(hwnd);
+    if let Some(Ok((app, choice))) = choice {
+        dialog::data_bars(hwnd, app, choice);
+        refresh(hwnd);
+    }
 }
 
 /// Follow the active cell's link (`place::follow`): to its cells, or with the program Windows opens

@@ -402,27 +402,29 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     TrackMouseEvent, VK_DOWN, VK_END, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RIGHT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    BS_OWNERDRAW, CS_DROPSHADOW, CallWindowProcW, CreateWindowExW, DLGC_BUTTON, DLGC_DEFPUSHBUTTON,
-    DLGC_UNDEFPUSHBUTTON, DefWindowProcW, DestroyWindow, DispatchMessageW, EN_CHANGE, EN_KILLFOCUS,
-    EN_SETFOCUS, ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_READONLY, GWLP_WNDPROC,
-    GetClientRect, GetMessageW, GetPropW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
-    HMENU, HTCLIENT, IDC_ARROW, IDCANCEL, IDNO, IDOK, IDYES, IsDialogMessageW,
-    LAYERED_WINDOW_ATTRIBUTES_FLAGS, LB_ADDSTRING, LB_GETCARETINDEX, LB_GETCURSEL, LB_GETITEMRECT,
-    LB_GETSEL, LB_GETTOPINDEX, LB_ITEMFROMPOINT, LB_RESETCONTENT, LB_SETCARETINDEX, LB_SETCURSEL,
-    LB_SETSEL, LB_SETTOPINDEX, LBN_DBLCLK, LBN_SELCHANGE, LBS_HASSTRINGS, LBS_MULTIPLESEL,
-    LBS_NOINTEGRALHEIGHT, LBS_NOTIFY, LBS_OWNERDRAWFIXED, LWA_ALPHA, LoadCursorW, MSG,
-    PostQuitMessage, RegisterClassW, RemovePropW, SM_CXVSCROLL, SW_SHOW, SW_SHOWNOACTIVATE,
-    SendMessageW, SetLayeredWindowAttributes, SetPropW, SetTimer, SetWindowLongPtrW,
-    SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE,
-    WM_COMMAND, WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DRAWITEM, WM_ERASEBKGND,
-    WM_GETDLGCODE, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MEASUREITEM, WM_MOUSEMOVE, WM_NCACTIVATE,
-    WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NCHITTEST, WM_NOTIFY, WM_PAINT, WM_SETFONT,
-    WM_SETREDRAW, WM_TIMER, WM_USER, WNDCLASSW, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN, WS_DISABLED,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP, WS_TABSTOP, WS_THICKFRAME,
-    WS_VISIBLE, WS_VSCROLL,
+    BM_SETSTYLE, BS_OWNERDRAW, CS_DROPSHADOW, CallWindowProcW, CreateWindowExW, DLGC_BUTTON,
+    DLGC_DEFPUSHBUTTON, DLGC_UNDEFPUSHBUTTON, DefWindowProcW, DestroyWindow, DispatchMessageW,
+    EN_CHANGE, EN_KILLFOCUS, EN_SETFOCUS, ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE,
+    ES_READONLY, GWLP_WNDPROC, GetClientRect, GetMessageW, GetPropW, GetWindowRect,
+    GetWindowTextLengthW, GetWindowTextW, HMENU, HTCLIENT, IDC_ARROW, IDCANCEL, IDNO, IDOK, IDYES,
+    IsDialogMessageW, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LB_ADDSTRING, LB_GETCARETINDEX,
+    LB_GETCURSEL, LB_GETITEMRECT, LB_GETSEL, LB_GETTOPINDEX, LB_ITEMFROMPOINT, LB_RESETCONTENT,
+    LB_SETCARETINDEX, LB_SETCURSEL, LB_SETSEL, LB_SETTOPINDEX, LBN_DBLCLK, LBN_SELCHANGE,
+    LBS_HASSTRINGS, LBS_MULTIPLESEL, LBS_NOINTEGRALHEIGHT, LBS_NOTIFY, LBS_OWNERDRAWFIXED,
+    LWA_ALPHA, LoadCursorW, MSG, PostQuitMessage, RegisterClassW, RemovePropW, SM_CXVSCROLL,
+    SW_SHOW, SW_SHOWNOACTIVATE, SendMessageW, SetLayeredWindowAttributes, SetPropW, SetTimer,
+    SetWindowLongPtrW, SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE,
+    WM_CLOSE, WM_COMMAND, WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DRAWITEM,
+    WM_ERASEBKGND, WM_GETDLGCODE, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MEASUREITEM, WM_MOUSEMOVE,
+    WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NCHITTEST, WM_NOTIFY, WM_PAINT,
+    WM_SETFONT, WM_SETREDRAW, WM_TIMER, WM_USER, WNDCLASSW, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN,
+    WS_DISABLED, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP, WS_TABSTOP,
+    WS_THICKFRAME, WS_VISIBLE, WS_VSCROLL,
 };
 
+mod bars;
 mod notebook;
+pub use bars::data_bars;
 pub use notebook::scratch;
 
 use crate::filter_list::{FilterList, Tick};
@@ -542,6 +544,8 @@ enum Body {
     Alt(Alt),
     /// The scratch calculator's notebook (`notebook.rs`).
     Tape(Box<notebook::TapeBody>),
+    /// The data bars of the selected cells (`bars.rs`).
+    Bars(Box<bars::BarsBody>),
 }
 
 /// The alt text modal's own state.
@@ -880,6 +884,7 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
             }
             Body::Chart { .. } => (s(520.0), s(320.0)),
             Body::Tape(_) => (s(820.0), s(560.0)),
+            Body::Bars(_) => (s(bars::SIZE.0), s(bars::SIZE.1)),
             Body::Alt(_) => modal::alt_wanted(dpi),
             Body::Pages(pages) => {
                 // As tall as the screen allows, and as wide as the widest page is at that height.
@@ -937,7 +942,13 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
     unsafe {
         let _ = GetWindowRect(owner, &raw mut owner_rect);
     }
-    let placed = modal::place(want, edges(owner_rect), work, dpi);
+    // The data bars are chosen looking at the cells: at the side, and nothing dimmed.
+    let beside = matches!(spec.body, Body::Bars(_));
+    let mut over = edges(owner_rect);
+    if beside {
+        over.left = over.right - want.0 - px(modal::size::MARGIN) * 2;
+    }
+    let placed = modal::place(want, over, work, dpi);
 
     let state = Modal {
         title: spec.title.to_owned(),
@@ -969,7 +980,7 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
     };
     MODALS.with_borrow_mut(|modals| modals.pending = Some(state));
 
-    let smoke = Smoke::over(owner);
+    let smoke = (!beside).then(|| Smoke::over(owner));
     let class = gdi::wide(MODAL_CLASS);
     let title = gdi::wide(spec.title);
     // SAFETY: the class name and title outlive the call.
@@ -1053,6 +1064,11 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
             {
                 continue;
             }
+            if message.message == WM_KEYDOWN
+                && bars::key(popup, message.hwnd, message.wParam.0 as u16)
+            {
+                continue;
+            }
             if IsDialogMessageW(popup, &raw const message).as_bool() {
                 continue;
             }
@@ -1122,6 +1138,7 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
                 Body::Filter(_) => 4,
                 Body::Alt(_) => 5,
                 Body::Tape(_) => 6,
+                Body::Bars(_) => 7,
                 _ => 0,
             };
             (modal.dpi, specs, kind)
@@ -1377,6 +1394,15 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
                 set_font(edit);
                 (edit, RECT::default())
             }
+            7 => {
+                let subclass = |button: HWND| {
+                    let original =
+                        SetWindowLongPtrW(button, GWLP_WNDPROC, button_proc as *const () as isize);
+                    BUTTON_PROC.store(original, Ordering::SeqCst);
+                };
+                let first = bars::controls(popup, &make, &set_font, &subclass, body, dpi, dark);
+                (first, RECT::default())
+            }
             _ => (HWND::default(), RECT::default()),
         };
 
@@ -1417,6 +1443,9 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
         }
         if body_kind == 6 {
             notebook::sync(popup);
+        }
+        if body_kind == 7 {
+            bars::sync(popup);
         }
     }
 }
@@ -1651,6 +1680,7 @@ extern "system" fn modal_proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: 
             unsafe {
                 let item = &*(lparam.0 as *const DRAWITEMSTRUCT);
                 with_modal(hwnd, |modal| match item.CtlType {
+                    ODT_BUTTON if bars::draw(modal, item) => {}
                     ODT_BUTTON => draw_button(modal, item),
                     ODT_LISTBOX => draw_row(modal, item),
                     _ => {}
@@ -1666,7 +1696,13 @@ extern "system" fn modal_proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: 
                 with_modal(hwnd, |modal| {
                     let dc = HDC(wparam.0 as *mut std::ffi::c_void);
                     // Which field is asking: each has its own focus, where a body has two.
-                    let focused = if HWND(lparam.0 as *mut std::ffi::c_void) == modal.second {
+                    let asks = HWND(lparam.0 as *mut std::ffi::c_void);
+                    let bars = matches!(modal.body, Body::Bars(_));
+                    let focused = if bars {
+                        // A label there stands on the window's own ground.
+                        message == WM_CTLCOLORSTATIC && !bars::is_field(modal, asks)
+                            || asks == GetFocus()
+                    } else if asks == modal.second {
                         modal.second_focused
                     } else {
                         modal.focused
@@ -1675,6 +1711,7 @@ extern "system" fn modal_proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: 
                         (WM_CTLCOLORLISTBOX, _) | (WM_CTLCOLOREDIT, true) => {
                             (modal.theme.background, &modal.active)
                         }
+                        (_, true) if bars => (modal.theme.background, &modal.active),
                         _ => (modal.theme.card, &modal.rest),
                     };
                     SetBkMode(dc, TRANSPARENT);
@@ -1758,7 +1795,7 @@ fn list_command(hwnd: HWND, code: u32) {
 
 /// A button, a double click on a row, or the field gaining or losing the keyboard.
 fn command(hwnd: HWND, id: i32, code: u32) {
-    if notebook::command(hwnd, id, code) {
+    if notebook::command(hwnd, id, code) || bars::command(hwnd, id, code) {
         return;
     }
     // SAFETY: one borrow per step, with repaints queued after it is released.
@@ -2123,6 +2160,7 @@ fn paint_body(modal: &mut Modal, out: HDC, body: Rect) {
             gdi::round_rect(out, modal.well, radius, theme.background, theme.stroke);
         }
         Body::Tape(_) => notebook::paint(modal, out, body),
+        Body::Bars(_) => bars::paint(modal, out),
         Body::Chart {
             pictures,
             shown,
@@ -2213,6 +2251,12 @@ fn modal_surface_radius(dpi: u32) -> i32 {
     scale(crate::theme::space::RADIUS_SURFACE, dpi).round() as i32
 }
 
+/// Whether the pointer is over a button [`button_proc`] watches.
+fn hovered(button: HWND) -> bool {
+    // SAFETY: reading a property of a live control.
+    unsafe { !GetPropW(button, &HSTRING::from(HOVER)).is_invalid() }
+}
+
 /// A footer button, Fluent's way: the default in the accent, the rest on a control's ground with
 /// its stroke and a slightly darker bottom edge (the "elevation" border), each answering the
 /// pointer, and the focus ring only when the keyboard put the focus there.
@@ -2226,8 +2270,7 @@ fn draw_button(modal: &Modal, item: &DRAWITEMSTRUCT) {
     let pressed = item.itemState.0 & ODS_SELECTED.0 != 0;
     let disabled = item.itemState.0 & ODS_DISABLED.0 != 0;
     let focused = item.itemState.0 & ODS_FOCUS.0 != 0 && item.itemState.0 & ODS_NOFOCUSRECT.0 == 0;
-    // SAFETY: reading a property of a live control.
-    let hover = unsafe { !GetPropW(button.hwnd, &HSTRING::from(HOVER)).is_invalid() };
+    let hover = hovered(button.hwnd);
     let state = match (pressed, hover) {
         (true, _) => Interaction::Pressed,
         (false, true) => Interaction::Hover,
@@ -2475,6 +2518,8 @@ extern "system" fn button_proc(
         )
     };
     match message {
+        // The dialog manager restyles the button Enter presses, which ends its owner's drawing.
+        BM_SETSTYLE => LRESULT(0),
         WM_MOUSEMOVE => {
             // SAFETY: properties of this control, and a leave notification for it.
             unsafe {

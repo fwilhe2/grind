@@ -10869,6 +10869,9 @@ msgstr "Datenbalken"
 msgid "Colour"
 msgstr "Farbe"
 
+msgid "Lengths in Percent"
+msgstr "Längen in Prozent"
+
 msgid "A data bar for each column by itself, without its heading and totals; one cell of a table stands for its whole column"
 msgstr "Ein Datenbalken für jede Spalte einzeln, ohne ihre Überschrift und die Ergebniszeile; eine Zelle einer Tabelle steht für ihre ganze Spalte"
 
