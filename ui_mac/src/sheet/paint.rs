@@ -300,6 +300,33 @@ pub fn cells(
         }
     }
 
+    // The document's colours give way to the roles', and a formula's own text has no bar.
+    let plain = !look.overlays.roles && !look.formulas;
+    let bar_in = |cell: Rect, fill, style: Option<&CellStyle>, bar: Option<&grind_sheet::Bar>| {
+        let own = style.and_then(|style| color::parse(style.color.as_deref()?));
+        let ink = color::document_ink(own, fill, palette.page, palette.ink, palette.dark);
+        let ground = fill.unwrap_or(palette.page);
+        let bar = bar.filter(|_| plain && !cell.intersection(&view).is_empty());
+        let paint = bar.map(|bar| bar.paint([cell.x, cell.y, cell.w, cell.h], ground, ink, 1.0));
+        let fills = paint.map_or_default(|paint| paint.fills(1.0));
+        fills.into_iter().filter_map(move |([x, y, w, h], color)| {
+            let rect = within(Rect::new(x, y, w, h), &view)?;
+            Some(Op::Fill { rect, color })
+        })
+    };
+    for row in rows.clone() {
+        for col in cols.clone() {
+            if viewport.merge_at(row, col).is_none() {
+                let style = viewport.style(row, col);
+                let fill = style
+                    .and_then(|style| color::parse(style.background.as_deref()?))
+                    .map(|fill| color::display_fill(fill, palette.page, palette.dark));
+                let bar = viewport.bar(row, col);
+                ops.extend(bar_in(grid.cell(row, col), fill, style, bar));
+            }
+        }
+    }
+
     // The grid lines, along each shown track's far edge. A hidden track has no edge of its own:
     // its neighbour's line is the one line where it was.
     for col in cols.clone() {
@@ -332,6 +359,12 @@ pub fn cells(
                 color: merge_fill(m).unwrap_or(palette.page),
             });
         }
+        ops.extend(bar_in(
+            area,
+            merge_fill(m),
+            m.style.as_ref(),
+            m.bar.as_ref(),
+        ));
     }
 
     // The borders the document drew, over the grid lines they replace — a merge's are its
@@ -367,6 +400,10 @@ pub fn cells(
                 .then(|| app.formula(sheet, Pos::new(row, col)).ok().flatten())
                 .flatten()
                 .and_then(|_| app.input_text(sheet, Pos::new(row, col)).ok());
+            let alone = (viewport.bar(row, col)).is_some_and(|bar| !bar.show_value);
+            if alone && formula.is_none() {
+                continue;
+            }
             let Some(text) = formula
                 .as_deref()
                 .or_else(|| viewport.text(row, col))
@@ -515,7 +552,8 @@ pub fn cells(
             .flatten()
             .and_then(|_| app.input_text(sheet, m.anchor).ok());
         let text = formula.as_deref().unwrap_or(&m.text);
-        if text.is_empty() {
+        let alone = (m.bar.as_ref()).is_some_and(|bar| !bar.show_value);
+        if text.is_empty() || alone && formula.is_none() {
             continue;
         }
         let value = match &formula {
@@ -1404,6 +1442,29 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn a_data_bar_is_filled_before_its_number_is_written() {
+        let app = sheet();
+        let bar = grind_sheet::DataBar::over(Pos::new(0, 1), Pos::new(1, 1), "#4a86c8");
+        let alone = grind_sheet::DataBar {
+            show_value: false,
+            ..bar.clone()
+        };
+        let border = |op: &Op| matches!(op, Op::Fill { color, .. } if *color == (0x4a, 0x86, 0xc8));
+        app.set_bars(0, vec![bar]).unwrap();
+        let ops = drawn(&app);
+        assert_eq!(ops.iter().filter(|op| border(op)).count(), 8);
+        let text = |ops: &[Op], what: &str| {
+            (ops.iter()).position(|op| matches!(op, Op::Text { text, .. } if text == what))
+        };
+        assert!(ops.iter().rposition(border) < text(&ops, "1250"));
+        app.set_bars(0, vec![alone]).unwrap();
+        let ops = drawn(&app);
+        assert_eq!(ops.iter().filter(|op| border(op)).count(), 8);
+        assert_eq!(text(&ops, "1250"), None);
+        assert!(text(&ops, "Rent").is_some());
     }
 
     /// An undo's light covers the cells it changed, whole rows clamped to the grid, and fades

@@ -101,7 +101,7 @@ It should look really nice, not only be correct. A first proposal, to be judged 
 - [x] `grind sheet data-bar` to add, edit, list and remove, with a flag for each property; the projection's node and loop F; the parity file.
 - [ ] Agree on the look first: one window drawn with `--render-to`, light and dark, positive and negative, narrow and
       wide columns, beside Excel's and LibreOffice's pictures, and approved by the author.
-- [ ] Draw it in every window, in the PDF and in the terminal, with the number readable on top in dark mode too.
+- [x] Draw it in every window, in the PDF and in the terminal, with the number readable on top in dark mode too.
 - [ ] Add, edit and remove it in every window, beside the conditional-format rules: a range and a colour first, the
       lengths, ends and axis behind them. What a dialog's fields mean is decided once, in the core.
 - [ ] Import from `.xlsx`, the 2007 form and the `x14` extension, with the facts in `doc/xlsx-format.md`; then

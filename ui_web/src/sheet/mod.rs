@@ -16,6 +16,7 @@ mod layout;
 pub(crate) mod recalculating;
 mod touch;
 
+use grind_core::color::{self, Rgb};
 use grind_core::{tr, tr_n};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -750,7 +751,17 @@ impl Ui {
                         cell.set_attribute("data-mark", role.marker())?;
                     }
                 } else {
-                    let css = css_of(style, numeric, dark);
+                    let mut css = css_of(style, numeric, dark);
+                    let bar = match merge {
+                        Some(m) => m.bar.as_ref(),
+                        None => viewport.bar(row, col),
+                    };
+                    if let Some(bar) = bar
+                        && !self.formulas.get()
+                        && !(active && editing)
+                    {
+                        css.push_str(&bar_css(bar, style, dark));
+                    }
                     if !css.is_empty() {
                         cell.set_attribute("style", &css)?;
                     }
@@ -4619,6 +4630,65 @@ fn css_of(style: Option<&CellStyle>, numeric: bool, dark: bool) -> String {
     css
 }
 
+/// A cell's data bar as CSS: layers of its background, since its size on the page is the
+/// browser's to know.
+fn bar_css(bar: &grind_sheet::Bar, style: Option<&CellStyle>, dark: bool) -> String {
+    // Only its colours are asked for here, whatever the size.
+    let (page, ink) = crate::ink::page(dark);
+    let (own, fill) = (
+        style.and_then(|style| style.color.as_deref()),
+        style.and_then(|style| style.background.as_deref()),
+    );
+    let fill_css = fill.map(|fill| crate::ink::fill_color(fill, dark));
+    let ground = fill_css.as_deref().and_then(color::parse).unwrap_or(page);
+    let own_css = crate::ink::color(own, fill, dark);
+    let ink = own_css.as_deref().and_then(color::parse).unwrap_or(ink);
+    let paint = bar.paint([0.0, 0.0, 100.0, 20.0], ground, ink, 1.0);
+    let (first, wide) = (bar.from.min(bar.to), (bar.to - bar.from).abs());
+    // Two pixels are left free on every side, so what is `at` along the rest is at
+    // `2px + at * (100% - 4px)`. A background's position counts from what its own size leaves:
+    // `pull` of that, and the pixels that then are missing.
+    let pull = if wide < 1.0 {
+        first / (1.0 - wide)
+    } else {
+        0.0
+    };
+    let layer = |colors: (Rgb, Rgb), inset: f64, least: f64| {
+        let short = 4.0 * wide + 2.0 * inset;
+        let (left, right) = (crate::ink::hex(colors.0), crate::ink::hex(colors.1));
+        format!(
+            "linear-gradient(to right,{left},{right}) calc({:.2}% + {:.2}px) 50% / \
+             max({least}px,calc({:.2}% - {short:.2}px)) calc(100% - {}px) no-repeat",
+            pull * 100.0,
+            2.0 + inset - 4.0 * first - pull * short,
+            wide * 100.0,
+            4.0 + 2.0 * inset,
+        )
+    };
+    let mut layers = Vec::new();
+    if let Some((_, ink)) = paint.axis {
+        let (at, ink) = (bar.axis.unwrap_or_default(), crate::ink::hex(ink));
+        layers.push(format!(
+            "linear-gradient({ink},{ink}) calc({:.2}% + {:.2}px) 0 / 1px 100% no-repeat",
+            at * 100.0,
+            2.0 - 3.0 * at,
+        ));
+    }
+    if paint.bar.is_some() {
+        layers.push(layer(paint.fill, 1.0, 0.0));
+        layers.push(layer((paint.border, paint.border), 0.0, 2.0));
+    }
+    let mut css = String::new();
+    if !layers.is_empty() {
+        let fill = fill_css.unwrap_or_default();
+        let _ = write!(css, "background:{} {fill};", layers.join(","));
+    }
+    if !bar.show_value {
+        css.push_str("color:transparent;");
+    }
+    css
+}
+
 fn attribute(element: &Element, name: &str) -> Option<u32> {
     element.get_attribute(name)?.parse().ok()
 }
@@ -5289,6 +5359,32 @@ mod tests {
         assert!(css.contains("background-color:#ffdc00;"), "{css}");
         assert!(css.contains("border-left:0.06pt solid #000000;"), "{css}");
         assert!(!css.contains("border-right"), "{css}");
+    }
+
+    #[test]
+    fn a_data_bar_is_a_layer_of_the_cells_background() {
+        let bar = |from, to, show_value| grind_sheet::Bar {
+            from,
+            to,
+            axis: (from > 0.0).then_some(from),
+            color: "#4a86c8".into(),
+            axis_color: None,
+            gradient: true,
+            show_value,
+        };
+        let css = bar_css(&bar(0.0, 0.25, true), None, false);
+        assert!(css.contains("linear-gradient(to right,#"), "{css}");
+        assert!(css.contains("max(2px,calc(25.00% - 1.00px))"), "{css}");
+        assert!(!css.contains("transparent"), "{css}");
+        assert_eq!(css.matches("linear-gradient").count(), 2, "{css}");
+        let css = bar_css(&bar(0.5, 0.25, false), None, true);
+        assert_eq!(
+            css.matches("linear-gradient").count(),
+            3,
+            "with the axis: {css}"
+        );
+        assert!(css.contains("color:transparent;"), "{css}");
+        assert_eq!(bar_css(&bar(0.0, 0.0, true), None, false), "");
     }
 
     #[test]

@@ -431,6 +431,47 @@ pub struct Paint {
     pub axis: Option<([f64; 4], Rgb)>,
 }
 
+impl Paint {
+    /// The four rectangles of a bar's border.
+    #[must_use]
+    pub fn edges(&self) -> Vec<[f64; 4]> {
+        let line = self.line;
+        let edges = self.bar.map(|[x, y, w, h]| {
+            [
+                [x, y, w, line],
+                [x, y + h - line, w, line],
+                [x, y, line, h],
+                [x + w - line, y, line, h],
+            ]
+        });
+        edges.into_iter().flatten().collect()
+    }
+
+    /// All of it as rectangles of one colour each, in the order they are filled: the gradient as
+    /// strips of whole pixels. For a painter without gradients.
+    #[must_use]
+    pub fn fills(&self, scale: f64) -> Vec<([f64; 4], Rgb)> {
+        let mut out = Vec::new();
+        if let Some([x, y, w, h]) = self.bar {
+            let pixels = (w * scale).round();
+            let strips = if self.fill.0 == self.fill.1 {
+                1
+            } else {
+                pixels.clamp(1.0, 64.0) as u32
+            };
+            let at = |strip: u32| (pixels * f64::from(strip) / f64::from(strips)).round() / scale;
+            out.extend((0..strips).map(|strip| {
+                let along = (f64::from(strip) + 0.5) / f64::from(strips);
+                let color = color::mix(self.fill.0, self.fill.1, along);
+                ([x + at(strip), y, at(strip + 1) - at(strip), h], color)
+            }));
+        }
+        out.extend(self.edges().into_iter().map(|edge| (edge, self.border)));
+        out.extend(self.axis);
+        out
+    }
+}
+
 /// Between a bar and its cell's edges.
 const SPACE: f64 = 2.0;
 
@@ -562,6 +603,28 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_bars_strips_cover_it_without_a_seam() {
+        let paint = drawn(0.0, 1.0, "#4a86c8", true);
+        let paint = paint.paint([3.0, 0.0, 200.0, 20.0], (255, 255, 255), (0, 0, 0), 1.5);
+        let [x, y, w, h] = paint.bar.unwrap();
+        let fills = paint.fills(1.5);
+        let (strips, rest) = fills.split_at(fills.len() - 5);
+        assert!(strips.len() > 20);
+        let mut at = x;
+        for ([sx, sy, sw, sh], _) in strips {
+            assert!((sx - at).abs() < 1e-9 && *sw > 0.0 && (*sy, *sh) == (y, h));
+            assert!((sx * 1.5 - (sx * 1.5).round()).abs() < 1e-6);
+            at = sx + sw;
+        }
+        assert!((at - x - w).abs() < 1e-9);
+        assert!(color::luminance(strips[0].1) < color::luminance(strips[strips.len() - 1].1));
+        assert!(rest[..4].iter().all(|(_, color)| *color == paint.border));
+        let solid = drawn(0.0, 1.0, "#4a86c8", false);
+        let solid = solid.paint([0.0, 0.0, 200.0, 20.0], (255, 255, 255), (0, 0, 0), 1.0);
+        assert_eq!(solid.fills(1.0).len(), 6);
     }
 
     #[test]

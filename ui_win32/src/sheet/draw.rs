@@ -462,6 +462,32 @@ mod windows_impl {
         // columns are frozen (`GridGeom::panes`), each in its own clip and from its own viewport.
         let draw_body = |frame: &Frame| {
             let g = frame.geom;
+            // A cell's data bar over its ground, except where its formula or its role is shown.
+            // Says whether the bar stands alone, without the cell's number.
+            let draw_bar = |bar: Option<&grind_sheet::Bar>,
+                            (row, col): (u32, u32),
+                            (left, top, right, bottom): (i32, i32, i32, i32),
+                            look: &Appearance,
+                            ground: crate::theme::Rgb| {
+                let plain = !frame.formula_text.contains_key(&(row, col))
+                    && frame.viewport.role(row, col).is_none();
+                let Some(bar) = bar.filter(|_| plain) else {
+                    return false;
+                };
+                let filled = look.background.is_some();
+                let ink = crate::theme::document_ink(look.text, ground, filled, theme);
+                let cell = [left, top, right - left, bottom - top].map(f64::from);
+                let dpi_scale = crate::sheet::geom::scale(1.0, g.dpi);
+                let cell = cell.map(|at| at / dpi_scale);
+                let paint = bar.paint(cell, ground.into(), ink.into(), dpi_scale);
+                for ([x, y, w, h], colour) in paint.fills(dpi_scale) {
+                    let [x0, y0, x1, y1] =
+                        [x, y, x + w, y + h].map(|at| (at * dpi_scale).round() as i32);
+                    let (x1, y1) = (x1.max(x0 + 1), y1.max(y0 + 1));
+                    gdi::fill(dc, x0, y0, x1, y1, colour.into());
+                }
+                !bar.show_value
+            };
             // The cells. Hidden tracks have zero width or height and are skipped rather than drawn
             // as a line, because a zero-width column is not a boundary.
             {
@@ -496,6 +522,14 @@ mod windows_impl {
                             let lit = under.blend(theme.selection, 2.0 * super::WASH * strength);
                             gdi::fill(dc, left, top, right, bottom, lit);
                         }
+                        let alone = draw_bar(
+                            frame.viewport.bar(row, col),
+                            (row, col),
+                            (left, top, right, bottom),
+                            &look,
+                            super::ground(look.background, theme, selected, active)
+                                .unwrap_or(theme.background),
+                        );
                         // The grid's hairlines: every cell's right and bottom edges, so neighbours
                         // share one line. Past the used extent they are quieter — the empty rest of
                         // the sheet is paper.
@@ -582,7 +616,7 @@ mod windows_impl {
                         else {
                             continue;
                         };
-                        if text.is_empty() {
+                        if text.is_empty() || alone {
                             continue;
                         }
                         let own = sized(&look);
@@ -750,13 +784,20 @@ mod windows_impl {
                     if let Some(fill) = ground {
                         gdi::fill(dc, left, top, right, bottom, fill);
                     }
+                    let alone = draw_bar(
+                        m.bar.as_ref(),
+                        (row, col),
+                        (left, top, right, bottom),
+                        &look,
+                        ground.unwrap_or(theme.background),
+                    );
                     gdi::fill(dc, right - 1, top, right, bottom, theme.grid_line);
                     gdi::fill(dc, left, bottom - 1, right, bottom, theme.grid_line);
                     let text = frame
                         .formula_text
                         .get(&(row, col))
                         .map_or(m.text.as_str(), String::as_str);
-                    if text.is_empty() {
+                    if text.is_empty() || alone {
                         continue;
                     }
                     let own = sized(&look);

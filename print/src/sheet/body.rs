@@ -201,7 +201,6 @@ fn bar_in(out: &mut Vec<Op>, cell: Rect, style: Option<&CellStyle>, bar: &grind_
         Rect { x0, y0, x1, y1 }.filled(color)
     };
     if let Some([x, y, w, h]) = paint.bar {
-        let line = paint.line;
         let ((r, g, b), (r2, g2, b2)) = paint.fill;
         out.push(Op::Shade {
             x: (x * PIXEL) as f32,
@@ -211,12 +210,7 @@ fn bar_in(out: &mut Vec<Op>, cell: Rect, style: Option<&CellStyle>, bar: &grind_
             left: Rgb(r, g, b),
             right: Rgb(r2, g2, b2),
         });
-        let edges = [
-            [x, y, w, line],
-            [x, y + h - line, w, line],
-            [x, y, line, h],
-            [x + w - line, y, line, h],
-        ];
+        let edges = paint.edges().into_iter();
         out.extend(edges.map(|edge| filled(edge, paint.border)));
     }
     out.extend((paint.axis).map(|(line, ink)| filled(line, ink)));

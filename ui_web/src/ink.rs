@@ -22,9 +22,14 @@ use grind_core::color::{self, Rgb};
 pub(crate) const LIGHT: (Rgb, Rgb) = ((255, 255, 255), (0, 0, 0));
 pub(crate) const DARK: (Rgb, Rgb) = ((18, 18, 18), (255, 255, 255));
 
+/// The page's ground and ink.
+pub(crate) fn page(dark: bool) -> (Rgb, Rgb) {
+    if dark { DARK } else { LIGHT }
+}
+
 /// The CSS `color` a run or a cell is drawn in, or `None` for the page's own.
 pub fn color(own: Option<&str>, fill: Option<&str>, dark: bool) -> Option<String> {
-    let (ground, ink) = if dark { DARK } else { LIGHT };
+    let (ground, ink) = page(dark);
     let fill = fill.map(|value| fill_color(value, dark));
     let fill = fill.as_deref();
     match (own, own.and_then(parse), fill.and_then(parse)) {

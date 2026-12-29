@@ -4982,14 +4982,8 @@ mod imp {
                 let area = rect(x, y, w, h);
                 (f.snapshot).append_linear_gradient(&area, &end(x), &end(x + w), &stops);
                 let border = crate::theme::rgba(paint.border);
-                let line = paint.line;
-                for edge in [
-                    rect(x, y, w, line),
-                    rect(x, y + h - line, w, line),
-                    rect(x, y, line, h),
-                    rect(x + w - line, y, line, h),
-                ] {
-                    f.snapshot.append_color(&border, &edge);
+                for [x, y, w, h] in paint.edges() {
+                    f.snapshot.append_color(&border, &rect(x, y, w, h));
                 }
             }
             if let Some(([x, y, w, h], ink)) = paint.axis {
