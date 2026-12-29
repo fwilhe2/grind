@@ -314,6 +314,68 @@ pub fn pad_marked(
     pieces
 }
 
+/// How a character of a cell with a data bar is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ink {
+    Plain,
+    /// On the bar.
+    On,
+    /// A block in the bar's colour: where it ends inside a column.
+    End,
+    /// The same, reversed: where a bar to the left ends.
+    Start,
+    /// The line where the bars start.
+    Axis,
+}
+
+/// `text`, a cell's line `room` columns and the separator wide, with its data bar behind it: whole
+/// columns, and the bar's end to an eighth of one where no character stands.
+pub fn barred(text: &str, room: usize, bar: &grind_sheet::Bar) -> Vec<(String, Ink)> {
+    /// One eighth of a column to seven.
+    const BLOCKS: [char; 7] = [
+        '\u{258f}', '\u{258e}', '\u{258d}', '\u{258c}', '\u{258b}', '\u{258a}', '\u{2589}',
+    ];
+    // In eighths of a column; the axis stands between two columns.
+    let axis = (bar.from * room as f64).round() as usize * 8;
+    let end = (bar.to * room as f64 * 8.0).round() as usize;
+    let covered = match bar.to.total_cmp(&bar.from) {
+        std::cmp::Ordering::Greater => axis..end.max(axis + 1),
+        std::cmp::Ordering::Less => end.min(axis.saturating_sub(1))..axis,
+        std::cmp::Ordering::Equal => 0..0,
+    };
+    let line = (bar.axis.is_some()).then_some(axis / 8);
+    let mut out: Vec<(String, Ink)> = Vec::new();
+    let mut column = 0;
+    for c in text.chars() {
+        let width = c.width().unwrap_or(0);
+        let here = column * 8..(column + width) * 8;
+        let shared = here
+            .end
+            .min(covered.end)
+            .saturating_sub(here.start.max(covered.start));
+        let (shown, ink) = if column >= room || (shared == 0 && !(c == ' ' && line == Some(column)))
+        {
+            (c, Ink::Plain)
+        } else if shared == 0 {
+            (BLOCKS[0], Ink::Axis)
+        } else if shared == here.len() || (c != ' ' && shared * 2 >= here.len()) {
+            (c, Ink::On)
+        } else if c != ' ' {
+            (c, Ink::Plain)
+        } else if covered.start <= here.start {
+            (BLOCKS[shared - 1], Ink::End)
+        } else {
+            (BLOCKS[7 - shared], Ink::Start)
+        };
+        column += width;
+        match out.last_mut() {
+            Some((piece, was)) if *was == ink => piece.push(shown),
+            _ => out.push((shown.to_string(), ink)),
+        }
+    }
+    out
+}
+
 /// Pieces of a cell's line, each saying whether it is marked — what [`pad_marked`] gives.
 pub type Pieces = Vec<(String, bool)>;
 
@@ -350,6 +412,55 @@ pub fn split_pieces(pieces: Pieces, width: usize) -> (Pieces, Pieces) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn inked(text: &str, from: f64, to: f64) -> String {
+        let bar = grind_sheet::Bar {
+            from,
+            to,
+            axis: (from > 0.0).then_some(from),
+            color: "#4a86c8".into(),
+            axis_color: None,
+            gradient: true,
+            show_value: true,
+        };
+        let mut out = String::new();
+        for (piece, ink) in barred(text, text.len() - 1, &bar) {
+            let mark = match ink {
+                Ink::Plain => "",
+                Ink::On => "=",
+                Ink::End => ">",
+                Ink::Start => "<",
+                Ink::Axis => "|",
+            };
+            for c in piece.chars() {
+                out.push(c);
+                out.push_str(mark);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_bar_fills_columns_and_ends_on_an_eighth() {
+        assert_eq!(inked("     420 ", 0.0, 0.5), " = = = =\u{20}420 ");
+        assert_eq!(inked("     420 ", 0.0, 0.3125), " = =\u{258c}>  420 ");
+        assert_eq!(inked("     420 ", 0.0, 1.0), " = = = = =4=2=0= ");
+        // A sliver is seen, zero has none, and half a column under a digit rounds.
+        assert_eq!(inked("      42 ", 0.0, 0.001), "\u{258f}>     42 ");
+        assert_eq!(inked("       0 ", 0.0, 0.0), "       0 ");
+        assert_eq!(inked("     420 ", 0.0, 0.7), " = = = = =4=20 ");
+    }
+
+    #[test]
+    fn a_negative_bar_grows_left_from_the_axis() {
+        assert_eq!(inked("      -4 ", 0.5, 0.25), "   = =\u{258f}| -4 ");
+        assert_eq!(
+            inked("      -4 ", 0.5, 0.3125),
+            "  \u{258c}< =\u{258f}| -4 "
+        );
+        assert_eq!(inked("       4 ", 0.5, 0.75), "     = = 4 ");
+        assert_eq!(inked("       0 ", 0.5, 0.5), "    \u{258f}|  0 ");
+    }
     use unicode_width::UnicodeWidthStr;
 
     /// A run is cut cell by cell, marks kept on both sides, and every cell is its own width.

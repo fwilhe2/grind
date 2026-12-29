@@ -102,6 +102,11 @@ fn text(rgb: Rgb) -> Option<Color> {
     })
 }
 
+/// The colour of a data bar: its hue family's readable member, which black reads on, or grey.
+pub fn bar(color: &str) -> Color {
+    parse(color).and_then(text).unwrap_or(Color::Gray)
+}
+
 /// The named colour nearest `rgb`, by squared distance at [`NAMED`]'s values.
 fn nearest((r, g, b): Rgb) -> Color {
     let distance = |(nr, ng, nb): Rgb| {

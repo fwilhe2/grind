@@ -4444,8 +4444,11 @@ impl App {
                                 format!("{mark} {text}")
                             }
                         });
-                    let text = boxed
-                        .as_deref()
+                    let bar = (viewport.as_ref().and_then(|v| v.bar(r, c)))
+                        .filter(|_| shown_formula.is_none() && !self.overlays.roles);
+                    let alone = bar.filter(|bar| !bar.show_value).map(|_| "");
+                    let text = alone
+                        .or(boxed.as_deref())
                         .or(shown_formula.as_deref())
                         .or_else(|| viewport.as_ref().and_then(|v| v.text(r, c)))
                         .unwrap_or("");
@@ -4618,6 +4621,17 @@ impl App {
                             here
                         }
                     };
+                    let pieces =
+                        if let Some(bar) = bar {
+                            let line: String = pieces.into_iter().map(|(piece, _)| piece).collect();
+                            let barred = geom::barred(&line, width.saturating_sub(1), bar);
+                            spans.extend((barred.into_iter()).map(|(piece, ink)| {
+                                Span::styled(piece, bar_style(style, bar, ink))
+                            }));
+                            Vec::new()
+                        } else {
+                            pieces
+                        };
                     for (piece, marked) in pieces {
                         let style = if marked {
                             style
@@ -5000,6 +5014,22 @@ fn terminal_style(style: Option<&CellStyle>) -> Style {
         out = out.bg(color);
     }
     out
+}
+
+/// How a piece of a cell with a data bar is drawn over the cell's own `style`.
+fn bar_style(style: Style, bar: &grind_sheet::Bar, ink: geom::Ink) -> Style {
+    let color = crate::ink::bar(&bar.color);
+    match ink {
+        geom::Ink::Plain => style,
+        geom::Ink::On => style.fg(Color::Black).bg(color),
+        geom::Ink::End => style.fg(color),
+        // Over the cursor or a selection, which are reversed already, it is turned back.
+        geom::Ink::Start if style.add_modifier.contains(Modifier::REVERSED) => {
+            style.fg(color).remove_modifier(Modifier::REVERSED)
+        }
+        geom::Ink::Start => style.fg(color).add_modifier(Modifier::REVERSED),
+        geom::Ink::Axis => style.add_modifier(Modifier::DIM),
+    }
 }
 
 /// How a cell's border on `edge` (`style::EDGES` order) is drawn as a separator, in its colour
@@ -6799,6 +6829,44 @@ mod tests {
         assert_eq!(app.core.rules(0).unwrap().len(), 1);
         app.run_command("rule!");
         assert!(app.core.rules(0).unwrap().is_empty(), "{}", app.status);
+    }
+
+    #[test]
+    fn a_data_bar_is_drawn_behind_its_number() {
+        let mut app = app();
+        for row in 0..3 {
+            let value = CellValue::Number(f64::from(row) + 1.0);
+            app.core.set_cell(0, Pos::new(row, 1), value).unwrap();
+        }
+        let bar = grind_sheet::DataBar::over(Pos::new(0, 1), Pos::new(2, 1), "#4a86c8");
+        app.core.set_bars(0, vec![bar.clone()]).unwrap();
+        let filled = |app: &mut App| -> Vec<usize> {
+            let mut terminal = Terminal::new(TestBackend::new(60, 10)).unwrap();
+            terminal.draw(|frame| app.draw(frame)).unwrap();
+            let buffer = terminal.backend().buffer().clone();
+            (2..5)
+                .map(|row| {
+                    (0..60)
+                        .filter(|c| buffer[(*c, row)].bg == Color::LightBlue)
+                        .count()
+                })
+                .collect()
+        };
+        let widths = filled(&mut app);
+        assert!(
+            widths[0] > 0 && widths[0] < widths[1] && widths[1] < widths[2],
+            "{widths:?}"
+        );
+        assert!(screen(&mut app, 60, 10)[4].contains('3'));
+        let alone = grind_sheet::DataBar {
+            show_value: false,
+            ..bar
+        };
+        app.core.set_bars(0, vec![alone]).unwrap();
+        assert_eq!(filled(&mut app), widths);
+        let line = &screen(&mut app, 60, 10)[4];
+        let mut cells = line.chars().skip(usize::from(ROW_HEADER_WIDTH));
+        assert!(cells.all(|c| c != '3'), "{line}");
     }
 
     /// `:functions` is a pane of the catalog, and Enter starts an edit with the chosen function.
