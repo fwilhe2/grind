@@ -748,7 +748,6 @@ fn units(
                         first
                     }
                 };
-                let rows = first + (out.len() - start) as u32;
                 let at = cell.row.checked_sub(first).map(|row| start + row as usize);
                 let Some(Unit::Row(row)) = at.and_then(|at| out.get_mut(at)) else {
                     continue;
@@ -763,7 +762,7 @@ fn units(
                     below: below + kept.foot,
                 };
                 let starts = boxes.get(&slot.index).copied().copied();
-                let end = cell.row.saturating_add(cell.rows_spanned).min(rows);
+                let end = cell.row.saturating_add(cell.rows_spanned);
                 if end <= cell.row + 1 {
                     let bottom = text.lines.iter().map(Line::bottom);
                     row.bottom = bottom.fold(row.bottom, f64::max);
@@ -2038,6 +2037,117 @@ mod tests {
         assert_eq!(boxes(&pages), [[(1.0, 4.0)], [(0.0, 4.0)]]);
     }
 
+    /// The box of a boxed paragraph is closed on the page its text ends on too, beside a cell over
+    /// several rows that was done before: the row under it starts below that.
+    #[test]
+    fn a_boxed_paragraph_ending_beside_a_cell_over_several_rows_keeps_its_room() {
+        let app = spanned(&[&[3, 1], &[0, 6], &[1, 1]], &[(0, 1)]);
+        let faces = Stated {
+            kept: Kept {
+                foot: 1.0,
+                ..Kept::default()
+            },
+            ..Stated::default()
+        };
+        let pages = stated(&app, &faces, 5.0, &TIGHT);
+        let one = (
+            vec![(0, 0..3, 0.0), (1, 0..1, 0.0), (2, 0..3, 1.0)],
+            vec![(0.0, 5.0), (0.0, 1.0), (1.0, 5.0)],
+        );
+        let two = (
+            vec![(2, 3..6, 0.0), (3, 0..1, 4.0), (4, 0..1, 4.0)],
+            vec![(0.0, 4.0), (0.0, 4.0), (4.0, 5.0), (4.0, 5.0)],
+        );
+        assert_eq!(shown(&pages), [one, two]);
+    }
+
+    /// A row that moves to the next page whole leaves the cell beside it the lines there was room
+    /// for, on a page the table did not start on.
+    #[test]
+    fn a_row_that_moves_whole_ends_the_cell_beside_it_where_the_row_would_start() {
+        let app = spanned(&[&[2, 4], &[0, 0], &[1, 1]], &[(0, 1)]);
+        app.insert(0, BlockKind::Paragraph, &lines(2)).unwrap();
+        let pages = cut(&app, 3.0, &TIGHT);
+        let one = (
+            vec![(0, 0..2, 0.0), (1, 0..1, 2.0), (2, 0..1, 2.0)],
+            vec![(2.0, 3.0); 2],
+        );
+        let two = (vec![(1, 1..2, 0.0), (2, 1..4, 0.0)], vec![(0.0, 3.0); 2]);
+        let three = (
+            vec![(3, 0..1, 0.0), (4, 0..1, 1.0), (5, 0..1, 1.0)],
+            vec![(0.0, 1.0), (0.0, 1.0), (1.0, 2.0), (1.0, 2.0)],
+        );
+        assert_eq!(shown(&pages), [one, two, three]);
+    }
+
+    /// The space below a cell's last line that the page has no room for is left out, and the next
+    /// row starts on the next page.
+    #[test]
+    fn a_page_ends_the_space_below_a_cell_over_several_rows() {
+        let app = spanned(&[&[6, 1], &[0, 0], &[1, 1]], &[(0, 1)]);
+        let faces = Stated {
+            below: 1.0,
+            ..Stated::default()
+        };
+        let pages = stated(&app, &faces, 3.0, &TIGHT);
+        let one = (
+            vec![(0, 0..3, 0.0), (1, 0..1, 0.0), (2, 0..1, 2.0)],
+            vec![(0.0, 3.0), (0.0, 2.0), (2.0, 3.0)],
+        );
+        let two = (vec![(0, 3..6, 0.0)], vec![(0.0, 3.0); 2]);
+        let three = (vec![(3, 0..1, 0.0), (4, 0..1, 0.0)], vec![(0.0, 2.0); 2]);
+        assert_eq!(shown(&pages), [one, two, three]);
+
+        let app = spanned(&[&[2, 1], &[0, 0], &[1, 1]], &[(0, 1)]);
+        let faces = Stated {
+            pads: vec![1.5, 0.0],
+            ..faces
+        };
+        let pages = stated(&app, &faces, 3.0, &TIGHT);
+        let one = (
+            vec![(0, 0..1, 0.0), (1, 0..1, 0.0), (2, 0..1, 2.0)],
+            vec![(0.0, 3.0), (0.0, 2.0), (2.0, 3.0)],
+        );
+        let two = (vec![(0, 1..2, 0.0)], vec![(0.0, 2.5); 2]);
+        let three = (vec![(3, 0..1, 0.0), (4, 0..1, 0.0)], vec![(0.0, 2.5); 2]);
+        assert_eq!(shown(&pages), [one, two, three]);
+    }
+
+    /// A row none of whose own lines is placed yet goes on from its top, without the room kept
+    /// above a paragraph that goes on.
+    #[test]
+    fn a_row_only_the_cell_beside_it_has_begun_goes_on_from_its_top() {
+        let app = spanned(&[&[1, 1], &[0, 0], &[1, 1]], &[(0, 1)]);
+        app.insert(0, BlockKind::Paragraph, &lines(2)).unwrap();
+        let faces = Stated {
+            kept: Kept {
+                flowed: 1.0,
+                ..Kept::default()
+            },
+            pads: vec![0.0, 1.5],
+            ..Stated::default()
+        };
+        let pages = stated(&app, &faces, 3.0, &TIGHT);
+        let one = (vec![(0, 0..2, 0.0), (1, 0..1, 2.0)], vec![(2.0, 3.0); 2]);
+        let two = (vec![(2, 0..1, 0.0)], vec![(0.0, 2.5); 2]);
+        assert_eq!(shown(&pages)[..2], [one, two]);
+    }
+
+    /// The rows of a table stop above the footnotes of their page.
+    #[test]
+    fn a_table_leaves_a_pages_footnotes_their_room() {
+        let app = doc(&[para(2)]);
+        table(&app, &[&[1], &[3]]);
+        let faces = Stated {
+            notes: HashMap::from([(0, vec![(0, 1.0)])]),
+            ..Stated::default()
+        };
+        assert_eq!(
+            shape(&stated(&app, &faces, 5.0, &TIGHT)),
+            [vec![(0, 0..2), (1, 0..1), (2, 0..1)], vec![(2, 1..3)]]
+        );
+    }
+
     /// Whatever the page's height, every line is on one page, inside it, and no two lines of a
     /// column share a place; it is in the box of its cell, and the boxes of a column are one under
     /// the other from where the table starts on the page to where every column of it ends.
@@ -2347,6 +2457,56 @@ mod tests {
             boxes(&pages)[1],
             [(0.0, 1.0), (1.0, 2.0), (3.0, 1.0), (4.0, 1.0)]
         );
+    }
+
+    /// A row begins at the foot of a page where a line of one of its own cells fits, be it a cell
+    /// that goes on over the rows under it.
+    #[test]
+    fn a_row_begins_where_a_line_of_its_cell_over_several_rows_fits() {
+        let app = spanned(&[&[1, 1], &[3, 1], &[0, 1]], &[(1, 2)]);
+        let faces = Stated {
+            pads: vec![0.0, 2.0],
+            ..Stated::default()
+        };
+        let pages = stated(&app, &faces, 5.0, &TIGHT);
+        assert_eq!(
+            shape(&pages)[0],
+            [(0, 0..1), (1, 0..1), (2, 0..2)],
+            "{:?}",
+            shape(&pages)
+        );
+    }
+
+    /// A row none of whose own text fits begins on the next page, though a cell from the rows above
+    /// that ends in it has lines to fill this one with.
+    #[test]
+    fn a_row_does_not_begin_for_a_cell_from_the_rows_above() {
+        let app = spanned(&[&[6, 1], &[0, 1]], &[(0, 1)]);
+        let faces = Stated {
+            pads: vec![0.0, 2.0],
+            ..Stated::default()
+        };
+        assert_eq!(
+            shape(&stated(&app, &faces, 5.0, &TIGHT)),
+            [vec![(0, 0..3), (1, 0..1)], vec![(0, 3..6), (2, 0..1)]]
+        );
+    }
+
+    /// Nothing but headings above a row is an empty page to it, a cell over all of them included.
+    #[test]
+    fn a_row_under_a_heading_cell_over_two_rows_begins_beneath_it() {
+        let app = spanned(&[&[2, 1], &[0, 1], &[4, 4]], &[(0, 1)]);
+        let faces = Stated {
+            headings: 2,
+            together: vec![2],
+            ..Stated::default()
+        };
+        let pages = stated(&app, &faces, 5.0, &TIGHT);
+        assert_eq!(
+            shape(&pages)[0],
+            [(0, 0..2), (1, 0..1), (2, 0..1), (3, 0..3), (4, 0..3)]
+        );
+        assert_eq!(pages.len(), 2);
     }
 
     /// A heading row alone in its table stays with no row of the table after it.

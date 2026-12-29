@@ -84,8 +84,8 @@ What can lose data:
 - [x] `core/src/odf/unread.rs`: its misses answered, `carried_elsewhere` with an entry of each kind.
 - [x] `open/src/recovery.rs`: `is_stale`, `is_of`, `left_behind` and the wait in `keep`; `recovery_folder` in
       `.cargo/mutants.toml`.
-- [ ] `text/src/app/table_lines.rs` (14) and `text/src/app/structure.rs` (7): widths and spans after rows and
-      columns go in and come out.
+- [x] `text/src/app/table_lines.rs` (14) and `text/src/app/structure.rs` (7): widths and spans after rows and
+      columns go in and come out. No bug found.
 
 - [x] Found by the merge tests and fixed: a cell formatted twice in a file binding no `fo:` got its automatic style
       as a parent, and `grind diff` did not see frozen lines, a hidden sheet or what is printed.
@@ -100,7 +100,7 @@ What comes out wrong on paper:
 - [ ] `print/src/sheet/body.rs` (276): `text_of` (57), `turned` (50), `free` (33), then `ruled`, `checkbox`,
       `fill_in`.
 - [ ] `print/src/sheet/mod.rs` (63): `extent` (21), `tracks` (11), `pages`.
-- [ ] `text/src/page.rs` (17): where a table row is cut between pages.
+- [x] `text/src/page.rs` (17): where a table row is cut between pages. No bug found.
 
 What an import may drop:
 
