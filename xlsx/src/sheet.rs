@@ -188,7 +188,7 @@ pub fn read(
             } else if name.is("rowBreaks") || name.is("colBreaks") {
                 printed |= count(reader, "brk")? > 0;
             } else if name.is("extLst") {
-                extensions(reader, context, index, sheet, report)?;
+                extensions(reader, context, index, sheet, &mut rules, report)?;
             } else {
                 return Ok(Handled::No);
             }
@@ -205,7 +205,7 @@ pub fn read(
     }
     shared.resolve(index, context, sheet, report);
     tracks.finish(sheet, report);
-    rules.finish(sheet);
+    rules.finish(sheet, report);
     if let Some(filter) = filter {
         apply_filter(sheet, filter, context.null_date);
     }
@@ -275,19 +275,21 @@ fn default_marginal(element: &str, text: &str) -> bool {
 }
 
 /// What newer Excels say in `<extLst>`, in namespaces of their own: the validations that name
-/// another sheet, and sparklines, which are counted.
+/// another sheet, what a data bar has beyond its 2007 form, and sparklines, which are counted.
 fn extensions(
     reader: &mut Reader<'_>,
     context: &Context<'_>,
     index: usize,
     sheet: &mut Sheet,
+    rules: &mut crate::rules::Pending,
     report: &mut Report,
 ) -> crate::Result<()> {
     reader.children(|reader, name, _| {
         match name.local.as_str() {
             "sparkline" => report.drop_one(Dropped::Sparkline),
             "dataValidations" => crate::validations::read(reader, context, index, sheet, report)?,
-            _ => extensions(reader, context, index, sheet, report)?,
+            "conditionalFormattings" => rules.bars.newer(reader, context, index, report)?,
+            _ => extensions(reader, context, index, sheet, rules, report)?,
         }
         Ok(Handled::Yes)
     })?;

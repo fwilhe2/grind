@@ -78,6 +78,12 @@ const ORACLE_SPELLING: &str = "The manifest expects Excel's name with the `_xlfn
 /// no filter could satisfy.
 const DECIDED_OTHERWISE: &[(&str, &str, &str)] = &[
     (
+        "document/conditional-format.xlsx",
+        "dropped:ConditionalFormat",
+        "The manifest expects the data bar dropped with the five kinds that are, from when the \
+         model had none; carried since 2026-12-29 (`doc/xlsx-format.md` §4.12).",
+    ),
+    (
         "hostile/deep-nesting.xlsx",
         "dropped:Damaged",
         "The reader stops at its depth limit, as the fixture's own notes allow, so whatever \

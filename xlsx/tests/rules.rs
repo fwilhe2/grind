@@ -9,9 +9,9 @@
 use std::fmt::Write as _;
 use std::io::{Cursor, Write};
 
-use grind_sheet::Pos;
 use grind_sheet::rule::Rule;
 use grind_sheet::style::CellStyle;
+use grind_sheet::{BarAxis, BarEnd, DataBar, Pos};
 use grind_xlsx::Dropped;
 
 const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -243,4 +243,205 @@ fn a_rules_unknown_function_is_named() {
         report.unknown_functions.iter().collect::<Vec<_>>(),
         ["COM.MICROSOFT.ISOMITTED"]
     );
+}
+
+const X14: &str = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+
+/// A 2007 data bar over `cells`, naming the 2010 one with `id` where there is one.
+fn bar(cells: &str, id: Option<&str>, attrs: &str, inside: &str) -> String {
+    let id = id.map_or_default(|id| {
+        format!(
+            r#"<extLst><ext xmlns:x14="{X14}" uri="{{B025F937}}"><x14:id>{id}</x14:id></ext></extLst>"#
+        )
+    });
+    format!(
+        r#"<conditionalFormatting sqref="{cells}"><cfRule type="dataBar" priority="1"><dataBar {attrs}>{inside}</dataBar>{id}</cfRule></conditionalFormatting>"#
+    )
+}
+
+/// The worksheet's list of 2010 rules.
+fn newer(rules: &str) -> String {
+    format!(
+        r#"<extLst><ext xmlns:x14="{X14}" uri="{{78C0D931}}"><x14:conditionalFormattings xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">{rules}</x14:conditionalFormattings></ext></extLst>"#
+    )
+}
+
+fn over(row: u32, col: u32, to: u32) -> DataBar {
+    DataBar {
+        negative: None,
+        axis: BarAxis::None,
+        lengths: (10.0, 90.0),
+        ends: (BarEnd::Extreme, BarEnd::Extreme),
+        ..DataBar::over(Pos::new(row, col), Pos::new(to, col), "#638ec6")
+    }
+}
+
+#[test]
+fn a_data_bar_of_2007_has_no_axis_and_one_colour() {
+    let blue = r#"<color rgb="FF638EC6"/>"#;
+    let rules = [
+        bar(
+            "A1:A5",
+            None,
+            "",
+            &format!(r#"<cfvo type="min"/><cfvo type="max"/>{blue}"#),
+        ),
+        bar(
+            "B1:B5",
+            None,
+            r#"minLength="0" maxLength="100" showValue="0""#,
+            &format!(r#"<cfvo type="num" val="-2"/><cfvo type="percent" val="90"/>{blue}"#),
+        ),
+        bar(
+            "C1:C5 D1",
+            None,
+            "",
+            &format!(
+                r#"<cfvo type="percentile" val="10"/><cfvo type="formula" val="$A$1*2"/>{blue}"#
+            ),
+        ),
+        bar(
+            "D2:D5",
+            None,
+            "",
+            &format!(r#"<cfvo type="num" val="$A$1"/><cfvo type="max"/>{blue}"#),
+        ),
+    ];
+    let (document, report) = grind_xlsx::import_bytes(&workbook(&rules.concat(), "")).unwrap();
+    assert_eq!(
+        document.sheets[0].bars(),
+        [
+            over(0, 0, 4),
+            DataBar {
+                lengths: (0.0, 100.0),
+                ends: (BarEnd::Number(-2.0), BarEnd::Percent(90.0)),
+                show_value: false,
+                ..over(0, 1, 4)
+            },
+            DataBar {
+                ranges: vec![
+                    (Pos::new(0, 2), Pos::new(4, 2)),
+                    (Pos::new(0, 3), Pos::new(0, 3)),
+                ],
+                ends: (
+                    BarEnd::Percentile(10.0),
+                    BarEnd::Formula("[.$A$1]*2".into())
+                ),
+                ..over(0, 2, 4)
+            },
+            DataBar {
+                ends: (BarEnd::Formula("[.$A$1]".into()), BarEnd::Extreme),
+                ..over(1, 3, 4)
+            },
+        ]
+    );
+    assert_eq!(report.rules, 4);
+    assert!(report.lossless(), "{report:?}");
+}
+
+#[test]
+fn a_data_bar_of_2010_is_drawn_as_its_newer_half_says() {
+    let old = r#"<cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/>"#;
+    let rules = [
+        bar("A1:A5", Some("{A}"), "", old),
+        bar("B1:B5", Some("{B}"), r#"showValue="0""#, old),
+        bar("C1:C5", Some("{C}"), "", old),
+        bar(
+            "E1:E5",
+            Some("{E}"),
+            "",
+            r#"<cfvo type="num" val="-2"/><cfvo type="percent" val="90"/><color rgb="FF638EC6"/>"#,
+        ),
+        newer(
+            r#"<x14:conditionalFormatting><x14:cfRule type="dataBar" id="{A}">
+                 <x14:dataBar minLength="0" maxLength="100" border="1" negativeBarBorderColorSameAsPositive="0">
+                   <x14:cfvo type="autoMin"/><x14:cfvo type="autoMax"/><x14:borderColor rgb="FF638EC6"/>
+                   <x14:negativeFillColor rgb="FFFF0000"/><x14:axisColor rgb="FF000000"/>
+                 </x14:dataBar></x14:cfRule><xm:sqref>A1:A5</xm:sqref></x14:conditionalFormatting>
+               <x14:conditionalFormatting><x14:cfRule type="dataBar" id="{B}">
+                 <x14:dataBar gradient="0" axisPosition="middle">
+                   <x14:cfvo type="num"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type="formula"><xm:f>$A$1</xm:f></x14:cfvo>
+                   <x14:negativeFillColor rgb="FF00FF00"/><x14:axisColor rgb="FF123456"/>
+                 </x14:dataBar></x14:cfRule><xm:sqref>B1:B5</xm:sqref></x14:conditionalFormatting>
+               <x14:conditionalFormatting><x14:cfRule type="dataBar" id="{C}">
+                 <x14:dataBar minLength="20" maxLength="80" axisPosition="none" negativeBarColorSameAsPositive="1">
+                   <x14:cfvo type="min"/><x14:cfvo type="max"/><x14:negativeFillColor rgb="FFFF0000"/>
+                 </x14:dataBar></x14:cfRule><xm:sqref>C1:C5</xm:sqref></x14:conditionalFormatting>
+               <x14:conditionalFormatting><x14:cfRule type="dataBar" id="{E}">
+                 <x14:dataBar><x14:cfvo type="num" value="-2"/><x14:cfvo type="percent" value="90"/>
+                 </x14:dataBar></x14:cfRule><xm:sqref>E1:E5</xm:sqref></x14:conditionalFormatting>
+               <x14:conditionalFormatting><x14:cfRule type="dataBar" id="{D}" priority="9">
+                 <x14:dataBar><x14:cfvo type="min"/><x14:cfvo type="max"/><x14:fillColor rgb="FF638EC6"/>
+                 </x14:dataBar></x14:cfRule><xm:sqref>D1:D5</xm:sqref></x14:conditionalFormatting>"#,
+        ),
+    ];
+    let (document, report) = grind_xlsx::import_bytes(&workbook(&rules.concat(), "")).unwrap();
+    assert_eq!(
+        document.sheets[0].bars(),
+        [
+            DataBar {
+                negative: Some("#ff0000".into()),
+                axis: BarAxis::Automatic,
+                lengths: (0.0, 100.0),
+                ends: (BarEnd::Automatic, BarEnd::Automatic),
+                ..over(0, 0, 4)
+            },
+            DataBar {
+                negative: Some("#00ff00".into()),
+                axis: BarAxis::Middle,
+                axis_color: Some("#123456".into()),
+                ends: (BarEnd::Number(0.0), BarEnd::Formula("[.$A$1]".into())),
+                gradient: false,
+                show_value: false,
+                ..over(0, 1, 4)
+            },
+            DataBar {
+                lengths: (20.0, 80.0),
+                ..over(0, 2, 4)
+            },
+            // An end the newer half has no value for is the older half's.
+            DataBar {
+                axis: BarAxis::Automatic,
+                ends: (BarEnd::Number(-2.0), BarEnd::Percent(90.0)),
+                ..over(0, 4, 4)
+            },
+            // One that only the newer list has.
+            DataBar {
+                axis: BarAxis::Automatic,
+                ..over(0, 3, 4)
+            },
+        ]
+    );
+    assert_eq!(report.rules, 5);
+    assert!(report.lossless(), "{report:?}");
+}
+
+#[test]
+fn what_no_data_bar_can_say_is_counted() {
+    let rules = [
+        bar(
+            "A1:A5",
+            None,
+            "",
+            r#"<cfvo type="min"/><color rgb="FF638EC6"/>"#,
+        ),
+        bar(
+            "A1:A5",
+            None,
+            "",
+            r#"<cfvo type="min"/><cfvo type="max"/><color theme="4"/>"#,
+        ),
+        bar(
+            "A1:A5",
+            None,
+            "",
+            r#"<cfvo type="min"/><cfvo type="formula" val="1+("/><color rgb="FF638EC6"/>"#,
+        ),
+        newer(
+            r#"<x14:conditionalFormatting><x14:cfRule type="iconSet" id="{E}"><x14:iconSet/></x14:cfRule><xm:sqref>B1:B5</xm:sqref></x14:conditionalFormatting>"#,
+        ),
+    ];
+    let (document, report) = grind_xlsx::import_bytes(&workbook(&rules.concat(), "")).unwrap();
+    assert_eq!(document.sheets[0].bars(), []);
+    assert_eq!(report.dropped.get(&Dropped::ConditionalFormat), Some(&4));
 }

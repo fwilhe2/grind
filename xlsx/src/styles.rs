@@ -189,12 +189,20 @@ pub struct Styles {
     size: Option<f64>,
     /// Per `<cellXfs>` entry: its style and number format as every cell naming it shares them.
     shared: Vec<Shared>,
+    palette: Palette,
 }
 
 /// One cell format's style and number format, shared by the cells naming it.
 type Shared = (Option<Arc<CellStyle>>, Option<Arc<Format>>);
 
 impl Styles {
+    /// `#rrggbb` of a colour the workbook names outside its styles; `None` for the automatic one and
+    /// one it does not define.
+    #[must_use]
+    pub(crate) fn color(&self, color: &Color) -> Option<String> {
+        self.palette.resolve(color).hex().map(str::to_owned)
+    }
+
     /// The kind a cell with `s="index"` holds — `None` for a plain number, and for an index
     /// the part does not have. An out-of-range `s` is a claim about a style nobody wrote, and
     /// reading it as "no format" is what every consumer does.
@@ -510,6 +518,7 @@ impl Part {
             digit_px,
             size,
             shared,
+            palette,
         }
     }
 }

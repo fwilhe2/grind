@@ -104,7 +104,7 @@ It should look really nice, not only be correct. A first proposal, to be judged 
 - [x] Draw it in every window, in the PDF and in the terminal, with the number readable on top in dark mode too.
 - [x] Add, edit and remove it in every window, beside the conditional-format rules: a range and a colour first, the
       lengths, ends and axis behind them. What a dialog's fields mean is decided once, in the core.
-- [ ] Import from `.xlsx`, the 2007 form and the `x14` extension, with the facts in `doc/xlsx-format.md`; then
+- [x] Import from `.xlsx`, the 2007 form and the `x14` extension, with the facts in `doc/xlsx-format.md`; then
       `cf-databar` in `scripts/craft-corpus/expected.json`.
 - [x] `examples/sample-sheet.sh`, whose output is held to the schema: the bar needs a sample of its own or a named
       exception there.

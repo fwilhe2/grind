@@ -772,6 +772,32 @@ checklist of §4.11:
   two rules setting different properties). A workbook whose overlapping rules set different
   properties draws differently in Excel than in either ODF application.
 
+#### Data bars — `MEASURED`
+
+Measured 2026-12-29 by converting a hand-built workbook of nine data bars to `.fods` with LibreOffice
+26.8. The attributes and their defaults are ECMA-376 §18.3.1.28 (`<dataBar>`) and, for the 2010 form,
+[MS-XLSX] §2.6 (`x14:dataBar`).
+
+- **The 2007 form**, `<cfRule type="dataBar"><dataBar><cfvo/><cfvo/><color/></dataBar></cfRule>`, has two
+  `<cfvo>`s, the shortest bar's first: `min` and `max`, `num`, `percent`, `percentile` and `formula`, the
+  value in `val`. It came back **without an axis** (`calcext:axis-position="none"`), from 10 to 90% of
+  the cell, or as `minLength` and `maxLength` say; `showValue="0"` hides the number.
+- **The 2010 form** stands in the worksheet's `<extLst>`, in `x14:conditionalFormattings`. An
+  `<x14:id>` inside the 2007 rule names its `x14:cfRule`'s `id`; both describe one bar, and the second is
+  the one drawn. It has the axis (`axisPosition` `automatic`, the default, `middle` or `none`),
+  `gradient` (on by default), `x14:negativeFillColor`, `x14:axisColor`, and ends of `autoMin` and `autoMax`
+  too, which came back as `auto-minimum` and `auto-maximum`. The value of an end is an `xm:f` element.
+- **The colour is the 2007 rule's** `<color>`: the 2010 form has an `x14:fillColor` only where no 2007
+  rule goes with it.
+- **What the oracle leaves behind and the filter does not**: the 2010 form's `minLength` and `maxLength`
+  (it kept the 2007 rule's 10 and 90), the value of an end in `xm:f` where the 2007 end is of another kind,
+  and `negativeBarColorSameAsPositive`.
+- **An end of the 2010 form with no `xm:f`** falls back to the 2007 rule's, as in the oracle:
+  LibreOffice's own older exports write the value in an attribute, `value="10"`, that nothing reads.
+- **`direction`** (right to left) has no word in ODF, and such a bar is drawn from the left.
+- **A negative number's bar has the bar's own colour in the 2007 form**, which says no other. The oracle
+  draws it red.
+
 ### 4.13 Underline and strikethrough — `MEASURED`
 
 Measured 2026-10-05 by converting a workbook with one cell per `<font>` variant to `.fods` with

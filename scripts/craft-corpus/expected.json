@@ -61,7 +61,7 @@
  "xlsx/cell-style": "craft-absent",
  "xlsx/cf-cellis": "carried",
  "xlsx/cf-colorscale": "reported-loss",
- "xlsx/cf-databar": "reported-loss",
+ "xlsx/cf-databar": "carried",
  "xlsx/cf-expression": "carried",
  "xlsx/cf-iconset": "reported-loss",
  "xlsx/cf-top10-dup": "reported-loss",

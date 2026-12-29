@@ -36,6 +36,7 @@ use std::path::Path;
 use grind_sheet::model::Document;
 
 pub mod address;
+mod bars;
 mod color;
 mod comments;
 mod controls;

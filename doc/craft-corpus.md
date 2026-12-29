@@ -115,7 +115,7 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 
 ### Spreadsheets (`.xlsx` → `.ods`)
 
-✅ carried: 41 · 🟡 kept, altered: 2 · ⚠️ dropped, reported: 19 · ❌ silent loss: 3 · ➖ Craft did not write it: 2
+✅ carried: 42 · 🟡 kept, altered: 2 · ⚠️ dropped, reported: 18 · ❌ silent loss: 3 · ➖ Craft did not write it: 2
 
 | Feature | Probe | Result | Grind reported |
 |---|---|---|---|
@@ -126,7 +126,7 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 | Named cell styles (Good, Bad, Heading 1) | `cell-style` | ➖ Craft did not write it |  |
 | Conditional format: cell value | `cf-cellis` | ✅ carried |  |
 | Conditional format: colour scale | `cf-colorscale` | ⚠️ dropped, reported | conditional format ×1 |
-| Conditional format: data bar | `cf-databar` | ⚠️ dropped, reported | conditional format ×1 |
+| Conditional format: data bar | `cf-databar` | ✅ carried |  |
 | Conditional format: formula | `cf-expression` | ✅ carried |  |
 | Conditional format: icon set | `cf-iconset` | ⚠️ dropped, reported | conditional format ×1 |
 | Conditional format: top 10 and duplicates | `cf-top10-dup` | ⚠️ dropped, reported | conditional format ×2 |

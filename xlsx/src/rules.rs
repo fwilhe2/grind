@@ -14,7 +14,9 @@
 //! `beginsWith`, `containsBlanks`, `containsErrors`, `timePeriod` and their negations carry the
 //! formula that decides them; `cellIs` is written as one, `[.B1]>5`, relative to the base.
 //!
-//! The rest — colour scales, data bars, icon sets, top-N, above-average, duplicates — is a second
+//! A data bar is the model's own kind ([`crate::bars`]).
+//!
+//! The rest — colour scales, icon sets, top-N, above-average, duplicates — is a second
 //! rule engine and counted as `Dropped::ConditionalFormat`, as is a rule whose formula will not
 //! translate or whose `dxf` draws nothing the model holds. A piece of a `dxf` with no slot is an
 //! [`Appearance`](crate::styles::Appearance), once per rule.
@@ -38,11 +40,13 @@ use crate::xml::{Attrs, Handled, Reader, Spreadsheet as _};
 #[derive(Default)]
 pub(crate) struct Pending {
     rules: Vec<(u64, usize, Rule)>,
+    pub(crate) bars: crate::bars::Pending,
 }
 
 impl Pending {
     /// Hand the sheet its rules, in priority order — a tie in the order the file listed them.
-    pub(crate) fn finish(mut self, sheet: &mut Sheet) {
+    pub(crate) fn finish(mut self, sheet: &mut Sheet, report: &mut Report) {
+        self.bars.finish(sheet, report);
         if self.rules.is_empty() {
             return;
         }
@@ -71,18 +75,25 @@ pub(crate) fn read(
         let dxf = attrs
             .plain("dxfId")
             .and_then(|v| v.trim().parse::<usize>().ok());
-        let priority = attrs
-            .plain("priority")
-            .and_then(|v| v.trim().parse::<u64>().ok())
-            .unwrap_or(u64::MAX);
+        let priority = crate::bars::priority(attrs);
         let mut formulas = Vec::new();
-        reader.children(|reader, name, _| {
-            if !name.is("formula") {
+        let (mut bar, mut newer) = (None, None);
+        reader.children(|reader, name, attrs| {
+            if name.is("formula") {
+                formulas.push(reader.text()?);
+            } else if name.is("dataBar") {
+                bar = Some(crate::bars::Said::read(reader, attrs, context)?);
+            } else if name.is("extLst") {
+                newer = id(reader)?;
+            } else {
                 return Ok(Handled::No);
             }
-            formulas.push(reader.text()?);
             Ok(Handled::Yes)
         })?;
+        if kind == "dataBar" {
+            (pending.bars).push(priority, &ranges, bar, newer, (context, index));
+            return Ok(Handled::Yes);
+        }
         match rule(
             &ranges,
             &kind,
@@ -103,6 +114,20 @@ pub(crate) fn read(
         Ok(Handled::Yes)
     })?;
     Ok(())
+}
+
+/// The `x14:id` in a rule's `<extLst>`, which names its newer half.
+fn id(reader: &mut Reader<'_>) -> crate::Result<Option<String>> {
+    let mut found = None;
+    reader.children(|reader, name, _| {
+        if name.local == "id" {
+            found = Some(reader.text()?.trim().to_owned());
+        } else if let Some(inside) = id(reader)? {
+            found = Some(inside);
+        }
+        Ok(Handled::Yes)
+    })?;
+    Ok(found)
 }
 
 /// `sqref`'s ranges — `B5:C7 B10` — each top-left and bottom-right.
@@ -203,7 +228,7 @@ fn rule(
                 }
             }
         }
-        // A colour scale, a data bar, an icon set, top-N, above-average, duplicate and unique
+        // A colour scale, an icon set, top-N, above-average, duplicate and unique
         // values: a second rule engine each.
         _ => return None,
     };

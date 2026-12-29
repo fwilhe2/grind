@@ -692,7 +692,8 @@ and counted.
   since 2026-10-05; `xlsx/src/rules.rs`, `doc/xlsx-format.md` §4.12): every `<cfRule>` that
   carries a formula — `expression`, `containsText`, `containsBlanks`, `timePeriod` and the rest —
   is that formula, translated like a cell's, and `cellIs` is written as a comparison of the cell;
-  each draws its `dxf` as a partial style, in `priority` order. A colour scale, a data bar, an
+  each draws its `dxf` as a partial style, in `priority` order. A data bar is the model's `DataBar`,
+  from its 2007 form and the `x14` one that says more (`xlsx/src/bars.rs`). A colour scale, an
   icon set, top-N, above-average, duplicate and unique values, and a rule whose formula or `dxf`
   the model cannot carry, are counted as `Dropped::ConditionalFormat`; a `dxf`'s number format is
   `Appearance::RuleFormat`.
@@ -988,7 +989,7 @@ and every construct counted by kind: 741 merges, 152 conditional-format rules, 9
 72 drawings, 40 validations, 28 comments, 14 protections, ten charts.
 
 **Since conditional formats arrived (2026-10-05)**, 86 of those 152 rules are carried as the
-model's rule type and 66 are still counted — colour scales, data bars, icon sets and the other
+model's rule type and 66 were counted then — colour scales, data bars, icon sets and the other
 kinds with no formula, and rules whose formula or `dxf` cannot be carried; 12 rules lost the
 number format their `dxf` applied. All 362 workbooks still import and survive the writer and the
 reader.

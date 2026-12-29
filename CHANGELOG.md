@@ -19,7 +19,7 @@ lands, and the release workflow publishes the section as it stands.
   book.ods B2:B20` adds them, with options for the colours, the axis, the ends and the lengths. They are saved the way
   LibreOffice saves its own, so both programs show the same ones. Every window, the terminal, print and PDF draw them.
   *Data Bars…*, beside the conditional formats, asks for one line, such as `B2:B20 teal, to 90%, solid`; emptied, it takes
-  them away. In the terminal it is `:data-bar`.
+  them away. In the terminal it is `:data-bar`. An Excel workbook's data bars come along when it is opened.
 - Opening a large file on the Mac no longer freezes the other windows: a small window says what is opening, and Cancel
   gives it up.
 - The Windows and Mac apps and the browser no longer freeze while they recalculate a large spreadsheet: the status bar,
