@@ -465,6 +465,18 @@ A **rule** draws cells differently while a formula is true: for example, every q
 
 In the terminal the commands are `:rule yellow =B3>10`, `:rules` and `:rule!`; in the browser the palette lists them under **Rules**.
 
+**Data bars** put a bar behind each number of a range, as long as the number is large, so that you can compare a column at a glance. Select the numbers and choose **Data Bars…** from the context menu (the palette in the browser, the Format menu on Windows, Format ▸ Conditional Formatting on a Mac). The dialog asks for one line and fills in the start: the cells and a colour, such as `B2:B20 blue`. The colours are blue, teal, green, purple, orange and grey, or one of your own such as `#3366cc`. To change the bars later, select any of their cells and choose **Data Bars…** again; empty the line to take them away.
+
+After the colour, with commas between, write only what should be different:
+
+- `from 0, to 500` says what the shortest and the longest bar stand for. Otherwise the bars start at zero and the largest number has the longest one. `to 90%`, `to percentile 90` and `to =D1` work too.
+- `negative orange` is the colour of negative numbers, whose bars point the other way. `negative same` gives them the colour of the others.
+- `axis middle` starts the bars in the middle of the cell. `axis none` starts them all at its left edge, and `10 to 90% long` then says how long the shortest and the longest are.
+- `solid` fills them with one colour from end to end.
+- `no number` shows the bar without its number.
+
+In the terminal the command is `:data-bar teal, to 500`, and on the command line `grind sheet data-bar` has an option for each of these. LibreOffice shows the same bars, and the ones in an Excel workbook come across when you open it.
+
 ## **3.22 The scratch calculator**
 
 For a calculation that does not need a spreadsheet yet, open the **scratch calculator**: the calculator button in the header bar, or **Scratch Calculator** in the main menu. Type one formula a line, without the `=`; each line shows its result as you type. A line can name itself, and any line can use an earlier one by its name or by its number, `#3`:
@@ -799,6 +811,7 @@ Type `:` and a command, then **Enter**.
 | `:filter` | Filter buttons over the table; again to remove them. With words after it, as in :filter cafe, only the rows with those words in the cursor's column stay, and :filter > 5000 keeps the numbers above 5000 |
 | `:format-table --totals` | Format the table, with a totals row |
 | `:rule yellow =B3>10` | A conditional format; `:rules` lists them, `:rule!` removes them |
+| `:data-bar teal` | Bars behind the numbers of the selected cells; `:data-bar` alone shows how to change the ones there, `:data-bar!` removes them (spreadsheet) |
 | Space | Tick or untick a checkbox |
 | `:welcome` | Back to the welcome pane |
 
@@ -1057,6 +1070,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind sheet filter` | Filter rows by their values, or by a condition such as 'C>5000' |
 | `grind sheet format-table` | Format a range as a table, with an optional totals row |
 | `grind sheet rule` | Add, list or remove conditional formats |
+| `grind sheet data-bar` | Add, change, list or remove data bars |
 | `grind sheet print-range`, `print-repeat` | Print only some ranges, and repeat rows or columns on every page |
 | `grind sheet remove` | Delete a sheet |
 | `grind sheet fmt` | Print a formula in its tidy form |

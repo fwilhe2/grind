@@ -201,7 +201,7 @@ cycles a reference's `$` markers (`assist::cycle_absolute`). `:filter` puts an
 autofilter over the selection or drops it, and `:filter <words>` keeps the values of the cursor's
 column that hold them (`grind_sheet::filter::Picker`); no dropdown is drawn. Conditional
 formatting is `:rule <look> <condition>` over the selection (`:rule red =B2>100`), `:rules` — a
-list pane, Enter jumping to a rule's range — and `:rule! [n]`; the banding `:format-table`
+list pane, Enter jumping to a rule's range — and `:rule! [n]`, and data bars are `:data-bar`; the banding `:format-table`
 paints is static cell styling, applied once, not one of those. No charts, no autofit — a column's ideal width is
 `ui_sheet_gtk`'s measurement of the text in it, and this shell would need the same pass.
 

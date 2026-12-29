@@ -108,7 +108,7 @@ It should look really nice, not only be correct. A first proposal, to be judged 
       `cf-databar` in `scripts/craft-corpus/expected.json`.
 - [x] `examples/sample-sheet.sh`, whose output is held to the schema: the bar needs a sample of its own or a named
       exception there.
-- [ ] The user guide, `doc/feature-matrix.md`, `CHANGELOG.md`.
+- [x] The user guide, `doc/feature-matrix.md`, `CHANGELOG.md`.
 
 ## Caveats
 
