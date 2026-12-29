@@ -13,7 +13,7 @@ is a table of rows and cells with their headings in the browser (`doc/web-shell.
 (`doc/sheet-shell.md`, "Theme, accessibility"), Windows (`doc/windows-shell.md`, "Accessibility") and on the Mac
 (`doc/macos-shell.md`, decision 10).
 
-What is missing is proof: the Mac's has compiled and never run, and nobody has listened to any of them.
+CI reads each back as a screen reader would. Nobody has listened to any of them.
 
 ## Proposal
 
@@ -39,10 +39,7 @@ Decisions:
 - [x] GNOME and Mac: the heading said when a move goes to another column.
 - [x] GNOME: the cells in view as accessible children, read back over AT-SPI in a test.
 - [x] Windows: the grid and its cells in UI Automation, read back in CI.
-- [ ] Mac: the same in `NSAccessibility`, read back by a drive's `a11y` step. Built; done when
-      `.github/scripts/mac-frames.sh` has passed on a Mac runner ("a screen reader does not find B1" is its failure).
-- [ ] Windows on arm64: the drive passes. Its runner keeps the window behind, so it reads the selected cell and not
-      the focused one; x64 has passed.
+- [x] Mac: the same in `NSAccessibility`, read back by a drive's `a11y` step.
 - [ ] Someone who works with a screen reader uses it, and what they find becomes issues.
 - [x] `doc/feature-matrix.md` (*Accessibility floor*), the shell documents, the user guide and `CHANGELOG.md`.
 
