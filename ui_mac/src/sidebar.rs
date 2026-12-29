@@ -684,7 +684,9 @@ pub fn split(
             list.refresh_soon();
         }
     }));
-    list.refresh();
+    list.show();
+    // Not with the window still to be drawn: the check begins with a copy of the document.
+    list.refresh_soon();
 
     let scroll = NSScrollView::initWithFrame(NSScrollView::alloc(mtm), rect(WIDTH, height));
     scroll.setDocumentView(Some(&table));

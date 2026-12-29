@@ -652,6 +652,7 @@ for value in 11 22 33 100066; do
         || fail "the saved spreadsheet does not have $value: $(cat "$out/recalc.txt")"
 done
 stall="$(sed -n 's/^recalculated:.*without an answer \([0-9]*\) ms.*/\1/p' "$out/recalc.txt" | sort -n | tail -n 1)"
+# 90 to 270 ms on the runners; with anything of the recalculation on the drawing thread, 436 to 630 ms.
 [ "$stall" -lt 500 ] || fail "the windows gave no answer for $stall ms during a recalculation"
 say "   the windows answer while a sheet is recalculated, and what is typed meanwhile is stored after it"
 
@@ -676,7 +677,8 @@ opened 2 'said so true, documents 2 then 2$' "Cancel did not give the large file
 opened 3 'documents 2 then 3$' "a small file did not open"
 opened 4 'documents 3 then 3$' "a file that was open was opened a second time"
 stall="$(sed -n 's/^open: .*without an answer \([0-9]*\) ms reading.*/\1/p' "$out/big.txt" | sed -n 1p)"
-[ "$stall" -lt 500 ] || fail "the windows gave no answer for $stall ms while a large file was read"
+# 180 to 540 ms on runners short of processors; read on the drawing thread it would be all of the two to four seconds.
+[ "$stall" -lt 1000 ] || fail "the windows gave no answer for $stall ms while a large file was read"
 say "   the windows answer while a large file is read, and Cancel gives it up"
 
 say "== the accessibility floor"
