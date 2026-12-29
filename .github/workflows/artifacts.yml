@@ -940,21 +940,14 @@ jobs:
   # shell whose artifact is the same everywhere. It is built once, on Linux — still not a
   # cross-compile: `wasm32-unknown-unknown` *is* the target it runs on.
   # The macOS shell (`doc/macos-shell.md`) — the one place its AppKit half links and runs. One
-  # release build per OS version, then everything that has something to say about it: every R7
+  # release build, then everything that has something to say about it: every R7
   # document and the sample spreadsheet drawn twice in each appearance and compared byte for
   # byte, and each one opened in a real window through a drive (M2's exit criterion, in
-  # `.github/scripts/mac-frames.sh`). Both OS versions, because the deployment target is 15 and
-  # a floor that is never run is a claim that is never checked (decision 11).
-  #
-  # `macos.yml` keeps its `probe` job until its answers are written into the doc's *Evidence*;
-  # this job supersedes it for everything else.
+  # `.github/scripts/mac-frames.sh`). On macOS 15, because that is the deployment target and a
+  # floor that is never run is a claim that is never checked (decision 11). `macos-current.yml`
+  # runs what this job built on the current macOS.
   macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        # A release ships macos-15's, and main's run has checked the same code on both.
-        os: ${{ fromJSON(inputs.ref && '["macos-15"]' || '["macos-15", "macos-26"]') }}
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     # A GUI process that puts an alert up waits for a click; every step in the script is bounded,
     # and this is the bound on all of them.
     timeout-minutes: 40
@@ -989,9 +982,17 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: grind-mac-frames-${{ matrix.os }}
+          name: grind-mac-frames-macos-15
           path: frames/
           if-no-files-found: warn
+
+      # `macos-current.yml` makes its sample documents with it, and compiles nothing.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: grind-mac-cli
+          path: target/release/grind
+          if-no-files-found: error
 
       # M10: the Intel slice — the one more build universal2 costs — then Grind.app, signed ad
       # hoc, in a DMG, with every check `doc/macos-shell.md` names run on what was built.
@@ -1017,7 +1018,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: grind-mac-dmg-${{ matrix.os }}
+          name: grind-mac-dmg-macos-15
           path: |
             bundle/Grind.dmg
             bundle/Grind.pkg

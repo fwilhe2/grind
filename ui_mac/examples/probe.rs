@@ -7,8 +7,7 @@
 //! **Not the shell, and never shipped.** It's an example so that `cargo build` never builds it.
 //! It is also type-checked and linted from Linux with the rest of the crate
 //! (`--all-targets`), which is how it was written: on a machine that has never run it.
-//! `macos.yml`'s `probe` job runs it on `macos-15` and `macos-26` and uploads what it writes,
-//! and the answers go into the doc's *Evidence* table. Each one decides something:
+//! It is run by hand, and each answer decides something:
 //!
 //! 1. **Headless drawing.** CoreGraphics and CoreText draw into a bitmap with no application
 //!    and no window. Decision 9's `--render-to` is only possible if they do, and only useful if

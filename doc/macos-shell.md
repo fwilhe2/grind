@@ -444,15 +444,14 @@ as much of it as possible is a test, and most of those tests are portable:
 - **`macos.yml` → `check-from-linux`** (ubuntu): `check`, `clippy -D warnings` and
   `doc -D warnings` for `aarch64-apple-darwin` and `x86_64-apple-darwin`, then the portable
   tests. The fast signal, with its own cache key. *Built in M0.*
-- **`macos.yml` → `probe`** (`macos-15`, `macos-26`): M0's measurements, uploaded. *Built in
-  M0, retired in M2.*
-- **`artifacts.yml` → `macos`** (`macos-26`): one release build of both slices, then everything
-  that has something to say about the binary, as later steps. That is `cargo test -p grind-mac`
-  (the `[M]` unit tests), the bundle, M10's checks, the renders twice each, the
-  drive scripts in `ui_mac/tests/drives/`, the DMG and its upload, the size record, and
-  `cargo bloat` **last**, for the reason `CLAUDE.md` gives. *From M2.*
-- **`artifacts.yml` → `macos-floor`** (`macos-15`, `needs: macos`): the same `.app`, downloaded
-  and never rebuilt, rendered and driven on the floor. *From M2.*
+- **`artifacts.yml` → `macos`** (`macos-15`): one release build of both slices, then everything
+  that has something to say about the binary, as later steps: `cargo test -p grind-mac` (the `[M]`
+  unit tests), the renders twice each and the drives (`mac-frames.sh`), the bundle and M10's
+  checks, the DMG and the installer. On the floor, because this is the build a release ships.
+- **`macos-current.yml`** (`macos-26`, weekly and by hand): `mac-frames.sh` again, over the `.app`
+  the newest successful `artifacts.yml` run on `main` built, compiling nothing. A break only the
+  current macOS shows is found here, up to a week late: hosted Macs are too scarce to ask for two
+  on every push. The unit tests do not run on it.
 - **`screenshots.yml`** gains a Mac job reading that `.app`; it compiles nothing. *From M2.*
 - **`mac-drive.yml`** (`workflow_dispatch`, a drive script as its input) runs the latest `.app`
   against the script and uploads the transcript and the PNGs — and emits the transcript as an

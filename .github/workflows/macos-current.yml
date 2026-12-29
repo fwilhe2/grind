@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# The Mac build a release ships, on the current macOS (doc/macos-shell.md, CI). `artifacts.yml`
+# builds and checks Grind.app on macOS 15, the oldest it supports; this runs the same checks over
+# that same app on the newest, **compiling nothing**. Weekly rather than on every push, because
+# hosted Macs are scarce.
+name: macos-current
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # Its own job, so that nothing about finding the build waits for a Mac.
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run_id: ${{ steps.pick.outputs.run_id }}
+      sha: ${{ steps.pick.outputs.sha }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          read -r run sha < <(gh run list -w artifacts.yml -b main --status success -L 1 \
+            --json databaseId,headSha -q '.[] | "\(.databaseId) \(.headSha)"') || true
+          [ -n "${run:-}" ] || { echo "::error::no successful artifacts.yml run on main"; exit 1; }
+          echo "Grind.app from run $run ($sha)"
+          echo "run_id=$run" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  frames:
+    needs: resolve
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      # The checks and the documents of the commit the app was built from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: grind-mac-dmg-macos-15
+          path: dmg
+          run-id: ${{ needs.resolve.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: grind-mac-cli
+          path: cli
+          run-id: ${{ needs.resolve.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Every document drawn twice in each appearance, and opened in a window
+        run: |
+          hdiutil attach dmg/Grind.dmg -mountpoint /Volumes/Grind -nobrowse -quiet
+          cp -R /Volumes/Grind/Grind.app .
+          hdiutil detach /Volumes/Grind -quiet
+          # An artifact does not keep the executable bit.
+          chmod +x cli/grind
+          .github/scripts/mac-frames.sh Grind.app/Contents/MacOS/grind-mac cli/grind frames
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: grind-mac-frames-macos-26
+          path: frames/
+          if-no-files-found: warn

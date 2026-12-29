@@ -53,7 +53,7 @@ jobs:
           found=""
           for run in $(gh run list -R "$GITHUB_REPOSITORY" -w artifacts.yml -b "$BRANCH" \
               -L 20 --json databaseId -q '.[].databaseId'); do
-            if gh run download "$run" -R "$GITHUB_REPOSITORY" -n grind-mac-dmg-macos-26 -D dmg; then
+            if gh run download "$run" -R "$GITHUB_REPOSITORY" -n grind-mac-dmg-macos-15 -D dmg; then
               found="$run"
               break
             fi

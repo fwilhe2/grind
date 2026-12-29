@@ -245,7 +245,8 @@ two, `Containerfile.cli` and the same binary in Debian, `Containerfile.cli-debia
 `cli-debian-image.yml` builds again weekly from the newest release; and `deploy/`'s two:
 `grind-web-static`, the page alone, and `grind-web-server`, the page with `grind serve` and git)
 and drives both browser images as `deploy/`'s Compose files run them;
-`documents.yml`, `screenshots.yml` and `mac-drive.yml`
+`documents.yml`, `screenshots.yml`, `mac-drive.yml` and `macos-current.yml` (weekly: the shipped
+Mac build on the newest macOS)
 compile nothing and use published binaries; `mac-session.yml` is dispatch-only;
 `serverless.yml` builds `examples/serverless/`'s image and runs it with each platform file's settings;
 `setup-action.yml` runs the root `action.yml` (the GitHub Action that installs the released CLI,

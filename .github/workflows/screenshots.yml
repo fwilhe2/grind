@@ -291,8 +291,7 @@ jobs:
   # `Grind.app`, on both document types, over `--render-to` — the windowless CoreGraphics path
   # `mac-frames.sh` already proves reproducible, the Mac twin of the Windows job above. The app
   # comes out of the very DMG `artifacts.yml` built and checked, mounted and run in place, so
-  # what is photographed is what ships; `macos-26`'s, because that is the one `mac-drive.yml`
-  # and `mac-session.yml` take as well. Same `!cancelled()` reasoning as `windows`.
+  # what is photographed is the build a release ships, on the current macOS. Same `!cancelled()` reasoning as `windows`.
   macos:
     needs: [resolve, linux]
     if: ${{ !cancelled() && needs.resolve.result == 'success' }}
@@ -302,7 +301,7 @@ jobs:
       - name: Download Grind.dmg
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: grind-mac-dmg-macos-26
+          name: grind-mac-dmg-macos-15
           path: dmg
           run-id: ${{ needs.resolve.outputs.run_id }}
           github-token: ${{ github.token }}

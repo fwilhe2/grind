@@ -9,7 +9,7 @@
 #
 #   scripts/mac-remote.sh renders [branch]
 #       The frames the latest artifacts.yml run drew on that branch — every R7 document, the
-#       samples and the welcome window, in both appearances, on macOS 15 and 26 — into
+#       samples and the welcome window, in both appearances, on macOS 15 — into
 #       ./mac-frames/<run>/, and what mac-frames.sh and mac-bundle.sh said about them.
 #
 #   scripts/mac-remote.sh drive <script> [document] [branch]
@@ -65,10 +65,8 @@ case "${1:-}" in
         [ -n "$run" ] || die "no artifacts.yml run on $branch"
         out="mac-frames/$run"
         mkdir -p "$out"
-        for os in macos-15 macos-26; do
-            gh run download "$run" -R "$repo" -n "grind-mac-frames-$os" -D "$out/$os" \
-                || echo "mac-remote: run $run left no frames for $os"
-        done
+        gh run download "$run" -R "$repo" -n grind-mac-frames-macos-15 -D "$out" \
+            || echo "mac-remote: run $run left no frames"
         annotations "$run"
         echo "frames: $out"
         ;;

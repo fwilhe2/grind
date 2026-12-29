@@ -26,6 +26,7 @@ on:
       - fuzz
       - gtk
       - macos
+      - macos-current
       - mutants
       - proofs
       - screenshots
