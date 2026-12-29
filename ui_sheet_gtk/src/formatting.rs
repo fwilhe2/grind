@@ -145,6 +145,17 @@ pub fn strip(grid: &Grid, app: &Arc<App>) -> Rc<Strip> {
         )
     };
 
+    let bars = gtk::Button::builder()
+        .child(&crate::bars_ui::icon())
+        .tooltip_text(tr!("Data Bars"))
+        .build();
+    bars.update_property(&[gtk::accessible::Property::Label(tr!("Data Bars"))]);
+    bars.connect_clicked(glib::clone!(
+        #[weak]
+        grid,
+        move |_| grid.choose_bars()
+    ));
+
     let clear = gtk::Button::from_icon_name("edit-clear-symbolic");
     clear.set_tooltip_text(Some(tr!("Clear Formatting")));
 
@@ -170,6 +181,7 @@ pub fn strip(grid: &Grid, app: &Arc<App>) -> Rc<Strip> {
         color.button.upcast_ref(),
         background.button.upcast_ref(),
         numbers.upcast_ref(),
+        bars.upcast_ref(),
         clear.upcast_ref(),
     ] {
         bar.append(widget);
@@ -988,7 +1000,7 @@ fn label(text: &str) -> gtk::Label {
 /// A colour as ODF spells one — `#rrggbb`, which is what `style.rs` keeps verbatim. Alpha is
 /// dropped because ODF has nowhere to put it (`fo:background-color` is a colour or
 /// `transparent`, §16.5).
-fn hex(rgba: gtk::gdk::RGBA) -> String {
+pub(crate) fn hex(rgba: gtk::gdk::RGBA) -> String {
     let byte = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
     format!(
         "#{:02x}{:02x}{:02x}",

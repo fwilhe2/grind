@@ -10791,6 +10791,48 @@ msgstr "Perzentil"
 msgid "Formula"
 msgstr "Formel"
 
+msgid "Bars Start"
+msgstr "Balken beginnen"
+
+msgid "Compare the columns with each other"
+msgstr "Die Spalten miteinander vergleichen"
+
+msgid "Custom Colour"
+msgstr "Eigene Farbe"
+
+msgid "Gradient"
+msgstr "Farbverlauf"
+
+msgid "Longest Bar"
+msgstr "Längster Balken"
+
+msgid "Longest Length in Percent"
+msgstr "Größte Länge in Prozent"
+
+msgid "More Options"
+msgstr "Weitere Optionen"
+
+msgid "Negative Numbers"
+msgstr "Negative Zahlen"
+
+msgid "One Scale for All Columns"
+msgstr "Ein Maßstab für alle Spalten"
+
+msgid "Remove Data Bars"
+msgstr "Datenbalken entfernen"
+
+msgid "Shortest Bar"
+msgstr "Kürzester Balken"
+
+msgid "Shortest Length in Percent"
+msgstr "Kleinste Länge in Prozent"
+
+msgid "Show the Numbers"
+msgstr "Zahlen anzeigen"
+
+msgid "{cells}: no numbers yet"
+msgstr "{cells}: noch keine Zahlen"
+
 msgid "A data bar for each column by itself, without its heading and totals; one cell of a table stands for its whole column"
 msgstr "Ein Datenbalken für jede Spalte einzeln, ohne ihre Überschrift und die Ergebniszeile; eine Zelle einer Tabelle steht für ihre ganze Spalte"
 

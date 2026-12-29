@@ -15,6 +15,7 @@
 //! `Send`, and a widget is not — drained by one local future that coalesces a burst of changes
 //! into one refresh.
 
+mod bars_ui;
 mod chart;
 mod chart_dialog;
 mod chrome;
@@ -2743,17 +2744,6 @@ impl Ui {
         );
     }
 
-    /// The data bars of the selected cells, in a one-line dialog; emptied, none.
-    fn data_bar_dialog(self: &Rc<Self>) {
-        let (sheet, selection) = (self.grid.sheet(), self.grid.selection());
-        self.ask_line(
-            tr!("Data Bars"),
-            Some(grind_core::said(grind_sheet::BAR_LINE_HELP)),
-            &grind_sheet::bar_line(&self.app, sheet, selection),
-            move |app, text| grind_sheet::set_bar_line(app, sheet, selection, text),
-        );
-    }
-
     /// One line asked for, given to `set`, and what that says.
     fn ask_line(
         self: &Rc<Self>,
@@ -3797,7 +3787,7 @@ fn actions() -> Vec<Verb> {
             &[],
             tr!("Data Bars…"),
             tr!("Document"),
-            Ui::data_bar_dialog,
+            |ui| ui.grid.choose_bars(),
         ),
         // Each formula in the selection dropped, the cell keeping the value it last computed —
         // `verbs::formulas_to_values`, one undo step per formula (the core has no range form).

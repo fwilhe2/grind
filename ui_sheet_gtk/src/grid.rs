@@ -537,6 +537,30 @@ impl Grid {
         Some((sheet, start, end))
     }
 
+    /// Offer the data bars of the selection, beside the part of it in sight.
+    pub fn choose_bars(&self) {
+        let imp = self.imp();
+        let app = imp.app.borrow().clone();
+        let (Some(app), Some(menu)) = (app, imp.bars_menu.get()) else {
+            return;
+        };
+        let selection = self.selection();
+        let (start, end) = selection.rect();
+        // The selected columns, as far as they are in sight, at the active cell's height.
+        let geom = imp.geom();
+        let across = geom.range_rect((start.row, start.col), (start.row, end.col));
+        let row = geom.cell_rect(selection.active.row, start.col);
+        let (width, height) = (f64::from(self.width()), f64::from(self.height()));
+        let left = across.x.clamp(0.0, width);
+        let at = crate::geom::Rect {
+            x: left,
+            y: row.y.clamp(0.0, height - row.h),
+            w: (across.x + across.w).clamp(left, width) - left,
+            h: row.h,
+        };
+        menu.open(at, &app, self.sheet(), selection);
+    }
+
     /// Told when the pointer lets go of a selection it dragged or clicked — where Clone
     /// Formatting lands.
     pub fn connect_selection_released(&self, f: impl Fn() + 'static) {
@@ -861,6 +885,7 @@ pub fn header_menu_model(cols: bool) -> gio::Menu {
             &[
                 (tr!("Sort Ascending"), "win.sort-ascending"),
                 (tr!("Sort Descending"), "win.sort-descending"),
+                (tr!("Data Bars…"), "win.data-bars"),
             ],
         ]
     } else {
@@ -1214,6 +1239,7 @@ mod imp {
         /// The autofilter dropdown (§9.4), parented here for the same reason: it belongs
         /// under the header cell's button, which only this widget knows the position of.
         pub filter_menu: OnceCell<std::rc::Rc<crate::filter_ui::FilterMenu>>,
+        pub bars_menu: OnceCell<std::rc::Rc<crate::bars_ui::BarsMenu>>,
         /// [`super::header_menu_model`]'s, given its columns' or rows' model as it opens.
         pub header_menu: OnceCell<gtk::PopoverMenu>,
         /// The right-click menu over a chart — *Edit* and *Delete*, built once and
@@ -1332,6 +1358,7 @@ mod imp {
                 on_zoom: RefCell::new(Vec::new()),
                 completion: OnceCell::new(),
                 filter_menu: OnceCell::new(),
+                bars_menu: OnceCell::new(),
                 header_menu: OnceCell::new(),
                 chart_menu: OnceCell::new(),
                 chart_menu_target: Cell::new(None),
@@ -1412,6 +1439,9 @@ mod imp {
             if let Some(menu) = self.filter_menu.get() {
                 menu.dispose();
             }
+            if let Some(menu) = self.bars_menu.get() {
+                menu.dispose();
+            }
             if let Some(menu) = self.header_menu.get() {
                 menu.unparent();
             }
@@ -1459,6 +1489,8 @@ mod imp {
                 move |filter| grid.imp().apply_filter(filter)
             ));
             let _ = self.filter_menu.set(menu);
+            let bars = crate::bars_ui::BarsMenu::new(&*widget);
+            let _ = self.bars_menu.set(bars);
 
             let header_menu = gtk::PopoverMenu::from_model(gio::MenuModel::NONE);
             header_menu.set_parent(&*widget);
@@ -2242,7 +2274,7 @@ mod imp {
             Sizes::new(self.metrics.get().col_width, MAX_COLS, widths)
         }
 
-        fn geom(&self) -> GridGeom {
+        pub(super) fn geom(&self) -> GridGeom {
             let m = self.metrics.get();
             let zoom = self.zoom.get();
             // The document's own heights are given *after* the measured ones, because

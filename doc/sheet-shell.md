@@ -500,7 +500,7 @@ Four surfaces. Each has a test that says what may go in it, and only one of them
 | Surface | A control belongs here when… | Grows with features? |
 |---|---|---|
 | **Header bar** | it is about the document as a whole, or about the window | **No** — six slots, and they are spoken for |
-| **Format bar** (`chrome::format_bar`) | it **reads *and* writes** a property of the selection | No — bounded by `CellStyle` + `Format` |
+| **Format bar** (`chrome::format_bar`) | it **reads *and* writes** a property of the selection | No — bounded by `CellStyle` + `Format`, and the data bars behind the cells |
 | **Context menus** (cells, sheet tab, column/row header, chart) | it acts on the thing under the pointer | Slowly, bounded by what the thing *is* |
 | **Command palette** (`palette.rs`) + the menus | anything else | **Yes. This is the growth valve** |
 
