@@ -15,13 +15,16 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- A column of numbers can have data bars: a bar behind each number, as long as the number is large. `grind sheet data-bar
-  book.ods B2:B20` adds them, with options for the colours, the axis, the ends and the lengths; with `--by-column` each column
-  gets its own, and one cell of a table is enough for its whole column. They are saved the way
-  LibreOffice saves its own, so both programs show the same ones. Every window, the terminal, print and PDF draw them.
-  *Data Bars…* opens beside the cells, with each colour as a small picture of its bars; every choice shows in the sheet at
-  once. One cell of a table is enough for its whole column, and several columns selected get bars each. In the terminal it
-  is `:data-bar`. An Excel workbook's data bars come along when it is opened.
+- **Data bars** put a bar behind each number, as long as the number is large, so that a column can be compared at a glance:
+  - *Data Bars…* opens beside the cells, with each colour as a small picture of its bars, and every choice shows in the
+    sheet at once. One cell of a table is enough for its whole column, without the heading and the totals, and each of
+    several selected columns gets bars of its own.
+  - Gradient or one colour, any colour, another one for negative numbers, with or without the number, and what the
+    shortest and the longest bar stand for.
+  - Every window and the terminal draw them, and so do print and PDF. In the terminal it is `:data-bar`; on the command
+    line `grind sheet data-bar book.ods B2:B20`, with `--by-column` for each column by itself.
+  - They are saved the way LibreOffice saves its own, so both show the same ones, and an Excel workbook's come along
+    when it is opened.
 - Opening a large file on the Mac no longer freezes the other windows: a small window says what is opening, and Cancel
   gives it up.
 - The Windows and Mac apps and the browser no longer freeze while they recalculate a large spreadsheet: the status bar,
