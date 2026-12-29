@@ -28,6 +28,16 @@ pub fn reentered() {
     REENTERED.fetch_add(1, Ordering::Relaxed);
 }
 
+/// How long a recalculation took, how long the window went without looking at its messages, and how
+/// many of them wait for it.
+#[cfg(windows)]
+pub fn recalculated(took: std::time::Duration, longest: std::time::Duration, held: usize) {
+    if playing() {
+        let (took, longest) = (took.as_millis(), longest.as_millis());
+        println!("recalculated: {took} ms, without an answer {longest} ms, {held} held");
+    }
+}
+
 /// The virtual-key code of a script's key: `winuser.h`'s, where a letter's is its capital.
 fn virtual_key(key: &Key) -> Result<u16, String> {
     if key.mods.command {
@@ -401,7 +411,10 @@ mod play {
             // SAFETY: a live window, a live local, and the screen's own device context, given
             // back below.
             let bytes = unsafe {
-                GetWindowRect(self.shown(), &raw mut at).map_err(|error| error.to_string())?;
+                // A popup may close between being found and being measured.
+                GetWindowRect(self.shown(), &raw mut at)
+                    .or_else(|_| GetWindowRect(self.window, &raw mut at))
+                    .map_err(|error| error.to_string())?;
                 let (width, height) = (at.right - at.left, at.bottom - at.top);
                 let dib = Dib::new(width, height).ok_or("no surface for the picture")?;
                 let screen = GetDC(None);

@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Each edit recalculates for a second or so, and what is typed, clicked and saved meanwhile is
+# handled after it, in order.
+click 10,5
+type 11
+key return
+type 22
+key return
+type 33
+key return
+click 10,105
+type 44
+key ctrl+s
+wait 1
+snap recalculating
+wait 12
+snap saved

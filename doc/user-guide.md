@@ -238,7 +238,7 @@ Arguments are separated by a semicolon. When you press **Enter**, the cell shows
 
 **Fixing a reference with F4.** A reference such as `B2` moves when the formula is filled or copied. Put the cursor in it and press **F4** to fix it with `$` markers: `$B$2` stays put, `B$2` keeps its row, `$B2` its column, and a fourth press brings back `B2`. This works in every spreadsheet window and in the terminal.
 
-**Recalculation.** A formula recalculates when a cell it depends on changes. Press **F9** to recalculate the whole document.
+**Recalculation.** A formula recalculates when a cell it depends on changes. Press **F9** to recalculate the whole document. A recalculation that takes long does not stop you: in the terminal and on Windows, what you type meanwhile is done afterwards, in order.
 
 **A range across sheets.** `=SUM(Jan.B2:Mar.B2)` adds up B2 on every sheet from *Jan* to *Mar*, including any sheet between them. Totals, counts, averages, minimum and maximum work across sheets this way; lookups and conditional sums such as `COUNTIF` do not, and show `#VALUE!`. Workbooks from Excel that write `Jan:Mar!B2` now calculate too. Deleting Jan or Mar narrows the range to the sheets that are left.
 

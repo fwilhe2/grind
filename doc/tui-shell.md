@@ -340,7 +340,7 @@ Esc and Ctrl+C, which stop waiting. An open that is stopped or fails leaves that
 unsaved work included. A file named on the command line that fails within the 0.4 s is an error on
 a normal screen, with exit status 1.
 
-A spreadsheet is recalculated on a worker as well (`ui_tui/src/recalculating.rs`), after the key that
+A spreadsheet is recalculated on a worker as well (`open/src/recalculating.rs`), after the key that
 owed it or `:recalc`. Past 0.4 s the last row says how far it has got. Keys are not refused here but
 kept, and done afterwards: an entry typed into the next cell is not lost.
 

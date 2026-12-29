@@ -21,7 +21,6 @@ mod opening;
 mod paper;
 mod pick;
 mod problems;
-mod recalculating;
 mod recent;
 mod recovery;
 mod sheet;
@@ -47,9 +46,8 @@ use ratatui::crossterm::terminal::{
 
 use app::RedrawFlag;
 use grind_core::{DocumentKind, said, tr};
-use grind_open::RECOVERY_WORKER;
+use grind_open::{RECALCULATION_WORKER, RECOVERY_WORKER, Recalculated, Recalculating};
 use opening::Opening;
-use recalculating::{Recalculated, Recalculating};
 
 type Tui = Terminal<CrosstermBackend<Stdout>>;
 
@@ -471,7 +469,7 @@ fn setup_terminal() -> io::Result<Tui> {
         let here = std::thread::current();
         if !matches!(
             here.name(),
-            Some(opening::WORKER | recalculating::WORKER | RECOVERY_WORKER)
+            Some(opening::WORKER | RECALCULATION_WORKER | RECOVERY_WORKER)
         ) {
             restore_terminal();
             previous_hook(info);

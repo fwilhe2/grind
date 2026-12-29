@@ -47,6 +47,8 @@ mod modal;
 mod notice;
 mod opening;
 mod problems;
+// What waits while a spreadsheet is recalculated is portable; the waiting is not.
+mod recalculating;
 // The Mac shell's file: one language for both shells' scripts.
 #[path = "../../ui_mac/src/script.rs"]
 mod script;

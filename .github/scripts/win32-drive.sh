@@ -77,6 +77,20 @@ saved() {
     fi
 }
 
+# answers SCRIPT MS: what was typed during a recalculation was held, and the window answered within MS
+answers() {
+    local said
+    said=$(grep '^recalculated: ' "$out/$1/$1.txt" || true)
+    if ! grep -q ' [1-9][0-9]* held' <<< "$said"; then
+        echo "$1: nothing was typed during a recalculation: $said"
+        failed=1
+    fi
+    if ! awk -v most="$2" '$7 > most { exit 1 }' <<< "$said"; then
+        echo "$1: the window went more than $2 ms without an answer: $said"
+        failed=1
+    fi
+}
+
 drive sheet empty.fods
 saved sheet
 for value in 11 22 33 44 55; do
@@ -95,6 +109,11 @@ holds close empty.fods 'office:value="67"'
 drive menus empty.fods
 saved menus
 holds menus empty.fods 'still here'
+drive recalc recalc.fods
+for value in 11 22 33 44 100110; do
+    holds recalc recalc.fods "office:value=\"$value\""
+done
+answers recalc 500
 drive text empty.fodt
 saved text
 holds text empty.fodt 'First words'

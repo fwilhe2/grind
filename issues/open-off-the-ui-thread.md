@@ -13,8 +13,8 @@ Opening a large workbook takes time: one of 1.6 million styled cells takes about
 the opening. The GNOME spreadsheet reads on a worker (`Ui::load_then`), shows a toast, defers
 recalculation (`App::defer_recalc`) and pays it on a worker under a read lock, with its actions off.
 
-Windows, the Mac and the browser recalculate on it. While one works, it does not redraw, does not answer, and on Windows and the Mac is marked as not
-responding. The shared half is `grind_open::open` (`open/src/lib.rs`).
+The Mac and the browser recalculate on it; Windows does not. While one works, it does not redraw, does not answer, and
+on the Mac is marked as not responding. The shared half is `grind_open::open` (`open/src/lib.rs`).
 
 ## Proposal
 
@@ -58,8 +58,10 @@ Decisions:
       Cancel; `ui_web/smoke.sh` opens a large file and the page answers while it does.
 - [ ] Browser: a text document's pages set in turns too; the print module does it in one go, about 0.5 s for
       46 pages.
-- [x] Terminal: recalculation on a worker (`ui_tui/src/recalculating.rs`), keys kept until it is done.
-- [ ] Windows, Mac, browser: recalculation after an edit that takes long, the same way.
+- [x] Terminal: recalculation on a worker (`open/src/recalculating.rs`), keys kept until it is done.
+- [x] Windows (`ui_win32/src/recalculating.rs`): the same worker, the status bar, and what is typed and clicked held
+      until it is done; `win32-drive.sh` types during one and times how long the window goes without an answer.
+- [ ] Mac, browser: recalculation after an edit that takes long, the same way.
 - [ ] `doc/feature-matrix.md` gap 2 closed; `CHANGELOG.md`.
 
 ## Caveats

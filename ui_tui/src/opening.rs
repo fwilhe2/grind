@@ -29,10 +29,6 @@ pub const SOON: Duration = Duration::from_millis(400);
 /// The worker's name, by which the panic hook leaves the terminal to the thread that has it.
 pub const WORKER: &str = "opening";
 
-/// The main thread's stack on Linux and macOS, and what the Windows build links with: the
-/// readers recurse into nested elements, and a thread has 2 MiB unless told otherwise.
-pub const STACK: usize = 8 << 20;
-
 /// A file being opened.
 pub struct Opening {
     path: PathBuf,
@@ -77,7 +73,7 @@ impl Opening {
         let (send, answer) = channel();
         let worker = std::thread::Builder::new()
             .name(WORKER.to_owned())
-            .stack_size(STACK)
+            .stack_size(grind_open::READER_STACK)
             // Nobody listens once the open was given up; what it read is then dropped here.
             .spawn(move || drop(send.send(ready())));
         // A thread that could not start leaves no sender, which `wait` reports.

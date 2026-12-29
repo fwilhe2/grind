@@ -736,7 +736,7 @@ Read off the ○ and ◐ cells above, largest first.
 
 1. **Text undo is not on the CLI** (§2 ᶜ): `grind_text::Action` is not serialisable, so there is
    no text session to carry it between invocations. Every window undoes.
-2. **Recalculating a large document blocks the Mac window, the browser and the Windows window.** A workbook of 1.6 million styled cells takes about a minute to open, and
+2. **Recalculating a large document blocks the Mac window and the browser.** A workbook of 1.6 million styled cells takes about a minute to open, and
    `grind-sheet-gtk` reads it on a worker thread (`Ui::load_then` over `grind_open::open`, which
    reads, imports and parses and touches no window) and shows a toast while the window
    stays drawn. It also defers recalculation (`App::defer_recalc`) and pays it on a worker under
@@ -745,10 +745,11 @@ Read off the ○ and ◐ cells above, largest first.
    the larger half: a Word document of 1,001 pages takes 0.47 s to import, 0.13 s to read and
    0.70 s to find fonts for and set (release build, 4 cores, 2026-12-25). The terminal opens both kinds on a worker
    (`ui_tui/src/opening.rs`), over the document already open, and Esc stops waiting. It recalculates
-   on one too (`ui_tui/src/recalculating.rs`), says how far it has got, and does what was typed
+   on one too (`open/src/recalculating.rs`), says how far it has got, and does what was typed
    meanwhile afterwards. Windows opens both kinds on a worker as well, a new spreadsheet recalculated
    there too (`ui_win32/src/opening.rs`), and shows a dialog to cancel it after a moment. An edit that needs
-   every formula calculated again (`doc/speed.md` §2) it still recalculates on its UI thread. The browser imports in a Web Worker and reads a spreadsheet in turns
+   every formula calculated again (`doc/speed.md` §2) is recalculated on that worker too
+   (`ui_win32/src/recalculating.rs`, `doc/windows-shell.md` §14). The browser imports in a Web Worker and reads a spreadsheet in turns
    (`doc/web-shell.md`, "Opening a large file"): a workbook of 500,000 cells is on screen after 6 s and holds the
    page for 0.2 s at the longest, where it held it for 5.8 s (Chromium, 2026-12-28); a text document's pages are still
    set in one go, 0.5 s for 46 of them. The Mac opens both kinds on a worker, pages included (`ui_mac/src/opening.rs`), and after a

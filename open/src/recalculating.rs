@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! A spreadsheet recalculated on a worker thread, which holds only a read lock: the terminal is
+//! A spreadsheet recalculated on a worker thread, which holds only a read lock: the window is
 //! drawn meanwhile. The keys pressed until it is done are the event loop's to keep, since a write
 //! waiting behind that lock would stop the drawing.
 
@@ -14,8 +14,8 @@ use std::time::Duration;
 use grind_core::tr;
 use grind_sheet::{App, Recalc};
 
-/// The worker's name, by which the panic hook leaves the terminal to the thread that has it.
-pub const WORKER: &str = "recalculating";
+/// The worker's name, by which a panic hook tells it from the thread that draws.
+pub const RECALCULATION_WORKER: &str = "recalculating";
 
 /// A recalculation on its way.
 pub struct Recalculating {
@@ -35,13 +35,14 @@ pub struct Recalculated {
 impl Recalculating {
     /// Start recalculating `app`. One an edit owed is part of that edit's undo step, and does not
     /// replace a saved value by an error; one `asked` for is a step of its own, and does.
+    #[must_use]
     pub fn start(app: Arc<App>, asked: bool) -> Self {
         let (send, answer) = channel();
         let (done, total) = <(Arc<AtomicUsize>, Arc<AtomicUsize>)>::default();
         let (so_far, in_all) = (done.clone(), total.clone());
         let worker = std::thread::Builder::new()
-            .name(WORKER.to_owned())
-            .stack_size(crate::opening::STACK)
+            .name(RECALCULATION_WORKER.to_owned())
+            .stack_size(crate::READER_STACK)
             .spawn(move || {
                 let result = app.recalc_in_place(!asked, asked, |done, total| {
                     so_far.store(done, Ordering::Relaxed);
@@ -60,6 +61,7 @@ impl Recalculating {
     }
 
     /// What it came to, if it is done within `time`.
+    #[must_use]
     pub fn wait(&self, time: Duration) -> Option<Recalculated> {
         let result = match self.answer.recv_timeout(time) {
             Ok(result) => result,
@@ -73,6 +75,7 @@ impl Recalculating {
     }
 
     /// How far it has got, for the status row.
+    #[must_use]
     pub fn progress(&self) -> String {
         let done = self.done.load(Ordering::Relaxed);
         match (done * 100).checked_div(self.total.load(Ordering::Relaxed)) {

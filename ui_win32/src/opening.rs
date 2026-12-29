@@ -16,10 +16,6 @@ use std::time::Duration;
 /// only make it flicker.
 pub const SOON: Duration = Duration::from_millis(400);
 
-/// The main thread's stack, which `.cargo/config.toml` links the program with: the readers recurse
-/// into nested elements, and a thread has 2 MiB unless told otherwise.
-const STACK: usize = 8 << 20;
-
 /// A file read, everything slow done.
 pub struct Read {
     pub document: Document,
@@ -94,7 +90,7 @@ impl Opening {
         let (send, answer) = channel();
         let worker = std::thread::Builder::new()
             .name("opening".to_owned())
-            .stack_size(STACK)
+            .stack_size(grind_open::READER_STACK)
             .spawn(move || drop(send.send(work())));
         // A thread that could not start leaves no sender, which both questions below report.
         drop(worker);

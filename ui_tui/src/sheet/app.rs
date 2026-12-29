@@ -36,7 +36,7 @@ use grind_sheet::numfmt::{self, Kind};
 use grind_sheet::style::CellStyle;
 use grind_sheet::{App as CoreApp, CellValue, Pos, Recalc, RecalcMode};
 
-use crate::recalculating::{Recalculated, Recalculating};
+use grind_open::{Recalculated, Recalculating};
 
 use crate::app::RedrawFlag;
 use crate::chrome;

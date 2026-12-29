@@ -682,6 +682,26 @@ The cost, named: the bar is no longer `user32`'s, so **UI Automation sees no men
 reader reaches every verb through the popups and the accelerators but not the bar itself as a list of
 menus. That joins a document's text in UI Automation on the deferred list.
 
+### 14. A long recalculation runs **beside** the window, and input waits for it
+
+The core defers a recalculation that is not short (`App::defer_recalc`), and `recalculating.rs` pays it
+on `grind_open::Recalculating`'s worker. The worker holds a read lock, so the window can be drawn and
+nothing may be written. Waiting with the queue unread would get the window marked as not responding,
+so it goes on reading messages and sorts them:
+
+- **handled at once**: painting, moving, sizing, timers;
+- **held**: the keyboard, clicks, drags, commands, a dropped file and closing. They are handled
+  afterwards in order, each with the keys that were down when it came, or a held Ctrl+S would be an S;
+- **dropped**: the pointer passing over, and a click on the menu bar.
+
+A held key goes to whatever has the keyboard by then, since the first letter of a cell opens its editor.
+An edit among them may owe a recalculation of its own, which is paid before the next is handled, so a
+save typed last saves everything typed before it.
+
+How far it has got is said in the status bar. A notice above the grid would push the cells down under
+a click already made; where one has to be shown at the end, the held clicks are forgotten, and what
+was typed after them. Under an open dialog the window waits, since the messages are the dialog's.
+
 ## The crate
 
 A `*` marks what W0 through W3 have built; everything else is the plan.
@@ -722,6 +742,7 @@ ui_win32/
                           work area of the monitor its owner is on
     notice.rs         *   every sentence the notice bar says, as a pure function
     opening.rs        *   a file read on a worker thread; `dialog::wait_for` waits for it
+    recalculating.rs  *   a sheet recalculated on one, and what is typed meanwhile
     dialog.rs        [W]* every modal: the file dialogs, and one drawn modal (W14) for the
                           questions, messages, prompt, lists, filter and the two previews —
                           its buttons, rows and fields owner-drawn, the owner dimmed
@@ -1241,6 +1262,8 @@ What fails a run:
 - a dialog is still open at the end, or the window has not answered for 30 seconds;
 - the saved document does not have what the script typed, or the title still has its `*`.
   `.github/scripts/win32-drive.sh` checks this one;
+- what was typed during a long recalculation was not held for it, or the window went more than half a
+  second without looking at its messages (`recalc.drive`);
 - a recovery copy is missing after a crash, or still there once its work is saved or discarded.
 
 The end of a script ends the program where it stands, as a crash would. So `crash.drive` types and

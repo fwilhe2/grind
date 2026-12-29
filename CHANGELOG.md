@@ -17,6 +17,8 @@ lands, and the release workflow publishes the section as it stands.
 
 - Opening a large file on the Mac no longer freezes the other windows: a small window says what is opening, and Cancel
   gives it up.
+- The Windows app no longer freezes while it recalculates a large spreadsheet: the status bar says how far it has got,
+  and what you type and click meanwhile is done afterwards, in order.
 
 ### Fixes
 

@@ -13,11 +13,14 @@
 
 #![warn(unreachable_pub)]
 
+mod recalculating;
 mod recovery;
 
 use grind_core::tr;
 use grind_core::{DocumentKind, Form};
 use std::path::Path;
+
+pub use recalculating::{RECALCULATION_WORKER, Recalculated, Recalculating};
 
 /// How a Markdown file's pictures are found, so a shell needs no `grind-text` to pass one.
 pub use recovery::{
@@ -26,6 +29,10 @@ pub use recovery::{
 };
 
 pub use grind_text::commonmark::{Resolve, beside, nowhere};
+
+/// The stack a worker thread needs, which is the main thread's: the readers and the formulas recurse,
+/// and a thread has 2 MiB unless told otherwise.
+pub const READER_STACK: usize = 8 << 20;
 
 /// The language to speak: the setting's or a variable's, else the one Windows itself is shown in.
 #[must_use]

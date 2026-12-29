@@ -106,6 +106,7 @@ use crate::menubar;
 use crate::notice;
 use crate::opening;
 use crate::problems;
+use crate::recalculating;
 use crate::recovery::{self, Recovery};
 use crate::sheet::assist;
 use crate::sheet::bar;
@@ -426,8 +427,10 @@ impl Welcome {
 }
 
 /// Everything the *spreadsheet* pane owns.
-struct Sheet {
-    app: Arc<grind_sheet::App>,
+pub struct Sheet {
+    pub app: Arc<grind_sheet::App>,
+    /// How far a long recalculation has got, while one runs.
+    pub recalculating: Option<String>,
     recovery: Recovery,
     /// Where the last paint put the sheet tabs (`sheet::tabs`) — what a click on the status bar
     /// is tested against, so a tab is exactly as clickable as it looks. A `RefCell` because the
@@ -439,7 +442,7 @@ struct Sheet {
     imported: Option<PathBuf>,
     /// The sheet shown, by index.
     current: usize,
-    geom: GridGeom,
+    pub geom: GridGeom,
     theme: Theme,
     /// An anchor and an active cell — presentation state; a range reaches `App` as two positions
     /// when something is done to it.
@@ -945,7 +948,7 @@ impl Sheet {
 
     /// Put something in the notice bar, or take it away — the sentence and the height change
     /// together, since one without the other is nothing drawn or a bar nobody can dismiss.
-    fn say(&mut self, notice: Option<String>) {
+    pub fn say(&mut self, notice: Option<String>) {
         self.banner_action = None;
         self.geom.banner_h = banner_h(notice.as_deref(), self.geom.dpi);
         self.banner = notice;
@@ -1478,6 +1481,23 @@ impl grind_core::Observer for Changed {
     }
 }
 
+/// Have the window told of each change to `pane`'s document, and pay a sheet's long recalculations
+/// itself (`recalculating.rs`).
+fn watch(hwnd: HWND, pane: &Pane) {
+    let window = hwnd.0 as isize;
+    match pane {
+        Pane::Sheet(sheet) => {
+            sheet.app.set_observer(Arc::new(Changed(window, None)));
+            sheet.app.defer_recalc(true);
+        }
+        Pane::Text(text) => text
+            .app
+            .set_observer(Arc::new(Changed(window, Some(text.edits.clone())))),
+        // No document, so nothing can change.
+        Pane::Welcome(_) => {}
+    }
+}
+
 /// A document, read, with a window's worth of state round it and no window — shared by [`run`] and
 /// [`render`], so a render is a second caller of every answer the window uses (decision 5). **The
 /// caller decides the pane**, from `grind_core::kind` reading the bytes. `None` is the welcome
@@ -1676,6 +1696,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
     let remembered = grind_spell::preference::load(DocumentKind::Spreadsheet);
     let first = app.first_shown_sheet();
     let mut sheet = Sheet {
+        recalculating: None,
         app: Arc::new(app),
         recovery: Recovery::default(),
         touched: None,
@@ -1877,27 +1898,36 @@ pub fn run(
         // the obvious loop spins forever on the one case that most needs to end.
         let mut message = MSG::default();
         while GetMessageW(&raw mut message, None, 0, 0).0 > 0 {
-            // Enter, Escape, Tab and the arrows inside a child `EDIT` never reach its parent: the
-            // control eats them, and with no dialog manager nothing turns them into a command. So
-            // the pump relays them (`WM_CHILD_KEY`) and asks rather than decides: it reaches no
-            // state, and the window answers whether the key was claimed.
-            if message.message == WM_KEYDOWN
-                && GetParent(message.hwnd).is_ok_and(|parent| parent == hwnd)
-                && SendMessageW(
-                    hwnd,
-                    WM_CHILD_KEY,
-                    Some(WPARAM(message.wParam.0)),
-                    Some(LPARAM(message.hwnd.0 as isize)),
-                )
-                .0 != 0
-            {
-                continue;
-            }
-            let _ = TranslateMessage(&raw const message);
-            DispatchMessageW(&raw const message);
+            relay(hwnd, &message);
+            recalculating::replay(hwnd, |message| relay(hwnd, message));
         }
     }
     Ok(())
+}
+
+/// Hand a message to the window it is for.
+fn relay(hwnd: HWND, message: &MSG) {
+    // SAFETY: a message of this thread's queue, and nothing is borrowed while it is dispatched.
+    unsafe {
+        // Enter, Escape, Tab and the arrows inside a child `EDIT` never reach its parent: the
+        // control eats them, and with no dialog manager nothing turns them into a command. So
+        // the pump relays them (`WM_CHILD_KEY`) and asks rather than decides: it reaches no
+        // state, and the window answers whether the key was claimed.
+        if message.message == WM_KEYDOWN
+            && GetParent(message.hwnd).is_ok_and(|parent| parent == hwnd)
+            && SendMessageW(
+                hwnd,
+                WM_CHILD_KEY,
+                Some(WPARAM(message.wParam.0)),
+                Some(LPARAM(message.hwnd.0 as isize)),
+            )
+            .0 != 0
+        {
+            return;
+        }
+        let _ = TranslateMessage(message);
+        DispatchMessageW(message);
+    }
 }
 
 /// The window's state: `pending` from [`run`] until `WM_NCCREATE` names its window.
@@ -1954,7 +1984,7 @@ fn state_borrowed() -> bool {
 /// The same, for a handler that only means anything to the spreadsheet — `None` when the window
 /// is showing a text document, which is what makes "this verb belongs to the other pane" a
 /// missing answer rather than a wrong one.
-fn with_sheet<T>(hwnd: HWND, f: impl FnOnce(&mut Sheet) -> T) -> Option<T> {
+pub fn with_sheet<T>(hwnd: HWND, f: impl FnOnce(&mut Sheet) -> T) -> Option<T> {
     with_pane(hwnd, |pane| pane.sheet_mut().map(f)).flatten()
 }
 
@@ -2025,6 +2055,9 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
     if let Some(answer) = crate::drive::message(message, wparam, lparam, hwnd) {
         return answer;
     }
+    if recalculating::hold_back(hwnd, message, wparam, lparam) {
+        return LRESULT(0);
+    }
     match message {
         WM_NCCREATE => {
             STATE.with_borrow_mut(|slot| {
@@ -2045,17 +2078,7 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
                 // Registered here rather than in `opened`: it needs a window to post to, and a
                 // document read before there is one must not arrive as a change the user made
                 // — so no "loading" flag is needed.
-                let window = hwnd.0 as isize;
-                match pane {
-                    Pane::Sheet(sheet) => {
-                        sheet.app.set_observer(Arc::new(Changed(window, None)));
-                    }
-                    Pane::Text(text) => text
-                        .app
-                        .set_observer(Arc::new(Changed(window, Some(text.edits.clone())))),
-                    // Nothing to observe: no document, so nothing can change under us.
-                    Pane::Welcome(_) => {}
-                }
+                watch(hwnd, pane);
             });
             build_menu(hwnd);
             make_children(hwnd);
@@ -2295,6 +2318,7 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
                     let _ = InvalidateRect(Some(hwnd), None, false);
                 }
             }
+            recalculating::pay(hwnd);
             LRESULT(0)
         }
         // The child `EDIT`s are drawn by Windows and not by this shell, so this is the only
@@ -2428,7 +2452,7 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
 /// function, since a different sheet has different tracks, which move the active cell, which moves
 /// the child control on it, and each changes the frame and the title. Every path touching the
 /// document ends here.
-fn refresh(hwnd: HWND) {
+pub fn refresh(hwnd: HWND) {
     if is_welcome(hwnd) {
         welcome_refresh(hwnd);
         return;
@@ -5060,7 +5084,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::ExportPdf => export_pdf(hwnd),
         Command::PrintPreview => print_preview(hwnd),
         Command::Print => print(hwnd),
-        Command::Recalculate => recalculate(hwnd),
+        Command::Recalculate => recalculating::recalculate(hwnd),
         Command::ToggleFilter => toggle_filter(hwnd),
         Command::CopyTotal => copy_total(hwnd),
         Command::PasteTransposed => paste_special(hwnd, None),
@@ -6926,19 +6950,6 @@ fn show_shortcuts(hwnd: HWND) {
     dialog::show_list(hwnd, tr!("Keyboard Shortcuts"), &rows);
 }
 
-/// F9. The banner reports what happened, including when nothing did — a key that appears to do
-/// nothing is a key people press twice.
-fn recalculate(hwnd: HWND) {
-    with_sheet(hwnd, |state| {
-        let said = match state.app.recalc() {
-            Ok(recalc) => notice::recalculated(recalc.changed, recalc.spoiled),
-            Err(error) => error.to_string(),
-        };
-        state.say(Some(said));
-    });
-    refresh(hwnd);
-}
-
 /// An autofilter over the selection, or clear the sheet's — Data ▸ Autofilter. Over a sheet with
 /// one this clears it; otherwise the selection becomes the range, its first row the heading.
 /// Drawing the buttons and folding the hidden rows is `sheet/draw.rs`'s and `relayout`'s.
@@ -8675,7 +8686,7 @@ fn save_as(hwnd: HWND) -> bool {
 /// Handle what [`Changed`] has posted so far. Whether the document is changed is only right after
 /// this: an edit stored just before has its message still waiting, and it would mark whatever the
 /// window shows by the time it arrives.
-fn heed_changes(hwnd: HWND) {
+pub fn heed_changes(hwnd: HWND) {
     // SAFETY: a live local; nothing is borrowed while the message is dispatched.
     unsafe {
         let mut waiting = MSG::default();
@@ -8723,15 +8734,7 @@ fn write(hwnd: HWND, path: &Path) -> bool {
 fn adopt(hwnd: HWND, pane: Pane) {
     remember_window(hwnd);
     with_pane(hwnd, |slot| {
-        let window = hwnd.0 as isize;
-        match &pane {
-            Pane::Sheet(sheet) => sheet.app.set_observer(Arc::new(Changed(window, None))),
-            Pane::Text(text) => text
-                .app
-                .set_observer(Arc::new(Changed(window, Some(text.edits.clone())))),
-            // No document, so nothing to observe — and nothing that could mark a title.
-            Pane::Welcome(_) => {}
-        }
+        watch(hwnd, &pane);
         // Saved or given up, as whoever asked was told.
         slot.let_go();
         *slot = pane;
@@ -9451,6 +9454,9 @@ fn draw_frame(dc: HDC, state: &Sheet) {
     let active = state.selection.active;
     if let Some(finding) = viewport.findings(active.row, active.col).first() {
         status_right = format!("{}  \u{b7}  {status_right}", finding.message);
+    }
+    if let Some(progress) = &state.recalculating {
+        status_right.clone_from(progress);
     }
     // A hidden sheet has no tab unless something went to it by name.
     let sheets: Vec<Option<String>> = (0..state.app.sheet_count())

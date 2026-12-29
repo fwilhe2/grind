@@ -95,10 +95,6 @@ mod mac {
     /// only make it flicker.
     const SOON: Duration = Duration::from_millis(400);
 
-    /// The main thread's stack: the readers recurse into nested elements, and a thread has 2 MiB
-    /// unless told otherwise.
-    const STACK: usize = 8 << 20;
-
     /// `NSUserCancelledError`, which AppKit shows nobody.
     const CANCELLED: isize = 3072;
 
@@ -199,7 +195,7 @@ mod mac {
             let too_much = || tr!("the file was too much for the reader").to_owned();
             let worker = std::thread::Builder::new()
                 .name("opening".to_owned())
-                .stack_size(STACK)
+                .stack_size(grind_open::READER_STACK)
                 .spawn(move || {
                     let answer = std::panic::catch_unwind(|| read(&path))
                         .unwrap_or_else(|_| Err(too_much()));
