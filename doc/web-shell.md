@@ -298,6 +298,26 @@ Meanwhile a dialog says what is opening, visible after 0.3 s; its Cancel leaves 
 a second file is refused. A text document's own reading and the setting of its pages still hold the
 page, about half a second for one of 46 pages.
 
+## A long recalculation
+
+An edit that leaves much to calculate (`doc/speed.md` §2) and F9 are paid in turns of 40 ms
+(`ui_web/src/sheet/recalculating.rs`). The page has no second thread to give them to: a worker
+would need the document sent over and read again.
+
+- **The core calculates from a copy** (`App::recalc_in_turns`), so between two turns the page
+  reads the document as always: it scrolls, selects and draws. An evaluation can stop inside a
+  chain of formulas, since one cell may need the whole workbook. It stops between cells, so a
+  single formula that is itself slow holds the page.
+- **What is typed waits** (`App::enter_after`) and is entered afterwards, in order, each its own undo
+  step. The formula bar shows it at once, the cell when it is done. A formula that does not parse and
+  a value the cell's rule refuses are said when they are typed.
+- **Any other edit, undo and saving finish it first**, at once and without turns, so no edit ever
+  meets a half-calculated document. A draft waits until it is done.
+- After 0.3 s the message line says how far it has got, and gives back what it said before.
+
+The results are stored in one go. With 100,000 small formulas that is the longest the page is held,
+0.4 s; otherwise it answers within about 0.2 s (`ui_web/smoke-static.js` in Node, 2026-12-29).
+
 ## Saving
 
 **Save puts the document where it lives; Download hands over a copy.** A button that downloads is

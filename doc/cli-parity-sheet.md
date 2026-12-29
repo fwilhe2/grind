@@ -401,6 +401,10 @@ stops ratcheting.
 - `recalc_in_place` — not exposed: it is `grind sheet recalc` computed under a read lock, with
   a progress callback and a refusal to write over a document that moved meanwhile. The user-visible
   half is `recalc`, which a process with nobody else writing does not need the difference of.
+- `recalc_in_turns` — not exposed: the same for the browser, whose one thread also draws. It stops
+  every 40 ms.
+- `enter_after` — not exposed: `enter`, kept until the recalculation in turns is done.
+- `settle` — not exposed: finishes that recalculation at once, for the browser to save.
 - `open_document` — not exposed: `open_bytes` with the slow half (`read_bytes`) already done,
   so a shell can run that on a worker thread. Every subcommand's open is the one-call form.
 

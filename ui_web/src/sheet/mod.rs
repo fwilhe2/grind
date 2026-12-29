@@ -13,6 +13,7 @@ mod chart;
 mod grab;
 pub mod keymap;
 mod layout;
+pub(crate) mod recalculating;
 mod touch;
 
 use grind_core::{tr, tr_n};
@@ -252,6 +253,7 @@ pub struct Ui {
     /// `zoom`; hit-testing is the DOM's, so only how many cells fit needs to know.
     zoom: Cell<f64>,
     message: RefCell<String>,
+    recalculating: recalculating::Recalculating,
     /// The last `App::undo_offer` the message said.
     offered: RefCell<Option<grind_sheet::UndoOffer>>,
     /// Sheets already offered a header freeze in this document, so each is offered once.
@@ -310,6 +312,7 @@ impl Ui {
             friendly: Cell::new(true),
             zoom: Cell::new(1.0),
             message: RefCell::new(String::new()),
+            recalculating: recalculating::Recalculating::default(),
             offered: RefCell::new(None),
             freeze_offered: RefCell::new(HashSet::new()),
             freeze_offering: Cell::new(false),
@@ -421,6 +424,7 @@ impl Ui {
 
     /// What a download is made of. An operation, not a getter — see [`App::save_bytes`].
     pub fn save_bytes(&self, form: Form) -> Result<Vec<u8>, String> {
+        self.app.settle();
         self.app.save_bytes(form).map_err(|e| e.to_string())
     }
 
@@ -3958,13 +3962,17 @@ impl Ui {
                     return Ok(());
                 }
             };
-            match self.app.enter(sheet, active, &input, RecalcMode::Document) {
+            let waits = self.app.enter_after(sheet, active, &input);
+            if let Ok(true) = waits {
+                self.end_edit()?;
+                self.walk(direction);
+                return Ok(());
+            }
+            let entered =
+                waits.and_then(|_| (self.app).enter(sheet, active, &input, RecalcMode::Document));
+            match entered {
                 Ok(outcome) => self.set_message(match outcome.recalc.filter(|r| r.spoiled > 0) {
-                    Some(recalc) => tr_n!(
-                        "{count} cell skipped recalculating — press Recalc",
-                        "{count} cells skipped recalculating — press Recalc",
-                        recalc.spoiled
-                    ),
+                    Some(recalc) => recalculating::skipped(recalc.spoiled),
                     // `1.5` in a German document was read as one and a half: say so.
                     None => outcome.note(self.app.locale().as_ref()).unwrap_or_default(),
                 }),
@@ -4050,27 +4058,6 @@ impl Ui {
         } else {
             off.to_owned()
         });
-    }
-
-    fn recalc(&self) {
-        match self.app.recalc() {
-            Ok(recalc) => {
-                let done = tr_n!(
-                    "Recalculated {count} cell",
-                    "Recalculated {count} cells",
-                    recalc.changed
-                );
-                self.set_message(match recalc.spoiled {
-                    0 => done,
-                    spoiled => tr!(
-                        "{done}; {spoiled} left alone, since grind does not have their functions",
-                        done = done,
-                        spoiled = spoiled
-                    ),
-                });
-            }
-            Err(error) => self.set_message(error.to_string()),
-        }
     }
 
     fn on_click(&self, event: &MouseEvent) -> Result<(), JsValue> {

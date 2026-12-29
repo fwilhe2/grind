@@ -148,6 +148,7 @@ pub fn start() -> Result<(), JsValue> {
     // keyed on.
     let changes = Arc::new(AtomicU64::new(0));
     let sheet_app = Arc::new(grind_sheet::App::new());
+    sheet_app.defer_recalc(true);
     let text_app = Arc::new(grind_text::App::new());
 
     // The core pushes, the shell never polls (doc/plan.md rule 3) — the same contract
@@ -1824,7 +1825,7 @@ impl Shell {
             return;
         };
         let bytes = if self.mode.get() == Mode::Sheet {
-            self.sheet.app.save_bytes(grind_sheet::Form::Flat).ok()
+            self.sheet.save_bytes(grind_sheet::Form::Flat).ok()
         } else {
             self.text.app.save_bytes(grind_text::Form::Flat).ok()
         };
@@ -1917,7 +1918,7 @@ impl Shell {
         let Some(module) = self.print_module().await else {
             return;
         };
-        let Ok(document) = self.sheet.app.save_bytes(grind_sheet::Form::Flat) else {
+        let Ok(document) = self.sheet.save_bytes(grind_sheet::Form::Flat) else {
             return self.set_message(tr!("Could not save the chart").to_owned());
         };
         let document = js_sys::Uint8Array::from(document.as_slice());
@@ -2976,6 +2977,7 @@ impl Observer for Notifier {
     fn changed(&self) {
         self.1.fetch_add(1, Ordering::SeqCst);
         request_repaint(&self.0);
+        sheet::recalculating::after_a_change();
     }
 }
 

@@ -184,7 +184,7 @@ fn worker() -> Result<Worker, JsValue> {
 
 /// Wait until the browser has done what it had waiting: a message, since a timer in a tab nobody
 /// looks at is held back a second.
-async fn next_turn() {
+pub(crate) async fn next_turn() {
     let Ok(channel) = MessageChannel::new() else {
         return;
     };

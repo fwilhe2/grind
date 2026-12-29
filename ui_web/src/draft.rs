@@ -191,6 +191,10 @@ impl Shell {
         let mode = self.mode.get();
         let drafts = &self.drafts;
         drafts.waiting.set(false);
+        // Writing it would finish the recalculation at once; the repaint after it asks again.
+        if mode == Mode::Sheet && self.sheet.is_recalculating() {
+            return;
+        }
         let edits = self.edits(mode).map(|(_, edits)| edits);
         if !self.unsaved(mode) || drafts.kept.get() == edits || embedded() {
             return;

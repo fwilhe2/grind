@@ -13,9 +13,11 @@
 //! worse than a slow one.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
 
 use crate::action::Action;
-use crate::formula::eval::{Address, Area, Engine, from_cell, to_cell};
+use crate::formula::eval::{Address, Area, Engine, TURN_MS, from_cell, to_cell};
 use crate::formula::value::Value;
 use crate::model::{CellValue, Document, Pos, Span};
 use crate::{MAX_ROWS, graph, is_error};
@@ -63,7 +65,8 @@ struct Reads {
 }
 
 impl Reads {
-    fn of(doc: &Document) -> Self {
+    /// `rest` is awaited after each formula.
+    async fn of(doc: &Document, mut rest: impl AsyncFnMut()) -> Self {
         let mut reads = Self {
             extents: extents(doc),
             ..Self::default()
@@ -72,6 +75,7 @@ impl Reads {
         for (sheet, cells) in doc.sheets.iter().enumerate() {
             for (pos, formula) in cells.formulas() {
                 reads.add(doc, &engine, Address::new(sheet, pos), formula);
+                rest().await;
             }
         }
         reads
@@ -246,7 +250,7 @@ impl Settled {
     /// Take in what the formulas of `doc` read now, which [`Settled::due`] goes by.
     pub(crate) fn refresh(&mut self, doc: &Document) {
         let Some(reads) = self.reads.as_mut() else {
-            let reads = Reads::of(doc);
+            let reads = at_once(Reads::of(doc, async || {}));
             // How far the sheets went before is not known.
             self.changed.extend(&reads.open);
             self.reads = Some(reads);
@@ -401,7 +405,30 @@ pub(crate) struct Calculated {
 impl Calculated {
     /// Read what every formula reads too, so that the next edit need not.
     pub(crate) fn reading(mut self, doc: &Document) -> Self {
-        self.reads = self.only.is_none().then(|| Reads::of(doc));
+        if self.only.is_none() {
+            self.reads = Some(at_once(Reads::of(doc, async || {})));
+        }
+        self
+    }
+
+    /// [`Calculated::reading`] for a thread that has more to do.
+    pub(crate) async fn reading_in_turns(
+        mut self,
+        doc: &Document,
+        now: &dyn Fn() -> f64,
+        pause: &mut impl AsyncFnMut(),
+    ) -> Self {
+        if self.only.is_none() {
+            let (mut since, mut read) = (now(), 0_usize);
+            let rest = async || {
+                read += 1;
+                if read.is_multiple_of(64) && now() - since >= TURN_MS {
+                    pause().await;
+                    since = now();
+                }
+            };
+            self.reads = Some(Reads::of(doc, rest).await);
+        }
         self
     }
 
@@ -455,7 +482,36 @@ impl Calculated {
 pub(crate) fn calculate(
     doc: &Document,
     due: Option<(&Settled, &Due)>,
+    progress: impl FnMut(usize, usize),
+) -> Calculated {
+    at_once(calculate_with(doc, due, None, progress, async |_, _| {}))
+}
+
+/// [`calculate`] for a thread that has more to do: every [`TURN_MS`] by `now`, `pause` is awaited
+/// with what `progress` gets.
+pub(crate) async fn calculate_in_turns(
+    doc: &Document,
+    due: Option<(&Settled, &Due)>,
+    now: &dyn Fn() -> f64,
+    pause: impl AsyncFnMut(usize, usize),
+) -> Calculated {
+    calculate_with(doc, due, Some(now), |_, _| {}, pause).await
+}
+
+/// What `work` comes to, which waits for nothing.
+fn at_once<T>(work: impl Future<Output = T>) -> T {
+    match pin!(work).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(done) => done,
+        Poll::Pending => unreachable!("only a pause waits"),
+    }
+}
+
+async fn calculate_with(
+    doc: &Document,
+    due: Option<(&Settled, &Due)>,
+    now: Option<&dyn Fn() -> f64>,
     mut progress: impl FnMut(usize, usize),
+    mut pause: impl AsyncFnMut(usize, usize),
 ) -> Calculated {
     let (cells, whole) = cells(doc, due.map(|(_, due)| due));
     let only: Option<HashSet<Address>> = due.map(|_| cells.iter().copied().collect());
@@ -464,12 +520,20 @@ pub(crate) fn calculate(
         (Some((settled, _)), Some(only)) => Engine::over_standing(doc, only, &settled.kept),
         _ => Engine::new(doc),
     };
+    if let Some(now) = now {
+        engine.in_turns(now);
+    }
     let (mut differences, mut kept) = (Vec::new(), Vec::new());
     for (done, &at) in (1..).zip(&cells) {
         if done % 2048 == 0 {
             progress(done, cells.len());
         }
-        let came_to = engine.value(at);
+        let mut came_to = engine.value(at);
+        while engine.stopped() {
+            pause(done, cells.len()).await;
+            engine.go_on();
+            came_to = engine.value(at);
+        }
         let value = to_cell(came_to.clone());
         let previous = doc.sheets[at.sheet].get(at.pos);
         let differs = !same_value(&value, &previous);
@@ -540,6 +604,25 @@ fn identical(value: &Value, cell: &CellValue) -> bool {
     }
 }
 
+/// `doc` as far as a calculation reads it.
+fn formulas_of(doc: &Document) -> Document {
+    Document {
+        sheets: doc.sheets.clone(),
+        names: doc.names.clone(),
+        null_date: doc.null_date,
+        null_year: doc.null_year,
+        locale: doc.locale.clone(),
+        ..Document::default()
+    }
+}
+
+/// [`formulas_of`], settled as `doc` is: to calculate from while `doc` is still used.
+pub(crate) fn snapshot(doc: &Document) -> Document {
+    let mut copy = formulas_of(doc);
+    copy.edits.settled.clone_from(&doc.edits.settled);
+    copy
+}
+
 /// How many of `errors`, cells whose good value would become an error, hold a value from a program
 /// that knows more: before the edit `undone` takes back they had one too, and this build made an
 /// error of it. The rest are the edit's own doing, as `=1/[.A1]` is once 0 is typed into A1.
@@ -551,14 +634,7 @@ pub(crate) fn beyond_this_build<'a>(
     if errors.is_empty() {
         return 0;
     }
-    let mut before = Document {
-        sheets: doc.sheets.clone(),
-        names: doc.names.clone(),
-        null_date: doc.null_date,
-        null_year: doc.null_year,
-        locale: doc.locale.clone(),
-        ..Document::default()
-    };
+    let mut before = formulas_of(doc);
     let mut cells: Vec<(usize, Option<Pos>)> = (errors.iter())
         .map(|(sheet, pos)| (*sheet, Some(*pos)))
         .collect();

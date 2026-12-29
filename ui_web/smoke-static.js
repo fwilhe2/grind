@@ -462,6 +462,52 @@ const check = (label, actual, expected) => {
   await until(() => byId("name").textContent === "large.fods", "or opened");
   check("the same document", shown(), "row 0");
 
+  // --- a long recalculation -------------------------------------------------
+  byId("close").click();
+  await frame();
+  const summed = 100000;
+  const summing = 100;
+  const one = '<table:table-cell office:value-type="float" office:value="1"/>';
+  const total = `<table:table-cell table:formula="of:=SUM([.$B$1:.$B$${summed}])+SUM([.$A$1:.$A$9])" office:value-type="float" office:value="${summed}"/>`;
+  pick("sums.fods", `<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="Sheet1">
+<table:table-row table:number-rows-repeated="${summing}"><table:table-cell/>${one}${total}</table:table-row>
+<table:table-row table:number-rows-repeated="${summed - summing}"><table:table-cell/>${one}</table:table-row>
+</table:table></office:spreadsheet></office:body></office:document>`);
+  await until(() => byId("name").textContent === "sums.fods", "a sheet of slow formulas opens");
+  // Room for a few cells, on a page that is never laid out.
+  for (const side of ["clientWidth", "clientHeight"]) {
+    Object.defineProperty(byId("surface"), side, { value: 600, configurable: true });
+  }
+  dom.window.dispatchEvent(new dom.window.Event("resize"));
+  await frame();
+  const cell = (row, col) =>
+    document.querySelector(`td[data-row="${row}"][data-col="${col}"]`).textContent;
+  const recalculating = () => byId("message").textContent.startsWith("Recalculating… ");
+  const began = performance.now();
+  let last = began;
+  let longest = 0;
+  const beating = setInterval(() => {
+    longest = Math.max(longest, performance.now() - last);
+    last = performance.now();
+  }, 1);
+  await enter("5");
+  check("what is typed is there before what depends on it", [cell(0, 0), cell(0, 2)], ["5", "100000"]);
+  await until(recalculating, "a long recalculation says how far it has got");
+  await enter("6");
+  await enter("=A2*2");
+  key(byId("surface"), "ArrowUp");
+  await frame();
+  check("what is typed meanwhile waits", [cell(2, 0), recalculating()], ["", true]);
+  check("and the formula bar has it", byId("formula").value, "=A2*2");
+  await until(() => cell(2, 0) === "12", "and is done afterwards");
+  await until(() => !recalculating(), "with the message line given back");
+  clearInterval(beating);
+  check("in order", [cell(0, 0), cell(1, 0), cell(0, 2)], ["5", "6", "100023"]);
+  const times = [performance.now() - began, longest].map(Math.round);
+  console.log(`     ${times[0]} ms, the page without an answer for ${times[1]} at most`);
+  check("the page answers all along", longest < 500, true);
+
   // --- what it asked for ----------------------------------------------------
   check("every request is a GET", [...new Set(sent.map((s) => s.method))], ["GET"]);
   check("to the page's own address", sent.every((s) => s.url.startsWith(base)), true);

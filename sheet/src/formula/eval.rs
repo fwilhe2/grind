@@ -196,6 +196,8 @@ pub struct Engine<'a> {
     cached: bool,
     /// The cells whose values stand as stored ([`Engine::over_standing`]).
     standing: Option<Standing<'a>>,
+    /// What makes the evaluation stop now and then ([`Engine::in_turns`]).
+    turn: Option<Turn<'a>>,
     /// Every cell read, for holding [`crate::graph::read`] to it.
     #[cfg(test)]
     pub(crate) log: std::cell::RefCell<Vec<Address>>,
@@ -205,6 +207,35 @@ pub struct Engine<'a> {
     /// Whether a function's argument is evaluated in array mode (§3.3 2.2): inside a `ForceArray`
     /// parameter or an array formula, and not in another cell's formula it reads.
     pub(super) array_mode: bool,
+}
+
+/// How long an evaluation goes on before its thread is wanted for something else, in milliseconds.
+pub(crate) const TURN_MS: f64 = 40.0;
+
+/// An evaluation that stops now and then for its thread to do something else.
+struct Turn<'a> {
+    /// The time, in milliseconds.
+    now: &'a dyn Fn() -> f64,
+    since: f64,
+    /// How many cells were known when it began, and when the first more was.
+    known: usize,
+    grew: Option<f64>,
+    over: bool,
+}
+
+impl Turn<'_> {
+    /// Whether to stop. Not before anything was calculated, or the next turn would only get as far
+    /// again; and what it took to get there is spent on going on, or most of the time would go
+    /// into getting there.
+    fn is_over(&mut self, known: usize) -> bool {
+        if self.over || known == self.known {
+            return self.over;
+        }
+        let now = (self.now)();
+        let grew = *self.grew.get_or_insert(now);
+        self.over = now - grew >= TURN_MS.max(grew - self.since);
+        self.over
+    }
 }
 
 /// Which cells an engine takes from the document rather than calculating.
@@ -249,6 +280,7 @@ impl<'a> Engine<'a> {
             extents: std::cell::RefCell::new(HashMap::new()),
             cached: false,
             standing: None,
+            turn: None,
             #[cfg(test)]
             log: std::cell::RefCell::default(),
             recorder: None,
@@ -292,6 +324,31 @@ impl<'a> Engine<'a> {
         Self {
             standing: Some(Standing { due, kept }),
             ..Self::new(doc)
+        }
+    }
+
+    /// Stop every [`TURN_MS`] by `now`, wherever the evaluation is: [`Engine::stopped`] then says
+    /// that what [`Engine::value`] answered means nothing.
+    pub(crate) fn in_turns(&mut self, now: &'a dyn Fn() -> f64) {
+        self.turn = Some(Turn {
+            now,
+            since: now(),
+            known: self.cache.len(),
+            grew: None,
+            over: false,
+        });
+    }
+
+    pub(crate) fn stopped(&self) -> bool {
+        self.turn.as_ref().is_some_and(|turn| turn.over)
+    }
+
+    /// Begin the next turn. What was calculated is kept, and the same question asked again.
+    pub(crate) fn go_on(&mut self) {
+        self.waiting.clear();
+        self.visiting.clear();
+        if let Some(turn) = self.turn.take() {
+            self.in_turns(turn.now);
         }
     }
 
@@ -346,6 +403,9 @@ impl<'a> Engine<'a> {
         }
         loop {
             let came_to = evaluate(self);
+            if self.stopped() {
+                return came_to;
+            }
             // The path's far end is `evaluate`'s own work, which the loop starts again.
             let Some(own) = self.waiting.pop() else {
                 return came_to;
@@ -355,6 +415,9 @@ impl<'a> Engine<'a> {
             while let Some(work) = path.pop() {
                 self.visiting.remove(&work);
                 self.finish(&work);
+                if self.stopped() {
+                    return came_to;
+                }
                 path.extend(std::mem::take(&mut self.waiting).into_iter().rev());
             }
             self.visiting.remove(&own);
@@ -384,7 +447,9 @@ impl<'a> Engine<'a> {
         if !self.waiting.is_empty() || self.visiting.contains(&work) {
             return None;
         }
-        if self.stacked >= MAX_STACKED {
+        let known = self.cache.len();
+        let over = self.turn.as_mut().is_some_and(|turn| turn.is_over(known));
+        if over || self.stacked >= MAX_STACKED {
             self.waiting.push(work);
             return None;
         }

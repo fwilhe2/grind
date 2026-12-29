@@ -13,7 +13,7 @@ Opening a large workbook takes time: one of 1.6 million styled cells takes about
 the opening. The GNOME spreadsheet reads on a worker (`Ui::load_then`), shows a toast, defers
 recalculation (`App::defer_recalc`) and pays it on a worker under a read lock, with its actions off.
 
-The browser recalculates on it. While it works, the page does not redraw and does not answer. The shared half is `grind_open::open` (`open/src/lib.rs`).
+The browser sets a text document's pages on it. While it works, the page does not redraw and does not answer. The shared half is `grind_open::open` (`open/src/lib.rs`).
 
 ## Proposal
 
@@ -30,7 +30,7 @@ Decisions:
   the Mac, the status line in the terminal, a dialog with Cancel in the browser.
 - **The browser needs a Worker** for imports, which sends ODF back: it shares no memory with the page,
   so a document cannot be passed. The page reads that ODF in turns (`doc/web-shell.md`, "Opening a
-  large file"). Recalculation there can go neither way as it is: it holds the document.
+  large file"), and recalculates from a copy of the document, in turns as well.
 - **Cancel** is offered where the platform's apps offer it; a cancelled open leaves the window as it
   was.
 - **A threshold, not always.** A small document opens as now, so nothing flickers. The worker is
@@ -62,7 +62,8 @@ Decisions:
       until it is done; `win32-drive.sh` types during one and times how long the window goes without an answer.
 - [x] Mac (`ui_mac/src/recalculating.rs`): the same worker, the title bar's second line, and events put back on the
       queue afterwards; `mac-frames.sh` types during one and times how long the windows go without an answer.
-- [ ] Browser: recalculation after an edit that takes long. A Web Worker shares no memory with the page, so in turns.
+- [x] Browser (`ui_web/src/sheet/recalculating.rs`): recalculation in turns, the message line, and what is typed
+      entered afterwards; `ui_web/smoke-static.js` types during one and times how long the page goes without an answer.
 - [ ] `doc/feature-matrix.md` gap 2 closed; `CHANGELOG.md`.
 
 ## Caveats

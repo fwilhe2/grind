@@ -65,6 +65,10 @@ const APPS: [App; 3] = [
                 "sheet/src/app/structure.rs",
                 include_str!("../../sheet/src/app/structure.rs"),
             ),
+            (
+                "sheet/src/app/turns.rs",
+                include_str!("../../sheet/src/app/turns.rs"),
+            ),
         ],
         parity: include_str!("../../doc/cli-parity-sheet.md"),
         parity_path: "doc/cli-parity-sheet.md",
@@ -155,7 +159,11 @@ fn public_methods(app: &App) -> Vec<&'static str> {
                 .unwrap_or_else(|| panic!("{path}'s impl block ends"));
             methods.extend(
                 body.lines()
-                    .filter_map(|line| line.trim().strip_prefix("pub fn "))
+                    .map(str::trim)
+                    .filter_map(|line| {
+                        line.strip_prefix("pub fn ")
+                            .or_else(|| line.strip_prefix("pub async fn "))
+                    })
                     .filter_map(|rest| rest.split(['(', '<']).next()),
             );
             rest = tail;

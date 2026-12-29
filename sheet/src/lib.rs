@@ -81,7 +81,7 @@ pub use grind_core::{
 };
 
 pub use action::{Action, Footprint};
-pub use app::{ErrorCause, Sorted};
+pub use app::{ErrorCause, Sorted, Turned};
 pub use calc::{Tape, TapeInk, TapeLine, TapeSpan};
 pub use chart::{
     Axis as ChartAxis, Chart, ChartData, ChartKind, Guess as ChartGuess, Legend as ChartLegend,
@@ -623,6 +623,8 @@ struct State {
     defer_recalc: bool,
     /// A recalculation was deferred and nobody has done it yet ([`App::take_recalc_owed`]).
     recalc_owed: bool,
+    /// The recalculation being done in turns ([`App::recalc_in_turns`]).
+    turns: Option<app::turns::Turns>,
     /// [`App::show_fit`]'s, per sheet, with the [`model::Edits::tracks`] it was shown at.
     shown_fits: std::collections::BTreeMap<usize, (fit::Plan, u64)>,
 }
@@ -668,6 +670,7 @@ impl App {
         &self,
         f: impl FnOnce(&mut State) -> std::result::Result<T, E>,
     ) -> std::result::Result<T, E> {
+        self.finish_recalc();
         let result = {
             let mut state = self.state.write().unwrap();
             let result = f(&mut state);
@@ -1580,6 +1583,18 @@ impl App {
             let spoiled = recalc::beyond_this_build(&state.doc, state.undo.last(), &done.errors());
             (state.version, done, spoiled)
         };
+        Ok(self.store_recalc(version, done, spoiled, merge, force))
+    }
+
+    /// Write what was calculated from the document at `version`, unless it has changed since.
+    fn store_recalc(
+        &self,
+        version: u64,
+        done: recalc::Calculated,
+        spoiled: usize,
+        merge: bool,
+        force: bool,
+    ) -> Option<Recalc> {
         let written = self.mutate(|state| {
             if state.version != version {
                 return Err(Unchanged);
@@ -1602,7 +1617,7 @@ impl App {
             }
             Ok(Recalc { changed, spoiled })
         });
-        Ok(written.ok())
+        written.ok()
     }
 
     /// How many formula cells hold a value that recalculating would change, and how many of those
@@ -1720,6 +1735,8 @@ impl App {
     /// Hold a document already read — [`read_bytes`] is the slow half and takes no `App`, so a
     /// shell can run it on a worker thread.
     pub fn open_document(&self, doc: Document) -> Result<()> {
+        // The document that is going needs no recalculation.
+        self.state.write().unwrap().turns = None;
         self.mutate(|state| {
             state.doc = doc;
             // Whoever had it may have changed it past `Document::apply`.
@@ -2175,8 +2192,15 @@ impl App {
     /// (`=SUM(B2:B4)`), which a shell converts with [`formula::display::from_display`] on the way
     /// back in. A date or time comes back in ISO, which reads back in: `date_kind` decides a cell
     /// is one by its format, else by its [`model::NumberKind`].
+    ///
+    /// What waits for a recalculation ([`App::enter_after`]) is in the cell already.
     pub fn input_text(&self, sheet: usize, pos: Pos) -> Result<String> {
         let state = self.state.read().unwrap();
+        if let Some(input) = state.turns.as_ref().and_then(|t| t.typed_in(sheet, pos)) {
+            let formula = input.starts_with('=').then_some(input);
+            let shown = formula.and_then(|f| formula::display::to_display(f).ok());
+            return Ok(shown.unwrap_or_else(|| input.to_owned()));
+        }
         input_of(&state.doc, sheet, pos)
     }
 
