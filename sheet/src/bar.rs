@@ -8,6 +8,7 @@
 //! A sheet keeps its [`DataBar`]s beside its rules, and a cell in several has the first. What a cell's
 //! bar looks like is worked out here as fractions of the cell ([`Drawn`]).
 
+use grind_core::color::{self, Rgb};
 use grind_core::tr;
 use serde::{Deserialize, Serialize};
 
@@ -173,6 +174,7 @@ pub struct Drawn {
     pub color: String,
     pub axis_color: Option<String>,
     pub gradient: bool,
+    /// Whether a window draws the number too. A cell's text says it either way.
     pub show_value: bool,
 }
 
@@ -285,7 +287,7 @@ impl DataBar {
             self.axis_color.as_ref(),
         ];
         for color in colors.into_iter().flatten() {
-            if grind_core::color::parse(color).is_none() {
+            if color::parse(color).is_none() {
                 return Some(tr!("\"{text}\" is not a colour like #3366cc", text = color));
             }
         }
@@ -414,9 +416,167 @@ fn percentile(numbers: &mut [f64], percent: f64) -> f64 {
     numbers[below] + (numbers[above] - numbers[below]) * at.fract()
 }
 
+/// A bar ready to fill in: rectangles as `[x, y, width, height]` on whole device pixels, and the
+/// colours of [`Drawn`] on the ground it has.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Paint {
+    /// The bar with its border, `None` where the number has none.
+    pub bar: Option<[f64; 4]>,
+    /// The colours of its left and right end, the same in a solid one.
+    pub fill: (Rgb, Rgb),
+    /// Drawn inside the bar's edges, [`Paint::line`] thick.
+    pub border: Rgb,
+    pub line: f64,
+    /// The line where the bars start, from top to bottom of the cell.
+    pub axis: Option<([f64; 4], Rgb)>,
+}
+
+/// Between a bar and its cell's edges.
+const SPACE: f64 = 2.0;
+
+impl Drawn {
+    /// How it is painted in the box `cell`, whose fill is `ground` and whose text `ink`, on a display
+    /// with `scale` device pixels to one of the box's.
+    #[must_use]
+    pub fn paint(&self, cell: [f64; 4], ground: Rgb, ink: Rgb, scale: f64) -> Paint {
+        let [x, y, w, h] = cell;
+        let snap = |at: f64| (at * scale).round() / scale;
+        let line = scale.round().max(1.0) / scale;
+        let (left, right) = (snap(x + SPACE), snap(x + w - SPACE).max(snap(x + SPACE)));
+        let across = |at: f64| snap(left + (right - left) * at.clamp(0.0, 1.0));
+        let (top, bottom) = (snap(y + SPACE), snap(y + h - SPACE));
+        let (from, to) = (across(self.from), across(self.to));
+        // Two lines wide at least, or a small number looks like none.
+        let bar = (self.from != self.to && bottom > top).then(|| {
+            let width = (to - from).abs().max(2.0 * line);
+            let start = if self.to < self.from {
+                from - width
+            } else {
+                from
+            };
+            [start, top, width, bottom - top]
+        });
+        let color = color::parse(&self.color).unwrap_or(ink);
+        // As much of the ground in it as the number needs to be read.
+        let tint = |least: u32| {
+            let mut tints = (least..=100)
+                .step_by(2)
+                .map(|t| color::mix(color, ground, f64::from(t) / 100.0));
+            let reads = |tint: &Rgb| !self.show_value || color::contrast(ink, *tint) >= color::TEXT;
+            tints.find(reads).unwrap_or(ground)
+        };
+        let fill = if self.gradient {
+            let (strong, light) = (tint(20), tint(76));
+            if self.to < self.from {
+                (light, strong)
+            } else {
+                (strong, light)
+            }
+        } else {
+            (tint(0), tint(0))
+        };
+        let axis_ink = self.axis_color.as_deref().and_then(color::parse);
+        let axis_ink = axis_ink.map_or_else(
+            || color::mix(ink, ground, 0.35),
+            |own| color::legible(own, ground, color::VISIBLE),
+        );
+        Paint {
+            bar,
+            fill,
+            border: color::legible(color, ground, color::VISIBLE),
+            line,
+            axis: self.axis.map(|at| ([across(at), y, line, h], axis_ink)),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const THEMES: [(Rgb, Rgb); 3] = [
+        ((255, 255, 255), (0, 0, 0)),
+        ((250, 250, 250), (46, 52, 54)),
+        ((30, 30, 30), (238, 238, 236)),
+    ];
+
+    fn drawn(from: f64, to: f64, color: &str, gradient: bool) -> Drawn {
+        Drawn {
+            from,
+            to,
+            axis: Some(from),
+            color: color.into(),
+            axis_color: None,
+            gradient,
+            show_value: true,
+        }
+    }
+
+    #[test]
+    fn a_number_reads_on_every_bar_and_the_bars_end_is_seen() {
+        let set = DataBar::COLORS
+            .iter()
+            .flat_map(|(_, one, other)| [*one, *other]);
+        for color in set.chain(["#000000", "#ffffff", "#ff0000", "#638ec6"]) {
+            for (ground, ink) in THEMES {
+                for gradient in [true, false] {
+                    let paint = drawn(0.0, 0.7, color, gradient).paint(
+                        [0.0, 0.0, 80.0, 20.0],
+                        ground,
+                        ink,
+                        1.0,
+                    );
+                    let at = format!("{color} on {ground:?}, {paint:?}");
+                    assert!(color::contrast(ink, paint.fill.0) >= color::TEXT, "{at}");
+                    assert!(color::contrast(ink, paint.fill.1) >= color::TEXT, "{at}");
+                    assert!(
+                        color::contrast(paint.border, ground) >= color::VISIBLE,
+                        "{at}"
+                    );
+                    let seen = gradient && color != "#ffffff";
+                    assert!(paint.fill.0 != paint.fill.1 || !seen, "{at}");
+                    assert!(paint.fill.0 == paint.fill.1 || gradient, "{at}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_bar_is_on_whole_pixels_with_the_same_space_on_every_side() {
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            for (x, w) in [(10.0, 64.0), (33.4, 71.3), (0.0, 9.0)] {
+                let cell = [x, 7.2, w, 17.0];
+                let paint =
+                    drawn(0.0, 1.0, "#4a86c8", true).paint(cell, (255, 255, 255), (0, 0, 0), scale);
+                let [bx, by, bw, bh] = paint.bar.unwrap();
+                for edge in [bx, by, bx + bw, by + bh, paint.line] {
+                    let pixels = edge * scale;
+                    assert!(
+                        (pixels - pixels.round()).abs() < 1e-6,
+                        "{scale} {cell:?}: {paint:?}"
+                    );
+                }
+                let gaps = [bx - x, by - 7.2, x + w - bx - bw, 7.2 + 17.0 - by - bh];
+                for gap in gaps {
+                    assert!((0.5..=3.0).contains(&gap), "{scale} {cell:?}: {gaps:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_negative_bar_is_strongest_at_the_axis_and_a_small_one_is_seen() {
+        let page = ((255, 255, 255), (0, 0, 0));
+        let paint = |bar: Drawn| bar.paint([0.0, 0.0, 104.0, 20.0], page.0, page.1, 1.0);
+        let left = paint(drawn(0.5, 0.1, "#4a86c8", true));
+        assert!(color::luminance(left.fill.1) < color::luminance(left.fill.0));
+        assert_eq!(left.bar, Some([12.0, 2.0, 40.0, 16.0]));
+        let (axis, _) = left.axis.unwrap();
+        assert_eq!(axis, [52.0, 0.0, 1.0, 20.0]);
+        assert_eq!(paint(drawn(0.5, 0.5, "#4a86c8", true)).bar, None);
+        let [_, _, sliver, _] = paint(drawn(0.5, 0.5001, "#4a86c8", true)).bar.unwrap();
+        assert_eq!(sliver, 2.0);
+    }
 
     const V: [f64; 5] = [1.0, 2.0, 3.0, 4.0, 5.0];
     const N: [f64; 5] = [-1.0, 0.0, 1.0, 2.0, 4.0];

@@ -83,7 +83,9 @@ pub use grind_core::{
 
 pub use action::{Action, Footprint};
 pub use app::{ErrorCause, Sorted, Turned};
-pub use bar::{Axis as BarAxis, DataBar, Drawn as Bar, End as BarEnd, Which as BarSide};
+pub use bar::{
+    Axis as BarAxis, DataBar, Drawn as Bar, End as BarEnd, Paint as BarPaint, Which as BarSide,
+};
 pub use calc::{Tape, TapeInk, TapeLine, TapeSpan};
 pub use chart::{
     Axis as ChartAxis, Chart, ChartData, ChartKind, Guess as ChartGuess, Legend as ChartLegend,
@@ -1965,12 +1967,6 @@ impl App {
             let (bar, ends) = (s.bars().iter().zip(&*bar_ends)).find(|(bar, _)| bar.covers(pos))?;
             bar.drawn(&s.get(pos), (*ends)?)
         };
-        let shown = |pos: Pos, bar: Option<&bar::Drawn>| {
-            if bar.is_some_and(|bar| !bar.show_value) {
-                return String::new();
-            }
-            render_in(s, pos, state.doc.null_date, state.doc.locale.as_ref())
-        };
         let mut bars = Vec::new();
         let default_pt = default_font_pt(&state.doc);
         let mut look = |pos: Pos| -> Option<style::CellStyle> {
@@ -2012,9 +2008,13 @@ impl App {
             for col in cols.clone() {
                 let pos = Pos::new(row, col);
                 let value = s.get(pos);
-                let bar = bar(pos);
-                texts.push(shown(pos, bar.as_ref()));
-                bars.extend(bar.map(|bar| (pos, bar)));
+                texts.push(render_in(
+                    s,
+                    pos,
+                    state.doc.null_date,
+                    state.doc.locale.as_ref(),
+                ));
+                bars.extend(bar(pos).map(|bar| (pos, bar)));
                 styles.push(look(pos));
                 general.push(
                     matches!(value, CellValue::Number(_))
@@ -2048,7 +2048,7 @@ impl App {
                     anchor,
                     end: span.end(anchor),
                     value: s.get(anchor),
-                    text: shown(anchor, bar(anchor).as_ref()),
+                    text: render_in(s, anchor, state.doc.null_date, state.doc.locale.as_ref()),
                     bar: bar(anchor),
                     style: look(anchor),
                 })

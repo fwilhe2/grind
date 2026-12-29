@@ -92,7 +92,7 @@ fn bars_are_one_undo_step_and_the_first_on_a_cell_is_drawn() {
 }
 
 #[test]
-fn a_bar_alone_has_no_number_drawn() {
+fn a_bar_alone_says_so_and_the_number_is_still_read() {
     let app = five();
     let alone = DataBar {
         show_value: false,
@@ -100,7 +100,8 @@ fn a_bar_alone_has_no_number_drawn() {
     };
     app.set_bars(0, vec![alone]).unwrap();
     let view = app.get_viewport(0, 0..1, 0..1).unwrap();
-    assert_eq!(view.text(0, 0), Some(""));
+    assert!(!view.bar(0, 0).unwrap().show_value);
+    assert_eq!(view.text(0, 0), Some("1"));
     assert_eq!(view.get(0, 0), Some(&CellValue::Number(1.0)));
 }
 

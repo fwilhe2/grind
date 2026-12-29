@@ -4924,38 +4924,77 @@ mod imp {
             for row in f.rows.clone() {
                 for col in f.cols.clone() {
                     // A merge is filled whole, below.
-                    if cells.merge_at(row, col).is_some() {
-                        continue;
+                    if cells.merge_at(row, col).is_none() {
+                        let cell = || f.geom.cell_rect(row, col);
+                        self.draw_ground(f, cells.style(row, col), cells.bar(row, col), cell);
                     }
-                    let Some(fill) = cells.style(row, col).and_then(|s| s.background.as_deref())
-                    else {
-                        continue;
-                    };
-                    // ODF's `"transparent"` is a colour that means "do not paint", and GDK
-                    // parses it as opaque black — which would be a very visible bug.
-                    let Some(color) = crate::theme::display_color(fill, &f.palette) else {
-                        continue;
-                    };
-                    let cell = f.geom.cell_rect(row, col);
-                    f.snapshot
-                        .append_color(&color, &rect(cell.x, cell.y, cell.w, cell.h));
                 }
             }
             // A merge is one cell, filled with its top-left cell's fill.
             for m in cells.merges() {
-                let Some(color) = m
-                    .style
-                    .as_ref()
-                    .and_then(|s| s.background.as_deref())
-                    .and_then(|fill| crate::theme::display_color(fill, &f.palette))
-                else {
-                    continue;
+                let area = || {
+                    f.geom
+                        .range_rect((m.anchor.row, m.anchor.col), (m.end.row, m.end.col))
                 };
-                let cell = f
-                    .geom
-                    .range_rect((m.anchor.row, m.anchor.col), (m.end.row, m.end.col));
-                f.snapshot
-                    .append_color(&color, &rect(cell.x, cell.y, cell.w, cell.h));
+                self.draw_ground(f, m.style.as_ref(), m.bar.as_ref(), area);
+            }
+        }
+
+        /// A cell's fill and its data bar over it.
+        fn draw_ground(
+            &self,
+            f: &Frame,
+            style: Option<&grind_sheet::style::CellStyle>,
+            bar: Option<&grind_sheet::Bar>,
+            cell: impl Fn() -> Rect,
+        ) {
+            // ODF's `"transparent"` is a colour that means "do not paint", and GDK parses it as
+            // opaque black — which would be a very visible bug.
+            let fill = (style.and_then(|s| s.background.as_deref()))
+                .and_then(|fill| crate::theme::display_color(fill, &f.palette));
+            let bar = bar.filter(|_| !self.formulas.get());
+            if fill.is_none() && bar.is_none() {
+                return;
+            }
+            let cell = cell();
+            if let Some(color) = &fill {
+                let area = rect(cell.x, cell.y, cell.w, cell.h);
+                f.snapshot.append_color(color, &area);
+            }
+            let Some(bar) = bar else { return };
+            let ink = crate::theme::ink(
+                style.and_then(|s| s.color.as_deref()),
+                style.and_then(|s| s.background.as_deref()),
+                &f.palette,
+            );
+            let paint = bar.paint(
+                [cell.x, cell.y, cell.w, cell.h],
+                crate::theme::rgb8(fill.unwrap_or(f.palette.background)),
+                crate::theme::rgb8(ink),
+                f64::from(self.obj().scale_factor()),
+            );
+            if let Some([x, y, w, h]) = paint.bar {
+                let stops = [
+                    gsk::ColorStop::new(0.0, crate::theme::rgba(paint.fill.0)),
+                    gsk::ColorStop::new(1.0, crate::theme::rgba(paint.fill.1)),
+                ];
+                let end = |x: f64| gtk::graphene::Point::new(x as f32, y as f32);
+                let area = rect(x, y, w, h);
+                (f.snapshot).append_linear_gradient(&area, &end(x), &end(x + w), &stops);
+                let border = crate::theme::rgba(paint.border);
+                let line = paint.line;
+                for edge in [
+                    rect(x, y, w, line),
+                    rect(x, y + h - line, w, line),
+                    rect(x, y, line, h),
+                    rect(x + w - line, y, line, h),
+                ] {
+                    f.snapshot.append_color(&border, &edge);
+                }
+            }
+            if let Some(([x, y, w, h], ink)) = paint.axis {
+                let line = rect(x, y, w, h);
+                f.snapshot.append_color(&crate::theme::rgba(ink), &line);
             }
         }
 
@@ -5056,7 +5095,8 @@ mod imp {
                     let text = formula
                         .as_deref()
                         .unwrap_or_else(|| viewport.text(row, col).unwrap_or_default());
-                    if text.is_empty() {
+                    let bar = viewport.bar(row, col).filter(|_| formula.is_none());
+                    if text.is_empty() || bar.is_some_and(|bar| !bar.show_value) {
                         continue;
                     }
                     // The style decides the font and the colour, and may override where the
@@ -5338,7 +5378,8 @@ mod imp {
                     })
                     .flatten();
                 let text = formula.as_deref().unwrap_or(&m.text);
-                if text.is_empty() {
+                let bar = m.bar.as_ref().filter(|_| formula.is_none());
+                if text.is_empty() || bar.is_some_and(|bar| !bar.show_value) {
                     continue;
                 }
                 let style = m.style.as_ref();
