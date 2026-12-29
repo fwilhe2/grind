@@ -9,6 +9,7 @@
 //! `data-row`/`data-col`, read back off a click's target.
 
 mod assist;
+mod bars;
 mod chart;
 mod grab;
 pub mod keymap;
@@ -35,7 +36,9 @@ use grind_sheet::nav::{self, Selection};
 use grind_sheet::numfmt::{self, Kind};
 use grind_sheet::place::Headings;
 use grind_sheet::style::{CellStyle, EDGES};
-use grind_sheet::{App, CellValue, ChartKind, Filter, Form, Pos, RecalcMode, a1, csv, validation};
+use grind_sheet::{
+    App, BarChoice, CellValue, ChartKind, Filter, Form, Pos, RecalcMode, a1, csv, validation,
+};
 use wasm_bindgen::prelude::*;
 use web_sys::{
     Document, Element, Event, HtmlButtonElement, HtmlElement, HtmlInputElement, KeyboardEvent,
@@ -266,6 +269,7 @@ pub struct Ui {
     needle: RefCell<String>,
     /// The list the autofilter's popover shows, while it is open, and the filter it opened with.
     filter_open: RefCell<Option<Picker>>,
+    bars: bars::BarsMenu,
     /// The chart that is selected — outlined and handled, and what the keys and the chart verbs
     /// mean (`grab.rs`). Presentation, like the cell selection.
     chart_selected: Cell<Option<usize>>,
@@ -319,12 +323,14 @@ impl Ui {
             freeze_offering: Cell::new(false),
             needle: RefCell::new(String::new()),
             filter_open: RefCell::new(None),
+            bars: bars::BarsMenu::find(document)?,
             chart_selected: Cell::new(None),
             chart_grab: Cell::new(None),
         });
         wire_grid(&ui)?;
         wire_editor(&ui)?;
         wire_filter_menu(&ui)?;
+        bars::wire(&ui)?;
         wire_list_menu(&ui)?;
         Ok(ui)
     }
@@ -1005,17 +1011,17 @@ impl Ui {
         self.request_repaint();
     }
 
-    /// *Data bars…* — the selected cells' bars; emptied, none.
+    /// *Data bars…* — the selected cells' bars, chosen beside them.
     fn edit_bars(&self) {
         let (sheet, selection) = (self.sheet.get(), self.selection.get());
-        let was = grind_sheet::bar_line(&self.app, sheet, selection);
-        let hint = grind_core::said(grind_sheet::BAR_LINE_HELP);
-        let Some(line) = Self::ask(&tr!("Data bars. {hint}", hint = hint), &was) else {
-            return;
-        };
-        let said = grind_sheet::set_bar_line(&self.app, sheet, selection, &line);
-        self.set_message(said.map_or_else(|error| error.to_string(), str::to_owned));
-        self.request_repaint();
+        match BarChoice::at(&self.app, sheet, selection) {
+            Ok(choice) => {
+                if let Err(error) = self.bars.open(choice) {
+                    web_sys::console::error_1(&error);
+                }
+            }
+            Err(error) => self.set_message(error.to_string()),
+        }
     }
 
     /// Every chart on this sheet, over the cells it floats above, read fresh each repaint. A
@@ -3502,11 +3508,12 @@ impl Ui {
     }
 
     pub fn is_filter_open(&self) -> bool {
-        self.filter_open.borrow().is_some() || !self.dom.list_menu.hidden()
+        self.filter_open.borrow().is_some() || !self.dom.list_menu.hidden() || self.bars.is_open()
     }
 
-    /// Close the autofilter's dropdown and a cell's list, whichever is open.
+    /// Close the autofilter's dropdown, a cell's list and the data bars, whichever is open.
     pub fn close_filter_menu(&self) {
+        self.bars.close();
         if !self.dom.list_menu.hidden() {
             self.dom.list_menu.set_hidden(true);
             let _ = self.dom.focus_grid();

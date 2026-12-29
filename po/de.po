@@ -10833,6 +10833,45 @@ msgstr "Zahlen anzeigen"
 msgid "{cells}: no numbers yet"
 msgstr "{cells}: noch keine Zahlen"
 
+msgid "Bars start"
+msgstr "Balken beginnen"
+
+msgid "Custom colour"
+msgstr "Eigene Farbe"
+
+msgid "Longest bar"
+msgstr "Längster Balken"
+
+msgid "Shortest bar"
+msgstr "Kürzester Balken"
+
+msgid "Longest length in percent"
+msgstr "Größte Länge in Prozent"
+
+msgid "Shortest length in percent"
+msgstr "Kleinste Länge in Prozent"
+
+msgid "More options"
+msgstr "Weitere Optionen"
+
+msgid "Negative numbers"
+msgstr "Negative Zahlen"
+
+msgid "One scale for all columns"
+msgstr "Ein Maßstab für alle Spalten"
+
+msgid "Remove data bars"
+msgstr "Datenbalken entfernen"
+
+msgid "Show the numbers"
+msgstr "Zahlen anzeigen"
+
+msgid "Data bars"
+msgstr "Datenbalken"
+
+msgid "Colour"
+msgstr "Farbe"
+
 msgid "A data bar for each column by itself, without its heading and totals; one cell of a table stands for its whole column"
 msgstr "Ein Datenbalken für jede Spalte einzeln, ohne ihre Überschrift und die Ergebniszeile; eine Zelle einer Tabelle steht für ihre ganze Spalte"
 

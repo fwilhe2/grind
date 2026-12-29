@@ -497,21 +497,34 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("and both come back off", [shown(), byId("numbers").textContent], ["42", "1,234.5"]);
 
-  const barPrompt = dom.window.prompt;
-  let offeredBar = "";
-  dom.window.prompt = (_, was) => { offeredBar = was; return "teal, solid"; };
   const ground = () => document.querySelector("td.active").getAttribute("style") ?? "";
+  const barTile = (at) => byId("bars-colors").querySelectorAll("button")[at];
+  const used = (id, how) => {
+    how(byId(id));
+    byId(id).dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    return frame();
+  };
   await command("Data bars");
   await frame();
-  check("a new data bar is offered over the selection", offeredBar.endsWith(" blue"), true);
-  check("and drawn behind the number", [ground().includes("linear-gradient"), shown()], [true, "42"]);
-  dom.window.prompt = () => "";
-  await command("Data bars");
+  check("data bars are chosen in a popover", [byId("bars-menu").hidden, byId("bars-remove").disabled], [false, true]);
+  check("from six colours, each a picture of bars", [6, true], [
+    byId("bars-colors").querySelectorAll("button").length,
+    barTile(1).innerHTML.includes("linear-gradient"),
+  ]);
+  barTile(1).click();
   await frame();
-  check("an empty line takes it away", ground().includes("linear-gradient"), false);
-  dom.window.prompt = barPrompt;
-  await command("Undo");
-  await command("Undo");
+  check("a click draws them behind the number", [ground().includes("linear-gradient"), shown()], [true, "42"]);
+  check("and says which it was", [barTile(0), barTile(1)].map((tile) => tile.getAttribute("aria-pressed")), ["false", "true"]);
+  await used("bars-number", (box) => { box.checked = false; });
+  check("the number can be left out", ground().includes("color:transparent"), true);
+  await used("bars-to", (list) => { list.value = "2"; });
+  check("an end that is a number asks for it", [byId("bars-to-value").hidden, byId("bars-to-value").value], [false, "100"]);
+  await used("bars-to-value", (field) => { field.value = "wide"; });
+  check("and what is none is said there", byId("bars-wrong").textContent.includes("wide"), true);
+  byId("bars-remove").click();
+  await frame();
+  check("Remove takes them away and closes it", [ground().includes("linear-gradient"), byId("bars-menu").hidden], [false, true]);
+  for (let step = 0; step < 4; step++) await command("Undo");
 
   type("=SU");
   await frame();

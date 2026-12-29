@@ -126,7 +126,7 @@ each platform's own controls:
 - [x] Core: the columns a selection means, and one change to all of its bars as one undo step.
 - [x] `grind sheet data-bar --by-column`.
 - [x] GTK: a popover beside the cells, from the format bar, the cell menu, the column menu and the palette.
-- [ ] Browser: the same in a popover.
+- [x] Browser: the same in a popover.
 - [ ] Windows: colours as pictures in the Format menu, the rest in a dialog.
 - [ ] macOS: colours as pictures in the Format menu, the rest in a popover.
 - [ ] Terminal: a pane that shows each choice in the sheet as the cursor moves over it.

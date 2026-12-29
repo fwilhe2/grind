@@ -3195,6 +3195,7 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
         ("s-indent", "style.indent-more", false),
         ("s-wrap", "style.wrap", false),
         ("s-border", "style.border", false),
+        ("s-bars", "bar.edit", true),
         ("s-fewer", "format.fewer", false),
         ("s-more", "format.more", false),
         ("t-bold", "char.bold", false),

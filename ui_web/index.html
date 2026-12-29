@@ -191,6 +191,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
           </svg>
           <span class="sr">Add borders</span>
         </button>
+        <button id="s-bars" type="button" class="icon" title="Data bars" aria-haspopup="dialog">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 1.5v13" />
+            <path d="M2.5 4h11M2.5 8h5M2.5 12h8" stroke-width="2.4" />
+          </svg>
+          <span class="sr">Data bars</span>
+        </button>
         <span class="rule"></span>
         <select id="s-format" aria-label="Number format">
           <option value="format.general">General</option>
@@ -618,6 +625,32 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         <button id="filter-clear" type="button" class="text">Clear</button>
         <button id="filter-apply" type="button" class="text apply">Apply</button>
       </div>
+    </div>
+
+    <!-- The data bars of the selected cells, beside them (ui_web/src/sheet/bars.rs). -->
+    <div id="bars-menu" class="filter-menu bars-menu" role="dialog" aria-label="Data bars" hidden>
+      <div class="bars-head"><strong>Data bars</strong><span id="bars-cells"></span></div>
+      <div id="bars-colors" class="bars-colors" role="group" aria-label="Colour"></div>
+      <label>Custom colour <input id="bars-custom" type="color" /></label>
+      <label>Gradient <input id="bars-gradient" type="checkbox" /></label>
+      <label>Show the numbers <input id="bars-number" type="checkbox" /></label>
+      <label id="bars-together-row">One scale for all columns <input id="bars-together" type="checkbox" /></label>
+      <details>
+        <summary>More options</summary>
+        <label>Negative numbers <input id="bars-negative" type="color" /></label>
+        <label>Bars start <select id="bars-axis"></select></label>
+        <label>Shortest bar <select id="bars-from"></select></label>
+        <input id="bars-from-value" type="text" aria-label="Shortest bar" autocomplete="off" />
+        <label>Longest bar <select id="bars-to"></select></label>
+        <input id="bars-to-value" type="text" aria-label="Longest bar" autocomplete="off" />
+        <div id="bars-lengths">
+          <label>Shortest length in percent <input id="bars-short" type="number" min="0" max="100" step="5" /></label>
+          <label>Longest length in percent <input id="bars-long" type="number" min="0" max="100" step="5" /></label>
+        </div>
+        <label>Cells <input id="bars-range" type="text" autocomplete="off" spellcheck="false" /></label>
+      </details>
+      <p id="bars-wrong" class="bars-wrong" role="alert" hidden></p>
+      <button id="bars-remove" type="button" class="text">Remove data bars</button>
     </div>
 
     <!-- What a cell's list offers, under the cell. -->

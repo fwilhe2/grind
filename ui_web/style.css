@@ -385,6 +385,100 @@ input[type="text"] {
   border-color: color-mix(in srgb, AccentColor 45%, transparent);
 }
 
+/* --- data bars ----- */
+
+.bars-menu {
+  width: 17rem;
+  max-height: calc(100vh - 1rem);
+  box-sizing: border-box;
+  overflow: auto;
+}
+
+.bars-head {
+  display: flex;
+  flex-direction: column;
+}
+
+.bars-head span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+
+.bars-colors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.3rem;
+}
+
+.bars-colors button {
+  display: block;
+  padding: 0.3rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+}
+
+.bars-colors button:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.bars-colors button[aria-pressed="true"] {
+  border-color: AccentColor;
+  background: color-mix(in srgb, AccentColor 14%, transparent);
+}
+
+.bars-colors i {
+  display: block;
+  height: 0.85rem;
+}
+
+.bars-menu label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 1.7rem;
+}
+
+.bars-menu [hidden] {
+  display: none;
+}
+
+.bars-menu input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: AccentColor;
+}
+
+.bars-menu input[type="color"] {
+  width: 2.6rem;
+  height: 1.5rem;
+  padding: 0.1rem;
+}
+
+.bars-menu input[type="number"] {
+  width: 4rem;
+}
+
+.bars-menu input[type="text"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.bars-menu summary {
+  padding: 0.25rem 0;
+  cursor: pointer;
+}
+
+.bars-wrong {
+  margin: 0;
+  color: light-dark(#b3261e, #ff8a80);
+}
+
 /* The dropdown button itself: pinned to a heading cell's trailing edge, the way the swatch
    bar pins itself to the bottom of its button. `.cell` needs `position: relative` for it to
    anchor against. */

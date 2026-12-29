@@ -104,7 +104,7 @@ pub(crate) const COLS: &[&[&str]] = &[
     ],
     CLIPBOARD,
     &["edit.clear"],
-    &["edit.sort-ascending", "edit.sort-descending"],
+    &["edit.sort-ascending", "edit.sort-descending", "bar.edit"],
     &[
         "sheet.col-width",
         "sheet.fit-cols",
