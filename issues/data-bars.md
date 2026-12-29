@@ -66,10 +66,12 @@ Decisions:
 - **A new bar starts at zero.** It uses the automatic ends and axis, so twice the number is twice the bar and a
   negative one points the other way. Excel's older bars, from the smallest value to the largest, are
   drawn as the file says: there a 0 can have half a bar.
-- To decide: a gradient, as both programs draw by default, or a solid fill. How LibreOffice spells a solid one is
-  not measured.
-- To decide: whether `calcext:min-length`, `max-length` and formula ends can be set in grind, or are only
-  read, drawn and kept.
+- **grind makes them itself**, on the command line and in every window, and not only keeps the ones a file has.
+- **A new bar is a gradient**, as both programs draw by default. A solid one in a file is drawn solid; how
+  LibreOffice spells it is not measured.
+- **Everything about a bar can be edited**: its colours, the axis, the shortest and longest length
+  (`calcext:min-length`, `max-length`), and both ends, each automatic, the smallest or largest value, a number, a
+  percent, a percentile or a formula. A new bar needs only a range; the rest has defaults.
 
 ## To do
 
@@ -82,9 +84,10 @@ Decisions:
 - [ ] Core: the model, undo, the bar in the viewport, and ranges that move when rows or columns are inserted.
 - [ ] Read and write `.ods`, leaving a bar nobody changed as its own bytes; loop C. `sheet/src/merge.rs` knows
       the element.
-- [ ] `grind sheet data-bar` to add, list and remove; the projection's node and loop F; the parity file.
+- [ ] `grind sheet data-bar` to add, edit, list and remove, with a flag for each property; the projection's node and loop F; the parity file.
 - [ ] Draw it in every window, in the PDF and in the terminal, with the number readable on top in dark mode too.
-- [ ] Add and remove it in every window, beside the conditional-format rules.
+- [ ] Add, edit and remove it in every window, beside the conditional-format rules: a range and a colour first, the
+      lengths, ends and axis behind them. What a dialog's fields mean is decided once, in the core.
 - [ ] Import from `.xlsx`, the 2007 form and the `x14` extension, with the facts in `doc/xlsx-format.md`; then
       `cf-databar` in `scripts/craft-corpus/expected.json`.
 - [ ] `examples/sample-sheet.sh`, whose output is held to the schema: the bar needs a sample of its own or a named
@@ -93,8 +96,8 @@ Decisions:
 
 ## Caveats
 
-- **Strict validation.** A document with a data bar fails `jing -i`. If that is not acceptable, the only
-  alternative is to draw and keep the bars of files that have them and never write one.
+- **Strict validation.** A document with a data bar fails `jing -i`. That is accepted: the
+  alternative was to draw and keep the bars of files that have them and never write one.
 - **LibreOffice may change its extension.** It is not a standard, so loop C is what notices.
 - **Scrolling.** The range's ends must not be worked out again for every frame of a long column.
 - **Out of scope:** colour scales, icon sets, sparklines, and data bars from a `grind build` script.
