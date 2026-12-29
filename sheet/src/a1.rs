@@ -89,9 +89,23 @@ pub fn resolve_in(app: &App, sheet: usize, reference: &Reference) -> Result<(usi
             tr!("external document references are out of scope").to_owned(),
         ));
     }
-    let (rows, cols) = app.used_extent(sheet)?;
+    app.sheet_name(sheet)?;
+    let (start, stop) = corners(reference, || app.used_extent(sheet))?;
+    Ok((sheet, start, stop))
+}
 
+/// The first and last cell of a reference. `extent` walks every cell the sheet formats, so only a
+/// whole column or row asks for it: a script that formats cell by cell resolves one address each.
+fn corners(
+    reference: &Reference,
+    extent: impl FnOnce() -> Result<(u32, u32)>,
+) -> Result<(Pos, Pos)> {
     let end = reference.end.as_ref().unwrap_or(&reference.start);
+    let (rows, cols) = if end.row.is_some() && end.col.is_some() {
+        (0, 0)
+    } else {
+        extent()?
+    };
     // A whole column starts at row 0 and ends at the last used row; likewise a whole row.
     let start = Pos::new(axis(reference.start.row, 0), axis(reference.start.col, 0));
     let stop = Pos::new(
@@ -101,7 +115,7 @@ pub fn resolve_in(app: &App, sheet: usize, reference: &Reference) -> Result<(usi
     for pos in [start, stop] {
         on_sheet(pos).map_err(Error::Formula)?;
     }
-    Ok((sheet, start, stop))
+    Ok((start, stop))
 }
 
 /// [`resolve`] for what a sheet prints: a whole column or row reaches to the sheet's end, not to
@@ -327,6 +341,31 @@ mod tests {
         assert_eq!(r.start.row.unwrap().index, 0, "A1 is row 0 in the core");
         assert!(r.end.is_none());
         assert!(is_single(&r));
+    }
+
+    #[test]
+    fn only_a_whole_column_or_row_asks_how_far_the_sheet_goes() {
+        let asked = |addr: &str| {
+            let mut times = 0;
+            let cells = corners(&at(addr), || {
+                times += 1;
+                Ok((10, 4))
+            });
+            (times, cells.expect(addr))
+        };
+        assert_eq!(asked("B7"), (0, (Pos::new(6, 1), Pos::new(6, 1))));
+        assert_eq!(asked("A1:D20"), (0, (Pos::new(0, 0), Pos::new(19, 3))));
+        assert_eq!(asked("B:B"), (1, (Pos::new(0, 1), Pos::new(9, 1))));
+        assert_eq!(asked("2:3"), (1, (Pos::new(1, 0), Pos::new(2, 3))));
+    }
+
+    #[test]
+    fn a_sheet_that_is_not_there_is_refused_for_one_cell_too() {
+        let app = App::new();
+        assert!(matches!(
+            resolve_in(&app, 1, &at("A1")),
+            Err(Error::NoSuchSheet(1))
+        ));
     }
 
     #[test]

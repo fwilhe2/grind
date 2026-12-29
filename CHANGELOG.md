@@ -26,6 +26,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- `grind build` no longer slows down sharply when a script formats many single cells or rows: 50,000 cells formatted one
+  by one take 0.6 seconds instead of 5.
 - Merging two people's changes to a text document keeps the change to a paragraph that was both moved and changed.
   It showed in the merged document but was missing from the saved file.
 

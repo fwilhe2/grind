@@ -96,3 +96,17 @@ faster, or raises it and says why.
 
 The generated text has no two paragraphs alike: what is kept from setting one would otherwise answer for the rest,
 and 167 pages of repeated text seemed to be set ten times as fast.
+
+## 5. A script's formats cost what they cover
+
+`grind build` on scripts that write five numbers a row, in seconds, 2026-12-29, one run each on a laptop, a release
+build:
+
+| Script | 5,000 rows | 10,000 rows | 10,000 before |
+|---|--:|--:|--:|
+| `s.push([…])`, no format | 0.13 | 0.27 | 0.27 |
+| `s.push(row([…]).format("number"))` | 0.23 | 0.45 | 1.27 |
+| `s.format(s.at(i, c), "number")` for each cell | 0.28 | 0.59 | 5.28 |
+
+Before, every address asked how far the sheet goes, which walks all the cells formatted so far. Only a whole column or
+row needs to know (`corners`, `sheet/src/a1.rs`); a test there counts how often it is asked.
