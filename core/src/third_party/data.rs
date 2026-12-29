@@ -583,7 +583,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "field-offset",
-        version: "0.3.7",
+        version: "0.3.8",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) 2016-2021 Diggory Blake, and other contributors.",
         source: "https://github.com/Diggsey/rust-field-offset",
@@ -2284,7 +2284,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "tiny_http",
-        version: "0.12.0",
+        version: "0.12.2",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) 2014-2019 The tiny-http contributors",
         source: "https://github.com/tiny-http/tiny-http",
