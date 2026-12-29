@@ -22,6 +22,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Merging two people's changes to a text document keeps the change to a paragraph that was both moved and changed.
+  It showed in the merged document but was missing from the saved file.
+
 ## 0.11.1 — 2026-12-28
 
 ### Changes

@@ -541,6 +541,32 @@ proptest! {
     }
 }
 
+/// Found by [`a_merge_of_any_edits_asks_or_agrees`]: the last paragraph was saved without its link.
+#[test]
+fn a_merge_that_moves_and_changes_a_paragraph_saves_the_change() {
+    let base = letter().save_bytes(Form::Flat).unwrap();
+    let made = |steps: &[Step]| {
+        let app = opened(&base);
+        for step in steps {
+            assert!(take(&app, step));
+        }
+        opened(&app.save_bytes(Form::Flat).unwrap())
+    };
+    let mine = made(&[
+        Step::Markdown(8, "Text\n\n```\nlet x = 1;\n```\n"),
+        Step::Move(9, 3, 0),
+        Step::Link((6, 1), (0, 0), Some("https://example.org/?a=1&b=2")),
+    ]);
+    let app = made(&[Step::BreakPage((0, 0))]);
+    let before = now(&app);
+    app.merge_changes(&opened(&base), &mine, &|_| Some(crate::Side::Theirs))
+        .unwrap();
+    let saved = opened(&app.save_bytes(Form::Flat).unwrap());
+    same(&now(&saved), &now(&app), "merged and saved").unwrap();
+    assert!(app.undo());
+    same(&now(&app), &before, "the merge undone").unwrap();
+}
+
 /// Two parts of four paragraphs, with a heading between them neither edits.
 fn two_parts() -> App {
     let app = App::new();

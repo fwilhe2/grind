@@ -1025,10 +1025,24 @@ fn changes(was: &[Block], now: Vec<Block>) -> Vec<Action> {
     let mut out: Vec<Action> = gone.map(|index| Action::RemoveBlock { index }).collect();
     for (index, block) in now.into_iter().enumerate() {
         match new.get(&index) {
-            None => out.push(Action::InsertBlock {
-                index,
-                block: Box::new(block),
-            }),
+            None => {
+                // One that moves goes back in as it was and is then changed: a block put back under
+                // its id counts as the file's own.
+                let was = was.iter().find(|was| was.id == block.id);
+                let changed = was.filter(|was| **was != block).cloned();
+                let (first, then) = match changed {
+                    Some(was) => (was, Some(block)),
+                    None => (block, None),
+                };
+                out.push(Action::InsertBlock {
+                    index,
+                    block: Box::new(first),
+                });
+                out.extend(then.map(|block| Action::SetBlock {
+                    index,
+                    block: Box::new(block),
+                }));
+            }
             Some(&i) if was[i] != block => out.push(Action::SetBlock {
                 index,
                 block: Box::new(block),
