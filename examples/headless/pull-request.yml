@@ -20,7 +20,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      GRIND_VERSION: v0.10.0
+      GRIND_VERSION: v0.11.1
       WASMTIME_VERSION: 52.0.1
       WASMTIME_SHA256: d9ba28a44c5eef07c6ca9290264433087895a601aef48ba7ea37d92922fdca9b
     steps:

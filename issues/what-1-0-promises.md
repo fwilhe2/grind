@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Problem
 
-grind is at 0.8, and nothing says what 1.0 would mean. Releases already sort changes under
+grind is at 0.11, and nothing says what 1.0 would mean. Releases already sort changes under
 *Breaking changes* (`CHANGELOG.md`; 0.8.0 had a section of them), but nothing says what counts as
 breaking, or which surfaces a script, a generator or another program may rely on. Each of these is
 a contract today only by accident:
