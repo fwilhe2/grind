@@ -40,13 +40,9 @@ impl Listing {
 /// a jump to its cell when it has one, then why it may be incomplete.
 #[must_use]
 pub fn trace_html(title: &str, lines: &[grind_sheet::graph::Line]) -> String {
-    use grind_sheet::graph::{Listed, Section};
+    use grind_sheet::graph::Section;
     let mut out = format!("<div class=\"problems-summary\">{}</div>", escape(title));
-    for (section, heading) in [
-        (Section::Reads, tr!("Reads")),
-        (Section::ReadBy, tr!("Read by")),
-        (Section::Incomplete, tr!("Possibly incomplete")),
-    ] {
+    for section in Section::ALL {
         let listed: Vec<_> = lines
             .iter()
             .filter(|line| line.section == section)
@@ -54,7 +50,11 @@ pub fn trace_html(title: &str, lines: &[grind_sheet::graph::Line]) -> String {
         if listed.is_empty() && section == Section::Incomplete {
             continue;
         }
-        let _ = write!(out, "<div class=\"trace-heading\">{heading}</div>");
+        let _ = write!(
+            out,
+            "<div class=\"trace-heading\">{}</div>",
+            section.title()
+        );
         if listed.is_empty() {
             let _ = write!(
                 out,
@@ -64,28 +64,14 @@ pub fn trace_html(title: &str, lines: &[grind_sheet::graph::Line]) -> String {
             );
         }
         for line in listed {
-            let place = escape(&line.place);
-            let (at, says) = match &line.listed {
-                Listed::Cell(shown) => (place.clone(), escape(shown)),
-                Listed::Range => (place.clone(), tr!("a range").to_owned()),
-                Listed::Cycle => (place.clone(), tr!("closes a cycle").to_owned()),
-                Listed::Broken => (place.clone(), tr!("refers to nothing").to_owned()),
-                Listed::Rule(rule) => (
-                    tr!("Conditional format {n}", n = rule.number + 1),
-                    place.clone(),
-                ),
-                Listed::Validation(rule) => {
-                    (tr!("Validation {n}", n = rule.number + 1), place.clone())
-                }
-                Listed::Chart(chart) => (tr!("Chart {n}", n = chart.number + 1), place.clone()),
-                Listed::Reason => (String::new(), place.clone()),
-            };
-            let jump = match (&line.listed, line.go) {
-                (Listed::Cell(_) | Listed::Range | Listed::Cycle, Some(_)) => {
-                    format!(" data-address=\"{place}\" role=\"button\" tabindex=\"0\"")
-                }
-                _ => String::new(),
-            };
+            let (at, says) = line.columns();
+            let (at, says) = (escape(&at), escape(&says));
+            let jump = line.goes_to().map_or_else(String::new, |address| {
+                format!(
+                    " data-address=\"{}\" role=\"button\" tabindex=\"0\"",
+                    escape(address)
+                )
+            });
             let _ = write!(
                 out,
                 "<div class=\"problem problem-hint\"{jump} \

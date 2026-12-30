@@ -6,11 +6,13 @@
 //! (`doc/native-chrome.md` §2). Data, not chrome: each shell picks what to show, where and in what
 //! words.
 
+use grind_core::tr;
+
 use crate::format::Toggle;
 use crate::nav::Selection;
 use crate::summary::clamp;
 pub use crate::summary::{Summary, Total, copied, insert_below, summarise};
-use crate::{App, ChartKind, MAX_COLS, MAX_ROWS, Pos};
+use crate::{App, ChartKind, MAX_COLS, MAX_ROWS, Pos, a1};
 
 /// What is selected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,6 +101,39 @@ pub struct Inspection {
     pub properties: Vec<(Toggle, State)>,
     /// The verbs that apply, most likely first.
     pub verbs: Vec<Verb>,
+}
+
+impl Inspection {
+    /// What is selected, by name; `selection` is the one inspected.
+    #[must_use]
+    pub fn title(&self, selection: Selection) -> String {
+        let (start, end) = selection.rect();
+        let letter = crate::formula::lex::column_name;
+        match self.subject {
+            Subject::Cell => tr!("Cell {cell}", cell = a1::format(None, start)),
+            Subject::Range => tr!(
+                "Cells {start}:{end}",
+                start = a1::format(None, start),
+                end = a1::format(None, end)
+            ),
+            Subject::Columns if start.col == end.col => {
+                tr!("Column {column}", column = letter(start.col))
+            }
+            Subject::Columns => tr!(
+                "Columns {first} to {last}",
+                first = letter(start.col),
+                last = letter(end.col)
+            ),
+            Subject::Rows if start.row == end.row => tr!("Row {row}", row = start.row + 1),
+            Subject::Rows => tr!(
+                "Rows {first} to {last}",
+                first = start.row + 1,
+                last = end.row + 1
+            ),
+            Subject::Sheet => tr!("Whole Sheet").to_owned(),
+            Subject::Chart(_) => tr!("Chart").to_owned(),
+        }
+    }
 }
 
 /// How many cells are read one by one for formulas and styles; past it, the active cell speaks

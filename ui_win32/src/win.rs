@@ -8186,17 +8186,8 @@ fn replace(hwnd: HWND) {
             &with,
             RecalcMode::Document,
         ) {
-            Ok(done) => match done.recalc.filter(|recalc| recalc.spoiled > 0) {
-                Some(recalc) => notice::recalc_skipped(recalc.spoiled),
-                None if done.cells == 0 && done.refused.is_empty() => notice::not_found(&what),
-                None => {
-                    let first = done.refused.first().map(|(hit, _)| hit.address());
-                    notice::replaced(
-                        done.cells,
-                        first.as_deref().map(|first| (first, done.refused.len())),
-                    )
-                }
-            },
+            Ok(done) if done.cells == 0 && done.refused.is_empty() => notice::not_found(&what),
+            Ok(done) => done.sentence(&what, "Ctrl+Z"),
             Err(error) => error.to_string(),
         };
         state.needle = what;
@@ -9500,8 +9491,7 @@ fn draw_frame(dc: HDC, state: &Sheet) {
         .map_or_else(Vec::new, |found| found.marks(state.current));
     let (bar_buttons, bar_placed) = bar_laid(state);
     let details = if state.details {
-        let name = state.app.sheet_name(state.current).unwrap_or_default();
-        crate::sheet::details::rows(&state.app, &name, state.selection, &inspection(state))
+        crate::sheet::details::rows(&state.app, state.selection, &inspection(state))
     } else {
         Vec::new()
     };

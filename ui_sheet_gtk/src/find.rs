@@ -14,7 +14,7 @@
 //! changed; which is next is `grind_sheet::find::step`. The bar is transient, so it is none of the
 //! four surfaces.
 
-use grind_core::{tr, tr_n};
+use grind_core::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -392,11 +392,7 @@ impl Find {
             && done.cells > 0
             && let Some(said) = self.said.borrow().as_ref()
         {
-            said(&tr_n!(
-                "Replaced in {count} cell",
-                "Replaced in {count} cells",
-                done.cells
-            ));
+            said(&done.counted());
         }
     }
 }

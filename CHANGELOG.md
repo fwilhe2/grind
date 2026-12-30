@@ -39,6 +39,8 @@ lands, and the release workflow publishes the section as it stands.
 - `:eval` in the terminal reads a formula without its `=` too: `:eval A1*2`.
 - A picture inserted on Windows or Linux is saved as what it is even when its file has the wrong extension, and a file
   that is no picture is refused.
+- *Replace* in a spreadsheet on Windows and the Mac says how many cells changed even when it could not recalculate, and
+  on the Mac it says when no cell holds the word.
 
 ## 0.11.2 — 2026-12-30
 

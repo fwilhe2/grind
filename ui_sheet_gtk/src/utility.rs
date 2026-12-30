@@ -12,9 +12,9 @@ use std::cell::RefCell;
 
 use adw::prelude::*;
 use grind_sheet::format::Toggle;
-use grind_sheet::inspect::{Fact, Inspection, State, Subject};
+use grind_sheet::inspect::{Fact, Inspection, State};
 use grind_sheet::nav::Selection;
-use grind_sheet::{App, ChartKind, a1};
+use grind_sheet::{App, ChartKind};
 use libadwaita as adw;
 use libadwaita::gtk;
 
@@ -27,32 +27,7 @@ pub struct Words {
 
 /// The words for `seen`, the inspection of `selection`.
 pub fn words(app: &App, selection: Selection, seen: &Inspection) -> Words {
-    let (start, end) = selection.rect();
-    let letter = grind_sheet::formula::lex::column_name;
-    let title = match seen.subject {
-        Subject::Cell => tr!("Cell {cell}", cell = a1::format(None, start)),
-        Subject::Range => tr!(
-            "Cells {start}:{end}",
-            start = a1::format(None, start),
-            end = a1::format(None, end)
-        ),
-        Subject::Columns if start.col == end.col => {
-            tr!("Column {column}", column = letter(start.col))
-        }
-        Subject::Columns => tr!(
-            "Columns {first} to {last}",
-            first = letter(start.col),
-            last = letter(end.col)
-        ),
-        Subject::Rows if start.row == end.row => tr!("Row {row}", row = start.row + 1),
-        Subject::Rows => tr!(
-            "Rows {first} to {last}",
-            first = start.row + 1,
-            last = end.row + 1
-        ),
-        Subject::Sheet => tr!("The Whole Sheet").to_owned(),
-        Subject::Chart(_) => tr!("Chart").to_owned(),
-    };
+    let title = seen.title(selection);
     let mut contents = Vec::new();
     for fact in &seen.facts {
         match fact {
@@ -150,7 +125,7 @@ pub fn trace_words(
                     (line.place.clone(), tr!("Empty").to_owned())
                 }
                 Listed::Cell(shown) => (line.place.clone(), shown.clone()),
-                Listed::Range => (line.place.clone(), "A range".to_owned()),
+                Listed::Range => (line.place.clone(), tr!("A range").to_owned()),
                 Listed::Cycle => (line.place.clone(), tr!("Closes a cycle").to_owned()),
                 Listed::Broken => (line.place.clone(), tr!("Refers to nothing").to_owned()),
                 Listed::Rule(rule) => (

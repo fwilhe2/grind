@@ -6,53 +6,16 @@
 //! selection's inspection as `crate::details`'s rows.
 
 use grind_core::{tr, tr_n};
-use grind_sheet::a1;
 use grind_sheet::format::Toggle;
-use grind_sheet::inspect::{Fact, Inspection, State, Subject};
+use grind_sheet::inspect::{Fact, Inspection, State};
 use grind_sheet::nav::Selection;
 use grind_sheet::{App, ChartKind};
 
 use crate::details::Row;
 
-/// The pane for `seen`, the inspection of `selection` on the sheet named `sheet`.
-pub fn rows(app: &App, sheet: &str, selection: Selection, seen: &Inspection) -> Vec<Row> {
-    let (start, end) = selection.rect();
-    let cols = || {
-        let letter = grind_sheet::formula::lex::column_name;
-        if start.col == end.col {
-            tr!("Column {column}", column = letter(start.col))
-        } else {
-            tr!(
-                "Columns {first} to {last}",
-                first = letter(start.col),
-                last = letter(end.col)
-            )
-        }
-    };
-    let rows_title = || {
-        if start.row == end.row {
-            tr!("Row {row}", row = start.row + 1)
-        } else {
-            tr!(
-                "Rows {first} to {last}",
-                first = start.row + 1,
-                last = end.row + 1
-            )
-        }
-    };
-    let title = match seen.subject {
-        Subject::Cell => tr!("Cell {cell}", cell = a1::format(None, start)),
-        Subject::Range => tr!(
-            "Cells {start}:{end}",
-            start = a1::format(None, start),
-            end = a1::format(None, end)
-        ),
-        Subject::Columns => cols(),
-        Subject::Rows => rows_title(),
-        Subject::Sheet => tr!("All of {sheet}", sheet = sheet),
-        Subject::Chart(_) => tr!("Chart").to_owned(),
-    };
-    let mut out = vec![Row::Title(title)];
+/// The pane for `seen`, the inspection of `selection`.
+pub fn rows(app: &App, selection: Selection, seen: &Inspection) -> Vec<Row> {
+    let mut out = vec![Row::Title(seen.title(selection))];
     let mut facts = Vec::new();
     for fact in &seen.facts {
         match fact {
@@ -133,7 +96,7 @@ mod tests {
 
     fn pane(app: &App, selection: Selection) -> Vec<Row> {
         let seen = grind_sheet::inspect::cells(app, 0, selection);
-        rows(app, "Sheet1", selection, &seen)
+        rows(app, selection, &seen)
     }
 
     #[test]

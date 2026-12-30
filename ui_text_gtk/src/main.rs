@@ -3491,30 +3491,9 @@ fn document_name(path: Option<&Path>) -> String {
 /// How long the document is and how much of it is selected: `90 words  ·  1 min read  ·  12
 /// words selected`; a selection without a word is counted in characters.
 fn length(counts: grind_text::Counts, selected: grind_text::Counts) -> String {
-    let words = match (counts.words, counts.reading_minutes()) {
-        (_, 0) => tr!("0 words").to_owned(),
-        (n, minutes) => tr_n!(
-            "{count} word  ·  {minutes} min read",
-            "{count} words  ·  {minutes} min read",
-            n,
-            minutes = minutes
-        ),
-    };
-    match (selected.words, selected.characters) {
-        (_, 0) => words,
-        (0, n) => tr_n!(
-            "{words}  ·  {count} character selected",
-            "{words}  ·  {count} characters selected",
-            n,
-            words = words
-        ),
-        (n, _) => tr_n!(
-            "{words}  ·  {count} word selected",
-            "{words}  ·  {count} words selected",
-            n,
-            words = words
-        ),
-    }
+    let mut parts = counts.length();
+    parts.extend(selected.selected());
+    parts.join("  ·  ")
 }
 
 fn describe_kind(kind: &BlockKind, style: Option<&str>) -> String {

@@ -8,38 +8,12 @@
 use grind_core::{tr, tr_n};
 use grind_sheet::inspect::{Fact, Inspection, Subject};
 use grind_sheet::nav::Selection;
-use grind_sheet::{App, ChartKind, a1};
+use grind_sheet::{App, ChartKind};
 
 use crate::tools::Heading;
 
 /// The heading for `seen`, the inspection of `selection`.
 pub fn heading(app: &App, selection: Selection, seen: &Inspection) -> Heading {
-    let (start, end) = selection.rect();
-    let letter = grind_sheet::formula::lex::column_name;
-    let title = match seen.subject {
-        Subject::Cell => tr!("Cell {cell}", cell = a1::format(None, start)),
-        Subject::Range => tr!(
-            "Cells {start}:{end}",
-            start = a1::format(None, start),
-            end = a1::format(None, end)
-        ),
-        Subject::Columns if start.col == end.col => {
-            tr!("Column {column}", column = letter(start.col))
-        }
-        Subject::Columns => tr!(
-            "Columns {first} to {last}",
-            first = letter(start.col),
-            last = letter(end.col)
-        ),
-        Subject::Rows if start.row == end.row => tr!("Row {row}", row = start.row + 1),
-        Subject::Rows => tr!(
-            "Rows {first} to {last}",
-            first = start.row + 1,
-            last = end.row + 1
-        ),
-        Subject::Sheet => tr!("Whole Sheet").to_owned(),
-        Subject::Chart(_) => tr!("Chart").to_owned(),
-    };
     let mut facts = Vec::new();
     for fact in &seen.facts {
         match fact {
@@ -62,7 +36,7 @@ pub fn heading(app: &App, selection: Selection, seen: &Inspection) -> Heading {
         }
     }
     Heading {
-        title,
+        title: seen.title(selection),
         facts,
         formatted: !matches!(seen.subject, Subject::Chart(_)),
     }

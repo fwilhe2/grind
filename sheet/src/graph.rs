@@ -411,7 +411,21 @@ pub enum Section {
     Incomplete,
 }
 
-/// What a [`Line`] lists, which is how a client words it.
+impl Section {
+    /// In the order a trace lists them.
+    pub const ALL: [Section; 3] = [Section::Reads, Section::ReadBy, Section::Incomplete];
+
+    #[must_use]
+    pub fn title(self) -> &'static str {
+        match self {
+            Section::Reads => tr!("Reads"),
+            Section::ReadBy => tr!("Read by"),
+            Section::Incomplete => tr!("Possibly incomplete"),
+        }
+    }
+}
+
+/// What a [`Line`] lists.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Listed {
     /// A cell, and what it shows.
@@ -442,6 +456,56 @@ pub struct Line {
     pub listed: Listed,
     /// The cell choosing the line goes to.
     pub go: Option<Address>,
+}
+
+impl Line {
+    /// The line in two columns: what is listed, and what there is to say about it.
+    #[must_use]
+    pub fn columns(&self) -> (String, String) {
+        let place = self.place.clone();
+        match &self.listed {
+            Listed::Cell(shown) => (place, shown.clone()),
+            Listed::Range => (place, tr!("a range").to_owned()),
+            Listed::Cycle => (place, tr!("closes a cycle").to_owned()),
+            Listed::Broken => (place, tr!("refers to nothing").to_owned()),
+            Listed::Rule(rule) => (tr!("Conditional format {n}", n = rule.number + 1), place),
+            Listed::Validation(rule) => (tr!("Validation {n}", n = rule.number + 1), place),
+            Listed::Chart(chart) => (tr!("Chart {n}", n = chart.number + 1), place),
+            Listed::Reason => (String::new(), place),
+        }
+    }
+
+    /// The line as one string, without its indentation.
+    #[must_use]
+    pub fn label(&self) -> String {
+        let place = &self.place;
+        match &self.listed {
+            Listed::Cell(_) | Listed::Cycle | Listed::Broken => {
+                let (place, says) = self.columns();
+                format!("{place}  {says}")
+            }
+            Listed::Range | Listed::Reason => place.clone(),
+            Listed::Rule(rule) => tr!(
+                "Conditional format {n} on {place}",
+                n = rule.number + 1,
+                place = place
+            ),
+            Listed::Validation(rule) => tr!(
+                "Validation {n} on {place}",
+                n = rule.number + 1,
+                place = place
+            ),
+            Listed::Chart(chart) => {
+                tr!("Chart {n} on {place}", n = chart.number + 1, place = place)
+            }
+        }
+    }
+
+    /// The address choosing the line goes to, when it goes anywhere.
+    #[must_use]
+    pub fn goes_to(&self) -> Option<&str> {
+        self.go.map(|_| self.place.as_str())
+    }
 }
 
 impl Dependencies {
@@ -927,6 +991,36 @@ mod tests {
         cells.sort();
         cells.dedup();
         cells
+    }
+
+    #[test]
+    fn a_line_says_what_it_lists_and_where_it_goes() {
+        let line = |listed, go| Line {
+            section: Section::Reads,
+            depth: 0,
+            place: "Sheet1.A1".to_owned(),
+            listed,
+            go,
+        };
+        let here = Some(Address::new(0, Pos::new(0, 0)));
+        let cell = line(Listed::Cell("7".to_owned()), here);
+        assert_eq!(cell.label(), "Sheet1.A1  7");
+        assert_eq!(cell.goes_to(), Some("Sheet1.A1"));
+        let broken = line(Listed::Broken, None);
+        assert_eq!(broken.label(), "Sheet1.A1  refers to nothing");
+        assert_eq!(broken.goes_to(), None);
+        let chart = line(
+            Listed::Chart(Reader {
+                sheet: 0,
+                number: 0,
+            }),
+            None,
+        );
+        assert_eq!(chart.label(), "Chart 1 on Sheet1.A1");
+        assert_eq!(
+            chart.columns(),
+            ("Chart 1".to_owned(), "Sheet1.A1".to_owned())
+        );
     }
 
     #[test]

@@ -238,21 +238,6 @@ msgid_plural "{count} warnings"
 msgstr[0] "{count} Warnung"
 msgstr[1] "{count} Warnungen"
 
-msgid "{count} word  ·  {minutes} min read"
-msgid_plural "{count} words  ·  {minutes} min read"
-msgstr[0] "{count} Wort  ·  {minutes} min Lesezeit"
-msgstr[1] "{count} Wörter  ·  {minutes} min Lesezeit"
-
-msgid "{words}  ·  {count} character selected"
-msgid_plural "{words}  ·  {count} characters selected"
-msgstr[0] "{words}  ·  {count} Zeichen ausgewählt"
-msgstr[1] "{words}  ·  {count} Zeichen ausgewählt"
-
-msgid "{words}  ·  {count} word selected"
-msgid_plural "{words}  ·  {count} words selected"
-msgstr[0] "{words}  ·  {count} Wort ausgewählt"
-msgstr[1] "{words}  ·  {count} Wörter ausgewählt"
-
 msgid " (stopped counting)"
 msgstr " (Zählung abgebrochen)"
 
@@ -261,9 +246,6 @@ msgstr "#{name} hier gesetzt"
 
 msgid "(empty)"
 msgstr "(leer)"
-
-msgid "0 words"
-msgstr "0 Wörter"
 
 msgid "A chart's figures are on the sheet the chart is on"
 msgstr "Die Zahlen eines Diagramms stehen auf demselben Blatt wie das Diagramm"
@@ -2334,9 +2316,6 @@ msgstr "Text"
 
 msgid "Thai baht"
 msgstr "Thailändischer Baht"
-
-msgid "The Whole Sheet"
-msgstr "Das ganze Blatt"
 
 msgid "The cell has to be on the same sheet"
 msgstr "Die Zelle muss auf demselben Blatt liegen"
@@ -4889,18 +4868,6 @@ msgstr "{address} enthält keine Formel zum Erklären"
 msgid "{levels}: how many levels, as a number"
 msgstr "{levels}: wie viele Ebenen, als Zahl"
 
-msgid "{place}  refers to nothing"
-msgstr "{place}  verweist auf nichts"
-
-msgid "conditional format {number} on {place}"
-msgstr "bedingte Formatierung {number} auf {place}"
-
-msgid "validation {number} on {place}"
-msgstr "Gültigkeitsregel {number} auf {place}"
-
-msgid "chart {number} on {place}"
-msgstr "Diagramm {number} auf {place}"
-
 msgid "incomplete: {place}"
 msgstr "unvollständig: {place}"
 
@@ -5445,9 +5412,6 @@ msgstr "Nichts zu fixieren: eine Zelle unter den Zeilen oder rechts von den Spal
 
 msgid "nothing"
 msgstr "nichts"
-
-msgid "{place}  (cycle)"
-msgstr "{place}  (Zirkel)"
 
 msgid "Rules"
 msgstr "Regeln"
@@ -7908,24 +7872,25 @@ msgstr "Im Dokument ersetzen …"
 msgid "Replace the picture…"
 msgstr "Bild ersetzen …"
 
-msgid "Replaced in {count} cell — Ctrl+Z takes it back"
-msgid_plural "Replaced in {count} cells — Ctrl+Z takes them back"
-msgstr[0] "In {count} Zelle ersetzt – Strg+Z nimmt es zurück"
-msgstr[1] "In {count} Zellen ersetzt – Strg+Z nimmt es zurück"
-
 msgid "Replaced in {count} paragraph — Ctrl+Z takes it back"
 msgid_plural "Replaced in {count} paragraphs — Ctrl+Z takes it back"
 msgstr[0] "In {count} Absatz ersetzt – Strg+Z nimmt es zurück"
 msgstr[1] "In {count} Absätzen ersetzt – Strg+Z nimmt es zurück"
+
+msgid "{replaced} — {undo_key} takes it back"
+msgstr "{replaced} – {undo_key} nimmt es zurück"
+
+msgid "{replaced}; not recalculated, since that would spoil a saved value"
+msgstr "{replaced}; nicht neu berechnet, da sonst ein gespeicherter Wert verloren ginge"
+
+msgid "A range"
+msgstr "Ein Bereich"
 
 msgid "{replaced}; {place} was left alone, since its formula would not parse"
 msgstr "{replaced}; {place} blieb unberührt, da die Formel danach nicht lesbar wäre"
 
 msgid "{replaced}; {n} formulas were left alone, since they would not parse (first {place})"
 msgstr "{replaced}; {n} Formeln blieben unberührt, da sie danach nicht lesbar wären (zuerst {place})"
-
-msgid "{replaced} — not recalculated, since that would spoil a saved value"
-msgstr "{replaced} – nicht neu berechnet, da sonst ein gespeicherter Wert verloren ginge"
 
 msgid "Resized {count} column — Ctrl+Z takes it back"
 msgid_plural "Resized {count} columns — Ctrl+Z takes it back"
@@ -8161,21 +8126,6 @@ msgid_plural "{count} words"
 msgstr[0] "{count} Wort"
 msgstr[1] "{count} Wörter"
 
-msgid "{count} word · {minutes} min read"
-msgid_plural "{count} words · {minutes} min read"
-msgstr[0] "{count} Wort · {minutes} Min. Lesezeit"
-msgstr[1] "{count} Wörter · {minutes} Min. Lesezeit"
-
-msgid "{words} · {count} character selected"
-msgid_plural "{words} · {count} characters selected"
-msgstr[0] "{words} · {count} Zeichen ausgewählt"
-msgstr[1] "{words} · {count} Zeichen ausgewählt"
-
-msgid "{words} · {count} word selected"
-msgid_plural "{words} · {count} words selected"
-msgstr[0] "{words} · {count} Wort ausgewählt"
-msgstr[1] "{words} · {count} Wörter ausgewählt"
-
 msgid "{count} place says “{query}”"
 msgid_plural "{count} places say “{query}”"
 msgstr[0] "{count} Stelle enthält „{query}“"
@@ -8318,9 +8268,6 @@ msgstr "Eingabe: nächste Zeile   ·   ↑↓: bewegen   ·   Tab: vervollständ
 
 msgid "A formula without its =, as in a cell. #2 reads line 2; vat = 0.19 names a line."
 msgstr "Eine Formel ohne ihr =, wie in einer Zelle. #2 liest Zeile 2; mwst = 0,19 benennt eine Zeile."
-
-msgid "All of {sheet}"
-msgstr "Ganzes Blatt {sheet}"
 
 msgid "Filled cells"
 msgstr "Gefüllte Zellen"
@@ -8955,9 +8902,6 @@ msgstr[1] "{at} von {count} Zellen mit „{needle}“. F3 findet die nächste, U
 msgid "No cell holds “{needle}”. Ctrl+F asks for another word."
 msgstr "Keine Zelle enthält „{needle}“. Strg+F fragt nach einem anderen Wort."
 
-msgid "{done}. Ctrl+Z takes it back."
-msgstr "{done}. Strg+Z nimmt es zurück."
-
 msgid "Select more than one row to fill down."
 msgstr "Wählen Sie mehr als eine Zeile aus, um nach unten auszufüllen."
 
@@ -9403,16 +9347,10 @@ msgstr[1] "{at} von {count} Zellen mit „{needle}“. ⌘G findet die nächste,
 msgid "No cell holds “{needle}”. ⌘F asks for another word."
 msgstr "Keine Zelle enthält „{needle}“. ⌘F fragt nach einem anderen Wort."
 
-msgid "{done}. ⌘Z takes it back."
-msgstr "{done}. ⌘Z nimmt es zurück."
-
 msgid "{count} character"
 msgid_plural "{count} characters"
 msgstr[0] "{count} Zeichen"
 msgstr[1] "{count} Zeichen"
-
-msgid "{what} selected"
-msgstr "{what} ausgewählt"
 
 msgid "{at} of {count} occurrence of “{needle}”. ⌘G finds the next, ⇧⌘G the previous."
 msgid_plural "{at} of {count} occurrences of “{needle}”. ⌘G finds the next, ⇧⌘G the previous."

@@ -25,13 +25,9 @@ pub fn rows(report: &Report) -> Vec<String> {
 /// A trace's lines as a listbox's rows, each with the address choosing it goes to: a heading per
 /// part, then each line indented by its level.
 pub fn trace_rows(lines: &[grind_sheet::graph::Line]) -> Vec<(String, Option<String>)> {
-    use grind_sheet::graph::{Listed, Section};
+    use grind_sheet::graph::Section;
     let mut rows = Vec::new();
-    for (section, heading) in [
-        (Section::Reads, tr!("Reads")),
-        (Section::ReadBy, tr!("Read by")),
-        (Section::Incomplete, tr!("Possibly incomplete")),
-    ] {
+    for section in Section::ALL {
         let listed: Vec<_> = lines
             .iter()
             .filter(|line| line.section == section)
@@ -39,43 +35,13 @@ pub fn trace_rows(lines: &[grind_sheet::graph::Line]) -> Vec<(String, Option<Str
         if listed.is_empty() && section == Section::Incomplete {
             continue;
         }
-        rows.push((heading.to_owned(), None));
+        rows.push((section.title().to_owned(), None));
         if listed.is_empty() {
             rows.push((format!("    {}", tr!("Nothing")), None));
         }
         for line in listed {
             let indent = "    ".repeat(line.depth + 1);
-            let place = &line.place;
-            let label = match &line.listed {
-                Listed::Cell(shown) => format!("{indent}{place}   {shown}"),
-                Listed::Cycle => format!("{indent}{place}   {}", tr!("closes a cycle")),
-                Listed::Broken => format!("{indent}{place}   {}", tr!("refers to nothing")),
-                Listed::Rule(rule) => {
-                    indent
-                        + &tr!(
-                            "Conditional format {n} on {place}",
-                            n = rule.number + 1,
-                            place = place
-                        )
-                }
-                Listed::Validation(rule) => {
-                    indent
-                        + &tr!(
-                            "Validation {n} on {place}",
-                            n = rule.number + 1,
-                            place = place
-                        )
-                }
-                Listed::Chart(chart) => {
-                    indent + &tr!("Chart {n} on {place}", n = chart.number + 1, place = place)
-                }
-                Listed::Range | Listed::Reason => format!("{indent}{place}"),
-            };
-            let go = match &line.listed {
-                Listed::Cell(_) | Listed::Range | Listed::Cycle => line.go.map(|_| place.clone()),
-                _ => None,
-            };
-            rows.push((label, go));
+            rows.push((indent + &line.label(), line.goes_to().map(str::to_owned)));
         }
     }
     rows
@@ -110,10 +76,10 @@ mod tests {
             rows,
             [
                 ("Reads".to_owned(), None),
-                ("    Sheet1.A1   2".to_owned(), Some("Sheet1.A1".to_owned())),
+                ("    Sheet1.A1  2".to_owned(), Some("Sheet1.A1".to_owned())),
                 ("Read by".to_owned(), None),
                 (
-                    "    Sheet1.A3   #REF!".to_owned(),
+                    "    Sheet1.A3  #REF!".to_owned(),
                     Some("Sheet1.A3".to_owned())
                 ),
             ]

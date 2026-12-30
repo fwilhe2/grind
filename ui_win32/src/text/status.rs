@@ -5,7 +5,7 @@
 //! What the text pane's status bar says — a pure function: what the caret is in and how long the
 //! document is, built from numbers the core answers, nothing decided in a paint.
 
-use grind_core::{said, tr, tr_n};
+use grind_core::{said, tr};
 use grind_text::Counts;
 
 /// The status bar in words: what the caret is in, how long the document is and how much of it
@@ -18,22 +18,8 @@ pub fn status_line(here: &str, selected: Counts, counts: Counts) -> String {
     if !here.is_empty() {
         parts.push(here.to_owned());
     }
-    parts.push(tr_n!("{count} word", "{count} words", counts.words));
-    if counts.reading_minutes() > 0 {
-        parts.push(tr!(
-            "{minutes} min read",
-            minutes = counts.reading_minutes()
-        ));
-    }
-    match (selected.words, selected.characters) {
-        (_, 0) => {}
-        (0, n) => parts.push(tr_n!(
-            "{count} character selected",
-            "{count} characters selected",
-            n
-        )),
-        (n, _) => parts.push(tr_n!("{count} word selected", "{count} words selected", n)),
-    }
+    parts.extend(counts.length());
+    parts.extend(selected.selected());
     parts.join("  \u{00b7}  ")
 }
 

@@ -1926,7 +1926,7 @@ impl Ui {
             .app
             .replace(&Search::new(what.as_str()), &with, RecalcMode::Document)
         {
-            Ok(done) => self.set_message(replaced(&what, &done)),
+            Ok(done) => self.set_message(done.sentence(&what, "Ctrl+Z")),
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -4363,41 +4363,6 @@ pub enum Special {
     Combined(grind_sheet::clip::Operation),
 }
 
-/// What a replace says in the message line — pure, so it is tested on the host.
-fn replaced(what: &str, done: &find::Replaced) -> String {
-    let mut said = match done.cells {
-        0 if done.refused.is_empty() => tr!("No cell holds “{needle}”", needle = what),
-        0 => tr!("Nothing replaced").to_owned(),
-        n => tr_n!(
-            "Replaced in {count} cell — Ctrl+Z takes it back",
-            "Replaced in {count} cells — Ctrl+Z takes them back",
-            n
-        ),
-    };
-    if let Some((hit, _)) = done.refused.first() {
-        said = match done.refused.len() {
-            1 => tr!(
-                "{replaced}; {place} was left alone, since its formula would not parse",
-                replaced = said,
-                place = hit.address()
-            ),
-            n => tr!(
-                "{replaced}; {n} formulas were left alone, since they would not parse (first {place})",
-                replaced = said,
-                n = n,
-                place = hit.address()
-            ),
-        };
-    }
-    if done.recalc.is_some_and(|recalc| recalc.spoiled > 0) {
-        said = tr!(
-            "{replaced} — not recalculated, since that would spoil a saved value",
-            replaced = said
-        );
-    }
-    said
-}
-
 /// The symbol a preset without one is built with.
 const CURRENCY: &str = grind_sheet::numfmt::DEFAULT_CURRENCY;
 
@@ -5273,35 +5238,6 @@ fn fit_on_open() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The message line after a replace, over a real `App` — the one piece of the browser's
-    /// find that is this shell's own words rather than the core's answer.
-    #[test]
-    fn a_replace_says_how_many_cells_and_which_it_left_alone() {
-        let app = App::new();
-        for (row, input) in ["Apples", "apples pie", "=SUM([.A9])"].iter().enumerate() {
-            app.enter(0, Pos::new(row as u32, 0), input, RecalcMode::No)
-                .expect("enters");
-        }
-        let done = app
-            .replace(&Search::new("apples"), "Pears", RecalcMode::No)
-            .expect("replaces");
-        assert_eq!(
-            replaced("apples", &done),
-            "Replaced in 2 cells — Ctrl+Z takes them back"
-        );
-        let done = app
-            .replace(&Search::new("SUM("), "SUM", RecalcMode::No)
-            .expect("replaces");
-        assert_eq!(
-            replaced("SUM(", &done),
-            "Nothing replaced; Sheet1.A3 was left alone, since its formula would not parse"
-        );
-        let done = app
-            .replace(&Search::new("nowhere"), "x", RecalcMode::No)
-            .expect("replaces");
-        assert_eq!(replaced("nowhere", &done), "No cell holds “nowhere”");
-    }
 
     #[test]
     fn a_selection_is_a_rectangle_whichever_way_it_was_dragged() {

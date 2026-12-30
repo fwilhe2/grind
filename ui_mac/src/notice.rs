@@ -115,57 +115,17 @@ pub fn not_found(needle: &str) -> String {
     )
 }
 
-/// What Replace All did. `refused` is the first formula it left alone and how many it left —
-/// a cell that matched and did not change is worth a sentence, or it reads as a replace that
-/// missed one.
-pub fn replaced(cells: usize, refused: Option<(&str, usize)>) -> String {
-    let done = match cells {
-        0 => tr!("Nothing replaced").to_owned(),
-        n => tr_n!("Replaced in {count} cell", "Replaced in {count} cells", n),
-    };
-    let done = match refused {
-        None => done,
-        Some((first, 1)) => tr!(
-            "{replaced}; {place} was left alone, since its formula would not parse",
-            replaced = done,
-            place = first
-        ),
-        Some((first, n)) => tr!(
-            "{replaced}; {n} formulas were left alone, since they would not parse (first {place})",
-            replaced = done,
-            n = n,
-            place = first
-        ),
-    };
-    if cells == 0 {
-        format!("{done}.")
-    } else {
-        tr!("{done}. ⌘Z takes it back.", done = done)
-    }
-}
-
 /// A page's counts, for its window's subtitle — what every word processor keeps in sight — and,
 /// once there is something to read, how long it takes to; then how much is selected, in words,
 /// or in characters when the selection holds no word.
 pub fn counted_words(counts: &grind_text::Counts, selected: &grind_text::Counts) -> String {
-    let words = |n| tr_n!("{count} word", "{count} words", n);
-    let characters = |n| tr_n!("{count} character", "{count} characters", n);
-    let mut said = format!("{}, {}", words(counts.words), characters(counts.characters));
-    if counts.reading_minutes() > 0 {
-        said.push_str(" · ");
-        said.push_str(&tr!(
-            "{minutes} min read",
-            minutes = counts.reading_minutes()
-        ));
-    }
-    let marked = match (selected.words, selected.characters) {
-        (_, 0) => return said,
-        (0, n) => characters(n),
-        (n, _) => words(n),
-    };
-    said.push_str(" · ");
-    said.push_str(&tr!("{what} selected", what = marked));
-    said
+    let mut parts = counts.length();
+    parts.insert(
+        1,
+        tr_n!("{count} character", "{count} characters", counts.characters),
+    );
+    parts.extend(selected.selected());
+    parts.join(" · ")
 }
 
 /// A find on a page that landed: which of how many, and how to go on.
@@ -216,8 +176,6 @@ mod tests {
             last_sheet(),
             found(0, 3, "rent"),
             not_found("rent"),
-            replaced(0, None),
-            replaced(4, Some(("B7", 2))),
             found_text(1, 3, "rent"),
             not_found_text("rent"),
             replaced_text(0),
@@ -249,9 +207,9 @@ mod tests {
         let none = grind_text::Counts::default();
         assert_eq!(
             counted_words(&note, &none),
-            "1 word, 5 characters · 1 min read"
+            "1 word · 5 characters · 1 min read"
         );
-        assert_eq!(counted_words(&none, &none), "0 words, 0 characters");
+        assert_eq!(counted_words(&none, &none), "0 words · 0 characters");
         let three = grind_text::Counts {
             words: 3,
             characters: 14,

@@ -62,8 +62,8 @@ pub mod word;
 
 pub use action::Action;
 pub use grind_core::layout::{self, Fixed, Layout, Metrics};
-use grind_core::tr;
 pub use grind_core::{Clash, DocumentKind, Error, Form, Observer, Outcome, Result, Side, kind};
+use grind_core::{tr, tr_n};
 pub use loc::{Caret, Loc, Target};
 pub use model::{
     Block, BlockId, BlockKind, Cell, Document, MAX_LIST_DEPTH, NAMED_STYLES, PageUsage,
@@ -514,6 +514,32 @@ impl Counts {
             characters: self.characters + other.characters,
             blocks: self.blocks + other.blocks,
             headings: self.headings + other.headings,
+        }
+    }
+
+    /// How long the document is, in parts a client joins: its words, then how long they take to
+    /// read when there are any.
+    #[must_use]
+    pub fn length(&self) -> Vec<String> {
+        let mut parts = vec![tr_n!("{count} word", "{count} words", self.words)];
+        if self.words > 0 {
+            parts.push(tr!("{minutes} min read", minutes = self.reading_minutes()));
+        }
+        parts
+    }
+
+    /// The counts of a selection: its words, or its characters when it holds none; nothing for
+    /// an empty one.
+    #[must_use]
+    pub fn selected(&self) -> Option<String> {
+        match (self.words, self.characters) {
+            (_, 0) => None,
+            (0, n) => Some(tr_n!(
+                "{count} character selected",
+                "{count} characters selected",
+                n
+            )),
+            (n, _) => Some(tr_n!("{count} word selected", "{count} words selected", n)),
         }
     }
 
@@ -2631,6 +2657,26 @@ mod tests {
 
     /// A tab is set in the text after it, or before it at the end (`doc/odt-format.md` §5c fact
     /// 74), and a run carries on a word only after no space.
+    #[test]
+    fn counts_say_how_long_and_how_much_is_selected() {
+        let counts = |words, characters| Counts {
+            words,
+            characters,
+            ..Counts::default()
+        };
+        assert_eq!(counts(460, 900).length(), ["460 words", "2 min read"]);
+        assert_eq!(counts(0, 0).length(), ["0 words"]);
+        assert_eq!(counts(0, 0).selected(), None);
+        assert_eq!(
+            counts(0, 1).selected().as_deref(),
+            Some("1 character selected")
+        );
+        assert_eq!(
+            counts(12, 70).selected().as_deref(),
+            Some("12 words selected")
+        );
+    }
+
     #[test]
     fn a_run_with_no_look_of_its_own_borrows_the_nearest() {
         let doc = read("<text:p/>");

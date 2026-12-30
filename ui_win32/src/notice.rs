@@ -125,35 +125,6 @@ pub fn not_found(needle: &str) -> String {
     )
 }
 
-/// What a replace did. `refused` is the first formula it left alone and how many it left, when
-/// it left any — a cell that matched and did not change is worth a sentence, since otherwise it
-/// reads as a replace that missed one.
-pub fn replaced(cells: usize, refused: Option<(&str, usize)>) -> String {
-    let done = match cells {
-        0 => tr!("Nothing replaced").to_owned(),
-        n => tr_n!("Replaced in {count} cell", "Replaced in {count} cells", n),
-    };
-    let done = match refused {
-        None => done,
-        Some((first, 1)) => tr!(
-            "{replaced}; {place} was left alone, since its formula would not parse",
-            replaced = done,
-            place = first
-        ),
-        Some((first, n)) => tr!(
-            "{replaced}; {n} formulas were left alone, since they would not parse (first {place})",
-            replaced = done,
-            n = n,
-            place = first
-        ),
-    };
-    if cells == 0 {
-        format!("{done}.")
-    } else {
-        tr!("{done}. Ctrl+Z takes it back.", done = done)
-    }
-}
-
 /// What a fill did.
 pub fn filled(cells: usize) -> String {
     tr_n!(
@@ -353,24 +324,6 @@ mod tests {
         assert_eq!(
             not_found("tax"),
             "No cell holds “tax”. Ctrl+F asks for another word."
-        );
-    }
-
-    #[test]
-    fn a_replace_counts_and_names_what_it_left_alone() {
-        assert_eq!(
-            replaced(3, None),
-            "Replaced in 3 cells. Ctrl+Z takes it back."
-        );
-        assert_eq!(
-            replaced(1, Some(("Sheet1.B3", 1))),
-            "Replaced in 1 cell; Sheet1.B3 was left alone, since its formula would not parse. \
-             Ctrl+Z takes it back."
-        );
-        assert_eq!(
-            replaced(0, Some(("Sheet1.B3", 2))),
-            "Nothing replaced; 2 formulas were left alone, since they would not parse \
-             (first Sheet1.B3)."
         );
     }
 

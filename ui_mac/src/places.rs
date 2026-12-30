@@ -191,7 +191,7 @@ fn trace(
     traced: (usize, grind_sheet::Pos),
     found: &grind_sheet::graph::Dependencies,
 ) -> Vec<Row> {
-    use grind_sheet::graph::{Listed, Section};
+    use grind_sheet::graph::Section;
     let Ok(lines) = found.lines(app) else {
         return Vec::new();
     };
@@ -201,7 +201,7 @@ fn trace(
     for (section, heading) in [
         (Section::Reads, tr!("{cell} reads", cell = cell)),
         (Section::ReadBy, tr!("{cell} is read by", cell = cell)),
-        (Section::Incomplete, tr!("Possibly incomplete").to_owned()),
+        (Section::Incomplete, Section::Incomplete.title().to_owned()),
     ] {
         let listed: Vec<_> = lines
             .iter()
@@ -219,41 +219,9 @@ fn trace(
         }
         for line in listed {
             let indent = "   ".repeat(line.depth);
-            let place = &line.place;
-            let title = match &line.listed {
-                Listed::Cell(shown) => format!("{indent}{place}  {shown}"),
-                Listed::Cycle => format!("{indent}{place}  {}", tr!("closes a cycle")),
-                Listed::Broken => format!("{indent}{place}  {}", tr!("refers to nothing")),
-                Listed::Rule(rule) => {
-                    indent
-                        + &tr!(
-                            "Conditional format {n} on {place}",
-                            n = rule.number + 1,
-                            place = place
-                        )
-                }
-                Listed::Validation(rule) => {
-                    indent
-                        + &tr!(
-                            "Validation {n} on {place}",
-                            n = rule.number + 1,
-                            place = place
-                        )
-                }
-                Listed::Chart(chart) => {
-                    indent + &tr!("Chart {n} on {place}", n = chart.number + 1, place = place)
-                }
-                Listed::Range | Listed::Reason => format!("{indent}{place}"),
-            };
-            let go = match &line.listed {
-                Listed::Cell(_) | Listed::Range | Listed::Cycle if line.go.is_some() => {
-                    Some(Go::Address(place.clone()))
-                }
-                _ => None,
-            };
             rows.push(Row {
-                go,
-                ..Row::place(title, Go::Sheet(0))
+                go: line.goes_to().map(|at| Go::Address(at.to_owned())),
+                ..Row::place(indent + &line.label(), Go::Sheet(0))
             });
         }
     }

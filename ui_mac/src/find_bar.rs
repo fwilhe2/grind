@@ -280,16 +280,8 @@ impl Findable for Pane {
             .app
             .replace(&Search::new(needle), with, RecalcMode::Document)
         {
-            Ok(replaced) => {
-                let first = replaced
-                    .refused
-                    .first()
-                    .map(|(hit, _)| grind_sheet::a1::format(None, hit.pos));
-                let refused = first
-                    .as_deref()
-                    .map(|first| (first, replaced.refused.len()));
-                notice::replaced(replaced.cells, refused)
-            }
+            Ok(done) if done.cells == 0 && done.refused.is_empty() => notice::not_found(needle),
+            Ok(done) => done.sentence(needle, "⌘Z"),
             Err(error) => error.to_string(),
         }
     }

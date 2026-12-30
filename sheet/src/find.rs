@@ -15,6 +15,8 @@
 
 use std::ops::Range;
 
+use grind_core::{tr, tr_n};
+
 use crate::Pos;
 
 /// What to look for, and where.
@@ -164,9 +166,92 @@ pub struct Replaced {
     pub recalc: Option<crate::Recalc>,
 }
 
+impl Replaced {
+    /// How many cells were rewritten, in words.
+    #[must_use]
+    pub fn counted(&self) -> String {
+        match self.cells {
+            0 => tr!("Nothing replaced").to_owned(),
+            n => tr_n!("Replaced in {count} cell", "Replaced in {count} cells", n),
+        }
+    }
+
+    /// What replacing `needle` did: the cells rewritten, the formulas left alone, and how to take
+    /// it back.
+    #[must_use]
+    pub fn sentence(&self, needle: &str, undo_key: &str) -> String {
+        let mut said = match (self.cells, self.refused.as_slice()) {
+            (0, []) => return tr!("No cell holds “{needle}”", needle = needle),
+            (_, []) => self.counted(),
+            (_, [(hit, _)]) => tr!(
+                "{replaced}; {place} was left alone, since its formula would not parse",
+                replaced = self.counted(),
+                place = hit.address()
+            ),
+            (_, [(hit, _), ..]) => tr!(
+                "{replaced}; {n} formulas were left alone, since they would not parse (first {place})",
+                replaced = self.counted(),
+                n = self.refused.len(),
+                place = hit.address()
+            ),
+        };
+        if self.recalc.is_some_and(|recalc| recalc.spoiled > 0) {
+            said = tr!(
+                "{replaced}; not recalculated, since that would spoil a saved value",
+                replaced = said
+            );
+        }
+        if self.cells > 0 {
+            said = tr!(
+                "{replaced} — {undo_key} takes it back",
+                replaced = said,
+                undo_key = undo_key
+            );
+        }
+        said
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_replace_says_how_many_cells_and_which_it_left_alone() {
+        use crate::{App, RecalcMode};
+        let app = App::new();
+        for (row, input) in ["Apples", "apples pie", "=SUM([.A9])"].iter().enumerate() {
+            app.enter(0, Pos::new(row as u32, 0), input, RecalcMode::No)
+                .expect("enters");
+        }
+        let says = |needle: &str, with: &str| {
+            app.replace(&Search::new(needle), with, RecalcMode::No)
+                .expect("replaces")
+                .sentence(needle, "Ctrl+Z")
+        };
+        assert_eq!(
+            says("apples", "Pears"),
+            "Replaced in 2 cells — Ctrl+Z takes it back"
+        );
+        assert_eq!(
+            says("SUM(", "SUM"),
+            "Nothing replaced; Sheet1.A3 was left alone, since its formula would not parse"
+        );
+        assert_eq!(says("nowhere", "x"), "No cell holds “nowhere”");
+        let spoiled = Replaced {
+            cells: 1,
+            recalc: Some(crate::Recalc {
+                spoiled: 1,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert_eq!(
+            spoiled.sentence("x", "⌘Z"),
+            "Replaced in 1 cell; not recalculated, since that would spoil a saved value — \
+             ⌘Z takes it back"
+        );
+    }
 
     fn search(needle: &str) -> Search {
         Search::new(needle)

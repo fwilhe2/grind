@@ -2694,51 +2694,23 @@ impl App {
             depth,
         };
         let mut rows = Vec::new();
-        for section in [Section::Reads, Section::ReadBy, Section::Incomplete] {
+        for section in Section::ALL {
             let mut listed = lines
                 .iter()
                 .filter(|line| line.section == section)
                 .peekable();
-            match section {
-                Section::Reads => rows.push(row(tr!("Reads").to_owned(), 0)),
-                Section::ReadBy => rows.push(row(tr!("Read by").to_owned(), 0)),
-                Section::Incomplete => {}
+            if section != Section::Incomplete {
+                rows.push(row(section.title().to_owned(), 0));
             }
             if listed.peek().is_none() && section != Section::Incomplete {
                 rows.push(row(tr!("nothing").to_owned(), 1));
             }
             for line in listed {
-                let place = &line.place;
-                let label = match &line.listed {
-                    Listed::Cell(shown) => format!("{place}  {shown}"),
-                    Listed::Range => place.clone(),
-                    Listed::Cycle => tr!("{place}  (cycle)", place = place),
-                    Listed::Broken => tr!("{place}  refers to nothing", place = place),
-                    Listed::Rule(rule) => {
-                        tr!(
-                            "conditional format {number} on {place}",
-                            number = rule.number + 1,
-                            place = place
-                        )
-                    }
-                    Listed::Validation(rule) => {
-                        tr!(
-                            "validation {number} on {place}",
-                            number = rule.number + 1,
-                            place = place
-                        )
-                    }
-                    Listed::Chart(chart) => tr!(
-                        "chart {number} on {place}",
-                        number = chart.number + 1,
-                        place = place
-                    ),
-                    Listed::Reason => tr!("incomplete: {place}", place = place),
+                let label = match line.listed {
+                    Listed::Reason => tr!("incomplete: {place}", place = line.place),
+                    _ => line.label(),
                 };
-                let address = match (&line.listed, line.go) {
-                    (Listed::Cell(_) | Listed::Range | Listed::Cycle, Some(_)) => place.clone(),
-                    _ => here.clone(),
-                };
+                let address = line.goes_to().unwrap_or(&here).to_owned();
                 let depth = match section {
                     Section::Incomplete => 0,
                     Section::Reads | Section::ReadBy => line.depth + 1,
