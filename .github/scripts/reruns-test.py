@@ -84,6 +84,47 @@ class Verdict(unittest.TestCase):
         self.assertIsNotNone(self.left(late, [OWN]))
         self.assertIsNone(self.left(late, [OWN], sweeping=True))
 
+    def test_a_release_that_gets_no_mac_is_run_again_until_it_does(self):
+        def release(attempt):
+            return run(name="Release", event="workflow_dispatch", sha="old", attempt=attempt)
+
+        self.assertIsNone(self.left(release(9), [RUNNER]))
+        self.assertIn("attempt 10", self.left(release(10), [RUNNER]))
+        self.assertIsNone(self.left(release(39), [RUNNER], sweeping=True))
+
+
+class Checked(unittest.TestCase):
+    """main's tip is `quiet`, a commit that started no checks; the newest ones ran on `new`."""
+
+    def reran(self, act, finished=None):
+        asked = []
+
+        def api(path):
+            if path == "commits/main":
+                return {"sha": "quiet"}
+            if path.startswith("actions/runs/"):
+                return finished
+            if "release.yml" in path or "head_sha=quiet" in path:
+                return {"workflow_runs": []}
+            return {"workflow_runs": [run(sha="new")]}
+
+        github = mock.patch.multiple(
+            reruns,
+            api=api,
+            why=lambda run: ({RUNNER}, False),
+            again=lambda run: asked.append(run["head_sha"]) or True,
+        )
+        with github, contextlib.redirect_stdout(io.StringIO()):
+            act()
+        return asked
+
+    def test_a_commit_without_checks_does_not_end_the_retries(self):
+        self.assertEqual(self.reran(lambda: reruns.finished(1), run(sha="new")), ["new"])
+        self.assertEqual(self.reran(reruns.sweep), ["new"])
+
+    def test_a_commit_with_checks_does(self):
+        self.assertEqual(self.reran(lambda: reruns.finished(1), run(sha="old")), [])
+
 
 class Again(unittest.TestCase):
     def test_a_release_is_never_run_again_whole(self):

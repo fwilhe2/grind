@@ -96,7 +96,7 @@ Apply the answers. When the answer is to take a report out, delete its workflow,
 - One commit per issue changed, `Issues: <slug>: <what happened>`. Each commit names its
   evidence: the commits that did the work, and the reason a box was dropped. Stage the paths
   explicitly (`git add issues/<file>`, or `git rm`); never `git add issues`.
-- Never touch `README.md` or `README.fodt`. If an issue's status makes a line there wrong, quote
+- Never touch `README.md`. If an issue's status makes a line there wrong, quote
   the line to the user.
 - Tidying issues is not a user-visible change, so it adds no `CHANGELOG.md` line.
 - Push after the commits (`CLAUDE.md`: push to main, no pull requests).

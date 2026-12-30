@@ -45,6 +45,8 @@ It then sets the version, tags it, and starts the next `-dev` with an empty `## 
 
 - **A second release straight after the first** is refused until something is pushed: no checks ran
   on the commit the workflow itself made.
+- **A commit with `[no ci]` on top of main** is refused the same way: nothing has checked it, and
+  starting the release again does not change that. Push one without it.
 - **The run is not meant to go on:** cancel it while it runs, and it stays cancelled; delete it once it
   has failed, or it is taken up again for as long as it says below.
 - **A version that went out wrong** is put right by the next release, never by moving its tag.
@@ -68,7 +70,7 @@ When something newer is pushed to main meanwhile, it goes on with that. When Git
 in time the run fails, but is not refused, and is taken up again like any other.
 
 **After the tag**, *Runner retry* (`runner-retry.yml`) runs the failed jobs again, which build from
-the tag. It looks at a run when it ends, and every hour at the newest release and main's newest commit,
+the tag. It looks at a run when it ends, and every hour at the newest release and main's newest checks,
 so it also gets over an outage that lasts, or that took a retry with it:
 
 | Why a job failed | At once | Then hourly, until attempt |

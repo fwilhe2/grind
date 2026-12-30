@@ -21,13 +21,10 @@ SPDX-PackageName = "grind"
 SPDX-PackageSupplier = "Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
 SPDX-PackageDownloadLocation = "https://github.com/fwilhe2/grind"
 
-# The README is written by hand in grind-text: README.fodt is the source and README.md its
-# Markdown export (File ▸ Save and Export Markdown). Neither can keep a header — the export
-# rewrites the whole file, and in the flat ODF one would be document text. `README.images/` is
-# the same export's pictures, named for their bytes, and a PNG has no comments either.
-# Prose, so CC-BY-4.0.
+# The README is the author's, written by hand and without a header; `README.images/` and `images/`
+# are its pictures, and a PNG has no comments. Prose, so CC-BY-4.0.
 [[annotations]]
-path = ["README.md", "README.fodt", "README.images/**"]
+path = ["README.md", "README.images/**", "images/**"]
 SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
 SPDX-License-Identifier = "CC-BY-4.0"
 

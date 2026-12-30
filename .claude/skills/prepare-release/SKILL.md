@@ -170,7 +170,7 @@ git diff $(git describe --tags --abbrev=0) -- doc/feature-matrix.md   # what mov
   done > "$S/refused.tsv"; wc -l < "$S/refused.tsv"; grep 'this is a bug' "$S/refused.tsv"
   ```
 
-  Never point such a loop, or any writing command, at `README.md` or `README.fodt`.
+  Never point such a loop, or any writing command, at `README.md`.
 - **Messages a user sees**: refusals read as sentences, with no internal prefix, crate name or
   `Debug` output; `--help` has no `doc/` references or R-ids (`CLAUDE.md`).
 - **clerk** (`../clerk`): a public item removed or changed since the tag that clerk calls is named

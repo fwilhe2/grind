@@ -8,8 +8,8 @@ name: Runner retry
 # failed, unless it was refused. `.github/scripts/reruns.py` has the rules, doc/releasing.md what
 # they come to.
 #
-# Each run is looked at when it ends. Every hour the runs that count, those of main's newest commit
-# and the newest release, are looked at again: an outage may outlast the first tries, or take the
+# Each run is looked at when it ends. Every hour the runs that count, main's newest checks and
+# the newest release, are looked at again: an outage may outlast the first tries, or take the
 # run of this workflow with it.
 on:
   workflow_run:

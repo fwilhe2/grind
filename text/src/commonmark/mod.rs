@@ -2279,8 +2279,7 @@ mod tests {
         block
     }
 
-    /// One paragraph per line, every character monospace — how code is typed with `` ` `` and
-    /// how `README.fodt` carries its samples.
+    /// One paragraph per line, every character monospace — how code is typed with `` ` ``.
     fn code(lines: &[&str]) -> Vec<Block> {
         lines
             .iter()

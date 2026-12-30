@@ -39,16 +39,15 @@ tolerance on the way in: several R7 files are schema-invalid and must still load
 
 ## The README is the author's
 
-**Never write `README.md` or `README.fodt`** — no edit, regeneration, export, restore, move or
-delete, however small or obviously right the change. The author writes it by hand in
-`grind-text-gtk` (`README.fodt`, exported to `README.md` with Ctrl+Alt+S). When something in it is
-wrong or out of date, **say so in your reply**, quoting the line, and leave the fix to the author.
-`.claude/hooks/protect-readme.sh` and the deny rules in `.claude/settings.json` enforce this; do
-not work around or edit either.
+**Never write `README.md`** — no edit, regeneration, export, restore, move or delete, however small
+or obviously right the change. The author writes it by hand, and it has no `.fodt`. When something
+in it is wrong or out of date, **say so in your reply**, quoting the line, and leave the fix to the
+author. `.claude/hooks/protect-readme.sh` and the deny rules in `.claude/settings.json` enforce
+this; do not work around or edit either.
 
-**`doc/user-guide.md` is an export too**: edit `doc/user-guide.fodt` with `grind text` and run
+**`doc/user-guide.md` is an export**: edit `doc/user-guide.fodt` with `grind text` and run
 `grind text export-md doc/user-guide.fodt --out doc/user-guide.md`, never the `.md` alone.
-`text/tests/exported_docs.rs` fails when either exported `.md` differs from its `.fodt`.
+`text/tests/exported_docs.rs` fails when the `.md` differs from its `.fodt`.
 
 **The user guide is kept current as work lands**, like `CHANGELOG.md`: a change someone using
 grind would notice updates the guide in the same commit. Every binary carries it (Help ▸ User
@@ -255,7 +254,7 @@ every push and weekly (`deny.toml`); `dependabot-third-party.yml` commits the re
 list on Dependabot's branches; `dependabot-toolchain.yml` merges its pull request for a new Rust
 once every check on it has passed; `runner-retry.yml` reruns a run's failed jobs when
 they got no runner, lost it or failed on the network, a release's whatever failed, as each run ends and
-hourly for main's newest commit and the newest release (`.github/scripts/reruns.py`, tested by
+hourly for main's newest checks and the newest release (`.github/scripts/reruns.py`, tested by
 `reruns-test.py`; the rules: `doc/releasing.md` §2). A new workflow goes on its list; registry
 pushes retry in place (`.github/scripts/retry.sh`).
 

@@ -108,6 +108,7 @@ const OURS_OTHERWISE: &[&str] = &[
     ".vscode/",
     ".helix/",
     "README",
+    "images/",
     "CONTRIBUTING.md",
     "CHANGELOG.md",
     "CLAUDE.md",

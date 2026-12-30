@@ -5,7 +5,7 @@
 """Decides whether a failed run is run again (doc/releasing.md, "When GitHub has a bad day").
 
   reruns.py finished RUN      a run has ended: run it again, or say why not (runner-retry.yml)
-  reruns.py sweep             the same, for main's newest commit and the newest release (hourly)
+  reruns.py sweep             the same, for main's newest checks and the newest release (hourly)
   reruns.py main-passed SHA   wait until main's checks have passed, running failed ones again
                               (release.yml); see the exit codes below
 
@@ -189,6 +189,12 @@ def head():
     return api("commits/main")["sha"]
 
 
+def checked():
+    """The commit main's newest checks ran on: `[no ci]` or a release's own push starts none."""
+    found = api("actions/runs?event=push&branch=main&per_page=1").get("workflow_runs", [])
+    return found[0]["head_sha"] if found else head()
+
+
 def look(run, main, sweeping):
     if run["status"] != "completed" or run["conclusion"] in PASSED:
         return
@@ -202,7 +208,7 @@ def look(run, main, sweeping):
 
 
 def finished(run):
-    look(api(f"actions/runs/{run}"), head(), False)
+    look(api(f"actions/runs/{run}"), checked(), False)
 
 
 def pushed(sha):
@@ -211,7 +217,7 @@ def pushed(sha):
 
 
 def sweep():
-    main = head()
+    main = checked()
     runs = pushed(main)
     newest = api("actions/workflows/release.yml/runs?per_page=1").get("workflow_runs", [])
     week = datetime.now(timezone.utc) - timedelta(days=7)
@@ -245,7 +251,8 @@ def main_passed(sha, dry_run=False, minutes=280, sleep=time.sleep, clock=time.mo
             # GitHub takes a moment to start what a push starts.
             empty = 0 if runs else empty + 1
             if empty > 5:
-                say("error", f"no checks ran on main's {sha[:7]}; push something", REFUSAL)
+                say("error", f"no checks ran on main's {sha[:7]}: it says [no ci], or a release made "
+                    "it. Starting this again changes nothing; push a commit without [no ci]", REFUSAL)
                 return REFUSED
             if not runs:
                 waiting.append("the checks to start")
