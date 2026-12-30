@@ -21,7 +21,7 @@ grind-core = { path = "../core" }
 # offer undo across stateless invocations. The document format is ODF and owes serde nothing.
 serde = { version = "1", features = ["derive", "rc"] }
 # The time zone `TODAY` and `NOW` are answered in; the calendar itself is `formula/date.rs`.
-chrono = { version = "0.4", default-features = false, features = ["clock", "wasmbind"] }
+jiff = { version = "1", default-features = false, features = ["std", "js", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 # erfc and the log-gamma function, for the statistical distributions.
 libm = "0.2"
 # Unicode collation with each locale's tailoring, for sorting text the way the locale orders it

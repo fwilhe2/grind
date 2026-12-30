@@ -67,7 +67,7 @@ implemented** (`doc/odt-format.md` §5, `doc/xlsx-format.md`, `doc/docx-format.m
 
 **2. ODF semantics are the product.** No Excel-oriented libraries with a translation layer —
 the divergence (error model, coercion, empty cells, null-date, reference operators, collation) is
-semantic, not syntactic. Format-neutral plumbing (quick-xml, zip, petgraph, chrono) can be lazy;
+semantic, not syntactic. Format-neutral plumbing (quick-xml, zip, petgraph, jiff) can be lazy;
 semantics never are.
 
 ## Where to read

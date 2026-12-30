@@ -219,8 +219,8 @@ The pieces, and where the effort actually lands:
 | Dependency graph, dirty propagation, cycle → iterative calc | ~500 | Format-agnostic. `petgraph` for the graph |
 | Small Group function library | ~3k | ~90 functions, corpus-driven, in usage order |
 
-Reuse where it's genuinely neutral: `petgraph` for the dependency graph, `chrono` for
-calendar arithmetic under your own serial-date layer. Read formualizer's and IronCalc's
+Reuse where it's genuinely neutral: `petgraph` for the dependency graph, `jiff` for
+the computer's time zone under your own serial-date layer. Read formualizer's and IronCalc's
 evaluator structure as prior art — they solved real problems around recalc scheduling and
 array handling. Read; don't depend.
 
@@ -235,7 +235,7 @@ Ladder, in order — the plan is deliberately lazy everywhere formula semantics 
 | Streaming XML, namespace-aware | `quick-xml` — resolves to `(uri, local_name)`, exactly §8.1's requirement | a DOM, XPath, serde-xml |
 | ODF package | `zip` | hand-rolled ZIP |
 | Dependency graph | `petgraph` | your own graph |
-| Calendar arithmetic | `chrono`, under your own `table:null-date` serial layer | your own calendar |
+| The local time | `jiff`, under your own `table:null-date` serial layer | reading time zones yourself |
 | CLI | `clap` | anything else |
 | Existing ODS crates | **read as reference**, don't depend on | `spreadsheet-ods` / `spsheet` — honest about being partial, and tolerant reading (§9) is the whole point |
 | Number formatting | **write it** — ~20k lines in `svl/source/numbers`, no Rust equivalent, and §5.2 already specs the ODF half | |

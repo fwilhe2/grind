@@ -270,8 +270,9 @@ fn seconds_text(seconds: f64) -> String {
 /// UTC under WASI, which has no time zone to ask for.
 #[must_use]
 pub fn now(null_date: i64) -> f64 {
-    let here = chrono::Local::now().naive_local().and_utc();
-    here.timestamp_millis() as f64 / 1000.0 / DAY - null_date as f64
+    let here = jiff::ZonedDateTime::now();
+    let since_1970 = here.timestamp().as_millisecond() as f64 / 1000.0;
+    (since_1970 + f64::from(here.offset().seconds())) / DAY - null_date as f64
 }
 
 #[cfg(kani)]
