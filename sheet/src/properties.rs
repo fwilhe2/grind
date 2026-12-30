@@ -25,6 +25,8 @@ use crate::style::CellStyle;
 use crate::validation::{self, Accepts, Validation};
 use crate::{App, BarEnd, DataBar, Form, RecalcMode, numfmt, rule};
 
+mod arithmetic;
+
 type Area = (Pos, Pos);
 
 /// One thing a person can do to a sheet, by its place in the document.

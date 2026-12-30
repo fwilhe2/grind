@@ -376,6 +376,7 @@ asserts, under `#[cfg(kani)] mod proofs` in the file it proves.
 | A two-digit year falls in the hundred years from `HOST-NULL-YEAR`, ending in its digits | any year, any null year from 0 to 9999 |
 | A column's letters name that column | every column |
 | A filled reference: an absolute end stays, a relative one moves by exactly the distance or is `#REF!`, and moving back undoes it | every row, every distance a sheet has |
+| What a function works out is a finite number, never a negative zero, or `#NUM!` | every number there is |
 | Lines inserted and deleted again leave a cell and a range where they were, and a range stays in order and on the sheet | every place and count, rows and columns |
 
 ```sh
@@ -386,7 +387,10 @@ scripts/proofs.sh                                           # all of them, four 
 Weekly in `proofs.yml`, a report like the mutants' and never a gate: a proof that no longer holds
 comes with the input that breaks it. Each harness names its bounds with `kani::assume`, and says
 nothing beyond them. What it cannot do in minutes is left out: strings of any length, iterators,
-division over all of `i64` (a million years of dates gave no answer), and floats, whose right
-answer is LibreOffice's rather than a specification of ours. Verus, Creusot, Prusti and Aeneas
+division over all of `i64` (a million years of dates gave no answer), and arithmetic on floats that
+goes through `%`, `log10` or `powi`: Kani takes any number at all for what they give, so that `MOD` lies
+between zero and its divisor, and that `A1=B1` whenever `A1-B1` is 0, came back after three minutes each
+with counterexamples that are none (tried 2026-12-30). Those are held to exact fractions instead
+(`sheet/src/properties/arithmetic.rs`, `doc/arithmetic.md`). Verus, Creusot, Prusti and Aeneas
 prove more, for specifications written into the code or in a second language; a refactor would then
 redo its proofs, which is the opposite of `doc/simplicity.md`.

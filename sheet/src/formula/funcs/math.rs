@@ -359,18 +359,23 @@ fn modulo(args: &mut Args) -> Answer {
     if b == 0.0 {
         return Err(FormulaError::DivZero);
     }
+    Ok(Value::number(remainder(a, b)))
+}
+
+/// [`modulo`] of two numbers, the second not 0.
+fn remainder(a: f64, b: f64) -> f64 {
     let rest = a % b;
     // `a - rest` is the multiple of `b` next to `a` towards zero, and one step on the other one.
     let step = b.copysign(a);
     let whole = a.fract() == 0.0 && b.fract() == 0.0;
     if rest == 0.0 || !whole && (nearly(a, a - rest) || nearly(a, a - rest + step)) {
-        return Ok(Value::Number(0.0));
+        return 0.0;
     }
-    Ok(Value::number(if (rest < 0.0) == (b < 0.0) {
+    if (rest < 0.0) == (b < 0.0) {
         rest
     } else {
         rest + b
-    }))
+    }
 }
 
 /// §6.16.40 `LOG(N; Base = 10)`.

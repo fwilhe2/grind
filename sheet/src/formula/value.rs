@@ -460,3 +460,20 @@ mod tests {
 
     // --- §6.3.7 Conversion to NumberSequence ---
 }
+
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    /// Whatever a function works out: no infinity, no NaN and no negative zero is a number.
+    #[kani::proof]
+    fn a_number_is_finite_and_never_a_negative_zero() {
+        let n: f64 = kani::any();
+        match Value::number(n) {
+            Value::Number(kept) => {
+                assert!(kept.is_finite() && kept == n && (kept != 0.0 || kept.is_sign_positive()));
+            }
+            other => assert!(!n.is_finite() && other == Value::Error(FormulaError::Num)),
+        }
+    }
+}
