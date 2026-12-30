@@ -81,10 +81,10 @@ jobs:
   # for `aarch64-pc-windows-msvc` and started under the distribution's own arm64 Wine, which
   # runs arm64 Windows programs natively. One frame through `--render-to`, checked for its size,
   # in each palette. An inspection loop, never a build path or a gate (`doc/windows-shell.md`,
-  # Verification): it runs only when dispatched, and what ships comes off `windows-11-arm` in
+  # Verification): it runs only when a person dispatches it, and what ships comes off `windows-11-arm` in
   # `artifacts.yml`.
   arm64-wine:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.actor != 'github-actions[bot]'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:

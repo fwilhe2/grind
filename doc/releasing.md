@@ -43,10 +43,10 @@ heading a line is under: `CLAUDE.md`, *Conventions*, has the questions that deci
 
 It then sets the version, tags it, and starts the next `-dev` with an empty `## Unreleased`.
 
-- **A second release straight after the first** is refused until something is pushed: no checks ran
-  on the commit the workflow itself made.
-- **A commit with `[no ci]` on top of main** is refused the same way: nothing has checked it, and
-  starting the release again does not change that. Push one without it.
+- **A second release straight after the first** is refused until something is pushed: there is
+  nothing new in it.
+- **A commit with `[no ci]` on top of main** has no checks, so the release starts them itself after
+  five minutes and waits for them like any others. It takes that much longer.
 - **The run is not meant to go on:** cancel it while it runs, and it stays cancelled; delete it once it
   has failed, or it is taken up again for as long as it says below.
 - **A version that went out wrong** is put right by the next release, never by moving its tag.

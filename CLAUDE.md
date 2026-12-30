@@ -282,8 +282,9 @@ A release is **Actions → Release** (`release.yml`, `workflow_dispatch`), whose
 `dry_run`. Nobody chooses the version: `scripts/release-notes.py next` computes it from the latest
 release tag, the headings under `## Unreleased` and main's own version (`doc/releasing.md` §1).
 
-It waits for main's push checks, running failed ones again, and refuses only when one goes on failing
-by itself (`reruns.py main-passed`), commits the release
+It waits for main's push checks, starting them on a commit that got none (`[no ci]`) and running failed
+ones again, and refuses only when one goes on failing by itself or nothing was pushed since the last
+release (`reruns.py main-passed`), commits the release
 (`CHANGELOG.md`'s `## Unreleased` filed under the version by `scripts/release-notes.py`), tags
 `vX.Y.Z`, commits the next `-dev` with an empty `## Unreleased` and the tag's line count in
 `examples/loc/` (`update.sh`), and pushes both atomically.

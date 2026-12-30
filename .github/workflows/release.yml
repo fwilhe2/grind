@@ -5,8 +5,9 @@ name: Release
 
 # A release, by hand: main carries `X.Y.Z-dev` between releases, and this
 #
-#   1. waits until every workflow a push to main ran on its newest commit has passed, running those
-#      that failed again, and refuses when one goes on failing by itself (.github/scripts/reruns.py);
+#   1. waits until every workflow a push to main ran on its newest commit has passed, starting them
+#      where the push started none, running those that failed again, and refusing when one goes on
+#      failing by itself (.github/scripts/reruns.py);
 #   2. computes the version from CHANGELOG.md's Unreleased section, the latest release tag and
 #      main's own version (`scripts/release-notes.py next`), says in the run's summary what
 #      decided it, commits it with that section cut, tags it, commits the next `-dev` on top,
@@ -53,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: write # to run main's failed checks again
+      actions: write # to start main's checks, and run failed ones again
       checks: read # to see why they failed
     outputs:
       version: ${{ steps.pushed.outputs.version || steps.version.outputs.version }}
@@ -93,8 +94,8 @@ jobs:
       # Only a commit every check passed on is released; one still being checked is waited for,
       # and a newer one that is pushed meanwhile takes its place. A dry run releases nothing: it
       # waits for nothing, and names what is unfinished in its warning.
-      # A commit this workflow pushed (`Start …-dev`) started none, so a release right after a
-      # release waits for the next push.
+      # A commit whose push started no checks (`[no ci]`) gets them started here. The one this
+      # workflow pushed (`Start …-dev`) is refused instead: there is nothing new to release.
       - name: main's checks passed
         if: ${{ !steps.pushed.outputs.commit }}
         timeout-minutes: 330

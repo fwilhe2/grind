@@ -6,8 +6,9 @@
 
   reruns.py finished RUN      a run has ended: run it again, or say why not (runner-retry.yml)
   reruns.py sweep             the same, for main's newest checks and the newest release (hourly)
-  reruns.py main-passed SHA   wait until main's checks have passed, running failed ones again
-                              (release.yml); see the exit codes below
+  reruns.py main-passed SHA   wait until main's checks have passed, starting them where the push
+                              did not and running failed ones again (release.yml); see the exit
+                              codes below
 
 Wants `gh`, GH_TOKEN with `actions: write`, and GITHUB_REPOSITORY. reruns-test.py tests it.
 """
@@ -24,6 +25,9 @@ from datetime import datetime, timedelta, timezone
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "")
 PASSED = ("success", "skipped", "neutral")
+# The workflows every push to main starts, by file: a release starts them itself on a commit whose
+# push started none, as `[no ci]` does. reruns-test.py holds the list against the workflows.
+CHECKS = ("artifacts", "ci", "container", "deny", "gtk", "macos", "win32")
 
 # main-passed's exit codes: main is red and stays so, main has a newer commit, and GitHub did not
 # get there in time. Only the first is a refusal; runner-retry.yml takes the last up again.
@@ -191,8 +195,11 @@ def head():
 
 def checked():
     """The commit main's newest checks ran on: `[no ci]` or a release's own push starts none."""
+    tip = head()
+    if not missing(started(tip)):
+        return tip
     found = api("actions/runs?event=push&branch=main&per_page=1").get("workflow_runs", [])
-    return found[0]["head_sha"] if found else head()
+    return found[0]["head_sha"] if found else tip
 
 
 def look(run, main, sweeping):
@@ -216,9 +223,39 @@ def pushed(sha):
     return found.get("workflow_runs", [])
 
 
+def started(sha):
+    """The newest run of each of CHECKS that was started on `sha` by hand or by a release."""
+    found = api(f"actions/runs?head_sha={sha}&event=workflow_dispatch&branch=main&per_page=100")
+    newest = {}
+    for run in found.get("workflow_runs", []):
+        newest.setdefault(run["path"], run)
+    return [newest[path] for path in map(path_of, CHECKS) if path in newest]
+
+
+def path_of(check):
+    return f".github/workflows/{check}.yml"
+
+
+def missing(runs):
+    """Those of CHECKS that `runs` has no run of."""
+    have = {run["path"] for run in runs}
+    return [check for check in CHECKS if path_of(check) not in have]
+
+
+def start(check):
+    # One of the two events GITHUB_TOKEN may start a workflow with.
+    gh("workflow", "run", f"{check}.yml", "--ref", "main", "--repo", REPO)
+
+
+def nothing_new():
+    """Whether main's tip is the commit the last release left there."""
+    message = api("commits/main")["commit"]["message"]
+    return re.fullmatch(r"Start \S+-dev", message.strip()) is not None
+
+
 def sweep():
     main = checked()
-    runs = pushed(main)
+    runs = pushed(main) or started(main)
     newest = api("actions/workflows/release.yml/runs?per_page=1").get("workflow_runs", [])
     week = datetime.now(timezone.utc) - timedelta(days=7)
     runs += [r for r in newest if datetime.fromisoformat(r["created_at"]) > week]
@@ -236,8 +273,11 @@ def main_passed(sha, dry_run=False, minutes=280, sleep=time.sleep, clock=time.mo
     asked = {}  # how often each run was run again here, by cause
     not_before = {}
     if dry_run:
-        red = [f"{r['name']}: {r['conclusion'] or r['status']}" for r in pushed(sha)
+        runs = pushed(sha)
+        by_hand = [] if runs else started(sha)
+        red = [f"{r['name']}: {r['conclusion'] or r['status']}" for r in runs or by_hand
                if r["conclusion"] not in PASSED]
+        red += [] if runs else [f"{check}: never ran" for check in missing(by_hand)]
         if red:
             say("warning", f"main's {sha[:7]} has not passed every check: {', '.join(red)}")
         return 0
@@ -248,14 +288,19 @@ def main_passed(sha, dry_run=False, minutes=280, sleep=time.sleep, clock=time.mo
                 say("notice", f"main has moved on from {sha[:7]}")
                 return MOVED
             runs = pushed(sha)
-            # GitHub takes a moment to start what a push starts.
-            empty = 0 if runs else empty + 1
-            if empty > 5:
-                say("error", f"no checks ran on main's {sha[:7]}: it says [no ci], or a release made "
-                    "it. Starting this again changes nothing; push a commit without [no ci]", REFUSAL)
-                return REFUSED
             if not runs:
-                waiting.append("the checks to start")
+                # GitHub takes a moment to start what a push starts, and to list what is started here.
+                empty += 1
+                if empty > 5 and nothing_new():
+                    say("error", "nothing was pushed to main since the last release", REFUSAL)
+                    return REFUSED
+                runs = started(sha)
+                for check in missing(runs):
+                    waiting.append(f"{check} (to start)")
+                    if empty > 5 and clock() >= not_before.get(check, 0):
+                        not_before[check] = clock() + 600
+                        start(check)
+                        say("notice", f"{check} never ran on main's {sha[:7]}, starting it")
             for run in runs:
                 name = run["name"]
                 if run["status"] != "completed":

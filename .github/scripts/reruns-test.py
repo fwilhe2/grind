@@ -6,12 +6,14 @@
 
 import contextlib
 import io
+import re
 import subprocess
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import reruns
-from reruns import HUNG, MOVED, NETWORK, OWN, REFUSED, RUNNER, UNFINISHED
+from reruns import CHECKS, HUNG, MOVED, NETWORK, OWN, REFUSED, RUNNER, UNFINISHED
 
 
 def run(conclusion="failure", attempt=1, name="ci", event="push", sha="new", status="completed"):
@@ -19,6 +21,15 @@ def run(conclusion="failure", attempt=1, name="ci", event="push", sha="new", sta
         "id": 1, "name": name, "event": event, "head_branch": "main", "head_sha": sha,
         "status": status, "conclusion": conclusion, "run_attempt": attempt, "html_url": "url",
     }
+
+
+def by_hand(conclusion="failure", checks=CHECKS, **more):
+    """A run of each of `checks` that no push started."""
+    return [
+        {**run(conclusion, name=check, event="workflow_dispatch", **more), "id": check,
+         "path": reruns.path_of(check)}
+        for check in checks
+    ]
 
 
 def cause(conclusion="failure", steps=(1,), notes=(), log=("",)):
@@ -96,7 +107,7 @@ class Verdict(unittest.TestCase):
 class Checked(unittest.TestCase):
     """main's tip is `quiet`, a commit that started no checks; the newest ones ran on `new`."""
 
-    def reran(self, act, finished=None):
+    def reran(self, act, finished=None, started=()):
         asked = []
 
         def api(path):
@@ -104,6 +115,8 @@ class Checked(unittest.TestCase):
                 return {"sha": "quiet"}
             if path.startswith("actions/runs/"):
                 return finished
+            if "head_sha=quiet&event=workflow_dispatch" in path:
+                return {"workflow_runs": started}
             if "release.yml" in path or "head_sha=quiet" in path:
                 return {"workflow_runs": []}
             return {"workflow_runs": [run(sha="new")]}
@@ -125,6 +138,24 @@ class Checked(unittest.TestCase):
     def test_a_commit_with_checks_does(self):
         self.assertEqual(self.reran(lambda: reruns.finished(1), run(sha="old")), [])
 
+    def test_checks_a_release_started_count_once_all_of_them_are_there(self):
+        started = by_hand(sha="quiet")
+        self.assertEqual(self.reran(lambda: reruns.finished(1), run(sha="new"), started), [])
+        self.assertEqual(self.reran(reruns.sweep, None, started), ["quiet"] * len(CHECKS))
+        self.assertEqual(self.reran(lambda: reruns.finished(1), run(sha="new"), started[1:]), ["new"])
+
+
+class Checks(unittest.TestCase):
+    def test_they_are_what_every_push_to_main_starts(self):
+        always = []
+        for file in Path(__file__).parents[1].joinpath("workflows").glob("*.yml"):
+            on = re.search(r"^on:\n((?:[ #].*\n|\n)*)", file.read_text(), re.M)
+            push = on and re.search(r"^  push:\n((?:    .*\n)*)", on[1], re.M)
+            if push and "main" in push[1] and "paths:" not in push[1]:
+                always.append(file.stem)
+                self.assertIn("  workflow_dispatch:", on[1], file.name)
+        self.assertEqual(sorted(always), sorted(CHECKS))
+
 
 class Again(unittest.TestCase):
     def test_a_release_is_never_run_again_whole(self):
@@ -142,8 +173,9 @@ class Again(unittest.TestCase):
 
 
 class MainPassed(unittest.TestCase):
-    def play(self, polls, causes=(), heads=None):
-        """`polls` is what each look at main's runs finds, the last one again and again."""
+    def play(self, polls, causes=(), heads=None, released=False, ends="success", lost=None):
+        """`polls` is what each look at main's runs finds, the last one again and again. Checks
+        started here end as `ends`, but for `lost`, which GitHub never lists."""
         self.now, self.reran, at = 0, [], [0]
 
         def look(sha):
@@ -160,7 +192,11 @@ class MainPassed(unittest.TestCase):
             head=lambda: heads.pop(0) if heads else "new",
             why=lambda run: (set(causes), False),
             again=lambda run: self.reran.append(self.now) or True,
+            nothing_new=lambda: released,
+            start=lambda check: self.asked.append(check),
+            started=lambda sha: by_hand(ends, [c for c in self.asked if c != lost]),
         )
+        self.asked = []
         with github, contextlib.redirect_stdout(io.StringIO()):
             return reruns.main_passed("new", sleep=sleep, clock=lambda: self.now)
 
@@ -190,9 +226,30 @@ class MainPassed(unittest.TestCase):
         self.assertGreaterEqual(self.reran[1] - self.reran[0], 600)
 
     def test_what_ends_the_wait(self):
-        self.assertEqual(self.play([[]]), REFUSED)
         self.assertEqual(self.play([[run(None, status="queued")]]), UNFINISHED)
         self.assertEqual(self.play([[run(None, status="queued")]], heads=["new", "newer"]), MOVED)
+
+    def test_checks_the_push_did_not_start_are_started_once(self):
+        self.assertEqual(self.play([[]]), 0)
+        self.assertEqual(self.asked, list(CHECKS))
+
+    def test_checks_the_push_is_about_to_start_are_not_started(self):
+        self.assertEqual(self.play([[], [], [run("success")]]), 0)
+        self.assertEqual(self.asked, [])
+
+    def test_a_started_check_that_fails_still_refuses(self):
+        self.assertEqual(self.play([[]], [OWN], ends="failure"), REFUSED)
+        self.assertGreater(len(self.reran), 0)
+
+    def test_one_that_never_shows_up_is_started_again_and_never_passed_over(self):
+        self.assertEqual(self.play([[]], lost="macos"), UNFINISHED)
+        self.assertGreater(self.asked.count("macos"), 2)
+        self.assertEqual(self.asked.count("ci"), 1)
+
+    def test_a_second_release_of_the_same_thing_is_refused(self):
+        self.assertEqual(self.play([[]], released=True), REFUSED)
+        self.assertEqual(self.asked, [])
+        self.assertEqual(self.play([[], [run("success")]], released=True), 0)
 
 
 if __name__ == "__main__":
