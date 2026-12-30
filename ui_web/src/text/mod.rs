@@ -1483,9 +1483,6 @@ impl Ui {
         ));
     }
 
-    /// *Replace in the document…* — two questions, then `App::replace` over every paragraph in
-    /// one undo step. Prompts rather than a form, as the spreadsheet's does: this page has no
-    /// dialog surface, and a replace is two words. Exact in case, since it writes.
     /// Page setup… — the paper, how it lies and the margins, said in words as the terminal's
     /// `:page-setup` takes them (`PageGeometry::set_up`): the page as it is is offered to edit.
     fn page_setup(&self) {
@@ -1493,19 +1490,9 @@ impl Ui {
             return;
         };
         let page = self.app.page().unwrap_or_default();
-        let offered = format!(
-            "{} {} {}mm",
-            page.iso_name().unwrap_or_default().to_lowercase(),
-            if page.width > page.height {
-                "landscape"
-            } else {
-                "portrait"
-            },
-            page.top
-        );
         let Ok(Some(words)) = window.prompt_with_message_and_default(
             tr!("Page setup — a paper, landscape or portrait, and the margins, e.g. a5 landscape 15mm"),
-            offered.trim(),
+            &page.words(),
         ) else {
             return;
         };
@@ -1518,6 +1505,9 @@ impl Ui {
         }
     }
 
+    /// *Replace in the document…* — two questions, then `App::replace` over every paragraph in
+    /// one undo step. Prompts rather than a form, as the spreadsheet's does: this page has no
+    /// dialog surface, and a replace is two words. Exact in case, since it writes.
     fn replace(&self) {
         let Some(window) = web_sys::window() else {
             return;

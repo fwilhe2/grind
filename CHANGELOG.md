@@ -24,6 +24,8 @@ lands, and the release workflow publishes the section as it stands.
 ### Fixes
 
 - Making a paragraph a heading in the browser no longer takes off a style of the document's own.
+- *Page Setup* on Windows, on the Mac and in the browser no longer makes margins that differ all the same when nothing
+  is changed in it.
 
 ## 0.11.2 — 2026-12-30
 

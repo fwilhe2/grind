@@ -876,22 +876,12 @@ impl TextPane {
             Command::Print => return crate::paper::print(mtm, |properties| self.pdf(properties)),
             Command::PageSetup => {
                 let page = self.app.page().unwrap_or_default();
-                let offered = format!(
-                    "{} {} {}mm",
-                    page.iso_name().unwrap_or_default().to_lowercase(),
-                    if page.width > page.height {
-                        "landscape"
-                    } else {
-                        "portrait"
-                    },
-                    page.top
-                );
                 let Some(words) = prompt::ask(
                     mtm,
                     tr!("Page Setup"),
                     tr!("The paper, how it lies and the margins — a5 landscape 15mm, say."),
                     tr!("Set"),
-                    offered.trim(),
+                    &page.words(),
                 ) else {
                     return;
                 };

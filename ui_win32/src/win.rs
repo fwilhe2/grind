@@ -10533,21 +10533,11 @@ fn text_page_setup(hwnd: HWND) {
     let Some(page) = with_text(hwnd, |text| text.app.page().unwrap_or_default()) else {
         return;
     };
-    let offered = format!(
-        "{} {} {}mm",
-        page.iso_name().unwrap_or_default().to_lowercase(),
-        if page.width > page.height {
-            "landscape"
-        } else {
-            "portrait"
-        },
-        page.top
-    );
     let Some(words) = dialog::prompt(
         hwnd,
         tr!("Page Setup"),
         tr!("Paper, orientation and margins — e.g. a5 landscape 15mm:"),
-        offered.trim(),
+        &page.words(),
     ) else {
         return;
     };

@@ -148,6 +148,24 @@ impl PageGeometry {
         )
     }
 
+    /// The page in the words [`PageGeometry::set_up`] reads, which leave it as it is — `a4 portrait
+    /// 20mm`. The paper only where it has a name, the margin only where all four are the same.
+    #[must_use]
+    pub fn words(&self) -> String {
+        let mut words = Vec::new();
+        words.extend(self.iso_name().map(|name| name.to_lowercase()));
+        let lies = if self.width > self.height {
+            "landscape"
+        } else {
+            "portrait"
+        };
+        words.push(lies.to_owned());
+        if [self.right, self.bottom, self.left] == [self.top; 3] {
+            words.push(format!("{}mm", self.top));
+        }
+        words.join(" ")
+    }
+
     /// The page a page setup said in words makes: each a paper (`a5`, `a4-landscape`), `landscape`
     /// or `portrait`, or a length for all four margins (`15mm`, `2cm`), in any order —
     /// `a5 landscape 15mm`. A paper keeps the margins. Refused, in a sentence, when a word is none
@@ -156,7 +174,12 @@ impl PageGeometry {
         let mut page = self;
         for word in words.split_whitespace() {
             if let Some(paper) = PageGeometry::paper(word) {
-                page = page.with_paper(paper);
+                // The paper it is already on keeps the file's own measure of it, 210.01 mm say.
+                page = if page.iso_name() == paper.iso_name() {
+                    page.turned(paper.width > paper.height)
+                } else {
+                    page.with_paper(paper)
+                };
             } else if word == "landscape" || word == "portrait" {
                 page = page.turned(word == "landscape");
             } else if let Some(mm) = crate::style::length_mm(word).filter(|mm| *mm >= 0.0) {
@@ -247,6 +270,37 @@ mod tests {
         assert_eq!(lying.turned(false), a5);
         assert!(a5.has_room());
         assert!(!a5.with_margins(80.0).has_room());
+    }
+
+    #[test]
+    fn a_pages_own_words_leave_it_as_it_is() {
+        let uneven = PageGeometry {
+            top: 45.0,
+            ..PageGeometry::a4()
+        };
+        assert_eq!(uneven.words(), "a4 portrait");
+        assert_eq!(PageGeometry::a4().words(), "a4 portrait 20mm");
+        let measured = PageGeometry {
+            width: 297.01,
+            height: 210.01,
+            ..PageGeometry::a4()
+        };
+        assert_eq!(measured.words(), "a4 landscape 20mm");
+        let letter = PageGeometry {
+            width: 215.9,
+            height: 279.4,
+            ..uneven
+        };
+        assert_eq!(letter.words(), "portrait");
+        for page in [
+            uneven,
+            measured,
+            letter,
+            letter.turned(true),
+            letter.with_margins(25.4),
+        ] {
+            assert_eq!(page.set_up(&page.words()), Ok(page));
+        }
     }
 
     use super::*;
