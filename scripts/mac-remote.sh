@@ -17,10 +17,6 @@
 #       its transcript printed and its snapshots put in ./mac-drive/<run>/. The document is a
 #       path in the repository, or empty for a new spreadsheet, or `text` for a new page.
 #
-#   scripts/mac-remote.sh session [minutes]
-#       M12's screen-sharing session (mac-session.yml), up for at most an hour; connect with any
-#       VNC client to vnc://grind-mac-session over the tailnet once it says so.
-#
 # The branch defaults to the one checked out here.
 
 set -euo pipefail
@@ -97,14 +93,8 @@ case "${1:-}" in
         fi
         echo "snapshots: $out"
         ;;
-    session)
-        need_repo
-        minutes="${2:-45}"
-        gh workflow run mac-session.yml -R "$repo" --ref "$here" -f minutes="$minutes"
-        echo "requested; when its job says so, connect to vnc://grind-mac-session over the tailnet"
-        ;;
     *)
-        sed -n '6,24p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '6,20p' "$0" | sed 's/^# \{0,1\}//'
         exit 2
         ;;
 esac

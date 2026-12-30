@@ -177,7 +177,7 @@ you. A screenshot under Wine has caught drawing bugs that review and the tests a
 
 **macOS** (`ui_mac/`): the AppKit half type-checks and lints from Linux; linking needs the SDK and
 happens only on GitHub's runners (`artifacts.yml`'s `macos` job). `scripts/mac-remote.sh
-renders|drive <script>|session` drives the latest built `Grind.app` without compiling. A runner
+renders|drive <script>` drives the latest built `Grind.app` without compiling. A runner
 reports back through **annotations**, which the public API serves without credentials.
 
 ```sh
@@ -245,7 +245,7 @@ two, `Containerfile.cli` and the same binary in Debian, `Containerfile.cli-debia
 `grind-web-static`, the page alone, and `grind-web-server`, the page with `grind serve` and git)
 and drives both browser images as `deploy/`'s Compose files run them;
 `documents.yml`, `mac-drive.yml` and `macos-current.yml` (weekly: the shipped Mac build on the
-newest macOS) compile nothing and use published binaries; `mac-session.yml` and `win32-wine.yml` are dispatch-only;
+newest macOS) compile nothing and use published binaries; `win32-wine.yml` is dispatch-only;
 `serverless.yml` builds `examples/serverless/`'s image and runs it with each platform file's settings;
 `setup-action.yml` runs the root `action.yml` (the GitHub Action that installs the released CLI,
 `doc/github-action.md`) on every runner kind; `deny.yml` checks Cargo.lock against RustSec on

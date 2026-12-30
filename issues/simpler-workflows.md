@@ -47,7 +47,7 @@ below say which are done, and `git status` shows the one in progress.
 - [x] 1. Screenshots
 - [x] 2. `cargo bloat`
 - [x] 3. `gtk`, `win32` and `macos` into `ci`
-- [ ] 4. `mac-session.yml`
+- [x] 4. `mac-session.yml`
 - [ ] Pushed after `v0.11.2` is tagged, and every check on main green
 - [ ] 5. Two Macs a release: written
 - [ ] 5. Two Macs a release: a dry run went through, both Mac archives checked

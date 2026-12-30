@@ -37,14 +37,14 @@ equivalent for AppKit.
 | `--render-to` frames | no | **yes**, in real system fonts. A frame from the runner is *evidence* of what a user sees, where a frame from Wine was only a hint | — |
 | A real window, driven | no | **yes.** Synthesized `NSEvent`s go through `NSApp.sendEvent` in-process, so no TCC permission is needed. Assertions are made on the *saved document*, and the snapshots are artifacts | — |
 | Gatekeeper, LaunchServices "Open With", Quick Look, pasteboard interop | no | **yes**, through `spctl`, LaunchServices, `qlmanage` and `pbpaste` | — |
-| Trackpad momentum, VoiceOver's speech, a real input method, how Liquid Glass looks at Retina | no | partly | **yes.** This is M12, over a screen-sharing session into a runner |
+| Trackpad momentum, VoiceOver's speech, a real input method, how Liquid Glass looks at Retina | no | partly | **yes**, at a Mac of their own |
 
 So the arrangement is `ui_win32`'s with the emulator replaced by the real thing on a runner.
 **The portable half is as large as it can be made, the AppKit half is type-checked here on every
 change, and everything that needs a Mac runs on one in CI.** From M11 that also includes an
 ad-hoc scenario written on Linux: a drive script sent to a runner comes back as a transcript and
 a set of PNGs without compiling anything. What cannot be decided by a machine is collected in one
-list (*What the runner cannot speak for*) and settled in one sitting over screen sharing.
+list (*What the runner cannot speak for*) for a person at a Mac.
 
 In two places the Mac is *better* placed than Windows was. CoreText is a shaping engine, so
 decision 4 has none of GDI's gaps. And the runner is a real Mac, so its frames and its
@@ -409,7 +409,7 @@ The Mac column of `doc/feature-matrix.md` is what the shell does. Beyond its gap
 
 * **F4's `$` cycle** while a formula is edited.
 * **A cell's font family** from the font panel: a `CellStyle` carries none.
-* **The UX pass over a screen-sharing session** (`mac-session.yml`), which needs its secrets set.
+* **A person's pass over the whole window**: *What the runner cannot speak for* is what to look at.
 
 ## Conventions made mechanical
 
@@ -456,12 +456,6 @@ as much of it as possible is a test, and most of those tests are portable:
   against the script and uploads the transcript and the PNGs — and emits the transcript as an
   annotation, which a session with no credentials can read. It is the Linux side's "see it
   working". *Built in M11.*
-- **`mac-session.yml`** (`workflow_dispatch` only; never on a push or a pull request; at most an
-  hour) is M12's screen-sharing session. The runner enables Screen Sharing with a password taken
-  from a secret and joins a private network as an ephemeral node, using an auth key that is also
-  a secret, so the session is reachable from the user's own machines and nowhere else. **The
-  password is never printed**: a public repository's logs are public. The private network is
-  Tailscale's, through an OAuth client rather than a reusable key.
 
 The cost: macOS minutes are free on public repositories and billed at ten times the Linux rate
 on private ones. `ci.yml`'s `macos` job carries the everyday signal on the cheapest runner there is.
@@ -483,7 +477,7 @@ Named up front, as R10 requires. Each is revisited at the milestone that could c
 
 ## What the runner cannot speak for
 
-The list M12 exists to shorten:
+What only a person at a Mac can judge:
 
 - Trackpad scrolling momentum and rubber-banding **feel**. The runner can show that the scroll
   view is an `NSScrollView`, not how it feels.
@@ -501,7 +495,7 @@ The list M12 exists to shorten:
 ## Risks
 
 - **The runner has no GUI session.** Then decision 9's `--drive` half is gone, M2 onward can
-  only render, and M12 carries more. The probe measures this before anything depends on it.
+  only render, and more is left to a person. The probe measures this before anything depends on it.
 - **objc2's API moves.** It is 0.x, and its framework crates are generated from each Xcode's SDK.
   The mitigation is `ui_win32`'s: the whole AppKit half is type-checked from Linux in about a
   minute on every change, so a breaking bump shows up as a failed check, not as a surprise on the
@@ -516,8 +510,8 @@ The list M12 exists to shorten:
   `App` is used. This is simpler than a snapshot, and fast enough because R6's write is a
   splice.
 - **Nobody ever runs it on their own Mac.** Then every claim rests on the runner, which is a
-  better position than `ui_win32`'s rested on Wine, and still not a person. M12 is the answer,
-  and the list above is its size.
+  better position than `ui_win32`'s rested on Wine, and still not a person. The list above is
+  the size of what is missing.
 
 ## Verification
 
