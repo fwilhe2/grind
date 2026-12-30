@@ -1033,6 +1033,40 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   press("z", { ctrlKey: true });
   await frame();
+  // Today's date: with its key, in a cell and into a formula, and picked from the calendar.
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+  const iso = today.map((part) => String(part).padStart(2, "0")).join("-");
+  press(";", { ctrlKey: true, shiftKey: true });
+  await frame();
+  check("Ctrl+; enters today's date", shown(), iso);
+  type("=TODAY()-");
+  const inBar = (key, modifiers) =>
+    byId("formula").dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modifiers })
+    );
+  inBar(";", { ctrlKey: true });
+  check("and a date a formula can use", byId("formula").value, `=TODAY()-DATE(${today.join(";")})`);
+  inBar("Enter");
+  await frame();
+  await goTo("D9");
+  // No days, in a cell that shows a date.
+  check("which is the day TODAY() has", shown(), "1899-12-30");
+  await enter("2026-12-30");
+  await goTo("D9");
+  press("ArrowDown", { altKey: true });
+  await frame();
+  check("Alt+Down on a date offers the calendar", byId("date-menu").hidden, false);
+  check("on that date", byId("date-input").value, "2026-12-30");
+  byId("date-input").value = "2027-02-28";
+  byId("date-input").dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+  await frame();
+  check("a day picked is entered", shown(), "2027-02-28");
+  check("and the calendar goes", byId("date-menu").hidden, true);
+  for (let step = 0; step < 4; step++) {
+    press("z", { ctrlKey: true });
+    await frame();
+  }
   await goTo("A1");
   await command("Freeze rows and columns");
   await frame();

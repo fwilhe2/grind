@@ -657,6 +657,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <!-- What a cell's list offers, under the cell. -->
     <div id="list-menu" class="menu list-menu" role="listbox" aria-label="Entries for this cell" tabindex="-1" hidden></div>
 
+    <!-- A calendar for the active cell, under it: the browser's own. -->
+    <div id="date-menu" class="menu date-menu" role="dialog" aria-label="Pick a date" tabindex="-1" hidden>
+      <input id="date-input" type="date" min="1583-01-01" max="9999-12-31" aria-label="Date" />
+      <button id="date-set" type="button">Set</button>
+    </div>
+
     <!-- The right-click menu, filled for what was clicked (ui_web/src/menu.rs). -->
     <div id="context-menu" class="menu" role="menu" tabindex="-1" hidden></div>
 

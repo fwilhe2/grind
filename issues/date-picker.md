@@ -27,17 +27,16 @@ Alt+Down opens it on a cell that holds a date and has no list to choose from; wi
 
 ## To do
 
-- [ ] Core: the day the calendar opens on, and whether Alt+Down means the list or the calendar.
-- [ ] Core: a month as weeks for the terminal, Monday first, with the moves by day, week, month and year.
-- [ ] Each window's calendar, in the menu, the context menu and the palette.
-- [ ] Tests: the day it opens on for a date, a text, an empty cell and a formula; months that start on each weekday;
+- [x] Core: the day the calendar opens on, and whether Alt+Down means the list or the calendar.
+- [x] Core: a month as weeks for the terminal, Monday first, with the moves by day, week, month and year.
+- [x] Each window's calendar, in the menu, the context menu and the palette.
+- [x] Tests: the day it opens on for a date, a text, an empty cell and a formula; months that start on each weekday;
       February in a leap year; the first and last day grind can hold; one undo step.
-- [ ] Look at each one in a running window, not only through the compiler.
-- [ ] `CHANGELOG.md`, user guide section 3.3, `doc/feature-matrix.md`, `po/de.po`.
+- [ ] Look at the Mac one in a running window, not only through the compiler (the others are seen).
+- [x] `CHANGELOG.md`, user guide section 3.3, `doc/feature-matrix.md`, `po/de.po`.
 
 ## Caveats
 
 - The browser and the Mac show the day in the person's own order while picking. The cell shows ISO all the same.
 - A rule that accepts only some dates (`grind sheet validate --date`) refuses a picked one as it does a typed one.
 - The command line needs nothing new: `grind sheet set` enters a date already.
-- After `todays-date-with-one-key.md`, which is more useful sooner.

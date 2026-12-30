@@ -22,6 +22,8 @@ lands, and the release workflow publishes the section as it stands.
 - Numbers that differ only by a rounding error are equal, as in LibreOffice: `=0.1+0.2=0.3` is TRUE, and `=0.1+0.2-0.3`
   is 0. `COUNTIF`, `SUMIF`, `MATCH`, `VLOOKUP`, `XLOOKUP`, `SWITCH` and their like follow. A formula that relied on such
   a difference gives another answer; to compare more loosely or strictly, compare the size of the difference yourself.
+- `TODAY` and `NOW` give the date and time where the computer is, not in UTC. For UTC as before, run grind with `TZ=UTC`
+  on Linux and the Mac. As a WASI component grind has no time zone to ask for and stays at UTC.
 - `grind text kind` takes *Title* and *Subtitle* off the paragraph it changes, as every window does. To keep one, set
   it again afterwards with `grind text style --style Title`.
 - `grind text image` goes by what is in the file, not by its name, and refuses a file that is no picture. For a picture
@@ -29,6 +31,11 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Ctrl+; enters today's date, and it stays that date. While a cell is being edited it goes in at the cursor. It is
+  *Insert Today's Date* in the menus, `:today` in the terminal and `grind sheet set book.ods A1 --today` on the command
+  line.
+- *Pick a Date…* opens a calendar for the active cell, and so does Alt+Down on a cell that holds a date; `:date` in the
+  terminal.
 - A date with a two-digit year, `30.12.26`, stays text, with a button that makes it a date.
 - A whole number of sixteen digits shows and is edited with all of them, not as `1.23456789012346E+15`.
 - Choosing a heading, *Paragraph* or *Title* changes every selected paragraph in every window, not only the one the
@@ -38,6 +45,7 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- `=TODAY()` and `=NOW()` no longer stop the browser window from working.
 - `MOD` is right for large whole numbers: `=MOD(1E17;3)` is 1, not 0. With fractions, a remainder that is only a
   rounding error is 0, so `=MOD(0.3;0.1)` is 0 as `=MOD(1;0.1)` already was.
 - `SUM`, `AVERAGE` and every other function that adds up keep small amounts beside large ones: `=SUM(1E16;1;-1E16)` is

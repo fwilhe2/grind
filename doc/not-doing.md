@@ -157,7 +157,7 @@ the code, and this table is an index rather than a second source of truth.
 | **Formatting a whole column** | Formats the column's *used* part — and copies it, rather than a million lines. A real column default is `table:default-cell-style-name`, which the reader honours on the way in and the model cannot yet write. | `nav::target` |
 | **The default colour palette** | Seventeen named colours (<https://clrs.cc/>, `style::PALETTE`) offered by a shell's swatches and `sheet style --color`. A *default, not a limit*: any `#rrggbb` is still accepted, a GUI's *Custom…* opens a colour dialog, and a document's own colour is kept whatever it is. What is deliberately absent is a *user-editable* palette, which needs settings a shell does not have yet. | `style.rs` |
 | **The format picker's vocabulary** | Exactly `numfmt::preset`'s parameters, which is what makes GUI- and CLI-formatted documents identical. A document's format that is outside it — `DD.MM.YYYY`, a two-branch currency — is kept, rendered, and reported as one the picker cannot build (`Format::is_preset`) rather than silently replaced. | `ui_sheet_gtk/src/formatting.rs` |
-| **`NOW` / `TODAY`** | UTC, not the host's local time. | `date.rs:283` |
+| **`NOW` / `TODAY`** | The computer's local time. As a WASI component UTC, which has no time zone to ask for. | `date::now` |
 | **String comparison** | Code-point order after case folding, not locale collation. §6.4.9 permits it. | `eval.rs:503` |
 | **Corrupt-zip recovery** | Unbuilt. No corpus file needs it, and it belongs with the spec's explicit repair mode. | `core/src/odf/package.rs:108` |
 | **Loop C's `back` direction** | Skips formula-bearing documents. | `roundtrip.rs` |

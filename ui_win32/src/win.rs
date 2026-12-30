@@ -74,7 +74,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 // Focus and mouse capture are Windows' input API rather than its window-management one, which
 // is where its own metadata puts them.
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, ReleaseCapture, SetCapture, SetFocus, VK_CONTROL, VK_MENU, VK_SHIFT,
+    GetKeyState, ReleaseCapture, SetCapture, SetFocus, VK_CONTROL, VK_MENU, VK_SHIFT, VkKeyScanW,
 };
 // An IME's composition: read and set in the text pane's line, its candidate list placed at the
 // caret, and cancelled when a click moves the caret away.
@@ -154,8 +154,7 @@ const ID_EDITOR: usize = 2;
 /// "A key went to one of our child controls", sent by the message loop. Enter, Escape, Tab and the
 /// arrows never reach a child `EDIT`'s parent — the control swallows them — so the pump in [`run`]
 /// relays them, the standard answer for a window with no dialog manager, and cheaper than a
-/// subclass (a second procedure and lifetime, and `SetWindowSubclass` lives in `comctl32`, which
-/// this binary does not import). The reply makes it a question: non-zero for a key the shell
+/// subclass (a second procedure and lifetime). The reply makes it a question: non-zero for a key the shell
 /// claimed, zero for one the control should handle.
 const WM_CHILD_KEY: u32 = WM_APP + 1;
 
@@ -2780,6 +2779,8 @@ fn grid_context(hwnd: HWND, lparam: LPARAM) -> &'static [Command] {
             Command::InsertColsRight,
             Command::Comment,
             Command::ChooseEntry,
+            Command::InsertToday,
+            Command::PickDate,
             Command::AcceptEntries,
             Command::DataBars,
             Command::LinkCell,
@@ -3407,6 +3408,17 @@ fn mods() -> keymap::Mods {
     }
 }
 
+/// The key `vk` is, held with `held`: `;` is on another key in every layout, and with Shift in
+/// some, so the keyboard is asked for it.
+fn key_with(vk: u32, held: keymap::Mods) -> keymap::Key {
+    // SAFETY: no arguments but a character; the answer is a copy.
+    let typed = unsafe { VkKeyScanW(u16::from(b';')) } as u16;
+    if held.ctrl && u32::from(typed & 0xff) == vk && typed >> 8 == u16::from(held.shift) {
+        return keymap::Key::Char(';');
+    }
+    keymap::key_for(vk)
+}
+
 /// One keystroke from the window itself; `false` hands it back to `DefWindowProc`, leaving Alt+F4
 /// and the system menu working.
 fn key_down(hwnd: HWND, vk: u32) -> bool {
@@ -3672,8 +3684,8 @@ fn refresh_bands(hwnd: HWND) {
 /// it. `false` means the key was not claimed: back to `DefWindowProc` from the window, and back
 /// to the control from a child, which is what leaves the editor its caret and its own selection.
 fn on_key(hwnd: HWND, mode: state::Mode, vk: u32) -> bool {
-    let key = keymap::key_for(vk);
     let held = mods();
+    let key = key_with(vk, held);
     // Point mode: where a reference could go, an arrow points at a cell and writes its address
     // (`assist::ref_eligible`); anything else ends it. Only Enter mode starts one — in Edit mode
     // the arrows are the caret's — but a reference already pointed at keeps moving in either.
@@ -4973,12 +4985,12 @@ fn do_command(hwnd: HWND, command: Command) {
         text_command(hwnd, command);
         return;
     }
-    // The one verb meaning something *into* an open edit: picking a function while typing inserts
-    // the call at the caret, where committing first would try to store a half-formula, which does
-    // not commit.
-    if matches!(command, Command::FunctionList) {
-        function_list(hwnd);
-        return;
+    // The verbs meaning something *into* an open edit: a function picked while typing, and today's
+    // date, go in at the caret, where committing first would try to store a half-formula.
+    match command {
+        Command::FunctionList => return function_list(hwnd),
+        Command::InsertToday => return insert_today(hwnd),
+        _ => {}
     }
     if !settle_edit(hwnd) && !matches!(command, Command::Exit) {
         return;
@@ -5062,6 +5074,8 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::ColumnWidth => track_size(hwnd, false),
         Command::Comment => comment_on_cell(hwnd),
         Command::ChooseEntry => open_list_menu(hwnd),
+        Command::InsertToday => insert_today(hwnd),
+        Command::PickDate => pick_date(hwnd),
         Command::AcceptEntries => accept_entries(hwnd),
         Command::DataBars => data_bars(hwnd),
         Command::LinkCell => link_cell(hwnd),
@@ -6421,9 +6435,16 @@ fn link_cell(hwnd: HWND) {
 const FIRST_ENTRY: u16 = 40_000;
 
 /// Sheet ▸ Choose from List — the entries of the active cell's list in a menu under it, the one it
-/// holds checked.
+/// holds checked, or the calendar of a cell that holds a date.
 fn open_list_menu(hwnd: HWND) {
-    use grind_sheet::validation;
+    use grind_sheet::{calendar, validation};
+    let drops = with_sheet(hwnd, |state| {
+        calendar::drops(&state.app, state.current, state.selection)
+    });
+    if drops == Some(calendar::Drop::Calendar) {
+        pick_date(hwnd);
+        return;
+    }
     let Some((sheet, offered)) = with_sheet(hwnd, |state| {
         let offered = validation::offered_at(&state.app, state.current, state.selection);
         if offered.is_none() {
@@ -6835,22 +6856,62 @@ fn function_list(hwnd: HWND) {
         let Some((edit, _)) = editor_text(hwnd) else {
             return;
         };
-        let wide = gdi::wide(&insert);
-        // SAFETY: nothing is borrowed; the buffer is a NUL-terminated local that outlives
-        // the call, and both calls dispatch synchronously to this window's own control.
-        unsafe {
-            let _ = SetFocus(Some(edit));
-            SendMessageW(
-                edit,
-                EM_REPLACESEL,
-                Some(WPARAM(1)),
-                Some(LPARAM(wide.as_ptr() as isize)),
-            );
-        }
-        editor_changed(hwnd);
+        insert_in_editor(hwnd, edit, &insert);
     } else {
         begin_edit_with(hwnd, insert, state::Mode::Enter, false);
     }
+}
+
+/// Put `text` in the cell being edited in place of what is selected there, or at the caret.
+fn insert_in_editor(hwnd: HWND, edit: HWND, text: &str) {
+    let wide = gdi::wide(text);
+    // SAFETY: nothing is borrowed; the buffer is a NUL-terminated local that outlives the call,
+    // and both calls dispatch synchronously to this window's own control.
+    unsafe {
+        let _ = SetFocus(Some(edit));
+        SendMessageW(
+            edit,
+            EM_REPLACESEL,
+            Some(WPARAM(1)),
+            Some(LPARAM(wide.as_ptr() as isize)),
+        );
+    }
+    editor_changed(hwnd);
+}
+
+/// Sheet ▸ Insert Today's Date — in the active cell, or at the caret of the one being edited.
+fn insert_today(hwnd: HWND) {
+    use grind_sheet::calendar;
+    let editing = with_sheet(hwnd, |state| state.mode.is_editing()).unwrap_or(false);
+    if editing {
+        let Some((edit, text)) = editor_text(hwnd) else {
+            return;
+        };
+        let before = &text[..editor_caret(edit, &text)];
+        insert_in_editor(hwnd, edit, &calendar::today_after(before));
+        return;
+    }
+    enter_day(hwnd, calendar::Day::today());
+}
+
+/// Sheet ▸ Pick a Date… — a calendar on the active cell's date, or on today.
+fn pick_date(hwnd: HWND) {
+    let day = with_sheet(hwnd, |state| {
+        grind_sheet::calendar::opens_on(&state.app, state.current, state.selection.active)
+    });
+    if let Some(day) = day.and_then(|day| dialog::pick_date(hwnd, day)) {
+        enter_day(hwnd, day);
+    }
+}
+
+/// `day` typed into the active cell.
+fn enter_day(hwnd: HWND, day: grind_sheet::calendar::Day) {
+    with_sheet(hwnd, |state| {
+        let (sheet, at) = (state.current, state.selection.active);
+        let entered = (state.app).enter(sheet, at, &day.iso(), RecalcMode::Document);
+        state.say(entered.err().map(|error| error.to_string()));
+    });
+    refresh(hwnd);
 }
 
 /// The active cell's formula explained — `formula::friendly::explain`, a line a row, read-only:
@@ -9034,6 +9095,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::ColumnWidth
         | Command::Comment
         | Command::ChooseEntry
+        | Command::InsertToday
+        | Command::PickDate
         | Command::AcceptEntries
         | Command::DataBars
         | Command::LinkCell
@@ -10376,6 +10439,8 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::ColumnWidth
         | Command::Comment
         | Command::ChooseEntry
+        | Command::InsertToday
+        | Command::PickDate
         | Command::AcceptEntries
         | Command::DataBars
         | Command::LinkCell

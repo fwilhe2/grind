@@ -545,6 +545,34 @@ fn eval_reads_the_document_and_refuses_what_set_refuses() {
     );
 }
 
+/// `--today` and `TODAY()` are the day it is where the computer is: at both ends of the world it is
+/// never the same one.
+#[test]
+fn today_is_the_day_it_is_here() {
+    let dir = Sandbox::new("today");
+    let path = s(&dir.path("book.fods"));
+    ok(&["new", &path]);
+    let day = |zone: &str| {
+        for args in [
+            ["set", &path, "A1", "--today"],
+            ["set", &path, "B1", "=TODAY()-[.A1]"],
+        ] {
+            let set = Command::new(env!("CARGO_BIN_EXE_grind"))
+                .arg("sheet")
+                .args(args)
+                .env("GRIND_LOCALE", "none")
+                .env("TZ", zone)
+                .output()
+                .unwrap();
+            assert!(set.status.success(), "{set:?}");
+        }
+        assert_eq!(ok(&["get", &path, "B1"]).trim(), "0", "{zone}");
+        ok(&["get", &path, "A1"]).trim().to_owned()
+    };
+    let (east, west) = (day("<+14>-14"), day("<-12>12"));
+    assert!(east > west, "{east} {west}");
+}
+
 /// `--display` takes the spelling a formula bar shows and stores OpenFormula, in each command
 /// that takes a formula; Excel's `Sheet!A1`, which it cannot mean, is refused with the fix.
 #[test]

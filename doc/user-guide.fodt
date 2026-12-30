@@ -50,7 +50,7 @@
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc17">3.3 Entering data</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc17">13</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc18">3.4 Formulas</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc18">14</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc19">3.5 Functions</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc19">15</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc20">3.6 Reading a formula in plain English</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc20">15</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc20">3.6 Reading a formula in plain English</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc20">16</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc21">3.7 Filling, copying and clearing</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc21">16</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc22">3.8 Formatting cells</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc22">16</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc23">3.9 Sheets</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc23">17</text:a></text:p>
@@ -517,6 +517,12 @@
      </text:list-item>
      <text:list-item>
       <text:p>A date with a two-digit year, <text:span text:style-name="T2">30.12.26</text:span>, stays text, and so does a whole number too long to keep all its digits, <text:span text:style-name="T2">12345678901234567890</text:span>. In every window a button beside the message makes it a date or a number.</text:p>
+     </text:list-item>
+     <text:list-item>
+      <text:p><text:span text:style-name="T1">Ctrl+;</text:span><text:s/>enters today&apos;s date, which stays that date, while <text:span text:style-name="T2">=TODAY()</text:span><text:s/>changes every day. In a cell you are editing, it goes in at the cursor. The menus call it <text:span text:style-name="T1">Insert Today&apos;s Date</text:span>. On a Mac it is <text:span text:style-name="T1">Control+;</text:span>.</text:p>
+     </text:list-item>
+     <text:list-item>
+      <text:p><text:span text:style-name="T1">Pick a Date…</text:span><text:s/>opens a calendar under the cell: click a day, or move with the arrow keys and press Enter. <text:span text:style-name="T1">Alt+↓</text:span><text:s/>(<text:span text:style-name="T1">Option+↓</text:span><text:s/>on a Mac) opens it on a cell that holds a date.</text:p>
      </text:list-item>
      <text:list-item>
       <text:p>A duration, <text:span text:style-name="T2">2 days</text:span>, <text:span text:style-name="T2">90 min</text:span>, <text:span text:style-name="T2">1 week</text:span><text:s/>or <text:span text:style-name="T2">2 days 4 hours</text:span>, makes a number of days and shows as <text:span text:style-name="T2">7 days</text:span>, so a column of durations adds up. Months and years stay text.</text:p>
@@ -2849,10 +2855,19 @@
      </table:table-row>
      <table:table-row>
       <table:table-cell>
+       <text:p>Ctrl+;</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Enter today&apos;s date (Control+; on a Mac)</text:p>
+      </table:table-cell>
+      <table:table-cell/>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
        <text:p>Alt+↓</text:p>
       </table:table-cell>
       <table:table-cell>
-       <text:p>Choose from the list of the cell</text:p>
+       <text:p>Choose from the list of the cell, or a date from its calendar</text:p>
       </table:table-cell>
       <table:table-cell/>
      </table:table-row>

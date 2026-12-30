@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Today's date with its key, in a cell and into a formula.
+click 10,5
+key ctrl+;
+click 10,25
+type =TODAY()-
+key ctrl+;
+key return
+# A calendar on a cell that holds a date: a day on, and in the next a month, a year and a week on.
+type 2026-03-10
+key return
+key up
+key alt+down
+key right
+snap calendar
+key return
+key down
+type 2027-03-11
+key return
+key up
+menu Sheet/Pick a Date…
+key pagedown
+key ctrl+pagedown
+key down
+key return
+# One closed without an answer changes nothing.
+key alt+down
+key right
+key escape
+key ctrl+s
+snap saved

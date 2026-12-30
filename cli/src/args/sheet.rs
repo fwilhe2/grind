@@ -684,8 +684,11 @@ pub(crate) struct Set {
     pub(crate) address: String,
     /// The value, or a formula such as '=SUM([.B2:.B4])'; hyphen-leading values are taken
     /// literally, so -1 is a number
-    #[arg(allow_hyphen_values = true)]
-    pub(crate) value: String,
+    #[arg(allow_hyphen_values = true, required_unless_present = "today")]
+    pub(crate) value: Option<String>,
+    /// Enter today's date, which stays that date; =TODAY() changes every day
+    #[arg(long, conflicts_with_all = ["value", "text", "display"])]
+    pub(crate) today: bool,
     /// Store the value as text, whatever it looks like
     #[arg(long, conflicts_with = "display")]
     pub(crate) text: bool,

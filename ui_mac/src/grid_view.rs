@@ -126,6 +126,7 @@ pub struct Pane {
     pub(crate) find_bar: RefCell<Option<Retained<FindBar>>>,
     /// The filter list opened last.
     filter_popover: RefCell<Option<Retained<crate::filter_popover::FilterPopover>>>,
+    date_popover: RefCell<Option<Retained<crate::date_popover::DatePopover>>>,
     /// The data bars' popover opened last.
     bars_popover: RefCell<Option<Retained<crate::bars_popover::BarsPopover>>>,
     /// Whether formulas are read in plain English — View ▸ Friendly Formulas.
@@ -209,6 +210,7 @@ impl Pane {
             document_listeners: RefCell::new(Vec::new()),
             find_bar: RefCell::new(None),
             filter_popover: RefCell::new(None),
+            date_popover: RefCell::new(None),
             bars_popover: RefCell::new(None),
             friendly: Cell::new(true),
             overlays: Cell::new(grind_sheet::view::Overlays::NONE),
@@ -1751,15 +1753,32 @@ impl GridView {
             }
             menu.addItem(&row);
         }
-        let below = {
-            let grid = pane.grid.borrow();
-            let cell = grid.cell(at.row, at.col);
-            let scroll = rect(self.visibleRect());
-            let (x, y) = grid.frozen_at((cell.x, cell.bottom()), (scroll.x, scroll.y));
-            NSPoint::new(x + HEADER_W, y + HEADER_H)
-        };
+        let cell = self.cell_frame(at);
+        let below = NSPoint::new(cell.origin.x, cell.origin.y + cell.size.height);
         menu.popUpMenuPositioningItem_atLocation_inView(None, below, Some(self));
         true
+    }
+
+    /// Where the cell at `at` is drawn in this view.
+    fn cell_frame(&self, at: grind_sheet::Pos) -> NSRect {
+        let grid = self.ivars().grid.borrow();
+        let cell = grid.cell(at.row, at.col);
+        let scroll = rect(self.visibleRect());
+        let (x, y) = grid.frozen_at((cell.x, cell.y), (scroll.x, scroll.y));
+        NSRect::new(
+            NSPoint::new(x + HEADER_W, y + HEADER_H),
+            NSSize::new(cell.w, cell.h),
+        )
+    }
+
+    /// A calendar under the active cell, on its date or on today.
+    pub fn pick_date(&self) {
+        let pane = self.ivars();
+        let (sheet, at) = (pane.sheet.get(), pane.selection.get().active);
+        let day = grind_sheet::calendar::opens_on(&pane.app, sheet, at);
+        let under = self.cell_frame(at);
+        let opened = crate::date_popover::open(pane.me.clone(), sheet, at, day, self, under);
+        *pane.date_popover.borrow_mut() = Some(opened);
     }
 
     /// A click on one of the filter's buttons opens the field's list under it

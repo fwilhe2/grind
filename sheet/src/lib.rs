@@ -25,8 +25,9 @@ mod notebook;
 
 // The document and what changes it.
 pub mod a1;
-pub mod action;
+mod action;
 mod bar;
+pub mod calendar;
 pub mod chart;
 pub mod filter;
 pub mod formula;

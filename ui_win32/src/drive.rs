@@ -57,6 +57,8 @@ fn virtual_key(key: &Key) -> Result<u16, String> {
         "up" => 0x26,
         "right" => 0x27,
         "down" => 0x28,
+        // Where a US keyboard has it.
+        ";" => 0xba,
         _ => 0,
     };
     if named != 0 {
@@ -461,7 +463,7 @@ mod tests {
         assert_eq!(virtual_key(&key("f7")), Ok(0x76));
         assert_eq!(virtual_key(&key("b")), Ok(0x42));
         assert_eq!(virtual_key(&key("5")), Ok(0x35));
-        assert!(virtual_key(&key(";")).is_err());
+        assert!(virtual_key(&key(",")).is_err());
         let mut mac = key("b");
         mac.mods.command = true;
         assert!(virtual_key(&mac).is_err());

@@ -3967,6 +3967,20 @@ fn actions() -> Vec<Verb> {
             },
         ),
         verb(
+            "today",
+            &["<Control>semicolon"],
+            tr!("Insert Today's Date"),
+            tr!("Selection"),
+            |ui| ui.grid.insert_today(),
+        ),
+        verb(
+            "pick-date",
+            &[],
+            tr!("Pick a Date…"),
+            tr!("Selection"),
+            |ui| ui.grid.pick_date(),
+        ),
+        verb(
             "accept",
             &[],
             tr!("Accepted Entries…"),

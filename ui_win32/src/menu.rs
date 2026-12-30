@@ -164,6 +164,10 @@ pub enum Command {
     Comment,
     /// The entries the active cell's list offers, in a menu under it.
     ChooseEntry,
+    /// Today's date in the active cell, or at the caret of the one being edited.
+    InsertToday,
+    /// A calendar to pick the active cell's date from.
+    PickDate,
     /// The selected cells' data bars, asked for in a prompt; emptied, none.
     DataBars,
     /// What may be typed into the selected cells, asked for in a prompt; emptied, anything.
@@ -538,6 +542,8 @@ impl Command {
         Command::ColumnWidth,
         Command::Comment,
         Command::ChooseEntry,
+        Command::InsertToday,
+        Command::PickDate,
         Command::AcceptEntries,
         Command::DataBars,
         Command::LinkCell,
@@ -1567,7 +1573,7 @@ pub const MENUS: &[Menu] = &[
             },
             Item::Verb {
                 command: Command::SheetPrevious,
-                label: "&Previous\tCtrl+PgUp",
+                label: "Pre&vious\tCtrl+PgUp",
             },
             Item::Separator,
             Item::Verb {
@@ -1577,6 +1583,14 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::ChooseEntry,
                 label: "Choose from Li&st\tAlt+Down",
+            },
+            Item::Verb {
+                command: Command::InsertToday,
+                label: "Insert &Today's Date\tCtrl+;",
+            },
+            Item::Verb {
+                command: Command::PickDate,
+                label: "&Pick a Date…",
             },
             Item::Verb {
                 command: Command::AcceptEntries,
@@ -1865,6 +1879,8 @@ pub fn accelerator(key: Key, mods: Mods) -> Option<Command> {
         (Key::F9, false, false) => Some(Command::Recalculate),
         (Key::Char('='), true, _) => Some(Command::ZoomIn),
         (Key::Char('-'), true, false) => Some(Command::ZoomOut),
+        // Where `;` is typed with Shift, as on a German keyboard, Shift is part of the key.
+        (Key::Char(';'), true, _) => Some(Command::InsertToday),
         (Key::Char('D'), true, false) => Some(Command::FillDown),
         (Key::Char('R'), true, false) => Some(Command::FillRight),
         (Key::Char('B'), true, false) => Some(Command::Bold),
@@ -1994,6 +2010,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::ColumnWidth
         | Command::Comment
         | Command::ChooseEntry
+        | Command::InsertToday
+        | Command::PickDate
         | Command::AcceptEntries
         | Command::DataBars
         | Command::LinkCell
@@ -2662,6 +2680,8 @@ mod tests {
             Command::ColumnWidth,
             Command::Comment,
             Command::ChooseEntry,
+            Command::InsertToday,
+            Command::PickDate,
             Command::AcceptEntries,
             Command::DataBars,
             Command::LinkCell,

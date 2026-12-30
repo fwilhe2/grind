@@ -215,6 +215,8 @@ grind decides what you typed by these rules:
 - A date written year first, `2026-01-31`, makes a date; a clock time, `12:30`, makes a time, and one past a day, `37:30`, a length of time.
 - Other ways of writing a date work too, and always show as `2026-12-30`: `30.12.2026` with the day first, `12/30/2026` and `30/12/2026`, whichever day there is, and `2026/12/30`. When `1/5/2026` could be two days, the document's language decides and a message names the other day. In a paste, the other dates of the column decide.
 - A date with a two-digit year, `30.12.26`, stays text, and so does a whole number too long to keep all its digits, `12345678901234567890`. In every window a button beside the message makes it a date or a number.
+- **Ctrl+;** enters today's date, which stays that date, while `=TODAY()` changes every day. In a cell you are editing, it goes in at the cursor. The menus call it **Insert Today's Date**. On a Mac it is **Control+;**.
+- **Pick a Date…** opens a calendar under the cell: click a day, or move with the arrow keys and press Enter. **Alt+↓** (**Option+↓** on a Mac) opens it on a cell that holds a date.
 - A duration, `2 days`, `90 min`, `1 week` or `2 days 4 hours`, makes a number of days and shows as `7 days`, so a column of durations adds up. Months and years stay text.
 - `TRUE` and `FALSE` make logical values.
 - Anything else is text.
@@ -1313,7 +1315,8 @@ These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** 
 | F9 | Recalculate | Outline |
 | F10 | Main menu | Main menu |
 | Alt+Enter | Details | Details |
-| Alt+↓ | Choose from the list of the cell |  |
+| Ctrl+; | Enter today's date (Control+; on a Mac) |  |
+| Alt+↓ | Choose from the list of the cell, or a date from its calendar |  |
 | Shift+F7 | Spelling on and off |  |
 | Ctrl+? |  | List of shortcuts |
 

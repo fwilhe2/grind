@@ -105,6 +105,12 @@ if [ -z "${RUN:-}" ]; then
     told a11y 'value "84", column "B, Amount", row "3", about "formula", 1 selected'
     told a11y 'value "42", column "B, Amount", row "2", about "", 1 selected'
 fi
+drive dates empty.fods
+saved dates
+# 2026-03-11 and 2028-04-18.
+holds dates empty.fods 'office:value="46092"'
+holds dates empty.fods 'office:value="46861"'
+holds dates empty.fods 'table:formula="=TODAY()-DATE('
 drive close empty.fods
 holds close empty.fods 'office:value="67"'
 drive menus empty.fods

@@ -27,6 +27,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use grind_core::utf16;
+use grind_sheet::calendar;
 use grind_sheet::filter::{Picker, Ticked};
 use grind_sheet::find::{self, Search, Towards};
 use grind_sheet::format::{self, Preset, Toggle};
@@ -134,6 +135,9 @@ struct Dom {
     filter_menu: HtmlElement,
     /// What the active cell's list offers, a button an entry.
     list_menu: HtmlElement,
+    date_menu: HtmlElement,
+    date_input: HtmlInputElement,
+    date_set: HtmlElement,
     filter_search: HtmlInputElement,
     filter_list: Element,
     /// How many values there was no room for.
@@ -177,6 +181,9 @@ impl Dom {
             numbers: element(document, "numbers")?,
             filter_menu: element(document, "filter-menu")?,
             list_menu: element(document, "list-menu")?,
+            date_menu: element(document, "date-menu")?,
+            date_input: element(document, "date-input")?,
+            date_set: element(document, "date-set")?,
             filter_search: element(document, "filter-search")?,
             filter_list: element(document, "filter-list")?,
             filter_more: element(document, "filter-more")?,
@@ -331,6 +338,7 @@ impl Ui {
         wire_filter_menu(&ui)?;
         bars::wire(&ui)?;
         wire_list_menu(&ui)?;
+        wire_date_menu(&ui)?;
         Ok(ui)
     }
 
@@ -931,9 +939,12 @@ impl Ui {
     }
 
     /// *Choose from list* — the entries of the active cell's list under it, the one it holds with
-    /// the focus.
+    /// the focus, or the calendar of a cell that holds a date.
     fn open_list_menu(&self) -> Result<(), JsValue> {
         let sheet = self.sheet.get();
+        if calendar::drops(&self.app, sheet, self.selection.get()) == calendar::Drop::Calendar {
+            return self.open_date_menu();
+        }
         let Some(at) = validation::offered_at(&self.app, sheet, self.selection.get()) else {
             self.set_message(tr!("No list for this cell").to_owned());
             return Ok(());
@@ -961,6 +972,12 @@ impl Ui {
             self.set_message(tr!("The cells of this list are empty").to_owned());
             return Ok(());
         };
+        self.open_under_cell(menu)?;
+        focused.focus()
+    }
+
+    /// Show a menu at the active cell.
+    fn open_under_cell(&self, menu: &HtmlElement) -> Result<(), JsValue> {
         menu.set_hidden(false);
         if let Some(cell) = self.dom.body.query_selector("td.active")? {
             let (at, size) = (
@@ -981,7 +998,50 @@ impl Ui {
                 .set_property("left", &format!("{}px", at.left()))?;
             menu.style().set_property("top", &format!("{top}px"))?;
         }
-        focused.focus()
+        Ok(())
+    }
+
+    /// *Pick a date* — the browser's calendar under the active cell, on its date or on today.
+    fn open_date_menu(&self) -> Result<(), JsValue> {
+        let day = calendar::opens_on(&self.app, self.sheet.get(), self.selection.get().active);
+        let input = &self.dom.date_input;
+        input.set_value(&day.iso());
+        self.open_under_cell(&self.dom.date_menu)?;
+        input.focus()?;
+        // Not every browser has it, and then the field itself is there to pick in.
+        let _ = input.show_picker();
+        Ok(())
+    }
+
+    /// The day in the date field, typed into the active cell. An unfinished one is not.
+    fn choose_date(&self) {
+        let day = self.dom.date_input.value();
+        if !day.is_empty() {
+            self.choose(&day);
+        }
+    }
+
+    /// *Insert today's date* — in the active cell, or at the caret of the one being edited.
+    fn insert_today(&self) -> Result<(), JsValue> {
+        if !self.editing.get() {
+            self.choose(&calendar::Day::today().iso());
+            return Ok(());
+        }
+        let formula = &self.dom.formula;
+        let mut text = formula.value();
+        let units = |at: Option<u32>| utf16::byte_of(&text, at.unwrap_or(0) as usize);
+        let (from, to) = (
+            units(formula.selection_start()?),
+            units(formula.selection_end()?),
+        );
+        let today = calendar::today_after(&text[..from]);
+        text.replace_range(from..to, &today);
+        formula.set_value(&text);
+        let caret = utf16::units_before(&text, from + today.len()) as u32;
+        formula.set_selection_range(caret, caret)?;
+        self.pointing.replace(None);
+        self.request_repaint();
+        self.refresh_assist()
     }
 
     /// An entry of the open list typed into its cell.
@@ -1614,6 +1674,16 @@ impl Ui {
             "sheet.comment" => self.edit_comment(),
             "sheet.choose" => {
                 if let Err(error) = self.open_list_menu() {
+                    web_sys::console::error_1(&error);
+                }
+            }
+            "sheet.today" => {
+                if let Err(error) = self.insert_today() {
+                    web_sys::console::error_1(&error);
+                }
+            }
+            "sheet.pick-date" => {
+                if let Err(error) = self.open_date_menu() {
                     web_sys::console::error_1(&error);
                 }
             }
@@ -3500,15 +3570,20 @@ impl Ui {
     }
 
     pub fn is_filter_open(&self) -> bool {
-        self.filter_open.borrow().is_some() || !self.dom.list_menu.hidden() || self.bars.is_open()
+        self.filter_open.borrow().is_some()
+            || !self.dom.list_menu.hidden()
+            || !self.dom.date_menu.hidden()
+            || self.bars.is_open()
     }
 
     /// Close the autofilter's dropdown, a cell's list and the data bars, whichever is open.
     pub fn close_filter_menu(&self) {
         self.bars.close();
-        if !self.dom.list_menu.hidden() {
-            self.dom.list_menu.set_hidden(true);
-            let _ = self.dom.focus_grid();
+        for menu in [&self.dom.list_menu, &self.dom.date_menu] {
+            if !menu.hidden() {
+                menu.set_hidden(true);
+                let _ = self.dom.focus_grid();
+            }
         }
         if self.filter_open.take().is_some() {
             self.dom.filter_menu.set_hidden(true);
@@ -5129,6 +5204,54 @@ fn wire_list_menu(ui: &Rc<Ui>) -> Result<(), JsValue> {
             left.dom.list_menu.set_hidden(true);
         }
     })
+}
+
+/// The date field: a day picked in the browser's calendar is entered at once; one typed into the
+/// field, which changes with every digit, with Enter or the button.
+fn wire_date_menu(ui: &Rc<Ui>) -> Result<(), JsValue> {
+    let typed = Rc::new(Cell::new(false));
+    let (keys, on_key) = (ui.clone(), typed.clone());
+    listen(&ui.dom.date_menu, "keydown", move |event: KeyboardEvent| {
+        on_key.set(true);
+        match event.key().as_str() {
+            "Enter" => {
+                event.prevent_default();
+                keys.choose_date();
+            }
+            "Escape" => {
+                event.prevent_default();
+                keys.close_filter_menu();
+            }
+            _ => {}
+        }
+        event.stop_propagation();
+    })?;
+    let on_focus = typed.clone();
+    listen(&ui.dom.date_input, "focus", move |_: Event| {
+        on_focus.set(false);
+    })?;
+    let picked = ui.clone();
+    listen(&ui.dom.date_input, "change", move |_: Event| {
+        if !typed.get() {
+            picked.choose_date();
+        }
+    })?;
+    let set = ui.clone();
+    listen(&ui.dom.date_set, "click", move |_: Event| set.choose_date())?;
+    let left = ui.clone();
+    listen(
+        &ui.dom.date_menu,
+        "focusout",
+        move |event: web_sys::FocusEvent| {
+            let to = event
+                .related_target()
+                .and_then(|to| to.dyn_into::<web_sys::Node>().ok());
+            // The browser's calendar takes the focus to nowhere.
+            if to.is_some() && !left.dom.date_menu.contains(to.as_ref()) {
+                left.dom.date_menu.set_hidden(true);
+            }
+        },
+    )
 }
 
 /// A plain number that does not fit narrows first, to the first shorter spelling that fits

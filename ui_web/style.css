@@ -1519,6 +1519,11 @@ input[type="text"] {
   max-height: 16rem;
 }
 
+.date-menu {
+  flex-direction: row;
+  align-items: center;
+}
+
 /* The button of the active cell's list, in the charts' layer: in the cell it would count as
    part of what the cell shows. */
 .list-btn {

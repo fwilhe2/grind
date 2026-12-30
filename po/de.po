@@ -5631,7 +5631,10 @@ msgid ""
 "  :merge  :unmerge        — the selection into one cell, or every merge in it undone\n"
 "  :comment [text]         — the comment on this cell, or put one there; :comment! removes it\n"
 "  :accept [entries]       — what may be typed here: red, green or 1..5; :accept! anything\n"
-"  :choose                 — pick from this cell's list\n"
+"  :choose                 — pick from this cell's list, or from the calendar of a date (Alt+Down)\n"
+"  :today                  — today's date in this cell, for good; =TODAY() changes every day\n"
+"  :date                   — a calendar for this cell: arrows a day or a week, PgUp/PgDn a\n"
+"                            month, { } a year, t today, Enter types it\n"
 "  :link [address]         — where this cell links to, or link it; :link! removes it, :follow goes\n"
 "  :total                  — yank the selection's sum (or its count)\n"
 "  :cause                  — to the cell that made the error under the cursor\n"
@@ -5741,7 +5744,10 @@ msgstr ""
 "  :merge  :unmerge        – die Auswahl zu einer Zelle, oder jede Verbindung darin aufheben\n"
 "  :comment [Text]         – der Kommentar dieser Zelle, oder einen setzen; :comment! entfernt ihn\n"
 "  :accept [Einträge]      – was hier eingegeben werden darf: rot, grün oder 1..5; :accept! alles\n"
-"  :choose                 – aus der Liste dieser Zelle wählen\n"
+"  :choose                 – aus der Liste dieser Zelle wählen, bei einem Datum im Kalender (Alt+Ab)\n"
+"  :today                  – heutiges Datum in dieser Zelle, das so bleibt; =TODAY() ändert sich täglich\n"
+"  :date                   – ein Kalender für diese Zelle: Pfeile Tag oder Woche, Bild auf/ab\n"
+"                            Monat, { } Jahr, t heute, Enter trägt den Tag ein\n"
 "  :link [Adresse]         – wohin diese Zelle führt, oder sie verknüpfen; :link! entfernt den\n"
 "                            Link, :follow folgt ihm\n"
 "  :total                  – die Summe (oder Anzahl) der Auswahl kopieren\n"
@@ -12405,3 +12411,66 @@ msgstr "Letzte Eingabe als Datum oder Zahl lesen"
 
 msgid "The last entry is not a date or a number kept as text."
 msgstr "Die letzte Eingabe ist kein Datum und keine Zahl, die Text geblieben ist."
+
+msgid "Insert Today's Date"
+msgstr "Heutiges Datum einfügen"
+
+msgid "Insert today's date"
+msgstr "Heutiges Datum einfügen"
+
+msgid "Pick a Date…"
+msgstr "Datum auswählen …"
+
+msgid "Pick a date…"
+msgstr "Datum auswählen …"
+
+msgid "Pick a Date"
+msgstr "Datum auswählen"
+
+msgid "Pick a date"
+msgstr "Datum auswählen"
+
+msgid "Mo Tu We Th Fr Sa Su"
+msgstr "Mo Di Mi Do Fr Sa So"
+
+msgid "January"
+msgstr "Januar"
+
+msgid "February"
+msgstr "Februar"
+
+msgid "March"
+msgstr "März"
+
+msgid "April"
+msgstr "April"
+
+msgid "May"
+msgstr "Mai"
+
+msgid "June"
+msgstr "Juni"
+
+msgid "July"
+msgstr "Juli"
+
+msgid "August"
+msgstr "August"
+
+msgid "September"
+msgstr "September"
+
+msgid "October"
+msgstr "Oktober"
+
+msgid "November"
+msgstr "November"
+
+msgid "December"
+msgstr "Dezember"
+
+msgid "Enter today's date, which stays that date; =TODAY() changes every day"
+msgstr "Heutiges Datum eintragen, das so bleibt; =TODAY() ändert sich täglich"
+
+msgid "{month} {year}"
+msgstr "{month} {year}"

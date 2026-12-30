@@ -12,6 +12,7 @@ pub mod assist;
 mod barpane;
 pub mod chartpane;
 pub mod chartview;
+mod datepane;
 pub mod geom;
 pub mod keymap;
 
@@ -87,7 +88,10 @@ Spreadsheet:
   :merge  :unmerge        — the selection into one cell, or every merge in it undone
   :comment [text]         — the comment on this cell, or put one there; :comment! removes it
   :accept [entries]       — what may be typed here: red, green or 1..5; :accept! anything
-  :choose                 — pick from this cell's list
+  :choose                 — pick from this cell's list, or from the calendar of a date (Alt+Down)
+  :today                  — today's date in this cell, for good; =TODAY() changes every day
+  :date                   — a calendar for this cell: arrows a day or a week, PgUp/PgDn a
+                            month, { } a year, t today, Enter types it
   :link [address]         — where this cell links to, or link it; :link! removes it, :follow goes
   :total                  — yank the selection's sum (or its count)
   :cause                  — to the cell that made the error under the cursor

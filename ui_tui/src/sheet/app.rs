@@ -191,6 +191,8 @@ pub struct App {
     chart_pane: super::chartpane::Charts,
     /// `:data-bar` — the bars of the selected cells, being chosen (`barpane.rs`).
     bar_pane: Option<super::barpane::Bars>,
+    /// `:date` — the day the calendar is on, while it is open (`datepane.rs`).
+    date_pane: Option<grind_sheet::calendar::Day>,
     /// The selected chart, as its sheet and its index there: what `:chart <words>`, `:chart here`
     /// and `:chart!` mean, else the sheet's last (`doc/chart-handling.md`).
     chart_selected: Option<(usize, usize)>,
@@ -283,6 +285,7 @@ impl App {
             charts_text: String::new(),
             chart_pane: super::chartpane::Charts::default(),
             bar_pane: None,
+            date_pane: None,
             chart_selected: None,
             touched: None,
             text_completion: None,
@@ -467,6 +470,9 @@ impl App {
             self.properties.on_key(key.code, lines, self.help_height());
             return;
         }
+        if self.on_date_pane_key(key.code) {
+            return;
+        }
         if self.on_bar_pane_key(key.code) {
             return;
         }
@@ -577,6 +583,10 @@ impl App {
                 Ok(false) => tr!("not ticked").to_owned(),
                 Err(e) => e.to_string(),
             };
+            return;
+        }
+        if code == KeyCode::Down && mods == KeyModifiers::ALT {
+            self.cmd_choose();
             return;
         }
         let Some(action) = keymap::normal_action(code, mods, visual) else {
@@ -1289,6 +1299,7 @@ impl App {
             || self.properties.is_open()
             || self.chart_pane.is_open()
             || self.bar_pane.is_some()
+            || self.date_pane.is_some()
             || self.charts.is_open()
             || self.code.is_open()
             || self.problems.is_open()
@@ -2039,6 +2050,8 @@ impl App {
             "comment" => self.cmd_comment(),
             "comment!" => self.cmd_set_comment(""),
             "choose" => self.cmd_choose(),
+            "today" => self.enter_day(grind_sheet::calendar::Day::today()),
+            "date" => self.cmd_date(),
             "accept" => self.cmd_accept(),
             "data-bar" => self.cmd_data_bar(),
             "data-bar!" => self.cmd_set_data_bar(""),
@@ -3173,9 +3186,45 @@ impl App {
         self.status = said.map_or_else(|e| e.to_string(), str::to_owned);
     }
 
-    /// `:choose` — the entries the active cell's list offers, numbered, in a pane.
+    /// `:date` — a calendar on the active cell's date, or on today.
+    fn cmd_date(&mut self) {
+        let day = grind_sheet::calendar::opens_on(&self.core, self.sheet, self.active);
+        self.date_pane = Some(day);
+    }
+
+    /// A key while the calendar has them. `false` when there is none.
+    fn on_date_pane_key(&mut self, code: KeyCode) -> bool {
+        use super::datepane::Nav;
+        let Some(day) = &mut self.date_pane else {
+            return false;
+        };
+        match super::datepane::on_key(day, code) {
+            Nav::Stayed => {}
+            Nav::Closed => self.date_pane = None,
+            Nav::Chose(day) => {
+                self.date_pane = None;
+                self.enter_day(day);
+            }
+        }
+        true
+    }
+
+    /// `day` typed into the active cell.
+    fn enter_day(&mut self, day: grind_sheet::calendar::Day) {
+        let input = day.iso();
+        let entered = (self.core).enter(self.sheet, self.active, &input, RecalcMode::Document);
+        self.status = entered.map_or_else(|e| e.to_string(), |_| String::new());
+    }
+
+    /// `:choose` — the entries the active cell's list offers, numbered, in a pane, or the calendar
+    /// of a cell that holds a date.
     fn cmd_choose(&mut self) {
+        use grind_sheet::calendar;
         let here = nav::Selection::at(self.active);
+        if calendar::drops(&self.core, self.sheet, here) == calendar::Drop::Calendar {
+            self.cmd_date();
+            return;
+        }
         let Some(at) = grind_sheet::validation::offered_at(&self.core, self.sheet, here) else {
             tr!("No list for this cell — :accept red, green gives it one")
                 .clone_into(&mut self.status);
@@ -4804,10 +4853,14 @@ impl App {
         if let Mode::Command { buf } = &self.mode {
             frame.set_cursor_position(chrome::command_cursor(status_area, mode, buf));
         }
+        let before = cols.iter().take_while(|(col, _)| *col != self.active.col);
+        let across: u16 = before.map(|(_, width)| width).sum();
+        let cursor = grid_area.x + ROW_HEADER_WIDTH + across;
         if let Some(pane) = &self.bar_pane {
-            let before = cols.iter().take_while(|(col, _)| *col != self.active.col);
-            let across: u16 = before.map(|(_, width)| width).sum();
-            pane.draw(frame, grid_area, grid_area.x + ROW_HEADER_WIDTH + across);
+            pane.draw(frame, grid_area, cursor);
+        }
+        if let Some(day) = self.date_pane {
+            super::datepane::draw(day, frame, grid_area, cursor);
         }
     }
 }
@@ -5937,6 +5990,43 @@ mod tests {
         app.run_command("accept!");
         app.run_command("accept");
         assert!(app.status.starts_with("No rule"), "{}", app.status);
+    }
+
+    /// Today's date is a value that stays, and one step to take back.
+    #[test]
+    fn today_is_entered_and_undone() {
+        let mut app = app();
+        app.active = Pos::new(9, 5);
+        app.run_command("today");
+        let today = grind_sheet::calendar::Day::today().iso();
+        assert_eq!(app.core.input_text(0, app.active).unwrap(), today);
+        press(&mut app, KeyCode::Char('u'));
+        assert_eq!(app.core.input_text(0, app.active).unwrap(), "");
+    }
+
+    /// The calendar opens on the cell's date, with Alt+Down as well, and types the day it is
+    /// moved to.
+    #[test]
+    fn a_date_is_picked_from_the_calendar() {
+        let mut app = app();
+        app.active = Pos::new(9, 5);
+        (app.core)
+            .enter(0, app.active, "2026-12-30", RecalcMode::Document)
+            .unwrap();
+        app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::ALT));
+        let shown = screen(&mut app, 60, 12).join("\n");
+        assert!(shown.contains("December 2026"), "{shown}");
+        assert!(shown.contains("28 29 30 31  1  2  3"), "{shown}");
+        press(&mut app, KeyCode::PageDown);
+        press(&mut app, KeyCode::PageDown);
+        press(&mut app, KeyCode::Down);
+        assert!(screen(&mut app, 60, 12).join("\n").contains("March 2027"));
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.core.input_text(0, app.active).unwrap(), "2027-03-07");
+        assert!(!screen(&mut app, 60, 12).join("\n").contains("March 2027"));
+        app.run_command("date");
+        press(&mut app, KeyCode::Esc);
+        assert_eq!(app.core.input_text(0, app.active).unwrap(), "2027-03-07");
     }
 
     #[test]

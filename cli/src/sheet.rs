@@ -321,13 +321,17 @@ fn run_set(args: &verb::Set, cli: &Cli) -> Result<Report, Failure> {
         file,
         address,
         value,
+        today,
         text,
         display,
         recalc,
     } = args;
     let app = load(file, cli)?;
     let (sheet, pos, _) = single(&app, address)?;
-    let value = typed(&read_stdin_if_dash(value)?, *display)?;
+    let value = match value {
+        Some(value) if !*today => typed(&read_stdin_if_dash(value)?, *display)?,
+        _ => grind_sheet::calendar::Day::today().iso(),
+    };
     // `App::enter` is the typing rule, shared with every GUI: a leading `=` is a
     // formula stored verbatim with its cached value, a leading `'` is text, and
     // `--text` is that same rule spelled as a flag.

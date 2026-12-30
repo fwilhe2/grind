@@ -144,6 +144,10 @@ pub enum Command {
     Comment,
     /// The entries the active cell's list offers, in a menu under it — Insert ▸ Choose from List.
     ChooseEntry,
+    /// Today's date in the active cell, or at the caret of the one being edited.
+    InsertToday,
+    /// A calendar under the active cell.
+    PickDate,
     /// The selected cells' data bars — Format ▸ Conditional Formatting ▸ Data Bars….
     DataBars,
     /// What may be typed into the selected cells — Insert ▸ Accepted Entries….
@@ -468,6 +472,8 @@ impl Command {
             Command::PrintRepeat,
             Command::Comment,
             Command::ChooseEntry,
+            Command::InsertToday,
+            Command::PickDate,
             Command::AcceptEntries,
             Command::DataBars,
             Command::LinkCell,
@@ -565,6 +571,7 @@ impl Command {
                 | Command::Rows(Track::Size)
                 | Command::Columns(Track::Size)
                 | Command::Comment
+                | Command::PickDate
                 | Command::AcceptEntries
                 | Command::DataBars
                 | Command::LinkCell
@@ -730,6 +737,8 @@ impl Command {
             | Command::PrintRepeat
             | Command::Comment
             | Command::ChooseEntry
+            | Command::InsertToday
+            | Command::PickDate
             | Command::AcceptEntries
             | Command::DataBars
             | Command::LinkCell
@@ -797,6 +806,12 @@ pub const CMD: Mods = Mods {
 pub const SHIFT_CMD: Mods = Mods { shift: true, ..CMD };
 pub const OPT_CMD: Mods = Mods {
     option: true,
+    ..CMD
+};
+/// ⌃ alone, for today's date: ⌘; is the system's spelling checker.
+pub const CTRL: Mods = Mods {
+    command: false,
+    control: true,
     ..CMD
 };
 pub const CTRL_CMD: Mods = Mods {
@@ -1484,6 +1499,8 @@ pub static MENUS: &[Menu] = &[
             command("Function…", None, Command::InsertFunction),
             command("Comment on This Cell…", None, Command::Comment),
             command("Choose from List", None, Command::ChooseEntry),
+            command("Insert Today's Date", key(";", CTRL), Command::InsertToday),
+            command("Pick a Date…", None, Command::PickDate),
             command("Accepted Entries…", None, Command::AcceptEntries),
             command("Link This Cell…", None, Command::LinkCell),
             command("Open Link", None, Command::FollowLink),
@@ -1676,6 +1693,8 @@ pub static GRID_CONTEXT: Menu = Menu {
         Item::Separator,
         command("Comment on This Cell…", None, Command::Comment),
         command("Choose from List", None, Command::ChooseEntry),
+        command("Insert Today's Date", key(";", CTRL), Command::InsertToday),
+        command("Pick a Date…", None, Command::PickDate),
         command("Accepted Entries…", None, Command::AcceptEntries),
         command("Data Bars…", None, Command::DataBars),
         command("Link This Cell…", None, Command::LinkCell),
@@ -1971,7 +1990,12 @@ mod tests {
         let mut seen: HashMap<Key, &str> = HashMap::new();
         for (title, key, _) in entries() {
             if let Some(key) = key {
-                assert!(key.mods.command, "{title}: a menu shortcut uses ⌘");
+                // ⌘; is the system's spelling checker.
+                let control = title == "Insert Today's Date" && key.mods.control;
+                assert!(
+                    key.mods.command || control,
+                    "{title}: a menu shortcut uses ⌘"
+                );
                 assert_eq!(
                     key.key,
                     key.key.to_lowercase(),

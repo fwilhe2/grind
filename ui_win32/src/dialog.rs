@@ -423,8 +423,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 mod bars;
+mod month;
 mod notebook;
 pub use bars::data_bars;
+pub use month::pick_date;
 pub use notebook::scratch;
 
 use crate::filter_list::{FilterList, Tick};
@@ -546,6 +548,8 @@ enum Body {
     Tape(Box<notebook::TapeBody>),
     /// The data bars of the selected cells (`bars.rs`).
     Bars(Box<bars::BarsBody>),
+    /// A calendar, and the day it opens on (`month.rs`).
+    Month(grind_sheet::calendar::Day),
 }
 
 /// The alt text modal's own state.
@@ -885,6 +889,7 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
             Body::Chart { .. } => (s(520.0), s(320.0)),
             Body::Tape(_) => (s(820.0), s(560.0)),
             Body::Bars(_) => (s(bars::SIZE.0), s(bars::SIZE.1)),
+            Body::Month(_) => month::size(owner, &body_font),
             Body::Alt(_) => modal::alt_wanted(dpi),
             Body::Pages(pages) => {
                 // As tall as the screen allows, and as wide as the widest page is at that height.
@@ -1065,6 +1070,11 @@ fn run<T>(spec: Spec<'_>, read: impl FnOnce(&mut Modal) -> T) -> Option<T> {
                 continue;
             }
             if message.message == WM_KEYDOWN
+                && month::key(popup, message.hwnd, message.wParam.0 as u16)
+            {
+                continue;
+            }
+            if message.message == WM_KEYDOWN
                 && bars::key(popup, message.hwnd, message.wParam.0 as u16)
             {
                 continue;
@@ -1139,6 +1149,7 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
                 Body::Alt(_) => 5,
                 Body::Tape(_) => 6,
                 Body::Bars(_) => 7,
+                Body::Month(_) => 8,
                 _ => 0,
             };
             (modal.dpi, specs, kind)
@@ -1402,6 +1413,10 @@ fn create_children(popup: HWND, natural: &[f64], titled: bool) {
                 };
                 let first = bars::controls(popup, &make, &set_font, &subclass, body, dpi, dark);
                 (first, RECT::default())
+            }
+            8 => {
+                let month = month::control(popup, &make, body, theme());
+                (month, RECT::default())
             }
             _ => (HWND::default(), RECT::default()),
         };
@@ -1727,6 +1742,7 @@ extern "system" fn modal_proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: 
             let id = with_modal(hwnd, |modal| modal.default_id()).unwrap_or(IDOK.0);
             LRESULT((DC_HASDEFID << 16) | id as isize)
         }
+        WM_NOTIFY if month::notify(hwnd, lparam) => LRESULT(0),
         WM_NOTIFY if notebook::notify(hwnd, lparam) => LRESULT(0),
         WM_LBUTTONDOWN if notebook::click(hwnd, lparam) => LRESULT(0),
         WM_COMMAND => {
@@ -2161,6 +2177,7 @@ fn paint_body(modal: &mut Modal, out: HDC, body: Rect) {
         }
         Body::Tape(_) => notebook::paint(modal, out, body),
         Body::Bars(_) => bars::paint(modal, out),
+        Body::Month(_) => {}
         Body::Chart {
             pictures,
             shown,

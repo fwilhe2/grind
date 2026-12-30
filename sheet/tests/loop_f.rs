@@ -343,7 +343,7 @@ fn changed_lines<'a>(before: &'a str, after: &'a str) -> Vec<(&'a str, &'a str)>
 }
 
 /// Read `BY_HAND`, apply `edit`, and save it back as a projection through the crate's own door.
-fn edited(edit: grind_sheet::action::Action) -> String {
+fn edited(edit: grind_sheet::Action) -> String {
     let mut doc = projection::read(BY_HAND).expect("parses");
     doc.apply(edit).expect("applies");
     String::from_utf8(grind_sheet::write_bytes(&doc, grind_sheet::Form::Projection).expect("saves"))
@@ -354,7 +354,7 @@ fn edited(edit: grind_sheet::action::Action) -> String {
 /// there afterwards.
 #[test]
 fn one_cell_edited_changes_one_line() {
-    let after = edited(grind_sheet::action::Action::SetCell {
+    let after = edited(grind_sheet::Action::SetCell {
         sheet: 0,
         pos: Pos::new(1, 1),
         value: grind_sheet::model::CellValue::Number(4300.0),
@@ -386,7 +386,7 @@ fn one_cell_edited_changes_one_line() {
 /// indentation in front of it and the newline after it are still the file's.
 #[test]
 fn a_formula_edited_changes_its_own_line() {
-    let after = edited(grind_sheet::action::Action::SetFormula {
+    let after = edited(grind_sheet::Action::SetFormula {
         sheet: 0,
         pos: Pos::new(4, 1),
         formula: Some("of:=SUM([.B2:.B4])".to_owned()),
@@ -436,7 +436,7 @@ fn every_projected_document_saves_back_unchanged() {
 /// splice refuses and the document regenerates — the comment is lost, the meaning is not.
 #[test]
 fn a_value_that_becomes_a_formula_regenerates_rather_than_lying() {
-    let after = edited(grind_sheet::action::Action::SetFormula {
+    let after = edited(grind_sheet::Action::SetFormula {
         sheet: 0,
         pos: Pos::new(1, 1),
         formula: Some("of:=4200*2".to_owned()),
@@ -458,7 +458,7 @@ fn a_value_that_becomes_a_formula_regenerates_rather_than_lying() {
 /// already the flag that says so, and this is it doing the same job for a second form.
 #[test]
 fn a_style_edit_regenerates() {
-    let after = edited(grind_sheet::action::Action::SetStyle {
+    let after = edited(grind_sheet::Action::SetStyle {
         sheet: 0,
         pos: Pos::new(0, 0),
         style: Some(std::sync::Arc::new(grind_sheet::style::CellStyle {
@@ -509,7 +509,7 @@ fn many_lines_together_may_not_cover_more_than_a_file_may_hold() {
 #[test]
 fn a_document_read_from_odf_has_no_projection_to_splice() {
     let mut doc = Document::default();
-    doc.apply(grind_sheet::action::Action::SetCell {
+    doc.apply(grind_sheet::Action::SetCell {
         sheet: 0,
         pos: Pos::new(0, 0),
         value: grind_sheet::model::CellValue::Number(1.0),

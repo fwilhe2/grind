@@ -55,6 +55,10 @@ pub fn action_for(chord: &Chord, editing: bool) -> Option<Action> {
         "Escape" => return Some(Action::Cancel),
         _ => {}
     }
+    // Today's date, into the grid or at the caret. `;` is typed with Shift on some keyboards.
+    if chord.primary && !chord.alt && chord.key == ";" {
+        return Some(Action::Run("sheet.today"));
+    }
     // Everything else while editing belongs to the `<input>`: its caret, its
     // selection, its input method.
     if editing {

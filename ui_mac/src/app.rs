@@ -417,6 +417,8 @@ impl Delegate {
             | Command::PrintRepeat
             | Command::Comment
             | Command::ChooseEntry
+            | Command::InsertToday
+            | Command::PickDate
             | Command::AcceptEntries
             | Command::DataBars
             | Command::LinkCell

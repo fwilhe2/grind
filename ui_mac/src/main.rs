@@ -46,6 +46,8 @@ mod chart_preview;
 mod clipboard;
 mod code;
 #[cfg(target_os = "macos")]
+mod date_popover;
+#[cfg(target_os = "macos")]
 mod describe;
 mod document;
 mod drive;

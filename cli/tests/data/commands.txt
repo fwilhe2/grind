@@ -463,10 +463,11 @@ grind sheet rule --underline
 grind sheet set
 grind sheet set 1: <FILE> (required)
 grind sheet set 2: <ADDRESS> (required)
-grind sheet set 3: <VALUE> (required)
+grind sheet set 3: <VALUE>
 grind sheet set --display
 grind sheet set --recalc
 grind sheet set --text
+grind sheet set --today
 grind sheet sort
 grind sheet sort 1: <FILE> (required)
 grind sheet sort 2: <RANGE> (required)

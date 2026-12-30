@@ -266,17 +266,12 @@ fn seconds_text(seconds: f64) -> String {
     }
 }
 
-/// The current instant as a serial number, for `NOW` and `TODAY`.
-///
-/// ponytail: UTC, not local time (§6.10.16 says the current locale); `std` has no time zone. Off
-/// by at most one zone offset. Give `Engine` a clock from the shell when one has a locale worth
-/// respecting.
+/// The current instant in this computer's time zone as a serial number, for `NOW` and `TODAY`.
+/// UTC under WASI, which has no time zone to ask for.
 #[must_use]
 pub fn now(null_date: i64) -> f64 {
-    let seconds = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0.0, |d| d.as_secs_f64());
-    seconds / DAY - null_date as f64
+    let here = chrono::Local::now().naive_local().and_utc();
+    here.timestamp_millis() as f64 / 1000.0 / DAY - null_date as f64
 }
 
 #[cfg(kani)]

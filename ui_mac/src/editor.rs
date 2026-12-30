@@ -840,17 +840,38 @@ impl Pane {
             self.begin_edit(Seed::Text(call));
             return;
         }
+        self.insert_at_caret(|_| call);
+    }
+
+    /// Put what `text` makes of the text before the caret there, in place of what is selected.
+    fn insert_at_caret(&self, text: impl FnOnce(&str) -> String) {
         let Some(field) = self.edit.borrow().as_ref().map(|edit| edit.field.clone()) else {
             return;
         };
         if let Some(editor) = field.currentEditor() {
             let range = editor.selectedRange();
-            editor.replaceCharactersInRange_withString(range, &NSString::from_str(&call));
-            let caret = range.location + call.encode_utf16().count();
+            let typed = field.stringValue().to_string();
+            let text = text(&typed[..utf16::byte_of(&typed, range.location)]);
+            editor.replaceCharactersInRange_withString(range, &NSString::from_str(&text));
+            let caret = range.location + text.encode_utf16().count();
             editor.setSelectedRange(NSRange::new(caret, 0));
         }
         self.refresh_assist();
         self.edit_changed();
+    }
+
+    /// Today's date: in the active cell, or at the caret of the one being edited.
+    pub fn insert_today(&self) {
+        use grind_sheet::calendar;
+        if self.is_editing() {
+            self.insert_at_caret(calendar::today_after);
+            return;
+        }
+        let (sheet, at) = (self.sheet.get(), self.selection.get().active);
+        let today = calendar::Day::today().iso();
+        let entered = self.app.enter(sheet, at, &today, RecalcMode::Document);
+        let said = entered.err().map(|error| error.to_string());
+        self.say(said.as_deref().map(|why| (why, None)));
     }
 
     /// Say a sentence in the banner, with a button when it offers one — or hide it.

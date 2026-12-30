@@ -11,7 +11,7 @@ use grind_core::{said, tr};
 use std::path::Path;
 
 use grind_sheet::nav::Dir;
-use grind_sheet::{Pos, RecalcMode};
+use grind_sheet::{Pos, RecalcMode, calendar};
 use grind_text::caret::Editor;
 use grind_text::table_look::Axis;
 use grind_text::{App, Caret};
@@ -62,6 +62,7 @@ impl Pane {
                 | Command::InsertColsRight
                 | Command::DeleteCols
                 | Command::ChooseEntry
+                | Command::PickDate
                 | Command::AcceptEntries
                 | Command::DataBars
         );
@@ -243,6 +244,18 @@ impl Pane {
                     return;
                 };
                 verbs::comment_on(&self.app, sheet, at, &text).map(|_| ())
+            }
+            Command::InsertToday => return self.insert_today(),
+            Command::PickDate => {
+                if let Some(view) = self.grid_view() {
+                    view.pick_date();
+                }
+                return;
+            }
+            Command::ChooseEntry
+                if calendar::drops(&self.app, sheet, selection) == calendar::Drop::Calendar =>
+            {
+                return self.structure(Command::PickDate, mtm);
             }
             Command::ChooseEntry => {
                 if !self.grid_view().is_some_and(|view| view.offer_list()) {

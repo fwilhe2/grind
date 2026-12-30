@@ -27,7 +27,7 @@ use std::sync::Arc;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
-use grind_sheet::{App, Pos};
+use grind_sheet::{App, Pos, calendar};
 use gtk::{gio, glib};
 use libadwaita::subclass::prelude::ObjectSubclassIsExt;
 
@@ -60,6 +60,13 @@ const UNDERLINE: f64 = 2.0;
 /// One wheel notch or one press of the zoom keys, as a factor rather than a step: zooming
 /// out and back in again lands where it started.
 pub const ZOOM_STEP: f64 = 1.1;
+
+/// Show `day` and its month.
+fn show_day(month: &gtk::Calendar, day: calendar::Day) {
+    let (y, m, d) = day.ymd();
+    let date = glib::DateTime::from_local(y as i32, m as i32, d as i32, 0, 0, 0.0);
+    month.select_day(&date.unwrap());
+}
 
 fn millis(elapsed: std::time::Duration) -> u64 {
     u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
@@ -367,6 +374,16 @@ impl Grid {
     /// Offer the active cell's list under it. Whether it has one.
     pub fn choose(&self) -> bool {
         self.imp().choose()
+    }
+
+    /// Enter today's date, or put it at the caret of the cell being edited.
+    pub fn insert_today(&self) {
+        self.imp().insert_today();
+    }
+
+    /// Offer a calendar under the active cell.
+    pub fn pick_date(&self) {
+        self.imp().pick_date();
     }
 
     /// Filter the selection, or clear the filter the sheet already has (§9.4) — the
@@ -838,6 +855,8 @@ pub fn cell_menu_model() -> gio::Menu {
     range.append(Some(tr!("Unmerge Cells")), Some("win.unmerge"));
     range.append(Some(tr!("Comment on This Cell…")), Some("win.comment"));
     range.append(Some(tr!("Choose from List")), Some("win.choose"));
+    range.append(Some(tr!("Insert Today's Date")), Some("win.today"));
+    range.append(Some(tr!("Pick a Date…")), Some("win.pick-date"));
     range.append(Some(tr!("Accepted Entries…")), Some("win.accept"));
     range.append(Some(tr!("Link This Cell…")), Some("win.link"));
     range.append(Some(tr!("Open Link")), Some("win.follow-link"));
@@ -1013,6 +1032,7 @@ mod imp {
     use gtk::pango;
     use gtk::subclass::prelude::*;
     use std::collections::HashMap;
+    use std::rc::Rc;
 
     use grind_sheet::RecalcMode;
     use grind_sheet::formula::display;
@@ -3771,14 +3791,20 @@ mod imp {
             Some((at, GridGeom::list_button(&cell)))
         }
 
-        /// Offer the list of the active cell under it (`win.choose`): Enter or a click types the
-        /// entry. Whether it has one.
+        /// Offer the list of the active cell under it (`win.choose`), or the calendar where it holds
+        /// a date: Enter or a click types the entry. Whether it has one.
         pub fn choose(&self) -> bool {
-            let (Some(app), Some((at, button))) = (self.app.borrow().clone(), self.list_button())
-            else {
+            let Some(app) = self.app.borrow().clone() else {
                 return false;
             };
             let sheet = self.sheet.get();
+            if calendar::drops(&app, sheet, self.selection.get()) == calendar::Drop::Calendar {
+                self.pick_date();
+                return true;
+            }
+            let Some((at, button)) = self.list_button() else {
+                return false;
+            };
             let choices = grind_sheet::validation::choices(&app, sheet, at);
             let now = app.input_text(sheet, at).unwrap_or_default();
             let list = gtk::ListBox::new();
@@ -3828,6 +3854,15 @@ mod imp {
                     }
                 }
             ));
+            self.pop_up(&popover);
+            if let Some(row) = current {
+                row.grab_focus();
+            }
+            true
+        }
+
+        /// Show a popover at a cell; once it closes, the keyboard is the grid's again.
+        fn pop_up(&self, popover: &gtk::Popover) {
             popover.connect_closed(glib::clone!(
                 #[weak(rename_to = grid)]
                 self.obj(),
@@ -3842,10 +3877,117 @@ mod imp {
                 }
             ));
             popover.popup();
-            if let Some(row) = current {
-                row.grab_focus();
+        }
+
+        /// A calendar under the active cell (`win.pick-date`): a click on a day enters it, and so
+        /// does Enter once the arrows have moved to it.
+        pub fn pick_date(&self) {
+            let Some(app) = self.app.borrow().clone() else {
+                return;
+            };
+            self.commit(None);
+            if self.mode.get().is_editing() {
+                return;
             }
-            true
+            let (sheet, at) = (self.sheet.get(), self.selection.get().active);
+            let day = Rc::new(Cell::new(calendar::opens_on(&app, sheet, at)));
+            let month = gtk::Calendar::new();
+            show_day(&month, day.get());
+            let popover = gtk::Popover::builder()
+                .child(&month)
+                .has_arrow(false)
+                .position(gtk::PositionType::Bottom)
+                .build();
+            popover.set_parent(&*self.obj());
+            let cell = self.geom().cell_rect(at.row, at.col);
+            popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(
+                cell.x as i32,
+                cell.y as i32,
+                cell.w as i32,
+                cell.h as i32,
+            )));
+            let enter = Rc::new(glib::clone!(
+                #[weak(rename_to = grid)]
+                self.obj(),
+                #[weak]
+                popover,
+                move |day: calendar::Day| {
+                    popover.popdown();
+                    grid.imp().chose(sheet, at, &day.iso());
+                }
+            ));
+            month.connect_day_selected(glib::clone!(
+                #[strong]
+                day,
+                move |month| {
+                    let date = month.date();
+                    let (y, m, d) = (date.year(), date.month(), date.day_of_month());
+                    if let Some(now) = calendar::Day::new(y.into(), m.into(), d.into()) {
+                        day.set(now);
+                    }
+                }
+            ));
+            // Not on `day-selected`: the heading's arrows select a day as well.
+            let click = gtk::GestureClick::new();
+            click.connect_released(glib::clone!(
+                #[strong]
+                day,
+                #[strong]
+                enter,
+                #[weak]
+                month,
+                move |_, _, x, y| {
+                    let under = month.pick(x, y, gtk::PickFlags::DEFAULT);
+                    if under.is_some_and(|label| label.has_css_class("day-number")) {
+                        enter(day.get());
+                    }
+                }
+            ));
+            month.add_controller(click);
+            let keys = gtk::EventControllerKey::new();
+            keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+            keys.connect_key_pressed(glib::clone!(
+                #[weak]
+                month,
+                #[upgrade_or]
+                glib::Propagation::Proceed,
+                move |_, key, _, mods| {
+                    use calendar::Step;
+                    use gtk::gdk::Key as K;
+                    let year = mods.contains(gtk::gdk::ModifierType::CONTROL_MASK);
+                    let months = if year { 12 } else { 1 };
+                    let step = match key {
+                        K::Left => Step::Days(-1),
+                        K::Right => Step::Days(1),
+                        K::Up => Step::Days(-7),
+                        K::Down => Step::Days(7),
+                        K::Page_Up => Step::Months(-months),
+                        K::Page_Down => Step::Months(months),
+                        K::Return | K::KP_Enter | K::space => {
+                            enter(day.get());
+                            return glib::Propagation::Stop;
+                        }
+                        _ => return glib::Propagation::Proceed,
+                    };
+                    show_day(&month, day.get().moved(step));
+                    glib::Propagation::Stop
+                }
+            ));
+            month.add_controller(keys);
+            self.pop_up(&popover);
+            month.grab_focus();
+        }
+
+        /// Today's date (`win.today`): in the active cell, or at the caret of the one being edited.
+        pub fn insert_today(&self) {
+            if self.mode.get().is_editing() {
+                let text = self.buffer.text().to_string();
+                let caret = self.caret();
+                self.replace(caret..caret, &calendar::today_after(&text[..caret]));
+            } else {
+                let today = calendar::Day::today().iso();
+                self.chose(self.sheet.get(), self.selection.get().active, &today);
+            }
         }
 
         /// The entry picked from a list, typed into its cell.

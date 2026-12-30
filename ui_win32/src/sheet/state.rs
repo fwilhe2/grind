@@ -153,6 +153,8 @@ fn editing(mode: Mode, key: Key, mods: Mods) -> Outcome {
         Key::Char('S') if mods.ctrl => {
             menu::accelerator(key, mods).map_or(Outcome::Passthrough, Outcome::Do)
         }
+        // Today's date goes in at the caret.
+        Key::Char(';') if mods.ctrl => Outcome::Do(Command::InsertToday),
         // Everything else belongs to the editor: its caret, its selection, its own undo.
         _ => Outcome::Passthrough,
     }
