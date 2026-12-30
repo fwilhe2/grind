@@ -186,6 +186,12 @@ impl From<FormulaError> for Value {
     }
 }
 
+/// Whether two numbers are one but for a rounding error: within 2⁻⁴⁸ of `a`, the last four or five
+/// of its bits, as LibreOffice compares (`doc/ods-format.md` §4.1).
+pub(crate) fn nearly(a: f64, b: f64) -> bool {
+    a == b || (a - b).abs() < a.abs() * 2f64.powi(-48)
+}
+
 /// Text → Number, the strict half of §6.3.5. Locale-free: `.` is the decimal separator and there
 /// are no group separators, since a formula's text does not change meaning across a border.
 pub(super) fn parse_number(s: &str) -> Option<f64> {

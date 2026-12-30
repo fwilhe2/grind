@@ -10,7 +10,7 @@
 //! Only where IEEE 754 disagrees with §6 — a division that must be `#DIV/0!` — is it written out.
 
 use super::super::eval::Skip;
-use super::super::value::{FormulaError, Value};
+use super::super::value::{FormulaError, Value, nearly};
 use super::Args;
 
 type Answer = Result<Value, FormulaError>;
@@ -350,14 +350,27 @@ fn power(args: &mut Args) -> Answer {
 }
 
 /// §6.16.42: the result carries the sign of the *divisor*, so `MOD(-3;2)` is 1 and not -1.
-/// Rust's `%` keeps the sign of the dividend, which is the other convention.
+/// Rust's `%` is exact and keeps the sign of the dividend, which is the other convention. Two whole
+/// numbers have their exact remainder; with a fraction, one that is only a rounding error is 0
+/// (`doc/ods-format.md` §4.1).
 fn modulo(args: &mut Args) -> Answer {
     args.arity(2..=2)?;
     let (a, b) = (args.number(0)?, args.number(1)?);
     if b == 0.0 {
         return Err(FormulaError::DivZero);
     }
-    Ok(Value::number(a - b * (a / b).floor()))
+    let rest = a % b;
+    // `a - rest` is the multiple of `b` next to `a` towards zero, and one step on the other one.
+    let step = b.copysign(a);
+    let whole = a.fract() == 0.0 && b.fract() == 0.0;
+    if rest == 0.0 || !whole && (nearly(a, a - rest) || nearly(a, a - rest + step)) {
+        return Ok(Value::Number(0.0));
+    }
+    Ok(Value::number(if (rest < 0.0) == (b < 0.0) {
+        rest
+    } else {
+        rest + b
+    }))
 }
 
 /// §6.16.40 `LOG(N; Base = 10)`.

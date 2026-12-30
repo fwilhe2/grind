@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::formula::eval::{Address, Engine, from_cell, order};
 use crate::formula::parse::{Expr, parse};
 use crate::formula::shift::shift;
-use crate::formula::value::Value;
+use crate::formula::value::{Value, nearly};
 use crate::model::{CellValue, Document, NumberKind, Pos};
 use crate::rule::{call, split_pair};
 
@@ -240,15 +240,15 @@ impl Test {
         let Some(b) = b else { return false };
         let within = || {
             let (low, high) = (a.min(b), a.max(b));
-            (n > low || near(n, low)) && (n < high || near(n, high))
+            (n > low || nearly(n, low)) && (n < high || nearly(n, high))
         };
         match self.is {
-            Is::Equal => near(n, a),
-            Is::NotEqual => !near(n, a),
-            Is::Less => n < a && !near(n, a),
-            Is::AtMost => n < a || near(n, a),
-            Is::Greater => n > a && !near(n, a),
-            Is::AtLeast => n > a || near(n, a),
+            Is::Equal => nearly(n, a),
+            Is::NotEqual => !nearly(n, a),
+            Is::Less => n < a && !nearly(n, a),
+            Is::AtMost => n < a || nearly(n, a),
+            Is::Greater => n > a && !nearly(n, a),
+            Is::AtLeast => n > a || nearly(n, a),
             Is::Between => within(),
             Is::NotBetween => !within(),
         }
@@ -288,11 +288,6 @@ impl Test {
             (Is::AtLeast, false) => tr!("at least {value}", value = shown(&self.bound)),
         }
     }
-}
-
-/// Equal but for the last bits, which is how LibreOffice compares here.
-fn near(a: f64, b: f64) -> bool {
-    a == b || (a - b).abs() < a.abs() * f64::EPSILON * 16.0
 }
 
 /// A formula as a person reads one, `B1>C1`.
@@ -776,7 +771,7 @@ fn accepted(
                         crate::numfmt::general_in(value, kind, doc.null_date, doc.locale.as_ref());
                     Some(typed.encode_utf16().count() as f64)
                 }
-                Measure::Whole => number.filter(|n| near(*n, n.round())),
+                Measure::Whole => number.filter(|n| nearly(*n, n.round())),
                 Measure::Decimal | Measure::Date | Measure::Time => number,
             };
             n.is_some_and(|n| test.passes(n, |formula| engine.eval(formula, at)))
@@ -802,7 +797,7 @@ fn accepted(
 /// that reads like it never.
 fn alike(offered: &Value, typed: &Value) -> bool {
     match (offered, typed) {
-        (Value::Number(a), Value::Number(b)) => near(*a, *b),
+        (Value::Number(a), Value::Number(b)) => nearly(*a, *b),
         (Value::Error(_), _) => false,
         _ => order(offered, typed) == Some(std::cmp::Ordering::Equal),
     }

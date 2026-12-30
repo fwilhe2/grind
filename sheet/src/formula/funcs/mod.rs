@@ -989,6 +989,59 @@ mod tests {
     }
 
     #[test]
+    fn a_remainder_of_whole_numbers_is_exact_and_has_the_sign_of_the_divisor() {
+        for (formula, expected) in [
+            ("=MOD(1E17;3)", 1.0),
+            ("=MOD(1E300;7)", 1.0),
+            ("=MOD(9007199254740991;10)", 1.0),
+            ("=MOD(5;1E20)", 5.0),
+            ("=MOD(7;3)", 1.0),
+            ("=MOD(-7;3)", 2.0),
+            ("=MOD(7;-3)", -2.0),
+            ("=MOD(-7;-3)", -1.0),
+        ] {
+            assert_eq!(number(formula), expected, "{formula}");
+        }
+        for formula in ["=MOD(6;3)", "=MOD(-6;3)", "=MOD(6;-3)", "=MOD(0;-3)"] {
+            assert_eq!(number(formula).to_bits(), 0, "{formula} is 0, not -0");
+        }
+    }
+
+    #[test]
+    fn a_remainder_that_is_only_a_rounding_error_is_zero() {
+        for formula in [
+            "=MOD(1;0.1)",
+            "=MOD(0.3;0.1)",
+            "=MOD(-0.3;0.1)",
+            "=MOD(0.3;-0.1)",
+            "=MOD(4.35;0.05)",
+            "=MOD(1000000.1;0.1)",
+            "=MOD(3.000000000000001;1)",
+            "=MOD(2.9999999999999996;1)",
+        ] {
+            assert_eq!(number(formula).to_bits(), 0, "{formula}");
+        }
+        for (formula, expected) in [
+            ("=MOD(0.35;0.1)", 0.05),
+            ("=MOD(-0.35;0.1)", 0.05),
+            ("=MOD(3.0000000000001;1)", 1e-13),
+            ("=MOD(1E-20;1)", 1e-20),
+        ] {
+            let got = number(formula);
+            assert!((got - expected).abs() <= 1e-15, "{formula} is {got}");
+        }
+        assert!(number("=MOD(1E-20;1)") > 0.0);
+    }
+
+    #[test]
+    fn a_large_number_is_even_or_odd_by_its_own_last_digit() {
+        assert_eq!(eval("=ISODD(1E20)"), Value::Bool(false));
+        assert_eq!(eval("=ISEVEN(-1E20)"), Value::Bool(true));
+        assert_eq!(eval("=ISODD(9007199254740991)"), Value::Bool(true));
+        assert_eq!(eval("=ISODD(-3)"), Value::Bool(true));
+    }
+
+    #[test]
     fn rounding_steps_the_value_a_cell_shows_not_its_binary_neighbour() {
         // `doc/ods-format.md` §4.1, measured: 0.285 is 0.28499999999999998 in binary and
         // shows as 0.285, and the oracle rounds what it shows.

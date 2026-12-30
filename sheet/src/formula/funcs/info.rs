@@ -37,8 +37,8 @@ pub(super) fn call(name: &str, args: &mut Args) -> Option<Answer> {
         // §6.13.15: every error *except* #N/A, which is the one users enter on purpose.
         "ISERR" => is(args, |v| v.error().is_some_and(|e| e != FormulaError::NA)),
         "ISNA" => is(args, |v| v.error() == Some(FormulaError::NA)),
-        "ISEVEN" => parity(args, 0),
-        "ISODD" => parity(args, 1),
+        "ISEVEN" => parity(args, 0.0),
+        "ISODD" => parity(args, 1.0),
         "ISREF" => is_ref(args),
         "AREAS" => areas(args),
         "ISFORMULA" => is_formula(args),
@@ -243,10 +243,10 @@ fn sheets(args: &mut Args) -> Answer {
 
 /// §6.13.17 `ISEVEN` and §6.13.23 `ISODD`: `X` truncated, then its remainder by two. A logical is a
 /// number here, and an empty cell 0 (§6.3.5).
-fn parity(args: &mut Args, remainder: i64) -> Answer {
+fn parity(args: &mut Args, remainder: f64) -> Answer {
     args.arity(1..=1)?;
-    let x = args.number(0)?.trunc() as i64;
-    Ok(Value::Bool(x.rem_euclid(2) == remainder))
+    let x = args.number(0)?.trunc();
+    Ok(Value::Bool((x % 2.0).abs() == remainder))
 }
 
 /// §6.13.22 `ISREF`: whether the argument is a reference — never an error, even of one that failed.

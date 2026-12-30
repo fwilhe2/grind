@@ -10,7 +10,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 Loop E compares generated formulas with LibreOffice and allows a relative difference of 1e-14. That misses a mistake
 both programs make, and it never asks how far either is from the true answer. `MOD(1E17;3)` was wrong until somebody
-tried it by hand (`mod-is-exact.md`).
+tried it by hand.
 
 The proofs (`doc/differential-fuzz.md`, part III) cover dates, column letters and moving references. They leave out
 arithmetic, since "floats, whose right answer is LibreOffice's rather than a specification of ours".
@@ -38,5 +38,5 @@ Two checks, each for what it can really say:
 
 - All of the arithmetic cannot be proved right. `SIN`, `LN` or `NORMSDIST` are approximations, for which one can only
   state how large the error gets, and that is measured rather than proved.
-- After `mod-is-exact.md`, `sum-keeps-small-amounts.md` and `nearly-equal-numbers-are-equal.md`, or it reports what is
+- After `sum-keeps-small-amounts.md` and `nearly-equal-numbers-are-equal.md`, or it reports what is
   known already.

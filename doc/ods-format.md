@@ -779,6 +779,9 @@ table:use-regular-expressions="false"/>` — the reading this build gives every 
 | `CONCATENATE("a";1;TRUE())` | `a11` | §6.3.14: a true Logical is `"TRUE"` | **the spec**: `a1TRUE`, as `&` already gives |
 | `IFERROR([.C9];1)` (empty) | 0 | "return X" | X, reduced as `IF` reduces a branch |
 | `ROUNDDOWN(4.35*100;0)`, `ROUNDUP(0.1+0.2;1)`, `QUOTIENT(0.3;0.1)` | 435, 0.3, 3 | silent | the scaled value is read to **fifteen significant digits** before it is stepped — `434.99999999999994` is 435 — and a difference in the fifteenth digit still counts (`ROUNDUP(1.00000000000001)` is 2). LibreOffice's `ROUND`, `TRUNC` and `INT` do the same (`ROUND(0.285;2)` is 0.29, `TRUNC(4.35*100)` 435) |
+| `MOD(1E17;3)`, `MOD(1E16;3)`, `MOD(1E300;7)`; `MOD(1E15;3)` (measured 2026-12-30, 26.8) | 0, 0, 0; 1 | "the remainder when one number is divided by another" | **the spec**: 1 each time. Two whole numbers have their exact remainder |
+| `MOD(1;0.1)`, `MOD(0.3;0.1)`, `MOD(-0.3;0.1)`, `MOD(1000000.1;0.1)`, `MOD(3.00000000000001;1)`; `MOD(3.0000000000001;1)` (measured 2026-12-30, 26.8) | 0 for the first five; 9.99E-14 | silent | with a fraction, a number within 2⁻⁴⁸ of itself of a multiple is that multiple, and the remainder 0 (`value::nearly`) |
+| `MOD(-5;1E20)`, `MOD(-1E-20;1)` (measured 2026-12-30, 26.8) | `#VALUE!` | the sign of the divisor | **the spec**, as near as a number can be stored: 1E20 and 1 |
 | `MROUND(-10;3)`, `MROUND(10;-3)`, `MROUND(5;0)` | -9, 9, 0 | no sign constraint | the nearest multiple whatever the signs; a multiple of zero is zero |
 | `MROUND(-7.5;-5)` | -10 (a tie away from zero) | "the greater one" | **the spec**: -5 |
 | `QUOTIENT(1;0)` | `Err:502` | `B ≠ 0` | `#DIV/0!` |

@@ -8,6 +8,7 @@
 use grind_core::locale::Locale;
 use serde::{Deserialize, Serialize};
 
+use crate::formula::value::nearly;
 use crate::numfmt::{self, Op};
 
 /// One comparison.
@@ -47,7 +48,7 @@ impl Condition {
     pub(crate) fn keeps(&self, number: Option<f64>, text: &str, locale: Option<&Locale>) -> bool {
         self.0.iter().all(|Test { op, value }| {
             let equal = match number {
-                Some(n) => same(n, *value),
+                Some(n) => nearly(n, *value),
                 None => !text.is_empty() && text == numfmt::spell_number(*value, locale),
             };
             let order = number.filter(|_| !equal).map(|n| n < *value);
@@ -110,11 +111,6 @@ fn number(typed: &str, locale: Option<&Locale>, null_date: i64) -> Option<f64> {
     crate::iso_typed(typed, null_date)
         .or_else(|| crate::per_cent(typed, locale).map(|(n, _)| n))
         .or_else(|| crate::reading::read(typed, locale, false).map(|(n, _)| n))
-}
-
-/// Whether two numbers are one, but for what arithmetic in binary leaves over.
-fn same(a: f64, b: f64) -> bool {
-    a == b || (a - b).abs() < a.abs() * 2f64.powi(-48)
 }
 
 #[cfg(test)]
