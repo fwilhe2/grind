@@ -6795,7 +6795,7 @@ fn zoom_by(hwnd: HWND, factor: f64) {
 }
 
 fn zoom_to(hwnd: HWND, zoom: f64) {
-    let zoom = zoom.clamp(0.25, 4.0);
+    let zoom = grind_sheet::look::within_zoom(zoom);
     with_sheet(hwnd, |state| {
         state.geom.zoom = zoom;
         state.say(Some(tr!(
@@ -8881,7 +8881,7 @@ fn recall_window(hwnd: HWND) {
     };
     with_sheet(hwnd, |state| {
         state.details = seen.details;
-        state.geom.zoom = seen.zoom.clamp(0.25, 4.0);
+        state.geom.zoom = grind_sheet::look::within_zoom(seen.zoom);
     });
     with_text(hwnd, |text| {
         text.details = seen.details;
@@ -10835,17 +10835,18 @@ fn text_indent(hwnd: HWND, back: bool) {
     text_edit(hwnd, |editor, app| editor.tab(app, back));
 }
 
-/// The deepest list item the block-kind chooser offers. Every kind is listed rather than a key per
+/// How many list levels the block-kind chooser offers. Every kind is listed rather than a key per
 /// depth — headings past level 3 and lists with depths — in the `LISTBOX` `text_outline` opens.
 /// Six heading levels, four list depths and Paragraph are the authoring ceiling.
-const MAX_LIST_DEPTH: u32 = 4;
+const OFFERED_LIST_LEVELS: u32 = 4;
 
 fn text_block_kind_dialog(hwnd: HWND) {
     let mut kinds = vec![grind_text::BlockKind::Paragraph];
     kinds.extend((1..=6).map(|level| grind_text::BlockKind::Heading { level }));
     for numbered in [false, true] {
         kinds.extend(
-            (1..=MAX_LIST_DEPTH).map(|depth| grind_text::BlockKind::ListItem { depth, numbered }),
+            (1..=OFFERED_LIST_LEVELS)
+                .map(|depth| grind_text::BlockKind::ListItem { depth, numbered }),
         );
     }
     let items: Vec<String> = kinds

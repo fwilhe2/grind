@@ -68,6 +68,13 @@ pub fn align(value: &CellValue, style: Option<&CellStyle>) -> Align {
         .unwrap_or_else(|| by_type(value))
 }
 
+/// `zoom` kept where a grid is still one, 25% to 400%: past these a cell is unreadable or fills the
+/// window by itself.
+#[must_use]
+pub fn within_zoom(zoom: f64) -> f64 {
+    zoom.clamp(0.25, 4.0)
+}
+
 /// Where a cell's text sits down its box: `style:vertical-align`'s `top` and `middle`, else the
 /// bottom, where LibreOffice puts it (`doc/ods-format.md` §5.1).
 #[must_use]

@@ -57,10 +57,6 @@ const CHEVRON: &str = "\u{25be}";
 /// The bar under a filtered field's chevron, in pixels.
 const UNDERLINE: f64 = 2.0;
 
-/// How far the view may be zoomed either way. Past these a cell is either unreadable or a
-/// single cell fills the window, and neither is a view of a spreadsheet.
-const ZOOM_RANGE: std::ops::RangeInclusive<f64> = 0.25..=4.0;
-
 /// One wheel notch or one press of the zoom keys, as a factor rather than a step: zooming
 /// out and back in again lands where it started.
 pub const ZOOM_STEP: f64 = 1.1;
@@ -165,7 +161,7 @@ impl Grid {
         self.imp().zoom.get()
     }
 
-    /// Scale the view. Clamped to [`ZOOM_RANGE`]; a factor of 1 is the document at the
+    /// Scale the view. Kept within `grind_sheet::look::within_zoom`; a factor of 1 is the document at the
     /// toolkit's own idea of its size. Anchored on the centre of the view — the keyboard's
     /// zoom; the wheel and a pinch anchor on the pointer instead (`imp::Grid::rezoom`).
     pub fn set_zoom(&self, zoom: f64) {
@@ -4618,7 +4614,7 @@ mod imp {
         /// exactly there — the cell under the pointer stays under the pointer. With no
         /// anchor, the centre of the content area holds still instead.
         pub fn rezoom(&self, zoom: f64, anchor: Option<(f64, f64)>) {
-            let zoom = zoom.clamp(*ZOOM_RANGE.start(), *ZOOM_RANGE.end());
+            let zoom = grind_sheet::look::within_zoom(zoom);
             let old = self.zoom.get();
             if zoom == old {
                 return;

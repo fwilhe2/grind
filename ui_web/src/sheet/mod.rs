@@ -51,10 +51,7 @@ use crate::{element, js, listen, request_frame, set_pressed, set_select, set_swa
 use keymap::{Action, Chord, Dir, Motion};
 use layout::{PX_PER_MM, Tracks};
 
-/// The ODF sheet limits, and what a plain move clamps to — the same two numbers
-/// `grind-tui` states, for the same reason.
-pub const MAX_ROWS: u32 = 1_048_576;
-pub const MAX_COLS: u32 = 16_384;
+use grind_sheet::{MAX_COLS, MAX_ROWS};
 
 /// Hand the page the cell size the viewport arithmetic assumes. The stylesheet declares the same
 /// numbers so the empty page has a shape before the module loads, and this overwrites them, so the
@@ -2730,7 +2727,7 @@ impl Ui {
     /// Set the zoom (25%–400%) and draw again. `CSS zoom` on the table and on the layer the charts
     /// float in, so both scale about the same corner and a chart stays over the cells it covers.
     fn zoom_to(&self, zoom: f64) {
-        let zoom = zoom.clamp(0.25, 4.0);
+        let zoom = look::within_zoom(zoom);
         self.zoom.set(zoom);
         for element in [
             self.dom.cols.parent_element(),

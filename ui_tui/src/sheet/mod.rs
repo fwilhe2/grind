@@ -135,6 +135,4 @@ pub fn help() -> String {
     format!("{}\n{}", said(crate::help::COMMON), said(HELP))
 }
 
-/// The ODF sheet limits, and the only bound [`keymap::moved`] clamps a plain move to.
-pub const MAX_ROWS: u32 = 1_048_576;
-pub const MAX_COLS: u32 = 16_384;
+use grind_sheet::{MAX_COLS, MAX_ROWS};
