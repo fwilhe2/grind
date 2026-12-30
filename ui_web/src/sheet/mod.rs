@@ -717,10 +717,11 @@ impl Ui {
                     input.set_tab_index(-1);
                     cell.prepend_with_node_1(&input)?;
                 }
-                let numeric = match merge {
-                    Some(m) => matches!(m.value, CellValue::Number(_)),
-                    None => matches!(viewport.get(row, col), Some(CellValue::Number(_))),
+                let value = match merge {
+                    Some(m) => &m.value,
+                    None => viewport.get(row, col).unwrap_or(&CellValue::Empty),
                 };
+                let numeric = matches!(value, CellValue::Number(_));
                 if numeric && !(active && editing) {
                     // A plain number's shorter spellings, when the cell shows its value rather
                     // than its formula (`Viewport::narrower`).
@@ -745,7 +746,6 @@ impl Ui {
                     && style.and_then(CellStyle::rotation_degrees).is_none()
                     && viewport.checkbox(pos.row, pos.col).is_none()
                 {
-                    let value = viewport.get(row, col).unwrap_or(&CellValue::Empty);
                     texts.push((cell.clone(), look::align(value, style), look::valign(style)));
                 }
                 // Both overlays as two attributes and no extra elements: the stylesheet draws the
@@ -757,7 +757,7 @@ impl Ui {
                         cell.set_attribute("data-mark", role.marker())?;
                     }
                 } else {
-                    let mut css = css_of(style, numeric, dark);
+                    let mut css = css_of(style, value, dark);
                     let bar = match merge {
                         Some(m) => m.bar.as_ref(),
                         None => viewport.bar(row, col),
@@ -4590,13 +4590,13 @@ fn summary(app: &App, sheet: usize, start: Pos, end: Pos) -> String {
 /// A `CellStyle` as inline CSS. ODF's `fo:` vocabulary is CSS's near enough — both took it from
 /// XSL — so values pass through as the document wrote them, and what this shell does not
 /// understand goes to the browser rather than being dropped.
-fn css_of(style: Option<&CellStyle>, numeric: bool, dark: bool) -> String {
+fn css_of(style: Option<&CellStyle>, value: &CellValue, dark: bool) -> String {
     let mut css = String::new();
-    // A number right-aligns unless the document says otherwise — the convention
-    // every spreadsheet has, and the reason it is here rather than in the core is
-    // that it is a rendering default, not a property of the cell.
-    if numeric && style.is_none_or(|s| s.align.is_none()) {
-        css.push_str("text-align:right;");
+    match look::align(value, style) {
+        // The stylesheet's own.
+        look::Align::Left => {}
+        look::Align::Center => css.push_str("text-align:center;"),
+        look::Align::Right => css.push_str("text-align:right;"),
     }
     let Some(style) = style else {
         return css;
@@ -4630,7 +4630,6 @@ fn css_of(style: Option<&CellStyle>, numeric: bool, dark: bool) -> String {
         .as_deref()
         .map(|fill| crate::ink::fill_color(fill, dark));
     set(&mut css, "background-color", fill.as_ref());
-    set(&mut css, "text-align", style.align.as_ref());
     // `automatic` is ODF's "you decide", which in CSS is saying nothing at all.
     if style
         .vertical_align
@@ -5385,7 +5384,7 @@ mod tests {
             borders: [Some("0.06pt solid #000000".into()), None, None, None],
             ..CellStyle::default()
         };
-        let css = css_of(Some(&style), false, false);
+        let css = css_of(Some(&style), &CellValue::Empty, false);
         assert!(css.contains("font-weight:bold;"), "{css}");
         assert!(css.contains("background-color:#ffdc00;"), "{css}");
         assert!(css.contains("border-left:0.06pt solid #000000;"), "{css}");
@@ -5420,13 +5419,18 @@ mod tests {
 
     #[test]
     fn a_number_right_aligns_until_the_document_says_otherwise() {
-        assert_eq!(css_of(None, true, false), "text-align:right;");
-        assert_eq!(css_of(None, false, false), "");
+        let number = CellValue::Number(1.0);
+        assert_eq!(css_of(None, &number, false), "text-align:right;");
+        assert_eq!(css_of(None, &CellValue::Empty, false), "");
+        assert_eq!(
+            css_of(None, &CellValue::Bool(true), false),
+            "text-align:center;"
+        );
         let centred = CellStyle {
             align: Some("center".into()),
             ..CellStyle::default()
         };
-        let css = css_of(Some(&centred), true, false);
+        let css = css_of(Some(&centred), &number, false);
         assert!(css.contains("text-align:center;"), "{css}");
         assert!(!css.contains("text-align:right;"), "{css}");
     }
@@ -5439,13 +5443,13 @@ mod tests {
             vertical_align: Some("automatic".into()),
             ..CellStyle::default()
         };
-        assert_eq!(css_of(Some(&style), false, false), "");
+        assert_eq!(css_of(Some(&style), &CellValue::Empty, false), "");
         let middle = CellStyle {
             vertical_align: Some("middle".into()),
             ..CellStyle::default()
         };
         assert_eq!(
-            css_of(Some(&middle), false, false),
+            css_of(Some(&middle), &CellValue::Empty, false),
             "vertical-align:middle;"
         );
     }

@@ -31,6 +31,7 @@ use grind_sheet::format::Toggle;
 use grind_sheet::formula::eval::{Address, Area};
 use grind_sheet::formula::{display, lex};
 use grind_sheet::graph::{Listed, Mark, Section};
+use grind_sheet::look::{self, Align};
 use grind_sheet::nav;
 use grind_sheet::numfmt::{self, Kind};
 use grind_sheet::style::CellStyle;
@@ -42,7 +43,7 @@ use crate::app::RedrawFlag;
 use crate::chrome;
 
 use super::assist::Assist;
-use super::geom::{self, Align, Tracks};
+use super::geom::{self, Tracks};
 use super::keymap::{self, Action, Dir, Motion};
 
 const ROW_HEADER_WIDTH: u16 = 7;
@@ -4367,7 +4368,7 @@ impl App {
                 geom::pad(
                     &lex::column_name(*col),
                     usize::from(*width),
-                    Align::Centre,
+                    Align::Center,
                     geom::Fit::Text,
                 ),
                 if *col == self.active.col {
@@ -4441,7 +4442,7 @@ impl App {
                             geom::pad(
                                 text,
                                 span,
-                                alignment(m.style.as_ref(), numeric),
+                                look::align(&m.value, m.style.as_ref()),
                                 if numeric {
                                     geom::Fit::Number
                                 } else {
@@ -4491,10 +4492,10 @@ impl App {
                         .or_else(|| viewport.as_ref().and_then(|v| v.text(r, c)))
                         .unwrap_or("");
                     let cell = viewport.as_ref().and_then(|v| v.style(r, c));
-                    let numeric = matches!(
-                        viewport.as_ref().and_then(|v| v.get(r, c)),
-                        Some(CellValue::Number(_))
-                    );
+                    let value =
+                        (viewport.as_ref().and_then(|v| v.get(r, c))).unwrap_or(&CellValue::Empty);
+                    let numeric = matches!(value, CellValue::Number(_));
+                    let align = look::align(value, cell);
                     let role = viewport.as_ref().and_then(|v| v.role(r, c));
                     let traced = Mark::at(&traced, Address::new(self.sheet, Pos::new(r, c)));
                     // The document's styling, then the shell's marks over it — the active cell and the
@@ -4576,7 +4577,7 @@ impl App {
                     let text = piece.as_str();
                     // An indent (`fo:margin-left`) in whole terminal columns, ahead of text that is
                     // not set against the right edge.
-                    let indent = indent_cells(cell, numeric);
+                    let indent = indent_cells(cell, align);
                     let indented;
                     let text = match indent {
                         0 => text,
@@ -4629,7 +4630,7 @@ impl App {
                             && lines.is_none()
                             && !numeric
                             && !commented(c)
-                            && alignment(cell, numeric) == Align::Left
+                            && align == Align::Left
                             && unicode_width::UnicodeWidthStr::width(text) >= width
                         {
                             cols[index..]
@@ -4643,7 +4644,7 @@ impl App {
                         let all = geom::pad_marked(
                             text,
                             width + reach,
-                            alignment(cell, numeric),
+                            align,
                             if numeric {
                                 geom::Fit::Number
                             } else {
@@ -5076,12 +5077,9 @@ fn ruled(style: Option<&CellStyle>, edge: usize) -> Option<Style> {
     Some(ink.map_or_else(Style::default, |ink| Style::default().fg(ink)))
 }
 
-/// Which way a cell's text sits in its column: what the document said, or — for a number with
-/// nothing said about it — the right, which is the convention every spreadsheet has and a
-/// rendering default rather than a property of the cell.
 /// An indent (`fo:margin-left`) in whole terminal columns, for text not set against the right edge.
-fn indent_cells(style: Option<&CellStyle>, numeric: bool) -> usize {
-    match alignment(style, numeric) {
+fn indent_cells(style: Option<&CellStyle>, align: Align) -> usize {
+    match align {
         Align::Right => 0,
         _ => style
             .and_then(grind_sheet::style::CellStyle::indent_mm)
@@ -5098,13 +5096,14 @@ fn cell_lines(
     width: u16,
 ) -> Option<Vec<std::ops::Range<usize>>> {
     let style = viewport.style(r, c);
-    let numeric = matches!(viewport.get(r, c), Some(CellValue::Number(_)));
-    if !grind_sheet::look::wraps(style) || numeric || viewport.merge_at(r, c).is_some() {
+    let value = viewport.get(r, c).unwrap_or(&CellValue::Empty);
+    let numeric = matches!(value, CellValue::Number(_));
+    if !look::wraps(style) || numeric || viewport.merge_at(r, c).is_some() {
         return None;
     }
     let text = viewport.text(r, c).filter(|text| !text.is_empty())?;
     let marker = u16::from(viewport.role(r, c).is_some() && width >= 2);
-    let indent = u16::try_from(indent_cells(style, false)).unwrap_or(u16::MAX);
+    let indent = u16::try_from(indent_cells(style, look::align(value, style))).unwrap_or(u16::MAX);
     Some(geom::wrapped(
         text,
         width.saturating_sub(marker).saturating_sub(indent),
@@ -5147,15 +5146,6 @@ fn fitted(
         used += height;
     }
     out
-}
-
-fn alignment(style: Option<&CellStyle>, numeric: bool) -> Align {
-    match style.and_then(|style| style.align.as_deref()) {
-        Some("center") => Align::Centre,
-        Some("end" | "right") => Align::Right,
-        None if numeric => Align::Right,
-        Some(_) | None => Align::Left,
-    }
 }
 
 /// A kind of chart as `:chart new` and `:chart preview` take one — `bar`, `line` or `pie`, and
@@ -6418,21 +6408,36 @@ mod tests {
         assert!(lines[3].contains("###"), "{:?}", lines[3]);
     }
 
-    /// Which side of its column a cell's text sits on. The padding itself is
-    /// [`super::geom::pad`]'s and is tested there, in cells rather than in characters.
+    /// Text left, numbers right, TRUE and errors centred, and a number whose style says `justify`
+    /// where a number goes (`grind_sheet::look::align`).
     #[test]
-    fn a_number_sits_to_the_right_of_its_column_and_text_to_the_left() {
-        assert_eq!(alignment(None, true), Align::Right, "a number by default");
-        assert_eq!(alignment(None, false), Align::Left);
-        let centred = CellStyle {
-            align: Some("center".to_owned()),
+    fn a_cell_sits_in_its_column_where_the_core_puts_it() {
+        let mut app = filled();
+        for (row, typed) in ["ab", "TRUE", "=1/0", "12"].into_iter().enumerate() {
+            app.core
+                .enter(0, Pos::new(row as u32, 0), typed, RecalcMode::No)
+                .unwrap();
+        }
+        let justified = CellStyle {
+            align: Some("justify".to_owned()),
             ..CellStyle::default()
         };
-        assert_eq!(
-            alignment(Some(&centred), true),
-            Align::Centre,
-            "the document wins"
-        );
+        app.core
+            .set_style(0, Pos::new(3, 0), Pos::new(3, 0), Some(justified))
+            .unwrap();
+        app.core
+            .set_col_width(0, 0..1, Some(geom::length(12)))
+            .unwrap();
+        let lines = screen(&mut app, 60, 12);
+        let cell = |text: &str| {
+            let line = lines.iter().find(|line| line.contains(text)).unwrap();
+            let after = line.split_once(text).unwrap();
+            (after.0.to_owned(), after.1.to_owned())
+        };
+        let left = |text: &str| cell(text).0.chars().rev().take_while(|c| *c == ' ').count();
+        assert!(left("ab") < left("TRUE"), "{lines:#?}");
+        assert!(left("ab") < left("#DIV/0!"), "{lines:#?}");
+        assert!(left("TRUE") < left("12"), "{lines:#?}");
     }
 
     /// A column is as wide as the document says it is.

@@ -13,6 +13,7 @@
 use std::collections::{HashMap, HashSet};
 
 use grind_core::style::{length_mm, mm_length};
+use grind_sheet::look::Align;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 /// A column nobody sized, in terminal cells — including the one column separator every cell
@@ -222,14 +223,6 @@ pub fn follow_row(hidden: &HashSet<u32>, first: u32, active: u32, count: u32, li
     }
 }
 
-/// Which way a cell's text sits in its column.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Align {
-    Left,
-    Centre,
-    Right,
-}
-
 /// What a cell's text *is*, for the one question [`pad`] asks when it does not fit.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Fit {
@@ -291,7 +284,7 @@ pub fn pad_marked(
     let (before, after) = match align {
         Align::Left => (0, spare),
         Align::Right => (spare, 0),
-        Align::Centre => (spare / 2, spare - spare / 2),
+        Align::Center => (spare / 2, spare - spare / 2),
     };
     // Only text kept as itself carries a mark: `###` is not the number's characters.
     let marking = matches!(fit, Fit::Text) && !marks.is_empty();
@@ -669,8 +662,8 @@ mod tests {
     fn a_number_sits_right_and_text_left_measured_in_cells() {
         assert_eq!(pad("12", 6, Align::Right, Fit::Number), "   12 ");
         assert_eq!(pad("ab", 6, Align::Left, Fit::Text), "ab    ");
-        assert_eq!(pad("ab", 7, Align::Centre, Fit::Text), "  ab   ");
-        for align in [Align::Left, Align::Centre, Align::Right] {
+        assert_eq!(pad("ab", 7, Align::Center, Fit::Text), "  ab   ");
+        for align in [Align::Left, Align::Center, Align::Right] {
             for fit in [Fit::Text, Fit::Number] {
                 assert_eq!(pad("overlong text", 6, align, fit).width(), 6);
             }
