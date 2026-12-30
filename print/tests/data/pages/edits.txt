@@ -3,4 +3,4 @@ tables: 1 touched up, 0 cut again in part (0 pages, 0 blocks read), 31 set whole
 boxes: 19 touched up, 15 cut again in part (34 pages, 167 blocks read), 6 set whole; 61 pages drawn
 notes: 0 touched up, 0 cut again in part (0 pages, 0 blocks read), 38 set whole; 84 pages drawn
 long: 57 touched up, 24 cut again in part (118 pages, 4700 blocks read), 16 set whole; 277 pages drawn
-numbered: 54 touched up, 13 cut again in part (29 pages, 1319 blocks read), 30 set whole; 207 pages drawn
+numbered: 56 touched up, 12 cut again in part (28 pages, 1250 blocks read), 28 set whole; 205 pages drawn
