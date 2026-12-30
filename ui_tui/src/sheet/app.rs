@@ -2940,21 +2940,11 @@ impl App {
     /// `:eval <formula>` — what it would come to, storing nothing. Display syntax, evaluated at
     /// the active cell, as `grind sheet eval` does.
     fn cmd_eval(&mut self, formula: &str) {
-        let canonical = if formula.starts_with('=') {
-            match display::from_display(formula) {
-                Ok(canonical) => canonical,
-                Err(e) => {
-                    self.status = tr!("{what} (at character {at})", what = e.message, at = e.at);
-                    return;
-                }
-            }
-        } else {
-            format!("={formula}")
-        };
-        self.status = match self.core.preview(self.sheet, self.active, &canonical) {
-            Ok(value) => format!("{formula} \u{2192} {}", show_value(&self.core, &value)),
-            Err(e) => e.to_string(),
-        };
+        self.status =
+            match grind_sheet::verbs::evaluated(&self.core, self.sheet, self.active, formula) {
+                Ok(value) => format!("{formula} \u{2192} {value}"),
+                Err(why) => why,
+            };
     }
 
     /// `:width [n|auto]` — how many terminal cells wide the selection's columns are drawn, written
@@ -4953,17 +4943,6 @@ const TOUCHED: Style = Style::new().bg(Color::LightCyan).fg(Color::Black);
 /// `1234,5`, as its cells do.
 fn show(core: &CoreApp, n: f64) -> String {
     core.display_number((n * 1e4).round() / 1e4)
-}
-
-/// One evaluated value, spelled for a status line.
-fn show_value(core: &CoreApp, value: &CellValue) -> String {
-    match value {
-        CellValue::Empty => "(empty)".to_owned(),
-        CellValue::Number(n) => show(core, *n),
-        CellValue::Text(text) => text.clone(),
-        CellValue::Bool(true) => "TRUE".to_owned(),
-        CellValue::Bool(false) => "FALSE".to_owned(),
-    }
 }
 
 /// What `:format currency` spells: the suite's default currency, the euro, so a cell formatted
@@ -7579,6 +7558,8 @@ mod tests {
         app.run_command("eval =SUM(B2:B2)*2");
         assert!(app.status.contains("2400"), "{}", app.status);
         assert_eq!(app.core.input_text(0, Pos::new(0, 0)).unwrap(), "Party");
+        app.run_command("eval B2*2");
+        assert!(app.status.contains("2400"), "{}", app.status);
 
         app.run_command("eval =SUM(");
         assert!(

@@ -28,6 +28,7 @@ lands, and the release workflow publishes the section as it stands.
 - Making a paragraph a heading in the browser no longer takes off a style of the document's own.
 - *Page Setup* on Windows, on the Mac and in the browser no longer makes margins that differ all the same when nothing
   is changed in it.
+- `:eval` in the terminal reads a formula without its `=` too: `:eval A1*2`.
 - A picture inserted on Windows or Linux is saved as what it is even when its file has the wrong extension, and a file
   that is no picture is refused.
 

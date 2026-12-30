@@ -543,7 +543,7 @@ pub fn evaluated(app: &App, sheet: usize, at: Pos, typed: &str) -> Result<String
         .preview(sheet, at, &canonical)
         .map_err(|error| error.to_string())?;
     Ok(match value {
-        CellValue::Empty => "nothing".to_owned(),
+        CellValue::Empty => tr!("nothing").to_owned(),
         // Four decimals at most, in the document's own locale: an answer to read, not to store.
         CellValue::Number(n) => app.display_number((n * 1e4).round() / 1e4),
         CellValue::Text(text) => text,
