@@ -10290,14 +10290,14 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::PickColor => text_pick_color(hwnd, false),
         Command::PickHighlight => text_pick_color(hwnd, true),
         Command::ClearFormatting => text_format(hwnd, grind_text::format::Change::Clear),
-        Command::Paragraph => text_set_kind(hwnd, grind_text::BlockKind::Paragraph, None),
-        Command::Title => text_set_kind(hwnd, grind_text::BlockKind::Paragraph, Some("Title")),
+        Command::Paragraph => text_set_kind(hwnd, &grind_text::BlockKind::Paragraph, None),
+        Command::Title => text_set_kind(hwnd, &grind_text::BlockKind::Paragraph, Some("Title")),
         Command::Subtitle => {
-            text_set_kind(hwnd, grind_text::BlockKind::Paragraph, Some("Subtitle"));
+            text_set_kind(hwnd, &grind_text::BlockKind::Paragraph, Some("Subtitle"));
         }
-        Command::Heading1 => text_set_kind(hwnd, grind_text::BlockKind::Heading { level: 1 }, None),
-        Command::Heading2 => text_set_kind(hwnd, grind_text::BlockKind::Heading { level: 2 }, None),
-        Command::Heading3 => text_set_kind(hwnd, grind_text::BlockKind::Heading { level: 3 }, None),
+        Command::Heading1 => text_set_kind(hwnd, &grind_text::BlockKind::Heading { level: 1 }, None),
+        Command::Heading2 => text_set_kind(hwnd, &grind_text::BlockKind::Heading { level: 2 }, None),
+        Command::Heading3 => text_set_kind(hwnd, &grind_text::BlockKind::Heading { level: 3 }, None),
         Command::BulletedList => text_set_list(hwnd, false),
         Command::NumberedList => text_set_list(hwnd, true),
         Command::GoTo => text_go_to(hwnd),
@@ -10834,45 +10834,27 @@ fn text_pick_color(hwnd: HWND, highlight: bool) {
     text_format(hwnd, change);
 }
 
-/// Turn the caret's block into this kind, wearing this named paragraph style — `App::set_kind` and
-/// `App::set_style` in one gesture. **The style is only taken off when this window put it on**
-/// (`grind_text::named_style_for`): Paragraph after *Title* or *Subtitle* clears the name, and a
-/// document's own `Quotations` stays. A block's kind is asked of the caret, not a selection, as
-/// `App::set_kind` takes an index.
-fn text_set_kind(hwnd: HWND, kind: grind_text::BlockKind, style: Option<&str>) {
+/// Turn every block the selection touches into this kind, wearing this named paragraph style
+/// (`App::set_kinds`).
+fn text_set_kind(hwnd: HWND, kind: &grind_text::BlockKind, style: Option<&str>) {
     with_text(hwnd, |text| {
-        let index = text.editor.caret.block;
-        let viewport = text.app.get_viewport(index..index + 1);
-        let Some(block) = viewport.get(index) else {
-            return;
-        };
-        let was = block.style.clone();
-        let wanted = grind_text::named_style_for(was.as_deref(), style);
-        let kind_changed = block.kind != kind;
-        if kind_changed && let Err(error) = text.app.set_kind(index, kind) {
-            text.say(Some(error.to_string()));
-            return;
-        }
-        if wanted != was {
-            match text.app.set_style(index..index + 1, wanted) {
-                Ok(_) => text.say(None),
-                Err(error) => text.say(Some(error.to_string())),
-            }
-        } else if kind_changed {
-            text.say(None);
-        }
+        let done = text.app.set_kinds(touched(text), kind, style);
+        text.say(done.err().map(|error| error.to_string()));
     });
     refresh(hwnd);
+}
+
+/// The blocks the selection touches, or the caret's.
+fn touched(text: &Text) -> std::ops::Range<usize> {
+    let caret = text.editor.caret;
+    let (from, to) = text.editor.selection().unwrap_or((caret, caret));
+    from.block..to.block + 1
 }
 
 /// Make a list of the blocks the selection touches, or switch the one they are in.
 fn text_set_list(hwnd: HWND, numbered: bool) {
     with_text(hwnd, |text| {
-        let (first, last) = match text.editor.selection() {
-            Some((from, to)) => (from.block, to.block),
-            None => (text.editor.caret.block, text.editor.caret.block),
-        };
-        let done = text.app.set_list(first..last + 1, numbered);
+        let done = text.app.set_list(touched(text), numbered);
         text.say(done.err().map(|error| error.to_string()));
     });
     refresh(hwnd);
@@ -10911,7 +10893,7 @@ fn text_block_kind_dialog(hwnd: HWND) {
     let Some(choice) = dialog::choose(hwnd, tr!("Block Kind"), &items, 0) else {
         return;
     };
-    let Some(kind) = kinds.get(choice).cloned() else {
+    let Some(kind) = kinds.get(choice) else {
         return;
     };
     text_set_kind(hwnd, kind, None);

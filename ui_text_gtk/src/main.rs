@@ -1990,42 +1990,15 @@ impl Ui {
         self.toast(&tr!("{words} words · {characters} characters · {blocks} blocks · {headings} headings · {minutes} min read", words = counts.words, characters = counts.characters, blocks = counts.blocks, headings = counts.headings, minutes = counts.reading_minutes()));
     }
 
-    /// Make the caret's block this kind, wearing this named paragraph style — `grind text kind`
-    /// and `grind text style` in one gesture.
-    ///
-    /// **The style is only taken off when this window put it on**: `Title` and `Subtitle` are the
-    /// names it applies, so choosing Paragraph after one clears it; a document's own `Quotations`
-    /// is kept, not thrown away by a menu item.
-    ///
-    /// Two calls where both change, and so two undo steps in that case: a third core method
-    /// batching them would have no CLI verb (rule 4).
+    /// Make the touched blocks this kind, wearing this named paragraph style (`App::set_kinds`).
     fn set_kind(self: &Rc<Self>, kind: BlockKind, style: Option<&str>) {
-        let index = self.doc.caret().block;
-        let viewport = self.app.get_viewport(index..index + 1);
-        let Some(block) = viewport.get(index) else {
-            return;
-        };
-        let was = block.style.clone();
-        let ours = matches!(was.as_deref(), Some("Title" | "Subtitle"));
-        let wanted = match (style, ours) {
-            (Some(name), _) => Some(name.to_owned()),
-            (None, true) => None,
-            // Somebody else's name on the block: left exactly as it is.
-            (None, false) => was.clone(),
-        };
-        if block.kind != kind
-            && let Err(error) = self.app.set_kind(index, kind)
-        {
-            return self.toast(&error.to_string());
-        }
-        if wanted != was
-            && let Err(error) = self.app.set_style(index..index + 1, wanted)
-        {
+        let (first, last) = self.touched().into_inner();
+        if let Err(error) = self.app.set_kinds(first..last + 1, &kind, style) {
             self.toast(&error.to_string());
         }
     }
 
-    /// Make the caret's block a heading at this level.
+    /// Make the touched blocks headings at this level.
     fn heading(self: &Rc<Self>, level: u32) {
         self.set_kind(BlockKind::Heading { level }, None);
     }

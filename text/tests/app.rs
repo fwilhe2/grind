@@ -741,6 +741,43 @@ fn a_line_break_run_ends_a_line_even_with_no_width() {
 }
 
 #[test]
+fn a_change_of_kind_takes_off_our_styles_only_and_is_one_undo_step() {
+    let app = app(&["one", "two", "three"]);
+    app.set_style(0..1, Some("Quotations".to_owned())).unwrap();
+    app.set_style(1..2, Some("Title".to_owned())).unwrap();
+    let blocks = |app: &App| {
+        app.get_viewport(0..3)
+            .iter()
+            .map(|b| (b.kind.clone(), b.style.clone()))
+            .collect::<Vec<_>>()
+    };
+    let before = blocks(&app);
+    let heading = BlockKind::Heading { level: 2 };
+    assert_eq!(app.set_kinds(0..3, &heading, None).unwrap(), 3);
+    assert_eq!(
+        blocks(&app),
+        [
+            (heading.clone(), Some("Quotations".to_owned())),
+            (heading.clone(), None),
+            (heading.clone(), None),
+        ]
+    );
+    assert_eq!(app.set_kinds(0..3, &heading, None).unwrap(), 0);
+    app.undo();
+    assert_eq!(blocks(&app), before, "one step, and none for no change");
+
+    app.set_kinds(0..2, &BlockKind::Paragraph, Some("Subtitle"))
+        .unwrap();
+    assert_eq!(
+        blocks(&app)[..2],
+        [
+            (BlockKind::Paragraph, Some("Subtitle".to_owned())),
+            (BlockKind::Paragraph, Some("Subtitle".to_owned())),
+        ]
+    );
+}
+
+#[test]
 fn a_paragraph_becomes_a_heading_and_the_outline_follows() {
     let app = app(&["Title", "prose", "Part", "more"]);
     app.set_kind(0, BlockKind::Heading { level: 1 })

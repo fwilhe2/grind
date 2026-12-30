@@ -11604,11 +11604,11 @@ msgstr "Blöcke, z. B. p3 oder p3:p7"
 msgid "The style name, e.g. Heading_20_1; omit to clear"
 msgstr "Der Name der Vorlage, z. B. Heading_20_1; ohne Angabe wird sie entfernt"
 
-msgid "Change what kind of block this is — paragraph, heading or list item"
-msgstr "Die Art eines Blocks ändern – Absatz, Überschrift oder Listenpunkt"
+msgid "Make blocks paragraphs, headings or list items"
+msgstr "Aus Blöcken Absätze, Überschriften oder Listenpunkte machen"
 
-msgid "Block address"
-msgstr "Blockadresse"
+msgid "Blocks, e.g. p3 or p3:p7 — a heading's address is that heading alone"
+msgstr "Blöcke, z. B. p3 oder p3:p7 – die Adresse einer Überschrift meint nur diese Überschrift"
 
 msgid "Outline level for a heading"
 msgstr "Gliederungsebene für eine Überschrift"

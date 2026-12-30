@@ -26,10 +26,6 @@ pub fn change(command: Command, here: &CharStyle) -> Option<Change> {
     }
 }
 
-/// The two style names this page applies and takes away — the ones `grind_text::look` draws in a
-/// face of their own. Any other name on a block is the document's, and is left alone.
-const OURS: [&str; 2] = ["Title", "Subtitle"];
-
 /// What `command` makes a block that is `current`, wearing `style`: its kind and paragraph style.
 /// Title and Subtitle are paragraphs wearing those names; any other kind takes those two off and
 /// leaves a document's own name (`Quotations`) where it was. A list item asked to be one again
@@ -42,7 +38,7 @@ pub fn block(
     let Command::Block(block) = command else {
         return None;
     };
-    let kept = style.filter(|name| !OURS.contains(name)).map(str::to_owned);
+    let kept = grind_text::named_style_for(style, None);
     Some(match block {
         Block::Title => (BlockKind::Paragraph, Some("Title".to_owned())),
         Block::Subtitle => (BlockKind::Paragraph, Some("Subtitle".to_owned())),

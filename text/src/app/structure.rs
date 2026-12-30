@@ -12,8 +12,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::{
     Action, App, Block, BlockId, BlockKind, Caret, Cell, Error, Range, Result, Run, Table,
-    block_at, commonmark, loc, model, named_style_for, picture, sayable, table_names,
-    unused_table_name,
+    block_at, commonmark, generated, loc, markdown, model, named_style_for, picture, sayable,
+    table_names, unused_table_name,
 };
 
 /// The narrowest a column is made, in millimetres.
@@ -700,19 +700,44 @@ impl App {
         })
     }
 
-    /// Change what kind of block this is — paragraph, heading or list item. The outline is implied
-    /// by nothing else (`doc/odt-format.md` §2).
+    /// [`App::set_kinds`] for one block, asking for no named style.
     pub fn set_kind(&self, index: usize, kind: BlockKind) -> Result<()> {
+        self.set_kinds(index..index + 1, &kind, None).map(|_| ())
+    }
+
+    /// Make every block in `blocks` a paragraph, heading or list item, wearing `style` when one is
+    /// asked for (`Title`). With none, [`named_style_for`] says what each keeps wearing. The outline
+    /// is implied by nothing else (`doc/odt-format.md` §2). One undo step; returns how many changed.
+    pub fn set_kinds(
+        &self,
+        blocks: Range<usize>,
+        kind: &BlockKind,
+        style: Option<&str>,
+    ) -> Result<usize> {
         self.mutate(|state| {
-            let mut block = block_at(state, index)?;
-            block.kind = kind;
-            Self::commit(
-                state,
-                Action::SetBlock {
-                    index,
-                    block: Box::new(block),
-                },
-            )
+            let literal = style.is_none_or(|style| markdown::is_literal(Some(style)));
+            sayable(state, (!literal).then_some(tr!("a named style")))?;
+            let mut batch = Vec::new();
+            for index in blocks {
+                let mut block = block_at(state, index)?;
+                if generated(state, index) {
+                    continue;
+                }
+                let wears = named_style_for(block.style.as_deref(), style);
+                if block.kind != *kind || block.style != wears {
+                    block.kind = kind.clone();
+                    block.style = wears;
+                    batch.push(Action::SetBlock {
+                        index,
+                        block: Box::new(block),
+                    });
+                }
+            }
+            let changed = batch.len();
+            if changed > 0 {
+                Self::commit(state, Action::Batch(batch))?;
+            }
+            Ok(changed)
         })
     }
 

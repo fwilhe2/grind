@@ -40,7 +40,7 @@ fn span(app: &TextApp, address: &str) -> Result<std::ops::Range<usize>, String> 
     app.resolve_range(&range).map_err(|e| e.to_string())
 }
 
-/// The blocks of table cells an address names: a heading in a cell is that cell, not its section.
+/// The blocks an address names, where a heading is that block alone and not its section.
 fn cells(app: &TextApp, address: &str) -> Result<std::ops::Range<usize>, String> {
     if address.contains(':') {
         return span(app, address);
@@ -999,16 +999,17 @@ fn run_style(args: &verb::Style, cli: &Cli) -> Result<Report, Failure> {
 fn run_kind(args: &verb::Kind, cli: &Cli) -> Result<Report, Failure> {
     let verb::Kind {
         file,
-        at: address,
+        range,
         heading,
         list,
         numbered,
     } = args;
     let app = open_text(file)?;
-    let index = at(&app, address)?;
-    app.set_kind(index, kind_of(*heading, *list, *numbered)?)
+    let blocks = cells(&app, range)?;
+    let changed = app
+        .set_kinds(blocks, &kind_of(*heading, *list, *numbered)?, None)
         .map_err(|e| e.to_string())?;
-    finish_text(&app, cli, file, true)
+    finish_text(&app, cli, file, changed > 0)
 }
 
 fn run_list(args: &verb::List, cli: &Cli) -> Result<Report, Failure> {

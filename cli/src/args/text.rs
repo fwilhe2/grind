@@ -247,7 +247,7 @@ pub(crate) enum TextCommand {
     /// Set or clear the named paragraph style of a range of blocks
     Style(Style),
 
-    /// Change what kind of block this is — paragraph, heading or list item
+    /// Make blocks paragraphs, headings or list items
     Kind(Kind),
 
     /// Make a range of blocks a list, bulleted or numbered
@@ -842,8 +842,8 @@ pub(crate) struct Style {
 #[derive(Args)]
 pub(crate) struct Kind {
     pub(crate) file: PathBuf,
-    /// Block address
-    pub(crate) at: String,
+    /// Blocks, e.g. p3 or p3:p7 — a heading's address is that heading alone
+    pub(crate) range: String,
     /// Outline level for a heading
     #[arg(long, value_name = "LEVEL", conflicts_with = "list")]
     pub(crate) heading: Option<u32>,

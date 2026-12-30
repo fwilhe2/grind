@@ -255,35 +255,17 @@ impl TextPane {
 
     /// A Format command over the selection: a character change, or a paragraph kind for every
     /// block it touches.
-    ///
-    /// ponytail: a kind over several blocks is one `set_kind` each, so as many ⌘Z as blocks; `App`
-    /// has no kind over a range.
     pub fn format(&self, command: Command) {
-        if page::block(command, &BlockKind::Paragraph, None).is_some() {
+        if let Some((kind, style)) = page::block(command, &BlockKind::Paragraph, None) {
             self.act_on(|state, app, _| {
                 let (from, to) = state.selection().unwrap_or((state.caret, state.caret));
+                let blocks = from.block..to.block + 1;
                 if let Command::Block(Block::List { numbered }) = command {
-                    return app
-                        .set_list(from.block..to.block + 1, numbered)
-                        .map_err(|error| error.to_string());
+                    app.set_list(blocks, numbered)
+                } else {
+                    app.set_kinds(blocks, &kind, style.as_deref()).map(|_| ())
                 }
-                let viewport = app.get_viewport(from.block..to.block + 1);
-                for view in viewport.iter() {
-                    let Some((kind, style)) =
-                        page::block(command, &view.kind, view.style.as_deref())
-                    else {
-                        continue;
-                    };
-                    if kind != view.kind {
-                        app.set_kind(view.index, kind)
-                            .map_err(|error| error.to_string())?;
-                    }
-                    if style != view.style {
-                        app.set_style(view.index..view.index + 1, style)
-                            .map_err(|error| error.to_string())?;
-                    }
-                }
-                Ok(())
+                .map_err(|error| error.to_string())
             });
             return;
         }

@@ -38,9 +38,11 @@ what a person expects.
   `--list [depth]`, with `--numbered` for `1.` rather than a bullet. No address appends, which is what building a document from a script does
   most of the time
 - `delete` — `grind text delete <range>`
-- `set_kind` — `grind text kind <at> --heading <level>` / `--list [depth] [--numbered]`, and neither flag
-  makes it a paragraph. This is how a document gets its structure: the outline is implied by
+- `set_kinds` — `grind text kind <range> --heading <level>` / `--list [depth] [--numbered]`, and
+  neither flag makes the blocks paragraphs. A heading's address is that heading alone. `Title` and `Subtitle`
+  are taken off, a style of the document's own stays. This is how a document gets its structure: the outline is implied by
   `text:outline-level` and nothing else
+- `set_kind` — the same for one block, `grind text kind p3`
 - `set_list` — `grind text list <range> [--numbered]`: the blocks become a list, or the list one
   of them is in switches whole between bullets and numbers, the lists nested in it left alone
 - `set_style` — `grind text style <range> --style <name>` (and no `--style` to clear one)

@@ -2102,7 +2102,8 @@ impl App {
         }
     }
 
-    /// `:h 2` makes the caret's block a level-2 heading; `:h 0` makes it a paragraph again.
+    /// `:h 2` makes the caret's block, or every one selected, a level-2 heading; `:h 0` makes it
+    /// a paragraph again.
     fn cmd_kind(&mut self, level: &str) {
         let kind = match level.parse::<u32>() {
             Ok(0) => BlockKind::Paragraph,
@@ -2112,8 +2113,13 @@ impl App {
                 return;
             }
         };
-        match self.core.set_kind(self.caret.block, kind) {
-            Ok(()) => self.status.clear(),
+        let (from, to) = self.span();
+        match self.core.set_kinds(from.block..to.block + 1, &kind, None) {
+            Ok(_) => {
+                self.anchor = None;
+                self.mode = Mode::Normal;
+                self.status.clear();
+            }
             Err(e) => self.status = e.to_string(),
         }
     }

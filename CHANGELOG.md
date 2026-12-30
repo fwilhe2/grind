@@ -13,9 +13,17 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Breaking changes
 
+- `grind text kind` takes *Title* and *Subtitle* off the paragraph it changes, as every window does. To keep one, set
+  it again afterwards with `grind text style --style Title`.
+
 ### Changes
 
+- Choosing a heading, *Paragraph* or *Title* changes every selected paragraph in every window, not only the one the
+  cursor is in, and one undo takes it back. `grind text kind` takes a range too, such as `p3:p7`.
+
 ### Fixes
+
+- Making a paragraph a heading in the browser no longer takes off a style of the document's own.
 
 ## 0.11.2 — 2026-12-30
 

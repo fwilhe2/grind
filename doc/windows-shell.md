@@ -1132,13 +1132,10 @@ Ctrl+G (the grid's own two keys for the same verb) opening a modal prompt rather
 box — this pane owns no child control to put one in — over `loc::parse` and `App::resolve_caret`,
 the same two calls `ui_tui`'s `cmd_jump` makes; `p12` / `#intro` / `§2.1.3` are all addresses it
 now understands. **A block's kind can be changed too**: the Format menu's Paragraph Style
-submenu, its Paragraph and Heading 1/2/3 items, and `ui_text_gtk`'s own Ctrl+0/1/2/3, reach `App::set_kind` at the caret's own
-block — no selection needed, unlike the three toggles above. **Title and Subtitle joined them**:
-`text_set_kind` now takes an optional named style alongside the `BlockKind`, and
-`grind_text::named_style_for` — the rule that a style is only ever taken off when a shell put it
-on, hoisted out of `ui_text_gtk`'s own `Ui::set_kind` the same way `indent_kind` was — decides
-whether Paragraph clears `Title`/`Subtitle` or leaves a document's own name (`Quotations`, say)
-exactly as it found it. **Tab now nests a list the same way it does in `grind-text-gtk`**:
+submenu, its Paragraph and Heading 1/2/3 items, and `ui_text_gtk`'s own Ctrl+0/1/2/3, reach `App::set_kinds` over the blocks
+the selection touches, or the caret's. **Title and Subtitle joined them**: the same call takes a named
+style, and whether Paragraph clears `Title`/`Subtitle` or leaves a document's own name (`Quotations`,
+say) is `grind_text::named_style_for`'s answer. **Tab now nests a list the same way it does in `grind-text-gtk`**:
 Shift+Tab is told from Tab (`grind_text::caret::Intent::Tab`), and `Editor::tab`
 answers `grind_text::indent_kind` — nest one level deeper, un-nest one, or start a list at the
 front of a block — before falling back to a literal `text:tab` character, exactly the rule
@@ -1149,7 +1146,7 @@ strings so `dialog.rs` stays ignorant of `Heading`), one row per heading indente
 double-click or OK jumping straight to its block. **A level past 3 and a list item both reach
 this window too now**, over the same `dialog::choose` popup: Ctrl+Shift+K or Format ▸
 Paragraph Style ▸ Block Kind… lists Paragraph, Heading 1 through 6, and bulleted and numbered items at four depths, and picking one is
-`App::set_kind` at the caret's block exactly as the three quick keys are. `doc/text-shell.md`
+`App::set_kinds` exactly as the three quick keys are. `doc/text-shell.md`
 names "no lists UI" as a gap in both GTK windows and the browser; this is the first window in
 the suite where a paragraph can be turned into a list item at all rather than only read back
 looking like one. The clipboard carries

@@ -699,15 +699,15 @@ impl Ui {
             "char.clear" => self.change_char(Change::Clear),
             "char.link" => self.link(),
             "char.unlink" => self.unlink(),
-            "block.body" => self.set_kind(BlockKind::Paragraph, None),
-            "block.title" => self.set_kind(BlockKind::Paragraph, Some("Title")),
-            "block.subtitle" => self.set_kind(BlockKind::Paragraph, Some("Subtitle")),
-            "block.h1" => self.set_kind(BlockKind::Heading { level: 1 }, None),
-            "block.h2" => self.set_kind(BlockKind::Heading { level: 2 }, None),
-            "block.h3" => self.set_kind(BlockKind::Heading { level: 3 }, None),
-            "block.h4" => self.set_kind(BlockKind::Heading { level: 4 }, None),
-            "block.h5" => self.set_kind(BlockKind::Heading { level: 5 }, None),
-            "block.h6" => self.set_kind(BlockKind::Heading { level: 6 }, None),
+            "block.body" => self.set_kind(&BlockKind::Paragraph, None),
+            "block.title" => self.set_kind(&BlockKind::Paragraph, Some("Title")),
+            "block.subtitle" => self.set_kind(&BlockKind::Paragraph, Some("Subtitle")),
+            "block.h1" => self.set_kind(&BlockKind::Heading { level: 1 }, None),
+            "block.h2" => self.set_kind(&BlockKind::Heading { level: 2 }, None),
+            "block.h3" => self.set_kind(&BlockKind::Heading { level: 3 }, None),
+            "block.h4" => self.set_kind(&BlockKind::Heading { level: 4 }, None),
+            "block.h5" => self.set_kind(&BlockKind::Heading { level: 5 }, None),
+            "block.h6" => self.set_kind(&BlockKind::Heading { level: 6 }, None),
             "block.list" => self.set_list(false),
             "block.numbers" => self.set_list(true),
             "block.up" => self.move_blocks(true),
@@ -1652,22 +1652,10 @@ impl Ui {
         }
     }
 
-    /// Change what the block under the caret *is* — every block the selection touches, since
-    /// "make these three paragraphs headings" is one thing to ask for.
-    fn set_kind(&self, kind: BlockKind, style: Option<&str>) {
-        let (first, last) = match self.selection() {
-            Some((from, to)) => (from.block, to.block),
-            None => (self.caret().block, self.caret().block),
-        };
-        for index in first..=last {
-            if let Err(error) = self.app.set_kind(index, kind.clone()) {
-                return self.set_message(error.to_string());
-            }
-        }
-        if let Err(error) = self
-            .app
-            .set_style(first..last + 1, style.map(str::to_owned))
-        {
+    /// Change what every block the selection touches *is* (`App::set_kinds`).
+    fn set_kind(&self, kind: &BlockKind, style: Option<&str>) {
+        let (from, to) = self.span();
+        if let Err(error) = self.app.set_kinds(from.block..to.block + 1, kind, style) {
             self.set_message(error.to_string());
         }
     }

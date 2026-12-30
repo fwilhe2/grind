@@ -551,7 +551,7 @@ Choose a block's kind from the box at the left of the toolbar, or with the keybo
 | Ctrl+1, Ctrl+2, Ctrl+3 | Heading 1, 2, 3 |
 | Ctrl+L, Ctrl+Shift+L | Bulleted list, numbered list |
 
-The box also offers Title, Subtitle and Headings 4 to 6. Press **Tab** at the start of a list item to indent it one level, and **Shift+Tab** to bring it back.
+The box also offers Title, Subtitle and Headings 4 to 6. With several paragraphs selected, all of them change, and one Ctrl+Z puts them back. Press **Tab** at the start of a list item to indent it one level, and **Shift+Tab** to bring it back.
 
 **Bulleted List** and **Numbered List** switch the whole list the cursor is in and leave the lists nested in it as they are. Numbers follow as you add, move and delete items, and you never type them yourself. On Windows the two are under **Format ▸ Paragraph Style**, on a Mac in the **Format** menu, in the browser in the command palette; in the terminal they are `:li` and `:ol`, and on the command line `grind text list`.
 

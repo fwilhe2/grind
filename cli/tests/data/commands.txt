@@ -653,7 +653,7 @@ grind text join 1: <FILE> (required)
 grind text join 2: <AT> (required)
 grind text kind
 grind text kind 1: <FILE> (required)
-grind text kind 2: <AT> (required)
+grind text kind 2: <RANGE> (required)
 grind text kind --heading <…>
 grind text kind --list <…>
 grind text kind --numbered
