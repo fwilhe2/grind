@@ -39,6 +39,9 @@ UTC (run 52711566030) goes on with whatever is newest on main, and would wait fo
 checks. The release adds two commits to main, so `git pull --rebase` comes before the push. The
 commit `9163137d` (a release starts missing checks itself) waits for the same push.
 
+Steps 1 to 4 are committed on main. Step 5 is committed on the local branch `two-macs-a-release`,
+by itself so that no release uses it before its dry run. Neither is pushed.
+
 To go on after an interruption: `git log origin/main..` shows which steps are committed, the boxes
 below say which are done, and `git status` shows the one in progress.
 
