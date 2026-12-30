@@ -169,6 +169,29 @@ fn inspect_says_what_a_selection_is_and_what_can_be_done_with_it() {
 }
 
 #[test]
+fn a_picture_is_what_its_bytes_say_and_not_its_name() {
+    let dir = std::env::temp_dir().join(format!("grind-image-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = |name: &str| dir.join(name).to_str().unwrap().to_owned();
+    let (doc, json, svg) = (path("d.fodt"), path("data.png"), path("drawing.dat"));
+    std::fs::write(&json, "{}").unwrap();
+    std::fs::write(&svg, "<svg xmlns='http://www.w3.org/2000/svg'/>").unwrap();
+    ok_top(&["text", "new", &doc]);
+    let image = |from: &str, more: &[&str]| {
+        grind(&[&["text", "image", &doc, "p1", "--from", from], more].concat())
+    };
+    let refused = image(&json, &[]);
+    assert!(!refused.status.success());
+    let said = String::from_utf8_lossy(&refused.stderr);
+    assert!(said.contains("not a picture"), "{said}");
+    assert!(image(&svg, &[]).status.success());
+    assert!(image(&json, &["--mime", "image/jxl"]).status.success());
+    let written = std::fs::read_to_string(&doc).unwrap();
+    assert!(written.contains("image/svg+xml") && written.contains("image/jxl"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn a_chart_is_scaled_and_saved_as_a_picture() {
     let dir = Sandbox::new("chart-export");
     let file = s(&dir.path("book.fods"));

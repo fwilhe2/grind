@@ -1012,11 +1012,9 @@ impl Ui {
     /// (`grind_text::picture::insert_below`). Anything the signature does not name as a picture is
     /// said so rather than embedded.
     pub fn insert_picture(&self, data: Vec<u8>) {
-        let Some(mime) = grind_text::picture::mime(&data) else {
-            return self.set_message(
-                tr!("That file is not a picture — a PNG, JPEG, GIF, WebP, BMP or SVG can go in")
-                    .to_owned(),
-            );
+        let mime = match grind_text::picture::known(&data) {
+            Ok(mime) => mime,
+            Err(why) => return self.set_message(why.to_string()),
         };
         match grind_text::picture::insert_below(&self.app, self.caret().block, mime, data) {
             Ok(block) => {
@@ -1041,11 +1039,9 @@ impl Ui {
             return self.set_message(tr!("Put the caret beside a picture first").to_owned());
         };
         let had_alt = image.title.is_some();
-        let Some(mime) = grind_text::picture::mime(&data) else {
-            return self.set_message(
-                tr!("That file is not a picture — a PNG, JPEG, GIF, WebP, BMP or SVG can go in")
-                    .to_owned(),
-            );
+        let mime = match grind_text::picture::known(&data) {
+            Ok(mime) => mime,
+            Err(why) => return self.set_message(why.to_string()),
         };
         let at = Caret {
             block: caret.block,

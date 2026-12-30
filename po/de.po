@@ -5135,9 +5135,6 @@ msgstr "keine Seite {number}: {count} Seiten"
 msgid "usage: :md-out <file>"
 msgstr "Aufruf: :md-out <Datei>"
 
-msgid "{path} is not a picture (PNG, JPEG, GIF, WebP, BMP or SVG)"
-msgstr "{path} ist kein Bild (PNG, JPEG, GIF, WebP, BMP oder SVG)"
-
 msgid "a picture — :alt says what it shows to someone who cannot see it; u takes it back"
 msgstr "ein Bild – :alt sagt jemandem, der es nicht sieht, was es zeigt; u nimmt es zurück"
 
@@ -6915,8 +6912,8 @@ msgstr "Hier gibt es keine Ersetzung {n}"
 msgid "No grammar findings"
 msgstr "Die Grammatikprüfung hat nichts gefunden"
 
-msgid "That file is not a picture — a PNG, JPEG, GIF, WebP, BMP or SVG can go in"
-msgstr "Diese Datei ist kein Bild – möglich sind PNG, JPEG, GIF, WebP, BMP oder SVG"
+msgid "That file is not a picture — a PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP or SVG can go in"
+msgstr "Diese Datei ist kein Bild – möglich sind PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP oder SVG"
 
 msgid "Picture inserted — its “+ Alt text” chip says what a screen reader will"
 msgstr "Bild eingefügt – unter „+ Alternativtext“ steht, was ein Screenreader vorliest"
@@ -9661,20 +9658,11 @@ msgstr "Das ist keine Seite."
 msgid "A named style for the selected paragraphs, as LibreOffice names them — Quotations, Text Body — or nothing to take it off."
 msgstr "Eine benannte Vorlage für die ausgewählten Absätze, wie LibreOffice sie nennt – Quotations, Text Body – oder leer, um sie zu entfernen."
 
-msgid "That file is not a picture."
-msgstr "Diese Datei ist kein Bild."
-
-msgid "A PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP or SVG file can be inserted."
-msgstr "Eingefügt werden kann eine Datei in PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP oder SVG."
-
 msgid "There is no picture here."
 msgstr "Hier ist kein Bild."
 
 msgid "Put the insertion point beside a picture, or Control-click one."
 msgstr "Die Einfügemarke neben ein Bild setzen, oder eines bei gedrückter ctrl-Taste anklicken."
-
-msgid "A PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP or SVG file can take its place."
-msgstr "An seine Stelle kann eine Datei in PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP oder SVG treten."
 
 msgid "A new name for {name}. Every formula using it follows."
 msgstr "Ein neuer Name für {name}. Jede Formel, die ihn benutzt, folgt."
@@ -11508,8 +11496,8 @@ msgstr "Ein Bild aus einer Datei an einem Cursor einfügen oder das dortige erse
 msgid "The picture to embed"
 msgstr "Das einzubettende Bild"
 
-msgid "Override the guessed MIME type, e.g. image/jpeg"
-msgstr "Den erratenen MIME-Typ überschreiben, z. B. image/jpeg"
+msgid "The picture's MIME type, for a format grind does not know, e.g. image/jxl"
+msgstr "Der MIME-Typ des Bilds, für ein Format, das grind nicht kennt, z. B. image/jxl"
 
 msgid "Width, e.g. 5cm"
 msgstr "Breite, z. B. 5cm"
@@ -12158,8 +12146,8 @@ msgstr "Ein Inhaltsverzeichnis einfügen oder die vorhandenen aktualisieren\n\nM
 msgid "Insert a table, or print the one at an address\n\nA cell of a table holds blocks — paragraphs, headings, lists — so every other command works inside a table unchanged: `p12` is the twelfth block whether it is in a table or not. A new table has an empty paragraph in every cell, inserted in one undo step.\n\nWith --cells the table arrives filled, the way a table pasted from another program does: tab-separated rows, one per line, or HTML holding a table, as a spreadsheet or a web page puts it on the clipboard.\n\ntable-width sets its column widths, table-merge merges cells and table-header repeats its first rows on every page. Borders cannot be set; ones a document already has are kept."
 msgstr "Eine Tabelle einfügen oder die an einer Adresse ausgeben\n\nEine Tabellenzelle enthält Blöcke – Absätze, Überschriften, Listen –, daher arbeitet jeder andere Befehl in einer Tabelle unverändert: `p12` ist der zwölfte Block, ob er in einer Tabelle steht oder nicht. Eine neue Tabelle hat in jeder Zelle einen leeren Absatz und entsteht in einem Rückgängig-Schritt.\n\nMit --cells kommt die Tabelle gefüllt an, wie eine aus einem anderen Programm eingefügte: durch Tabulatoren getrennte Felder, eine Tabellenzeile je Zeile, oder HTML mit einer Tabelle, wie eine Tabellenkalkulation oder eine Webseite es in die Zwischenablage legt.\n\ntable-width setzt die Spaltenbreiten, table-merge verbindet Zellen, und table-header wiederholt die ersten Zeilen auf jeder Seite. Rahmen lassen sich nicht setzen; vorhandene bleiben erhalten."
 
-msgid "Insert an image at a caret, from a file on disk, or replace the one there\n\nThe image counts as one character position. The MIME type is guessed from the file's extension unless --mime gives it; --width and --height are lengths such as `5cm`, and both are optional. With --replace, the picture at that position gets the new one in its place: as wide as it was, as tall as the new picture's shape makes it, its alternative text kept."
-msgstr "Ein Bild aus einer Datei an einem Cursor einfügen oder das dortige ersetzen\n\nDas Bild zählt als eine Zeichenposition. Der MIME-Typ wird aus der Dateiendung erraten, sofern --mime ihn nicht nennt; --width und --height sind Längen wie `5cm`, beide wahlfrei. Mit --replace tritt das neue Bild an die Stelle dessen, das dort steht: so breit wie dieses, so hoch, wie die Form des neuen es ergibt, und mit dem bisherigen Alternativtext."
+msgid "Insert an image at a caret, from a file on disk, or replace the one there\n\nThe image counts as one character position. What kind of picture it is, is read from the file's content, and a file that is no picture is refused unless --mime names its type; --width and --height are lengths such as `5cm`, and both are optional. With --replace, the picture at that position gets the new one in its place: as wide as it was, as tall as the new picture's shape makes it, its alternative text kept."
+msgstr "Ein Bild aus einer Datei an einem Cursor einfügen oder das dortige ersetzen\n\nDas Bild zählt als eine Zeichenposition. Was für ein Bild es ist, wird aus dem Inhalt der Datei gelesen, und eine Datei, die kein Bild ist, wird abgelehnt, sofern --mime ihren Typ nicht nennt; --width und --height sind Längen wie `5cm`, beide wahlfrei. Mit --replace tritt das neue Bild an die Stelle dessen, das dort steht: so breit wie dieses, so hoch, wie die Form des neuen es ergibt, und mit dem bisherigen Alternativtext."
 
 msgid "Insert empty columns left of a cell's column, moving everything right of it\n\nThe column twin of insert-rows: every reference, filter field and merge follows."
 msgstr "Leere Spalten links von der Spalte einer Zelle einfügen und alles rechts davon verschieben\n\nDas Gegenstück zu insert-rows für Spalten: jeder Bezug, jedes Filterfeld und jeder Zellverbund wandert mit."

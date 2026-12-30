@@ -100,7 +100,6 @@ use crate::code;
 use crate::commandbar::{self, Target};
 use crate::dialog::{self, Answer, Com};
 use crate::gdi::{self, BackBuffer, Brush, Dib, Font};
-use crate::image;
 use crate::menu::{self, Command, Item};
 use crate::menubar;
 use crate::notice;
@@ -10915,9 +10914,12 @@ fn insert_picture_from(hwnd: HWND, path: &Path) {
             return;
         }
     };
-    let mime = image::mime_of(path);
+    let mime = match grind_text::picture::known(&data) {
+        Ok(mime) => mime,
+        Err(why) => return dialog::error(hwnd, &why.to_string()),
+    };
     let outcome = with_text(hwnd, |text| {
-        grind_text::picture::insert_below(&text.app, text.editor.caret.block, &mime, data)
+        grind_text::picture::insert_below(&text.app, text.editor.caret.block, mime, data)
             .map_err(|error| error.to_string())
     });
     match outcome {
@@ -10982,9 +10984,12 @@ fn text_replace_picture(hwnd: HWND) {
             return;
         }
     };
-    let mime = image::mime_of(&path);
+    let mime = match grind_text::picture::known(&data) {
+        Ok(mime) => mime,
+        Err(why) => return dialog::error(hwnd, &why.to_string()),
+    };
     let outcome = with_text(hwnd, |text| {
-        let done = text.app.replace_image(at, mime, data);
+        let done = text.app.replace_image(at, mime.to_owned(), data);
         // Alt text that said what the old picture showed may not say what this one does.
         if done.is_ok() && image.title.is_some() {
             text.say(Some(

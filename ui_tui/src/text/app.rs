@@ -1654,12 +1654,12 @@ impl App {
                 return;
             }
         };
-        let Some(mime) = grind_text::picture::mime(&data) else {
-            self.status = tr!(
-                "{path} is not a picture (PNG, JPEG, GIF, WebP, BMP or SVG)",
-                path = path
-            );
-            return;
+        let mime = match grind_text::picture::known(&data) {
+            Ok(mime) => mime,
+            Err(why) => {
+                self.status = why.to_string();
+                return;
+            }
         };
         match grind_text::picture::insert_below(&self.core, self.caret.block, mime, data) {
             Ok(block) => {
@@ -1687,12 +1687,12 @@ impl App {
                 return;
             }
         };
-        let Some(mime) = grind_text::picture::mime(&data) else {
-            self.status = tr!(
-                "{path} is not a picture (PNG, JPEG, GIF, WebP, BMP or SVG)",
-                path = path
-            );
-            return;
+        let mime = match grind_text::picture::known(&data) {
+            Ok(mime) => mime,
+            Err(why) => {
+                self.status = why.to_string();
+                return;
+            }
         };
         self.status = match self.core.replace_image(at, mime.to_owned(), data) {
             Ok(()) if image.title.is_some() => {

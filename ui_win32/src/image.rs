@@ -99,25 +99,6 @@ pub fn decode(data: &[u8]) -> Option<Decoded> {
     })
 }
 
-/// The MIME type to store on the frame, guessed from the file's own extension — this shell has
-/// no GIO `content_type_guess` to ask the bytes themselves, so the extension is the whole
-/// answer, same list `dialog::open_image_path`'s filter offers.
-pub fn mime_of(path: &std::path::Path) -> String {
-    let extension = path
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .map(str::to_ascii_lowercase);
-    match extension.as_deref() {
-        Some("jpg" | "jpeg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("webp") => "image/webp",
-        Some("bmp") => "image/bmp",
-        Some("tif" | "tiff") => "image/tiff",
-        _ => "image/png",
-    }
-    .to_owned()
-}
-
 /// Draw a decoded picture into `dest` of `dc`, scaled by `AlphaBlend` rather than by this
 /// module — the source and destination rectangles may differ in size, and letting GDI do the
 /// resampling is one function call instead of a resampler this crate would then own.

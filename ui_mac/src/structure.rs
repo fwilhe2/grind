@@ -1059,12 +1059,11 @@ impl TextPane {
                 );
             }
         };
-        let Some(mime) = picture::mime(&data) else {
-            return prompt::tell(
-                mtm,
-                tr!("That file is not a picture."),
-                tr!("A PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP or SVG file can be inserted."),
-            );
+        let mime = match picture::known(&data) {
+            Ok(mime) => mime,
+            Err(why) => {
+                return prompt::tell(mtm, tr!("That could not be done."), &why.to_string());
+            }
         };
         let block = self.state.borrow().caret.block;
         let done = grind_text::picture::insert_below(&self.app, block, mime, data);
@@ -1114,12 +1113,11 @@ impl TextPane {
                 );
             }
         };
-        let Some(mime) = picture::mime(&data) else {
-            return prompt::tell(
-                mtm,
-                tr!("That file is not a picture."),
-                tr!("A PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP or SVG file can take its place."),
-            );
+        let mime = match picture::known(&data) {
+            Ok(mime) => mime,
+            Err(why) => {
+                return prompt::tell(mtm, tr!("That could not be done."), &why.to_string());
+            }
         };
         let at = grind_text::Caret {
             block: caret.block,

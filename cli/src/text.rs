@@ -386,7 +386,12 @@ fn run_image(args: &verb::Image, cli: &Cli) -> Result<Report, Failure> {
     let app = open_text(file)?;
     let caret = caret_at(&app, address)?;
     let data = std::fs::read(from).map_err(|e| format!("{}: {e}", from.display()))?;
-    let mime = mime.clone().unwrap_or_else(|| sniff_image_mime(from));
+    let mime = match mime {
+        Some(mime) => mime.clone(),
+        None => grind_text::picture::known(&data)
+            .map_err(|e| format!("{}: {e}", from.display()))?
+            .to_owned(),
+    };
     if *replace {
         app.replace_image(caret, mime, data)
     } else {
@@ -1402,27 +1407,6 @@ fn run_words(args: &verb::Words) -> Result<Report, Failure> {
     Ok(Report::TextDocument(text_document(
         &app, file, false, false,
     )))
-}
-
-/// Guess a MIME type from a file's extension — good enough for `grind text image`'s default,
-/// and always overridable with `--mime` for anything this misses.
-fn sniff_image_mime(path: &Path) -> String {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    match ext.as_str() {
-        "jpg" | "jpeg" => "image/jpeg",
-        "png" => "image/png",
-        "gif" => "image/gif",
-        "svg" => "image/svg+xml",
-        "webp" => "image/webp",
-        "bmp" => "image/bmp",
-        "tif" | "tiff" => "image/tiff",
-        _ => "application/octet-stream",
-    }
-    .to_owned()
 }
 
 /// What a block is, for `--marks`: its kind, and the cell it is in when it is in one.

@@ -2343,8 +2343,9 @@ impl Ui {
                             ));
                         }
                     };
-                    let mime = image_mime(&path, &data);
-                    match ui.app.replace_image(at, mime, data) {
+                    let done = grind_text::picture::known(&data)
+                        .and_then(|mime| ui.app.replace_image(at, mime.to_owned(), data));
+                    match done {
                         // Alt text that said what the old picture showed may not say what this
                         // one does.
                         Ok(()) => {
@@ -2404,8 +2405,10 @@ impl Ui {
                 ));
             }
         };
-        let mime = image_mime(path, &data);
-        match grind_text::picture::insert_below(&self.app, self.doc.caret().block, &mime, data) {
+        let below = self.doc.caret().block;
+        let done = grind_text::picture::known(&data)
+            .and_then(|mime| grind_text::picture::insert_below(&self.app, below, mime, data));
+        match done {
             // Past the picture, which is one caret position — so the next thing typed is a
             // caption rather than text wrapped around a frame nothing lays out yet.
             Ok(at) => {
@@ -3421,17 +3424,6 @@ fn image_filters() -> gio::ListStore {
     let filters = gio::ListStore::new::<gtk::FileFilter>();
     filters.append(&filter);
     filters
-}
-
-/// The MIME type to store on the frame — asked of GIO rather than of a table of extensions
-/// this file would then own a second copy of. The bytes are offered as well as the name, so a
-/// `.png` that is really a JPEG is stored as what it is.
-fn image_mime(path: &Path, data: &[u8]) -> String {
-    let (content_type, _) = gio::content_type_guess(Some(path), data);
-    gio::content_type_get_mime_type(&content_type)
-        .map(|mime| mime.to_string())
-        .filter(|mime| mime.starts_with("image/"))
-        .unwrap_or_else(|| "image/png".to_owned())
 }
 
 fn remember_recent(path: &Path) {

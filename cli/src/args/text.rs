@@ -186,8 +186,8 @@ pub(crate) enum TextCommand {
 
     /// Insert an image at a caret, from a file on disk, or replace the one there
     ///
-    /// The image counts as one character position. The MIME type is guessed from the file's
-    /// extension unless --mime gives it; --width and --height are lengths such as `5cm`, and both
+    /// The image counts as one character position. What kind of picture it is, is read from
+    /// the file's content, and a file that is no picture is refused unless --mime names its type; --width and --height are lengths such as `5cm`, and both
     /// are optional. With --replace, the picture at that position gets the new one in its place:
     /// as wide as it was, as tall as the new picture's shape makes it, its alternative text kept.
     Image(Image),
@@ -699,7 +699,7 @@ pub(crate) struct Image {
     /// The picture to embed
     #[arg(long, value_name = "PATH")]
     pub(crate) from: PathBuf,
-    /// Override the guessed MIME type, e.g. image/jpeg
+    /// The picture's MIME type, for a format grind does not know, e.g. image/jxl
     #[arg(long, value_name = "TYPE")]
     pub(crate) mime: Option<String>,
     /// Width, e.g. 5cm

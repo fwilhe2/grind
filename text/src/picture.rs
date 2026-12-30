@@ -10,7 +10,7 @@
 //! [`at`] is which picture a caret means, [`set_alt`] writes it, and [`advice`] is the one note
 //! every dialog shows under the field.
 
-use crate::{App, BlockKind, BlockView, Caret, ImageView, Result};
+use crate::{App, BlockKind, BlockView, Caret, Error, ImageView, Result};
 use grind_core::tr;
 
 /// A picture anchored to its paragraph that takes no room: `style:wrap="run-through"`, drawn over
@@ -212,6 +212,16 @@ pub fn mime(bytes: &[u8]) -> Option<&'static str> {
         () if at(0, b"\x02\x00\x09\x00\x00\x03") => "image/x-wmf",
         () if at(0, b"\x01\x00\x00\x00") && at(40, b" EMF") => "image/x-emf",
         () => return None,
+    })
+}
+
+/// [`mime`], refusing bytes that are no picture in the sentence every client says.
+pub fn known(bytes: &[u8]) -> Result<&'static str> {
+    mime(bytes).ok_or_else(|| {
+        Error::Refused(
+            tr!("That file is not a picture — a PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP or SVG can go in")
+                .to_owned(),
+        )
     })
 }
 

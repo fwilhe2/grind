@@ -15,6 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 - `grind text kind` takes *Title* and *Subtitle* off the paragraph it changes, as every window does. To keep one, set
   it again afterwards with `grind text style --style Title`.
+- `grind text image` goes by what is in the file, not by its name, and refuses a file that is no picture. For a picture
+  in a format it does not know, name the type with `--mime`.
 
 ### Changes
 
@@ -26,6 +28,8 @@ lands, and the release workflow publishes the section as it stands.
 - Making a paragraph a heading in the browser no longer takes off a style of the document's own.
 - *Page Setup* on Windows, on the Mac and in the browser no longer makes margins that differ all the same when nothing
   is changed in it.
+- A picture inserted on Windows or Linux is saved as what it is even when its file has the wrong extension, and a file
+  that is no picture is refused.
 
 ## 0.11.2 — 2026-12-30
 

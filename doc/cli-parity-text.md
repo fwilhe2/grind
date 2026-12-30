@@ -116,7 +116,7 @@ operations that feel like they belong to a UI.
 - `join_block` — `grind text join <at>`. The Backspace key, named from the block above it. The
   first block's kind and style are what survive
 - `insert_image` — `grind text image <at> --from <path>`. One caret position, like a tab — the
-  MIME type is guessed from the file's extension unless `--mime` overrides it, and
+  MIME type is read from the file's content, a file that is no picture is refused unless `--mime` names one, and
   `--width`/`--height` are ODF lengths, both optional
 - `replace_image` — `grind text image <at> --from <path> --replace`. The picture at `<at>` given
   new bytes: as wide as it was, its height from the new picture's shape, its anchor and
