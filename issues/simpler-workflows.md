@@ -51,5 +51,5 @@ below say which are done, and `git status` shows the one in progress.
 - [x] Pushed after `v0.11.2` is tagged, and every check on main green
 - [x] 5. One Mac a release: written, on the branch `one-mac-a-release`
 - [x] 5. One Mac a release: merged into main
-- [ ] 5. One Mac a release: a dry run went through: `gh workflow run release.yml -f dry_run=true`.
+- [x] 5. One Mac a release: 0.12.0 was released so (run 52791502002).
       A dry run does not attach, so look into its `grind-cli-macos` artifact too.
