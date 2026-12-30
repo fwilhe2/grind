@@ -1657,22 +1657,21 @@ impl Ui {
         }
     }
 
-    /// One list level in or out. Only a list item has a depth to change, which is why Tab
-    /// types a tab everywhere else.
+    /// One list level in or out (`grind_text::indent_kind`): an item of the first level taken out is
+    /// a paragraph again. Only an item has a level, wherever in it the caret is.
     fn renest(&self, by: i32) {
-        let index = self.caret().block;
-        let Some(block) = self.block_at(index) else {
+        let caret = self.caret();
+        let Some(block) = self.block_at(caret.block) else {
             return;
         };
-        let BlockKind::ListItem { depth, numbered } = block.kind else {
-            return self.set_message(tr!("Only a list item is nested").to_owned());
-        };
-        let depth = (depth as i32 + by).clamp(1, 9) as u32;
-        if let Err(error) = self
-            .app
-            .set_kind(index, BlockKind::ListItem { depth, numbered })
-        {
-            self.set_message(error.to_string());
+        let item = matches!(block.kind, BlockKind::ListItem { .. });
+        match grind_text::indent_kind(&block.kind, caret.offset, by).filter(|_| item) {
+            Some(kind) => {
+                if let Err(error) = self.app.set_kind(caret.block, kind) {
+                    self.set_message(error.to_string());
+                }
+            }
+            None => self.set_message(tr!("Only a list item is nested").to_owned()),
         }
     }
 
