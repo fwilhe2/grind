@@ -17,7 +17,7 @@
 # `libgtk-4-dev` + `libadwaita-1-dev` with Xvfb (the two GTK shells, tests and `--render-to`
 # both), the `x86_64-pc-windows-msvc` target with `cargo-xwin`, `llvm-windres` and Wine
 # (`scripts/run.sh win32`), `wasm32-unknown-unknown` with a matched `wasm-bindgen-cli`
-# (`ui_web/build.sh`), `reuse`, and `cargo-deb`/`cargo-generate-rpm`/`cargo-bloat`/`twiggy`
+# (`ui_web/build.sh`), `reuse`, and `cargo-deb`/`cargo-generate-rpm`/`twiggy`
 # (what `artifacts.yml` runs). Everything CI gates on runs in here now; that workflow's
 # Windows job is the one thing that still wants a real windows-latest.
 #

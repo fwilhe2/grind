@@ -14,7 +14,7 @@
 //!
 //! The workflow read here is `artifacts.yml`, which absorbed the former `packaging.yml` when
 //! the release builds were consolidated: one `cargo build --release` per platform, with the
-//! packages, the sizes and the breakdowns as later steps of the same job. What that changed
+//! packages and the sizes as later steps of the same job. What that changed
 //! for this file is that `cargo deb` is now invoked with `--no-build` — it packages the
 //! binary that job already built rather than building a second one — so the assertion below
 //! looks for `cargo deb -p <package>` as a *prefix*, and the flag order in the workflow is

@@ -13,7 +13,7 @@
 # *shape*, one workflow per thing-you-can-do-with-a-binary rather than one job per binary.
 #
 # So the rule here is **one release build per platform, and every consumer of that build is a
-# later step in the same job**: the packages, the size record, the per-crate breakdown, the
+# later step in the same job**: the packages, the size record, the
 # executable's own self-checks, the rendered frames. A consumer that needed its own runner
 # would have to rebuild, which is the thing being removed.
 #
@@ -28,19 +28,9 @@
 #
 # ---
 #
-# **Two measurement traps are designed around here, and both produce plausible wrong numbers
-# rather than errors:**
+# **One measurement trap is designed around here, and it produces a plausible wrong number
+# rather than an error:**
 #
-#   * `cargo bloat` **rebuilds the binary with debug information and leaves it there.** It
-#     needs richer symbols than a release build carries, so it builds its own and overwrites
-#     `target/release/<bin>`. Measured before it ran, `grind` is 10.84 MiB; measured after,
-#     the same path is 14.64 MiB, and neither number is wrong — they are different files. So
-#     in every job below, **`cargo bloat` is the last step**, after the measurement, after the
-#     packages and after the uploads. That order is load-bearing rather than tidy, and it is
-#     now load-bearing for more than the numbers: a `.deb` built after `cargo bloat` would
-#     ship the debug-info binary. For the same reason, `cargo bloat`'s own "the file size is
-#     N" footer is *not* the shipped size and must not be quoted as one; only its `.text`
-#     column and its crate shares mean anything here.
 #   * **The wasm module is measured after `wasm-bindgen`, not before.** `cargo build` writes a
 #     3.29 MiB module; the file that lands in `ui_web/dist` — and in the container image — is
 #     2.67 MiB, because `wasm-bindgen` strips the 448 KiB `__wasm_bindgen_unstable` section it
@@ -95,7 +85,7 @@ env:
 
 jobs:
   # The four Linux binaries: one `cargo build --release` per architecture, then the packages,
-  # the sizes and the breakdown all read what it produced. Each architecture builds natively on
+  # and the sizes all read what it produced. Each architecture builds natively on
   # a runner of its own, so nothing here cross-compiles.
   #
   # This job must stay **first in the file**: `cli/tests/packaging.rs` finds the one line that
@@ -167,9 +157,8 @@ jobs:
             .github/scripts/check-version.sh "$version" "target/release/$bin"
           done
 
-      # FIRST, before anything runs `cargo bloat` — see the header. The stripped copy goes to
-      # a scratch path so the measured binary is never modified in place either, which also
-      # means the packaging steps below still package the binary that was measured.
+      # The stripped copy goes to a scratch path, so the packaging steps below still package the
+      # binary that was measured.
       - name: Measure
         run: |
           mkdir -p stripped
@@ -187,7 +176,7 @@ jobs:
           measure grind-text-gtk  'the word processor window'
 
       # Uploaded here rather than at the end of the job, so the numbers survive anything the
-      # steps below do. They are the deliverable; the breakdowns are the bonus.
+      # steps below do.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sizes-linux-${{ matrix.arch }}
@@ -268,48 +257,9 @@ jobs:
           path: target/generate-rpm/*.rpm
           if-no-files-found: error
 
-      # Not in `install-action`'s manifest and no prebuilt releases; see the note on
-      # `cargo-generate-rpm` above for why that is acceptable. The breakdown and the duplicates
-      # below are about the code, not the architecture, so one architecture reports them.
-      - name: Install cargo-bloat
-        if: matrix.arch == 'x86_64'
-        run: cargo install cargo-bloat --locked
-
-      # What is in each of them, per crate. `--crates` attributes every symbol to the crate
-      # it came from, which is the "which external libraries" question asked directly.
-      #
-      # **This step REBUILDS AND REPLACES the binaries measured and packaged above**, which is
-      # fine only because it is last. See the header.
-      - name: What went into each binary
-        if: matrix.arch == 'x86_64'
-        # The release profile strips; cargo bloat needs the symbols back.
-        env:
-          CARGO_PROFILE_RELEASE_STRIP: "false"
-        run: |
-          {
-            echo '## What is in each Linux binary'
-            echo
-            echo 'Per-crate shares of the `.text` section, from `cargo bloat --crates`.'
-            echo 'Its "file size" footer is a *debug-info* build and is **not** what ships —'
-            echo 'the shipped sizes are in the `report` job'"'"'s summary.'
-            echo
-          } >> "$GITHUB_STEP_SUMMARY"
-          for p in grind-cli grind-tui grind-sheet-gtk grind-text-gtk; do
-            {
-              echo "<details><summary><code>$p</code></summary>"
-              echo
-              echo '```'
-              cargo bloat --release -p "$p" --crates -n 20
-              echo '```'
-              echo
-              echo '</details>'
-              echo
-            } >> "$GITHUB_STEP_SUMMARY"
-          done
-
       # One crate compiled twice at two versions is pure duplicated code in the binary, and
-      # it is the cheapest size regression there is to fix — a version bump. It is also
-      # invisible in `cargo bloat`, which sums both copies under one name.
+      # it is the cheapest size regression there is to fix — a version bump. It is about the code,
+      # not the architecture, so one architecture reports it.
       - name: Crates linked at more than one version
         if: matrix.arch == 'x86_64'
         run: |
@@ -394,7 +344,7 @@ jobs:
   # Windows, because a PE built anywhere else is not the artifact that ships
   # (`doc/windows-shell.md`, Verification). One release build, and then everything that has
   # anything to say about it: its own tests, the three checks on the linked image, both
-  # reproducible-render assertions, its size, and its breakdown.
+  # reproducible-render assertions, and its size.
   #
   # The three checks and the two renders used to be two jobs on two runners that each compiled
   # this executable, plus a third in the size workflow that compiled it again.
@@ -710,10 +660,11 @@ jobs:
 
       # The executable is measured as it comes off the linker: statically linked CRT, embedded
       # icon and version resource, no strip (a PE keeps its symbols in a separate `.pdb`, so
-      # there is no stripped column to fill). Before `cargo bloat`, as everywhere here.
+      # there is no stripped column to fill).
       #
-      # `shell: bash` is safe for *this* step and only because it links nothing — see the
-      # warning on the `cargo bloat` step below.
+      # `shell: bash` is safe for *this* step only because it links nothing. Git Bash puts its own
+      # `link.exe`, coreutils' `link(1)`, first on `PATH`, and rustc would link with that: no step on
+      # a Windows runner may run cargo from bash.
       - name: Measure
         shell: bash
         run: |
@@ -775,49 +726,6 @@ jobs:
             drive
             !drive/*/settings
           if-no-files-found: ignore
-
-      - name: Install cargo-bloat
-        run: cargo install cargo-bloat --locked
-
-      # Last, for the same reason as on Linux: this rebuilds and replaces the `.exe` that every
-      # step above measured, checked, rendered and uploaded.
-      #
-      # **PowerShell, not `shell: bash`, and that is the whole bug this step once had.** On a
-      # Windows runner `shell: bash` is Git Bash, which puts `C:\Program Files\Git\usr\bin` at
-      # the front of `PATH` — and that directory contains a `link.exe`, the GNU coreutils
-      # `link(1)`. rustc resolves its linker by name, finds that one first, and hands a
-      # coreutils program MSVC's arguments:
-      #
-      #     "C:\Program Files\Git\usr\bin\link.exe" "/NOLOGO" ... "/STACK:8388608"
-      #     /usr/bin/link: extra operand '...build_script_build...rcgu.o'
-      #
-      # It fails while linking a *build script*, so the error names `windows_x86_64_msvc` and
-      # `shlex` and looks like a dependency problem rather than a `PATH` one. The Developer
-      # Command Prompt step above is not at fault and neither is the toolchain: the rule is
-      # simply that **nothing on a Windows runner may invoke cargo from a bash step.** The
-      # `Measure` step above is bash and stays bash — it runs Python and links nothing.
-      #
-      # This step is deliberately *not* `continue-on-error`. An earlier revision made it so on
-      # the guess that `cargo bloat` might not read MSVC symbols, and that guess was wrong
-      # twice over: cargo-bloat's own README lists PE alongside ELF and Mach-O, and the real
-      # failure was the linker above. The cost of that guard was worse than the risk it
-      # covered — the job went green with a full red linker error inside it, which reads as a
-      # broken build to anyone who opens the log.
-      - name: What went into it
-        env:
-          CARGO_PROFILE_RELEASE_STRIP: "false"
-        shell: pwsh
-        run: |
-          $bloat = cargo bloat --release -p grind-win32 --crates -n 20
-          if ($LASTEXITCODE -ne 0) { throw "cargo bloat failed with $LASTEXITCODE" }
-          # Single-quoted throughout, because a backtick is PowerShell's escape character and
-          # every one of these lines is a markdown fence or contains code punctuation.
-          $s = $env:GITHUB_STEP_SUMMARY
-          Add-Content $s '## What is in `grind-win32.exe`'
-          Add-Content $s ''
-          Add-Content $s '```'
-          Add-Content $s $bloat
-          Add-Content $s '```'
 
   # A way to get the Windows build onto a machine with no path to GitHub at all.
   #
@@ -1104,9 +1012,7 @@ jobs:
           path: ui_web/dist
           if-no-files-found: error
 
-      # Not in `install-action`'s manifest and publishes no prebuilt binaries; see the note in
-      # the `linux` job. Last in the job, as everywhere here — though `twiggy` only reads the
-      # module rather than rebuilding it, so the rule costs nothing to keep.
+      # Not in `install-action`'s manifest, and it publishes no prebuilt binaries.
       - name: Install twiggy
         run: cargo install twiggy --locked
 
@@ -1288,7 +1194,7 @@ jobs:
             --baseline baseline/sizes.jsonl
           {
             echo
-            echo 'Per-binary breakdowns are in the `linux`, `windows` and `wasm` job summaries.'
+            echo 'What the wasm module is made of is in the `wasm` job summary.'
           } >> "$GITHUB_STEP_SUMMARY"
 
       # Under one stable name, because that is what the next run's baseline step downloads.

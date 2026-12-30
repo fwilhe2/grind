@@ -262,7 +262,6 @@ Things that bite if forgotten:
 - The Rust everywhere is `rust-toolchain.toml`'s, moved by Dependabot (`doc/rust-idioms.md` §5): a
   job runs `rustup toolchain install` after its checkout, then `rustup target add` for a target,
   since the first ignores `--target` once the toolchain is there.
-- `cargo bloat` rebuilds with debug info and leaves it there, so it is the last step of a job.
 - `cargo deb` is passed `--no-build`, or it builds what it packages.
 - `push` is restricted to `main`, and every `rust-cache` has `save-if: main`.
 - `cli/tests/packaging.rs` reads `artifacts.yml`: every packaged binary needs its `cargo deb` and

@@ -45,7 +45,7 @@ below say which are done, and `git status` shows the one in progress.
 ## To do
 
 - [x] 1. Screenshots
-- [ ] 2. `cargo bloat`
+- [x] 2. `cargo bloat`
 - [ ] 3. `gtk`, `win32` and `macos` into `ci`
 - [ ] 4. `mac-session.yml`
 - [ ] Pushed after `v0.11.2` is tagged, and every check on main green
