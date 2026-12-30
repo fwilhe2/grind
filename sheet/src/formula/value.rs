@@ -202,10 +202,32 @@ pub(crate) fn sum(numbers: impl IntoIterator<Item = f64>) -> f64 {
     total + lost
 }
 
-/// Whether two numbers are one but for a rounding error: within 2⁻⁴⁸ of `a`, the last four or five
-/// of its bits, as LibreOffice compares (`doc/ods-format.md` §4.1).
+/// Whether two numbers are one but for a rounding error, as LibreOffice compares
+/// (`doc/ods-format.md` §4.9): they differ by less than 2⁻⁴⁸ of the smaller, or by less than half a
+/// unit of its fifteenth digit. Whole numbers that are stored exactly are compared exactly.
+///
+/// It does not carry over from a pair to the next, so nothing may be sorted by it.
 pub(crate) fn nearly(a: f64, b: f64) -> bool {
-    a == b || (a - b).abs() < a.abs() * 2f64.powi(-48)
+    /// Above it not every whole number can be stored.
+    const EXACT: f64 = (1u64 << 53) as f64;
+    if a == b {
+        return true;
+    }
+    let (apart, least) = ((a - b).abs(), a.abs().min(b.abs()));
+    // Half a unit of the fifteenth digit is at most 5E-15 of the number: most pairs end here.
+    if apart > least * 5e-15 {
+        return false;
+    }
+    let whole = |n: f64| n.fract() == 0.0 && n.abs() < EXACT;
+    if whole(a) && whole(b) {
+        return false;
+    }
+    apart < least * 2f64.powi(-48) || apart < 5.0 * 10f64.powi(least.log10().floor() as i32 - 15)
+}
+
+/// `a + b`, and 0 where only a rounding error is left of them, so that `A1-B1` is 0 whenever `A1=B1`.
+pub(crate) fn add(a: f64, b: f64) -> f64 {
+    if nearly(a, -b) { 0.0 } else { a + b }
 }
 
 /// Text → Number, the strict half of §6.3.5. Locale-free: `.` is the decimal separator and there
@@ -270,6 +292,40 @@ mod tests {
         assert_eq!(sum([0.1; 10]), 1.0);
         assert_eq!(sum([]).to_bits(), 0, "0, not -0");
         assert!(!sum([1e308, 1e308, -1e308]).is_finite());
+    }
+
+    /// Measured pairs, `doc/ods-format.md` §4.9.
+    #[test]
+    fn numbers_a_rounding_error_apart_are_nearly_equal() {
+        let ulps = |n: f64, by: f64| n + by * 2f64.powi(n.log2().floor() as i32 - 52);
+        for (a, b, equal) in [
+            (0.1 + 0.2, 0.3, true),
+            (1.0, ulps(1.0, 22.0), true),
+            (1.0, ulps(1.0, 23.0), false),
+            (1.99, ulps(1.99, 31.0), true),
+            (1.99, ulps(1.99, 32.0), false),
+            (3.0, ulps(3.0, 23.0), true),
+            (3.0, ulps(3.0, 24.0), false),
+            (0.3, ulps(0.3, 17.0), true),
+            (0.3, ulps(0.3, 20.0), false),
+            (1000.1, ulps(1000.1, 40.0), true),
+            (1000.1, ulps(1000.1, 44.0), false),
+            (1.0, 0.999_999_999_999_997, true),
+            (1.0, 0.999_999_999_999_996, false),
+            (1_000_000_000_000_001.0, 1_000_000_000_000_002.0, false),
+            (9_007_199_254_740_991.0, 9_007_199_254_740_990.0, false),
+            (9_007_199_254_740_992.0, 9_007_199_254_740_991.0, true),
+            (100_000_000_000_000.1, 100_000_000_000_000.2, true),
+            (1e20, 1e20 + 1e5, true),
+            (1e-20, 0.0, false),
+            (1e-300, 2e-300, false),
+            (1e-20, -1e-20, false),
+        ] {
+            assert_eq!(nearly(a, b), equal, "{a} and {b}");
+            assert_eq!(nearly(b, a), equal, "{b} and {a}");
+            assert_eq!(nearly(-a, -b), equal, "-{a} and -{b}");
+            assert_eq!(add(a, -b) == 0.0, equal, "{a} less {b}");
+        }
     }
 
     proptest::proptest! {

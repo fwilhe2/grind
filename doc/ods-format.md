@@ -918,7 +918,6 @@ Found in passing, not decided here and recorded so they are not lost:
   `ISBLANK` is FALSE, but `=""` is TRUE and `ISNUMBER` FALSE. This build stores 0 and reads it
   as 0.
 - `COUNT(IF(1;[.J1];0))` is 0 there and 1 here: an empty value passed directly.
-- `0.1*3=0.3` is TRUE there (an approximate equality) and FALSE here.
 
 ### 4.3 A reference across sheets — `MEASURED` (2026-12-05, LibreOffice 26.8)
 
@@ -1069,6 +1068,28 @@ read by a formula `of:=…*2`: 38 every time. Typed in LibreOffice's own notatio
 `=RATE2026*2`, `=XFE1` and `=A1048577` are stored as names (`of:=rate2026*2`) and are errors;
 `=XFD1` is stored as `of:=[.XFD1]`. So letters and digits are a cell only up to column XFD and row
 1048576, and a name past either.
+
+### 4.9 Numbers a rounding error apart — `MEASURED` (2026-12-30, LibreOffice 26.8)
+
+`0.1+0.2` is stored a little above 0.3. Part 4 §6.4.7 says when two numbers are equal and nothing about how near is
+near enough. Measured with pairs *k* units in the last place apart (`1+22*2^(-52)=1`), at 0.3, 1, 1.5, 1.99, 3, 1000.1,
+1024 and 1000+1/3, and with whole numbers up to 1E20:
+
+- Two numbers are **equal** when they differ by less than 2⁻⁴⁸ of the smaller one, or by less than half a unit of its
+  fifteenth digit (5E-15 for a number from 1 to 10). It is the difference that counts and not what the two round to:
+  1.0000000000000149 and 1.0000000000000051 are not equal.
+- **Whole numbers** below 2⁵³ are compared exactly. From there on, 9007199254740992 equals 9007199254740991.
+- Nothing but 0 equals 0: `1E-20=0` is FALSE.
+- `<>`, `<`, `<=`, `>` and `>=` agree with `=`: `0.1+0.2>0.3` is FALSE.
+- **`+` and `-` give 0** when their two numbers, one of them negated, are equal in this sense: `0.1+0.2-0.3` is 0, and
+  `1000000.1-1000000-0.1` stays -2.33E-11.
+- The same comparison is behind `COUNTIF`, `COUNTIFS`, `SUMIF` and their like, `MATCH`, `VLOOKUP` and `LOOKUP` sorted or
+  not, `XLOOKUP`, `XMATCH`, `SWITCH` and `MOD` (§4.1). `RANK` compares exactly, and `SUM`, `MAX` and `SUMPRODUCT` do
+  not tidy their own results.
+
+This build does as measured, with one function for all of it (`value::nearly`). Two answers differ: an inline array of
+numbers is searched as a range is (`MATCH(0.3;{0.1;0.2;0.30000000000000004};0)` is `#N/A` there), and a subtraction in
+an array gives 0 as it does in a cell (`SUMPRODUCT([.B3:.B3]-0.3)` is 5.6E-17 there).
 
 ## 5. Styles and number formats **[ODS]**
 

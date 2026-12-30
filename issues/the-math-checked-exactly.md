@@ -21,7 +21,7 @@ Two checks, each for what it can really say:
 
 - **Tests against exact fractions** for what has an exact answer: `+`, `-`, `*`, `/`, `MOD`, `QUOTIENT`, `ROUND` and its
   relatives, `SUM`, `AVERAGE`, `SUMPRODUCT`. Generated numbers, the exact result as a fraction, and a stated limit on
-  the difference. For `MOD` of two whole numbers the limit is zero.
+  the difference. `+` and `-` give 0 on purpose where only a rounding error is left (`doc/ods-format.md` §4.9). For `MOD` of two whole numbers the limit is zero.
 - **Proofs with Kani** where a rule is short: no function returns an infinite value or NaN as a number, `MOD` lies
   between zero and its divisor, and `=`, `<` and `>` never contradict each other.
 
@@ -38,4 +38,3 @@ Two checks, each for what it can really say:
 
 - All of the arithmetic cannot be proved right. `SIN`, `LN` or `NORMSDIST` are approximations, for which one can only
   state how large the error gets, and that is measured rather than proved.
-- After `nearly-equal-numbers-are-equal.md`, or it reports what is known already.

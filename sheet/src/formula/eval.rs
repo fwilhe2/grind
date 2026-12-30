@@ -22,7 +22,7 @@ use crate::model::{CellValue, Document, Pos};
 use super::funcs;
 use super::lex::{CellRef, Op, Reference};
 use super::parse::{Expr, parse};
-use super::value::{FormulaError, Value};
+use super::value::{FormulaError, Value, add, nearly};
 
 /// A cell, document-wide, ordered sheet by sheet then row by row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -1212,8 +1212,8 @@ pub(crate) fn scalar_binary(op: Op, left: Value, right: Value) -> Value {
                 (Err(e), _) | (_, Err(e)) => return Value::Error(e),
             };
             match op {
-                Op::Add => Value::number(a + b),
-                Op::Sub => Value::number(a - b),
+                Op::Add => Value::number(add(a, b)),
+                Op::Sub => Value::number(add(a, -b)),
                 Op::Mul => Value::number(a * b),
                 // §6.4.5: "Dividing by zero returns an Error", and §5.12 names which.
                 Op::Div if b == 0.0 => Value::Error(FormulaError::DivZero),
@@ -1250,10 +1250,12 @@ fn compare(op: Op, left: &Value, right: &Value) -> Value {
 }
 
 /// How two values sort, by `compare`'s rules — also the lookup functions' order (§6.14.9: "Numbers
-/// before Text, Text before Logicals").
+/// before Text, Text before Logicals"). Numbers a rounding error apart are equal, so this order is
+/// for looking a value up and not for sorting.
 #[must_use]
 pub fn order(left: &Value, right: &Value) -> Option<std::cmp::Ordering> {
     match (coerce_empty(left, right), coerce_empty(right, left)) {
+        (Value::Number(a), Value::Number(b)) if nearly(a, b) => Some(std::cmp::Ordering::Equal),
         (Value::Number(a), Value::Number(b)) => a.partial_cmp(&b),
         (Value::Text(a), Value::Text(b)) => Some(compare_text(&a, &b)),
         (Value::Bool(a), Value::Bool(b)) => Some(a.cmp(&b)),

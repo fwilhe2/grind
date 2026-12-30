@@ -1053,6 +1053,55 @@ mod tests {
     }
 
     #[test]
+    fn numbers_a_rounding_error_apart_are_equal_in_every_comparison() {
+        for (formula, expected) in [
+            ("=0.1+0.2=0.3", true),
+            ("=0.1+0.2<>0.3", false),
+            ("=0.1+0.2>0.3", false),
+            ("=0.1+0.2>=0.3", true),
+            ("=0.1+0.2<=0.3", true),
+            ("=0.3<0.1+0.2", false),
+            ("=0.1+0.2-0.3=0", true),
+            ("={0.3}={0.30000000000000004}", true),
+            ("=8.06-8=0.06", false),
+            ("=1E-20=0", false),
+        ] {
+            assert_eq!(eval(formula), Value::Bool(expected), "{formula}");
+        }
+        for formula in [
+            "=0.1+0.2-0.3",
+            "=0.3-0.2-0.1",
+            "=1-0.9-0.1",
+            "=-0.3+0.1+0.2",
+            "=0.3+(-0.1)+(-0.2)",
+        ] {
+            assert_eq!(number(formula).to_bits(), 0, "{formula}");
+        }
+        assert_eq!(number("=9007199254740991-9007199254740990"), 1.0);
+    }
+
+    /// Measured, `doc/ods-format.md` §4.9.
+    #[test]
+    fn looking_up_and_counting_compare_as_the_operators_do() {
+        let data = "{0.1|0.2|0.30000000000000004|0.4|0.4|0.3}";
+        for (formula, expected) in [
+            (format!("=MATCH(0.3;{data};0)"), 3.0),
+            (
+                "=MATCH(0.3;{0.1|0.2|0.30000000000000004|0.4};1)".to_owned(),
+                3.0,
+            ),
+            (format!("=SUMPRODUCT({data}=0.3)"), 2.0),
+            (format!("=COM.MICROSOFT.XMATCH(0.3;{data})"), 3.0),
+        ] {
+            assert_eq!(number(&formula), expected, "{formula}");
+        }
+        assert_eq!(
+            eval("=COM.MICROSOFT.SWITCH(0.1+0.2;0.3;1;2)"),
+            Value::Number(1.0)
+        );
+    }
+
+    #[test]
     fn a_large_number_is_even_or_odd_by_its_own_last_digit() {
         assert_eq!(eval("=ISODD(1E20)"), Value::Bool(false));
         assert_eq!(eval("=ISEVEN(-1E20)"), Value::Bool(true));

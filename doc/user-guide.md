@@ -240,6 +240,8 @@ Arguments are separated by a semicolon. When you press **Enter**, the cell shows
 
 **Recalculation.** A formula recalculates when a cell it depends on changes. Press **F9** to recalculate the whole document. A recalculation that takes long does not stop you: in the terminal, in the browser, on Windows and on the Mac, what you type meanwhile is done afterwards, in order.
 
+**Rounding errors.** A computer stores 0.1, 0.2 and 0.3 not quite exactly. grind allows for that, as LibreOffice does: `=0.1+0.2=0.3` is TRUE and `=0.1+0.2-0.3` is 0. Numbers that differ by more than such an error are different, and whole numbers of up to 15 digits are always compared exactly.
+
 **A range across sheets.** `=SUM(Jan.B2:Mar.B2)` adds up B2 on every sheet from *Jan* to *Mar*, including any sheet between them. Totals, counts, averages, minimum and maximum work across sheets this way; lookups and conditional sums such as `COUNTIF` do not, and show `#VALUE!`. Workbooks from Excel that write `Jan:Mar!B2` now calculate too. Deleting Jan or Mar narrows the range to the sheets that are left.
 
 **Several ranges at once.** `=SUM(A1:A3~C1:C3)` adds up both ranges, and a cell they share counts twice. Totals, counts and `COUNTIF` read every range in the list; `AREAS` says how many there are, and `INDEX` picks one by its number. Workbooks from Excel that write `(A1:A3,C1:C3)` calculate too.

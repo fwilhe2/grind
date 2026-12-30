@@ -864,7 +864,10 @@ pub fn choices(app: &crate::App, sheet: usize, pos: Pos) -> Vec<Choice> {
     };
     values.retain(|(_, shown)| !shown.is_empty());
     if rule.listing == Listing::Sorted {
-        values.sort_by(|a, b| order(&a.0, &b.0).unwrap_or(std::cmp::Ordering::Equal));
+        values.sort_by(|a, b| match (&a.0, &b.0) {
+            (Value::Number(a), Value::Number(b)) => a.total_cmp(b),
+            (a, b) => order(a, b).unwrap_or(std::cmp::Ordering::Equal),
+        });
     }
     let mut seen = std::collections::HashSet::new();
     (values.into_iter())

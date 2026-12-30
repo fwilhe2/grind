@@ -13,6 +13,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Breaking changes
 
+- Numbers that differ only by a rounding error are equal, as in LibreOffice: `=0.1+0.2=0.3` is TRUE, and `=0.1+0.2-0.3`
+  is 0. `COUNTIF`, `SUMIF`, `MATCH`, `VLOOKUP`, `XLOOKUP`, `SWITCH` and their like follow. A formula that relied on such
+  a difference gives another answer; to compare more loosely or strictly, compare the size of the difference yourself.
 - `grind text kind` takes *Title* and *Subtitle* off the paragraph it changes, as every window does. To keep one, set
   it again afterwards with `grind text style --style Title`.
 - `grind text image` goes by what is in the file, not by its name, and refuses a file that is no picture. For a picture
