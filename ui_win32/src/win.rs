@@ -254,6 +254,15 @@ impl Pane {
         }
     }
 
+    /// What Save As calls a document with no name yet.
+    fn named_after(&self) -> Option<String> {
+        match self {
+            Pane::Sheet(sheet) => grind_open::named_after_sheet(&sheet.app),
+            Pane::Text(text) => grind_open::named_after_text(&text.app),
+            Pane::Welcome(_) => None,
+        }
+    }
+
     /// Which document kind this pane shows, for the Save dialog's filters and suggested name.
     /// `None` on the welcome screen — no document, so every caller decides what that means rather
     /// than being handed a guess; both are unreachable there (`menu::on_welcome`).
@@ -8626,8 +8635,9 @@ fn save_as(hwnd: HWND) -> bool {
     // A document with a path keeps its name and form; a new or imported one takes the setting's.
     let form = grind_core::Settings::here().document_form();
     let suggested = path.unwrap_or_else(|| {
-        let name =
-            suggested.map_or_else(|| tr!("Untitled").to_owned(), |p| p.display().to_string());
+        let name = (suggested.map(|p| p.display().to_string()))
+            .or_else(|| with_pane(hwnd, |pane| pane.named_after()).flatten())
+            .unwrap_or_else(|| tr!("Untitled").to_owned());
         PathBuf::from(grind_open::save_name(&name, kind, form))
     });
     let Some(path) = dialog::save_path(hwnd, &suggested, kind, form) else {

@@ -22,6 +22,8 @@ lands, and the release workflow publishes the section as it stands.
 
 - Choosing a heading, *Paragraph* or *Title* changes every selected paragraph in every window, not only the one the
   cursor is in, and one undo takes it back. `grind text kind` takes a range too, such as `p3:p7`.
+- Saving a new document on Linux, Windows or the Mac suggests its title as the file name, or else what it begins with,
+  as in the browser.
 
 ### Fixes
 

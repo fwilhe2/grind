@@ -519,6 +519,13 @@ mod mac {
             #[unsafe(method(prepareSavePanel:))]
             fn prepare_save_panel(&self, panel: &NSSavePanel) -> bool {
                 panel.setAllowsOtherFileTypes(true);
+                // A document nobody has named is offered what it calls itself.
+                if self.fileURL().is_none()
+                    && self.imported_name().is_none()
+                    && let Some(name) = self.named_after()
+                {
+                    panel.setNameFieldStringValue(&NSString::from_str(&name));
+                }
                 true
             }
 
@@ -566,6 +573,15 @@ mod mac {
                     .file_name()
                     .map_or(name.clone(), |file| file.to_string_lossy().into_owned()),
             )
+        }
+
+        /// The file name a new document gets from its title or its beginning.
+        fn named_after(&self) -> Option<String> {
+            let name = match self.ivars().content.borrow().as_ref()? {
+                Content::Sheet(app) => grind_open::named_after_sheet(app),
+                Content::Text(app) => grind_open::named_after_text(app),
+            }?;
+            Some(format!("{name}.{}", self.extension()))
         }
 
         /// The spreadsheet's pane, when this document is one with a window.

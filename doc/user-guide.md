@@ -130,7 +130,7 @@ grind writes ODF in two forms:
 - **A flat file** (`.fods` or `.fodt`) is a single readable text file. This format is useful for version control.
 - A **package** (`.ods`, `.odt`) is a compressed archive, which is what most other programs save by default.
 
-Both open in every program that reads ODF. Choose the form by the extension you give the file. A name with neither extension, and the name **Save As** proposes, takes the form the setting `document-form` chooses: flat, unless you change it in **Preferences** (section 8.8).
+Both open in every program that reads ODF. Choose the form by the extension you give the file. For a new document, Save As suggests its title as the name, or else what it begins with. A name with neither extension, and the name **Save As** proposes, takes the form the setting `document-form` chooses: flat, unless you change it in **Preferences** (section 8.8).
 
 **Note:** When you save a document created in another program, grind preserves content and formatting it does not support. If grind cannot preserve that content, it refuses to save the document.
 

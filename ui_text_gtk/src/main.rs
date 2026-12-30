@@ -1412,7 +1412,9 @@ impl Ui {
             .filters(&text_save_filters(form))
             .initial_name(save_name(
                 self.path.borrow().as_deref(),
-                self.imported.borrow().as_deref(),
+                (self.imported.borrow().clone())
+                    .or_else(|| grind_open::named_after_text(&self.app))
+                    .as_deref(),
                 form,
             ))
             .build();
@@ -3565,11 +3567,11 @@ fn move_bar(bar: &gtk::ScrolledWindow, from: &gtk::Box, to: &gtk::Box) {
 }
 
 /// What Save As puts in its name field: a document's own name, so nothing converts it behind
-/// somebody's back, and for a new one, untitled or `imported`, the extension of `form`.
-fn save_name(path: Option<&Path>, imported: Option<&str>, form: Form) -> String {
+/// somebody's back, and for a new one, untitled or `called` something, the extension of `form`.
+fn save_name(path: Option<&Path>, called: Option<&str>, form: Form) -> String {
     match path {
         Some(_) => document_name(path),
-        None => grind_open::save_name(imported.unwrap_or(tr!("Untitled")), KIND, form),
+        None => grind_open::save_name(called.unwrap_or(tr!("Untitled")), KIND, form),
     }
 }
 

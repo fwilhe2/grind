@@ -188,6 +188,70 @@ pub fn save_name(name: &str, kind: DocumentKind, form: Form) -> String {
     format!("{stem}.{}", form.extension(kind))
 }
 
+/// The name to offer for a spreadsheet nobody has named, without its extension: its title, or its
+/// first row with anything in it when that is one text rather than column headings.
+#[must_use]
+pub fn named_after_sheet(app: &grind_sheet::App) -> Option<String> {
+    let titled = app.meta().title.as_deref().and_then(name_from);
+    titled.or_else(|| {
+        let cells = app.get_viewport(0, 0..20, 0..20).ok()?;
+        let filled = |row: u32| -> Vec<u32> {
+            let holds = |col: &u32| cells.text(row, *col).is_some_and(|text| !text.is_empty());
+            (0..20).filter(holds).collect()
+        };
+        let (row, cols) = (0..20)
+            .map(|row| (row, filled(row)))
+            .find(|(_, cols)| !cols.is_empty())?;
+        let [only] = cols[..] else {
+            return None;
+        };
+        match cells.get(row, only)? {
+            grind_sheet::CellValue::Text(_) => name_from(cells.text(row, only)?),
+            _ => None,
+        }
+    })
+}
+
+/// [`named_after_sheet`] for a text document: its title, or its first paragraph with text in it.
+#[must_use]
+pub fn named_after_text(app: &grind_text::App) -> Option<String> {
+    let titled = app.meta().title.as_deref().and_then(name_from);
+    titled.or_else(|| {
+        let blocks = app.get_viewport(0..20);
+        let first = blocks.iter().find(|block| !block.text.trim().is_empty())?;
+        name_from(&first.text)
+    })
+}
+
+/// A file name out of a title: what no file system refuses, at most sixty characters, cut at a
+/// word.
+fn name_from(title: &str) -> Option<String> {
+    const LONGEST: usize = 60;
+    let plain: String = title
+        .chars()
+        .map(|c| {
+            if c.is_control() || "/\\:*?\"<>|".contains(c) {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    let mut name = String::new();
+    for word in plain.split_whitespace() {
+        let longer = name.chars().count() + usize::from(!name.is_empty()) + word.chars().count();
+        if longer > LONGEST {
+            break;
+        }
+        if !name.is_empty() {
+            name.push(' ');
+        }
+        name.push_str(word);
+    }
+    let name = name.trim_matches(['.', ' ']);
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
 /// What every shell says over a document whose file ended in the middle (`App::is_cut_short`).
 #[must_use]
 pub fn cut_short(name: &str) -> String {
@@ -709,5 +773,49 @@ mod tests {
         app.open_read_only(USER_GUIDE_NAME, USER_GUIDE).unwrap();
         assert!(app.is_read_only());
         assert!(app.block_count() > 10);
+    }
+
+    #[test]
+    fn a_title_becomes_a_name_every_file_system_takes() {
+        assert_eq!(
+            name_from("Budget 2026/27: final?").as_deref(),
+            Some("Budget 2026 27 final")
+        );
+        assert_eq!(
+            name_from("  Ferien\tin\nBöblingen. ").as_deref(),
+            Some("Ferien in Böblingen")
+        );
+        assert_eq!(name_from(" ./ "), None);
+        let long = name_from(&"word ".repeat(30)).unwrap();
+        assert!(long.len() <= 60 && long.ends_with("word"), "{long}");
+    }
+
+    #[test]
+    fn a_document_is_named_after_its_title_or_what_it_opens_with() {
+        use grind_sheet::{Pos, RecalcMode};
+        let sheet = grind_sheet::App::new();
+        assert_eq!(named_after_sheet(&sheet), None);
+        let enter = |row, col, typed| {
+            let at = Pos::new(row, col);
+            sheet.enter(0, at, typed, RecalcMode::No).unwrap();
+        };
+        enter(1, 0, "Budget 2026/27");
+        enter(3, 0, "Item");
+        enter(3, 1, "Cost");
+        assert_eq!(named_after_sheet(&sheet).as_deref(), Some("Budget 2026 27"));
+        enter(0, 0, "Item");
+        enter(0, 1, "Cost");
+        assert_eq!(named_after_sheet(&sheet), None, "column headings");
+
+        let text = grind_text::App::new();
+        assert_eq!(named_after_text(&text), None);
+        text.set_text(0, "Dear all").unwrap();
+        assert_eq!(named_after_text(&text).as_deref(), Some("Dear all"));
+        let title = grind_core::odf::MetaChanges {
+            title: Some("Invitation".to_owned()),
+            ..Default::default()
+        };
+        text.set_meta(&title).unwrap();
+        assert_eq!(named_after_text(&text).as_deref(), Some("Invitation"));
     }
 }

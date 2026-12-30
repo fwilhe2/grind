@@ -173,35 +173,6 @@ fn with_extension(typed: &str, current: &str, allowed: &[&str]) -> String {
     }
 }
 
-/// A file name out of a title: what no file system refuses, at most sixty characters, cut at a
-/// word.
-fn name_from(title: &str) -> Option<String> {
-    const LONGEST: usize = 60;
-    let plain: String = title
-        .chars()
-        .map(|c| {
-            if c.is_control() || "/\\:*?\"<>|".contains(c) {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect();
-    let mut name = String::new();
-    for word in plain.split_whitespace() {
-        let longer = name.chars().count() + usize::from(!name.is_empty()) + word.chars().count();
-        if longer > LONGEST {
-            break;
-        }
-        if !name.is_empty() {
-            name.push(' ');
-        }
-        name.push_str(word);
-    }
-    let name = name.trim_matches(['.', ' ']);
-    (!name.is_empty()).then(|| name.to_owned())
-}
-
 impl Shell {
     /// Whether the document has somewhere to be saved; without it Save is a download and says so.
     pub(crate) fn can_save(&self) -> bool {
@@ -656,39 +627,14 @@ impl Shell {
         if !self.name.borrow().is_empty() {
             return file_part(&name).to_owned();
         }
-        let title = match self.mode.get() {
-            Mode::Sheet => self.sheet.app.meta().title.or_else(|| self.sheet_title()),
-            _ => self.text.app.meta().title.or_else(|| self.text_title()),
+        let named = match self.mode.get() {
+            Mode::Sheet => grind_open::named_after_sheet(&self.sheet.app),
+            _ => grind_open::named_after_text(&self.text.app),
         };
-        match title.as_deref().and_then(name_from) {
+        match named {
             Some(stem) => with_extension(&stem, &name, stored_as(self.mode.get())),
             None => name,
         }
-    }
-
-    /// The first row with anything in it, when that is one text: a title, not column headings.
-    fn sheet_title(&self) -> Option<String> {
-        let cells = self.sheet.app.get_viewport(0, 0..20, 0..20).ok()?;
-        (0..20).find_map(|row| {
-            let filled: Vec<u32> = (0..20)
-                .filter(|col| cells.text(row, *col).is_some_and(|text| !text.is_empty()))
-                .collect();
-            match filled.as_slice() {
-                [] => None,
-                [only]
-                    if matches!(cells.get(row, *only), Some(grind_sheet::CellValue::Text(_))) =>
-                {
-                    Some(cells.text(row, *only).map(str::to_owned))
-                }
-                _ => Some(None),
-            }
-        })?
-    }
-
-    fn text_title(&self) -> Option<String> {
-        let blocks = self.text.app.get_viewport(0..20);
-        let found = blocks.iter().find(|block| !block.text.trim().is_empty());
-        found.map(|block| block.text.clone())
     }
 
     // --- what the chrome says ---
@@ -886,20 +832,5 @@ mod tests {
             "notes.fodt"
         );
         assert_eq!(with_extension("notes", "notes", &[]), "notes");
-    }
-
-    #[test]
-    fn a_title_becomes_a_name_every_file_system_takes() {
-        assert_eq!(
-            name_from("Budget 2026/27: final?").as_deref(),
-            Some("Budget 2026 27 final")
-        );
-        assert_eq!(
-            name_from("  Ferien\tin\nBöblingen. ").as_deref(),
-            Some("Ferien in Böblingen")
-        );
-        assert_eq!(name_from(" ./ "), None);
-        let long = name_from(&"word ".repeat(30)).unwrap();
-        assert!(long.len() <= 60 && long.ends_with("word"), "{long}");
     }
 }
