@@ -21,7 +21,7 @@ Two checks, each for what it can really say:
 
 - **Tests against exact fractions** for what has an exact answer: `+`, `-`, `*`, `/`, `MOD`, `QUOTIENT`, `ROUND` and its
   relatives, `SUM`, `AVERAGE`, `SUMPRODUCT`. Generated numbers, the exact result as a fraction, and a stated limit on
-  the difference. For `MOD` of any two numbers the limit is zero.
+  the difference. For `MOD` of two whole numbers the limit is zero.
 - **Proofs with Kani** where a rule is short: no function returns an infinite value or NaN as a number, `MOD` lies
   between zero and its divisor, and `=`, `<` and `>` never contradict each other.
 

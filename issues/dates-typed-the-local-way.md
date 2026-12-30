@@ -30,6 +30,9 @@ on 2026-12-30:
 - **A two-digit year stays text** (`30.12.26`), since `1.2.10` is more often a version or a section. A message says
   so and offers to make it a date in one step.
 - **A day that does not exist stays text**: `31.02.2026`, `2026-02-30`.
+- **In a paste, the column decides**: where another date in the pasted column allows only one order, all of them follow
+  it. Otherwise the document's language decides, and the message says how many were read that way. A column whose
+  dates contradict each other stays text.
 - A date without a year (`31/1`, `MARCH1`) stays text without a message, as the user guide promises.
 
 ## To do
@@ -39,6 +42,7 @@ on 2026-12-30:
 - [ ] Core: the typing rule and the format it sets, conditional formats and accepted entries (`condition.rs`,
       `validation.rs`) all read dates through it.
 - [ ] Core: the message for a two-digit year, with the ISO date it offers.
+- [ ] Core: a paste reads a column's dates in one order.
 - [ ] Every window: the message, and one button or key that makes it a date. The terminal and `grind sheet set` say
       what to type.
 - [ ] Tests: each spelling above in a US, a German and a British document and in one with no language; the message
@@ -53,6 +57,4 @@ on 2026-12-30:
 - **CSV import does not change.** Nobody typed those fields, and the file does not say which order it uses
   (`doc/not-doing.md`).
 - **Formulas do not change**: `"30.12.2026"` inside a formula stays text (`doc/not-doing.md`, *Text to number*).
-- Pasting reads each cell as if typed, so it will read these too. To decide while building: whether an ambiguous
-  pasted date is read or stays text, since a paste has no single message to show.
 - Month names (`30 Dec 2026`) are left out.

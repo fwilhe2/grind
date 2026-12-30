@@ -21,8 +21,8 @@ message offers to make it a number after all, in one step.
 
 - [ ] Core: in the typing rule (`typed_in`, `sheet/src/lib.rs`), a whole number written out in digits whose stored
       value is another number is text, with a message beside `Reading`'s.
-- [ ] Decide on numbers that are stored exactly but show rounded: a 16-digit card number shows as `1.23456789012346E+15`.
-      It is right in the file and unreadable in the cell.
+- [ ] A whole number that is stored exactly shows all its digits, as in LibreOffice: a 16-digit card number shows as
+      `1.23456789012346E+15` now.
 - [ ] Every window shows the message with its button; the terminal and `grind sheet set` say it.
 - [ ] CSV import and pasting keep the digits by the same rule, and the import's report counts them.
 - [ ] Tests: the largest exact number and the one after it, a long number that happens to be exact, signs, grouped
