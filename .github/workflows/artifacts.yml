@@ -837,7 +837,7 @@ jobs:
     runs-on: macos-15
     # A GUI process that puts an alert up waits for a click; every step in the script is bounded,
     # and this is the bound on all of them.
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -862,6 +862,35 @@ jobs:
         run: |
           cargo build --release --locked -p grind-mac
           cargo build --release --locked --bin grind
+
+      # A release's `grind` and `grind-tui` for both Macs, here because a hosted Mac is hard to get
+      # and this job has one. Before anything below writes into the checkout, which would make the
+      # binaries say they come from a dirty tree. Apple silicon runs the Intel ones too.
+      - name: The command lines a release attaches
+        if: ${{ inputs.ref }}
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          out="$RUNNER_TEMP/command-lines"
+          mkdir "$out"
+          pack() { # <target> <where its binaries are>
+            for bin in grind grind-tui; do
+              .github/scripts/check-version.sh "$version" "$2/$bin"
+            done
+            archive="grind-v$version-$1"
+            tar -czf "$out/$archive.tar.gz" -C "$2" grind grind-tui
+            (cd "$out" && shasum -a 256 "$archive.tar.gz" | tee "$archive.sha256")
+          }
+          cargo build --release --locked --bin grind --bin grind-tui
+          pack aarch64-apple-darwin target/release
+          cargo build --release --locked --bin grind --bin grind-tui --target x86_64-apple-darwin
+          pack x86_64-apple-darwin target/x86_64-apple-darwin/release
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ inputs.ref }}
+        with:
+          name: grind-cli-macos
+          path: ${{ runner.temp }}/command-lines/
+          if-no-files-found: error
 
       - name: Every document drawn twice in each appearance, and opened in a window
         run: .github/scripts/mac-frames.sh target/release/grind-mac target/release/grind frames

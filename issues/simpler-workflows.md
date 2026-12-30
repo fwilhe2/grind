@@ -26,21 +26,17 @@ One commit per step, in this order. The numbers are from the `artifacts` run 526
    `.github/scripts/reruns.py` loses three names, and `runner-retry.yml`'s list too.
 4. **`mac-session.yml`** goes: never run, wants three secrets, opens a machine to a network.
    `scripts/mac-remote.sh` loses its `session` verb. `mac-drive.yml` stays.
-5. **Two Macs a release instead of three**: `release.yml`'s `binaries` job builds both Mac targets
-   of `grind` and `grind-tui` on one runner. By itself, and only after a dry run, because it
-   changes how shipped files are built.
+5. **One Mac a release instead of three**: `artifacts.yml`'s `macos` job, which builds the app,
+   also builds `grind` and `grind-tui` for both Macs when a release calls it, and `release.yml`'s
+   `attach` job attaches them. By itself, and only after a dry run, because it changes how shipped
+   files are built. Over 62 tries up to 2026-12-30, a hosted Mac did not come in 37.
 
 Not touched: the weekly reports (`fuzz`, `mutants`, `coverage`, `proofs`), which hold nothing up.
 
 ## Status
 
-Nothing of this is pushed before `v0.11.2` is tagged: the release running since 2026-12-30 08:25
-UTC (run 52711566030) goes on with whatever is newest on main, and would wait for a new round of
-checks. The release adds two commits to main, so `git pull --rebase` comes before the push. The
-commit `9163137d` (a release starts missing checks itself) waits for the same push.
-
-Steps 1 to 4 are committed on main. Step 5 is committed on the local branch `two-macs-a-release`,
-by itself so that no release uses it before its dry run. Neither is pushed.
+0.11.2 is tagged. Steps 1 to 4 are on main since 2026-12-30, and its checks are green. Step 5 is
+on the branch `one-mac-a-release`, which replaces `two-macs-a-release`.
 
 To go on after an interruption: `git log origin/main..` shows which steps are committed, the boxes
 below say which are done, and `git status` shows the one in progress.
@@ -51,6 +47,9 @@ below say which are done, and `git status` shows the one in progress.
 - [x] 2. `cargo bloat`
 - [x] 3. `gtk`, `win32` and `macos` into `ci`
 - [x] 4. `mac-session.yml`
-- [ ] Pushed after `v0.11.2` is tagged, and every check on main green
-- [ ] 5. Two Macs a release: written
-- [ ] 5. Two Macs a release: a dry run went through, both Mac archives checked
+- [x] Pushed after `v0.11.2` is tagged, and every check on main green
+- [x] 5. One Mac a release: written, on the branch `one-mac-a-release`
+- [ ] 5. One Mac a release: a dry run of the branch went through, once 0.11.2 is out: push the
+      branch, then `gh workflow run release.yml --ref one-mac-a-release -f dry_run=true`. A dry
+      run does not attach, so look into its `grind-cli-macos` artifact too.
+- [ ] 5. One Mac a release: merged into main
