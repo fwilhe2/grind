@@ -782,6 +782,7 @@ table:use-regular-expressions="false"/>` — the reading this build gives every 
 | `MOD(1E17;3)`, `MOD(1E16;3)`, `MOD(1E300;7)`; `MOD(1E15;3)` (measured 2026-12-30, 26.8) | 0, 0, 0; 1 | "the remainder when one number is divided by another" | **the spec**: 1 each time. Two whole numbers have their exact remainder |
 | `MOD(1;0.1)`, `MOD(0.3;0.1)`, `MOD(-0.3;0.1)`, `MOD(1000000.1;0.1)`, `MOD(3.00000000000001;1)`; `MOD(3.0000000000001;1)` (measured 2026-12-30, 26.8) | 0 for the first five; 9.99E-14 | silent | with a fraction, a number within 2⁻⁴⁸ of itself of a multiple is that multiple, and the remainder 0 (`value::nearly`) |
 | `MOD(-5;1E20)`, `MOD(-1E-20;1)` (measured 2026-12-30, 26.8) | `#VALUE!` | the sign of the divisor | **the spec**, as near as a number can be stored: 1E20 and 1 |
+| `SUM(1;1E100;1;-1E100)`; `SUM(1E16;1;-1E16)`, `SUM(1E15;0.1;-1E15)`, `SUM(0.1;0.2;-0.3)`, `AVERAGE` and `SUMPRODUCT` of the last two; `SUM(1E308;1E308;-1E308)` (measured 2026-12-30, 26.8) | 2; 0; 1E+308 | the sum | what an addition rounds off is carried along here too (`value::sum`), so 2 as measured. The oracle then takes a total that is small beside its last number for 0; **the spec** here: 1, and 0.1 or 2.8E-17 as stored. A total past the largest number on the way is `#NUM!` |
 | `MROUND(-10;3)`, `MROUND(10;-3)`, `MROUND(5;0)` | -9, 9, 0 | no sign constraint | the nearest multiple whatever the signs; a multiple of zero is zero |
 | `MROUND(-7.5;-5)` | -10 (a tie away from zero) | "the greater one" | **the spec**: -5 |
 | `QUOTIENT(1;0)` | `Err:502` | `B ≠ 0` | `#DIV/0!` |
@@ -918,8 +919,6 @@ Found in passing, not decided here and recorded so they are not lost:
   as 0.
 - `COUNT(IF(1;[.J1];0))` is 0 there and 1 here: an empty value passed directly.
 - `0.1*3=0.3` is TRUE there (an approximate equality) and FALSE here.
-- `SUM` over a sequence with no numbers is written by this build as `office:value="-0"`
-  (Rust's `f64` sum starts at −0.0); it displays as 0.
 
 ### 4.3 A reference across sheets — `MEASURED` (2026-12-05, LibreOffice 26.8)
 

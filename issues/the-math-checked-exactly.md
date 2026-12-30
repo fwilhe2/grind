@@ -38,5 +38,4 @@ Two checks, each for what it can really say:
 
 - All of the arithmetic cannot be proved right. `SIN`, `LN` or `NORMSDIST` are approximations, for which one can only
   state how large the error gets, and that is measured rather than proved.
-- After `sum-keeps-small-amounts.md` and `nearly-equal-numbers-are-equal.md`, or it reports what is
-  known already.
+- After `nearly-equal-numbers-are-equal.md`, or it reports what is known already.

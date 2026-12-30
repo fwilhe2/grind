@@ -7,7 +7,7 @@
 //! empty cell — makes a matrix function `#VALUE!`; a logical value is the number it is.
 
 use super::super::array::Matrix;
-use super::super::value::{FormulaError, Value};
+use super::super::value::{FormulaError, Value, sum};
 use super::Args;
 
 type Answer = Result<Value, FormulaError>;
@@ -90,11 +90,9 @@ fn mmult(args: &mut Args) -> Result<Matrix, FormulaError> {
     let mut cells = Vec::with_capacity(rows * cols);
     for m in 0..rows {
         for n in 0..cols {
-            cells.push(
-                (0..a.cols)
-                    .map(|k| a.cells[m * a.cols + k] * b.cells[k * cols + n])
-                    .sum(),
-            );
+            cells.push(sum(
+                (0..a.cols).map(|k| a.cells[m * a.cols + k] * b.cells[k * cols + n])
+            ));
         }
     }
     Ok(Numbers { rows, cols, cells }.into_matrix())

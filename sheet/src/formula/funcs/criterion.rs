@@ -24,7 +24,7 @@ use crate::model::Pos;
 
 use super::super::eval::{Address, Operand, order};
 use super::super::lex::Op;
-use super::super::value::{FormulaError, Value};
+use super::super::value::{FormulaError, Value, sum};
 use super::super::wildcard;
 use super::Args;
 
@@ -65,7 +65,7 @@ impl Tally {
     /// What a [`Mode`] makes of the cells that matched: how many, the sum, mean, largest or
     /// smallest of their numbers — of which there may be none.
     fn finish(self, mode: Mode) -> Result<Value, FormulaError> {
-        let total = || self.numbers.iter().sum::<f64>();
+        let total = || sum(self.numbers.iter().copied());
         let extreme = |pick: fn(f64, f64) -> f64| self.numbers.iter().copied().reduce(pick);
         Ok(match mode {
             Mode::Count => Value::number(self.matched as f64),

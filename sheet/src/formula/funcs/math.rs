@@ -10,7 +10,7 @@
 //! Only where IEEE 754 disagrees with §6 — a division that must be `#DIV/0!` — is it written out.
 
 use super::super::eval::Skip;
-use super::super::value::{FormulaError, Value, nearly};
+use super::super::value::{FormulaError, Value, nearly, sum};
 use super::Args;
 
 type Answer = Result<Value, FormulaError>;
@@ -45,7 +45,7 @@ pub(super) fn call(name: &str, args: &mut Args) -> Option<Answer> {
         "MOD" => modulo(args),
         "LOG" => log(args),
         "FACT" => fact(args),
-        "SUM" => sequence(args, |ns| ns.iter().sum()),
+        "SUM" => sequence(args, |ns| sum(ns.iter().copied())),
         "SUMIF" => super::criterion::conditional(args, super::criterion::Mode::Sum),
         "SUMIFS" => super::criterion::several(args, super::criterion::Mode::Sum),
         "PRODUCT" => sequence(args, product),
@@ -197,7 +197,7 @@ fn subtotal(args: &mut Args) -> Answer {
         6 => Ok(Value::number(product(&numbers))),
         7 => moment_of(&numbers, true, true),
         8 => moment_of(&numbers, false, true),
-        9 => Ok(Value::number(numbers.iter().sum())),
+        9 => Ok(Value::number(sum(numbers.iter().copied()))),
         10 => moment_of(&numbers, true, false),
         _ => moment_of(&numbers, false, false),
     }
@@ -266,7 +266,7 @@ fn aggregate(args: &mut Args) -> Answer {
         6 => Ok(Value::number(product(&numbers))),
         7 => moment_of(&numbers, true, true),
         8 => moment_of(&numbers, false, true),
-        9 => Ok(Value::number(numbers.iter().sum())),
+        9 => Ok(Value::number(sum(numbers.iter().copied()))),
         10 => moment_of(&numbers, true, false),
         11 => moment_of(&numbers, false, false),
         12 => median_of(numbers),
@@ -309,7 +309,7 @@ fn sumproduct(args: &mut Args) -> Answer {
     if arrays.iter().any(|a| (a.rows, a.cols) != (rows, cols)) {
         return Err(FormulaError::Value);
     }
-    let mut sum = 0.0;
+    let mut products = Vec::with_capacity(rows * cols);
     for place in 0..rows * cols {
         let mut product = 1.0;
         for array in &arrays {
@@ -320,9 +320,9 @@ fn sumproduct(args: &mut Args) -> Answer {
                 Value::Empty | Value::Text(_) => 0.0,
             };
         }
-        sum += product;
+        products.push(product);
     }
-    Ok(Value::number(sum))
+    Ok(Value::number(sum(products)))
 }
 
 /// §6.16.30 `EVEN` and §6.16.44 `ODD`: to the next integer of the given parity, away from

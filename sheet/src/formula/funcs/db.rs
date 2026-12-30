@@ -18,7 +18,7 @@
 use crate::model::Pos;
 
 use super::super::eval::{Address, Area};
-use super::super::value::{FormulaError, Value};
+use super::super::value::{FormulaError, Value, sum};
 use super::Args;
 use super::criterion::Criterion;
 
@@ -133,10 +133,10 @@ fn database(args: &mut Args, op: Op) -> Answer {
 /// The same statistics §6.18 computes, over the records that matched.
 fn aggregate(op: Op, numbers: &[f64]) -> Answer {
     let n = numbers.len() as f64;
-    let mean = numbers.iter().sum::<f64>() / n;
-    let sum_squares = || numbers.iter().map(|x| (x - mean).powi(2)).sum::<f64>();
+    let mean = sum(numbers.iter().copied()) / n;
+    let sum_squares = || sum(numbers.iter().map(|x| (x - mean).powi(2)));
     Ok(Value::number(match op {
-        Op::Sum => numbers.iter().sum(),
+        Op::Sum => sum(numbers.iter().copied()),
         Op::Product => super::math::product(numbers),
         // §6.18.45/§6.18.48: no numbers at all is 0, as for the undecorated MAX and MIN.
         Op::Max | Op::Min if numbers.is_empty() => 0.0,

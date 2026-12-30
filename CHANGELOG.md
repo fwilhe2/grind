@@ -29,6 +29,8 @@ lands, and the release workflow publishes the section as it stands.
 
 - `MOD` is right for large whole numbers: `=MOD(1E17;3)` is 1, not 0. With fractions, a remainder that is only a
   rounding error is 0, so `=MOD(0.3;0.1)` is 0 as `=MOD(1;0.1)` already was.
+- `SUM`, `AVERAGE` and every other function that adds up keep small amounts beside large ones: `=SUM(1E16;1;-1E16)` is
+  1, not 0, and ten times 0.1 is exactly 1.
 - `ISODD` and `ISEVEN` are right for numbers of twenty digits and more.
 - *Fill Down* and *Fill Right* over several columns or rows are one undo step, not one for each.
 - Ctrl+D or Ctrl+R with a single cell selected on Linux no longer overwrites the cell beside it: it asks for a larger

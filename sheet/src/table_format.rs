@@ -19,6 +19,7 @@ use crate::Result;
 use crate::action::Action;
 use crate::filter::Filter;
 use crate::formula::lex::{Axis, CellRef, Reference};
+use crate::formula::value::sum;
 use crate::model::{CellValue, Pos, Sheet};
 use crate::style::CellStyle;
 
@@ -319,9 +320,9 @@ fn summarise(
     }
 
     let n = numbers.len() as f64;
-    let mean = numbers.iter().sum::<f64>() / n;
+    let mean = sum(numbers.iter().copied()) / n;
     Some(match function {
-        TotalsFunction::Sum => numbers.iter().sum(),
+        TotalsFunction::Sum => sum(numbers.iter().copied()),
         TotalsFunction::Average => mean,
         TotalsFunction::Min => numbers.iter().copied().fold(f64::INFINITY, f64::min),
         TotalsFunction::Max => numbers.iter().copied().fold(f64::NEG_INFINITY, f64::max),
@@ -330,7 +331,7 @@ fn summarise(
             if numbers.len() < 2 {
                 return None;
             }
-            let variance = numbers.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0);
+            let variance = sum(numbers.iter().map(|x| (x - mean).powi(2))) / (n - 1.0);
             if function == TotalsFunction::StdDev {
                 variance.sqrt()
             } else {

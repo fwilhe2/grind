@@ -186,6 +186,22 @@ impl From<FormulaError> for Value {
     }
 }
 
+/// The numbers added up, with what each addition rounds off carried along and added at the end
+/// (Neumaier's version of Kahan's sum). A sum past the largest number is not finite.
+pub(crate) fn sum(numbers: impl IntoIterator<Item = f64>) -> f64 {
+    let (mut total, mut lost) = (0.0f64, 0.0);
+    for n in numbers {
+        let next = total + n;
+        lost += if total.abs() >= n.abs() {
+            (total - next) + n
+        } else {
+            (n - next) + total
+        };
+        total = next;
+    }
+    total + lost
+}
+
 /// Whether two numbers are one but for a rounding error: within 2⁻⁴⁸ of `a`, the last four or five
 /// of its bits, as LibreOffice compares (`doc/ods-format.md` §4.1).
 pub(crate) fn nearly(a: f64, b: f64) -> bool {
@@ -244,6 +260,34 @@ fn trim_zeros(mantissa: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // --- Adding up ---
+
+    #[test]
+    fn a_sum_keeps_small_amounts_beside_large_ones() {
+        assert_eq!(sum([1e16, 1.0, -1e16]), 1.0);
+        assert_eq!(sum([1.0, 1e100, 1.0, -1e100]), 2.0);
+        assert_eq!(sum([0.1; 10]), 1.0);
+        assert_eq!(sum([]).to_bits(), 0, "0, not -0");
+        assert!(!sum([1e308, 1e308, -1e308]).is_finite());
+    }
+
+    proptest::proptest! {
+        /// Whole multiples of 2⁻³² add up exactly as integers, which is what the sum is held to.
+        #[test]
+        fn a_sum_is_the_exact_one_but_for_its_last_bit(
+            parts in proptest::collection::vec((-(1i64 << 40)..1 << 40, 0u32..50), 0..200)
+        ) {
+            let whole: Vec<i128> = parts.iter().map(|(n, by)| i128::from(*n) << by).collect();
+            let unit = 2f64.powi(-32);
+            let got = sum(whole.iter().map(|n| *n as f64 * unit));
+            let exact = whole.iter().sum::<i128>() as f64 * unit;
+            let size = whole.iter().map(|n| n.unsigned_abs()).sum::<u128>() as f64 * unit;
+            let count = whole.len() as f64;
+            let limit = f64::EPSILON * exact.abs() + (count * f64::EPSILON).powi(2) * size;
+            proptest::prop_assert!((got - exact).abs() <= limit, "{got} for {exact}");
+        }
+    }
 
     // --- §4.6 / §5.12, the error set ---
 

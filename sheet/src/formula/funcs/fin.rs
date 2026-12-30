@@ -23,7 +23,7 @@
 //! `DDB`, the last transcribed from §6.12.14's own pseudocode so that a non-integer `Period`
 //! behaves as the spec says rather than as a guess.
 
-use super::super::value::{FormulaError, Value};
+use super::super::value::{FormulaError, Value, sum};
 use super::Args;
 
 type Answer = Result<Value, FormulaError>;
@@ -208,11 +208,10 @@ fn npv(args: &mut Args) -> Answer {
     args.arity(2..=usize::MAX)?;
     let rate = args.number(0)?;
     let values = args.numbers_range(1..args.len())?;
-    let mut total = 0.0;
-    for (i, value) in values.iter().enumerate() {
-        total += value / (1.0 + rate).powi(i as i32 + 1);
-    }
-    Ok(Value::number(total))
+    let flows = values.iter().enumerate();
+    Ok(Value::number(sum(flows.map(|(i, value)| {
+        value / (1.0 + rate).powi(i as i32 + 1)
+    }))))
 }
 
 /// §6.12.24 `IRR( Values [ ; Guess ] )` — the rate at which `NPV` of the same flows is zero.

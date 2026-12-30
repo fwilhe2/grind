@@ -1034,6 +1034,25 @@ mod tests {
     }
 
     #[test]
+    fn every_function_that_adds_up_keeps_small_amounts_beside_large_ones() {
+        for (formula, expected) in [
+            ("=SUM(1E16;1;-1E16)", 1.0),
+            ("=SUM(0.1;0.1;0.1;0.1;0.1;0.1;0.1;0.1;0.1;0.1)", 1.0),
+            ("=AVERAGE(1E16;3;-1E16)", 1.0),
+            ("=SUMPRODUCT({1E16;1;-1E16})", 1.0),
+            ("=MMULT({1E16;1;-1E16};{1|1|1})", 1.0),
+            ("=NPV(0;1E16;1;-1E16)", 1.0),
+            ("=SUM()", 0.0),
+        ] {
+            assert_eq!(number(formula), expected, "{formula}");
+        }
+        assert_eq!(
+            eval("=SUM(1E308;1E308;-1E308)"),
+            Value::Error(FormulaError::Num)
+        );
+    }
+
+    #[test]
     fn a_large_number_is_even_or_odd_by_its_own_last_digit() {
         assert_eq!(eval("=ISODD(1E20)"), Value::Bool(false));
         assert_eq!(eval("=ISEVEN(-1E20)"), Value::Bool(true));

@@ -6,7 +6,7 @@
 //! `LARGE`, `SMALL`, `MEDIAN` and `RANK` from beyond it. All take a `NumberSequence`, so text and
 //! empty cells in a range are skipped, not counted as zero.
 
-use super::super::value::{FormulaError, Value};
+use super::super::value::{FormulaError, Value, sum};
 use super::Args;
 
 type Answer = Result<Value, FormulaError>;
@@ -41,25 +41,25 @@ pub(super) fn call(name: &str, args: &mut Args) -> Option<Answer> {
         "MODE" | "COM.MICROSOFT.MODE.SNGL" => mode(args),
         "PERCENTRANK" | "COM.MICROSOFT.PERCENTRANK.INC" => percent_rank(args, false),
         "COM.MICROSOFT.PERCENTRANK.EXC" => percent_rank(args, true),
-        "SUMSQ" => fold_numbers(args, |n| Ok(n.iter().map(|x| x * x).sum())),
-        "DEVSQ" => fold_numbers(args, |n| Ok(deviations(n).map(|d| d * d).sum())),
+        "SUMSQ" => fold_numbers(args, |n| Ok(sum(n.iter().map(|x| x * x)))),
+        "DEVSQ" => fold_numbers(args, |n| Ok(sum(deviations(n).map(|d| d * d)))),
         "AVEDEV" => fold_numbers(args, |n| {
             if n.is_empty() {
                 return Err(FormulaError::DivZero);
             }
-            Ok(deviations(n).map(f64::abs).sum::<f64>() / n.len() as f64)
+            Ok(sum(deviations(n).map(f64::abs)) / n.len() as f64)
         }),
         "GEOMEAN" => fold_numbers(args, |n| {
             if n.is_empty() || n.iter().any(|x| *x <= 0.0) {
                 return Err(FormulaError::Num);
             }
-            Ok((n.iter().map(|x| x.ln()).sum::<f64>() / n.len() as f64).exp())
+            Ok((sum(n.iter().map(|x| x.ln())) / n.len() as f64).exp())
         }),
         "HARMEAN" => fold_numbers(args, |n| {
             if n.is_empty() || n.iter().any(|x| *x <= 0.0) {
                 return Err(FormulaError::Num);
             }
-            Ok(n.len() as f64 / n.iter().map(|x| 1.0 / x).sum::<f64>())
+            Ok(n.len() as f64 / sum(n.iter().map(|x| 1.0 / x)))
         }),
         "CORREL" | "PEARSON" => paired(args, Pairs::correlation),
         "RSQ" => paired(args, |p| p.correlation().map(|r| r * r)),
@@ -89,7 +89,7 @@ pub(super) fn mean(numbers: &[f64]) -> Answer {
         return Err(FormulaError::DivZero);
     }
     Ok(Value::number(
-        numbers.iter().sum::<f64>() / numbers.len() as f64,
+        sum(numbers.iter().copied()) / numbers.len() as f64,
     ))
 }
 
@@ -146,8 +146,8 @@ pub(super) fn moment_of(numbers: &[f64], sample: bool, root: bool) -> Answer {
         // A sample variance needs two values; a population variance needs one.
         return Err(FormulaError::DivZero);
     }
-    let mean = numbers.iter().sum::<f64>() / n;
-    let variance = numbers.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / divisor;
+    let mean = sum(numbers.iter().copied()) / n;
+    let variance = sum(numbers.iter().map(|x| (x - mean).powi(2))) / divisor;
     Ok(Value::number(if root { variance.sqrt() } else { variance }))
 }
 
@@ -243,7 +243,7 @@ fn fold_numbers(args: &mut Args, f: impl Fn(&[f64]) -> Result<f64, FormulaError>
 
 /// Each number's distance from the mean.
 fn deviations(numbers: &[f64]) -> impl Iterator<Item = f64> + '_ {
-    let mean = numbers.iter().sum::<f64>() / numbers.len().max(1) as f64;
+    let mean = sum(numbers.iter().copied()) / numbers.len().max(1) as f64;
     numbers.iter().map(move |x| x - mean)
 }
 
@@ -407,21 +407,20 @@ impl Pairs {
     fn means(&self) -> (f64, f64) {
         let n = self.xs.len() as f64;
         (
-            self.xs.iter().sum::<f64>() / n,
-            self.ys.iter().sum::<f64>() / n,
+            sum(self.xs.iter().copied()) / n,
+            sum(self.ys.iter().copied()) / n,
         )
     }
 
     /// Σ(x−x̄)(y−ȳ), Σ(x−x̄)², Σ(y−ȳ)².
     fn sums(&self) -> (f64, f64, f64) {
         let (mx, my) = self.means();
-        self.xs
-            .iter()
-            .zip(&self.ys)
-            .fold((0.0, 0.0, 0.0), |(xy, xx, yy), (x, y)| {
-                let (dx, dy) = (x - mx, y - my);
-                (xy + dx * dy, xx + dx * dx, yy + dy * dy)
-            })
+        let (dx, dy) = (|x: &f64| x - mx, |y: &f64| y - my);
+        (
+            sum(self.xs.iter().zip(&self.ys).map(|(x, y)| dx(x) * dy(y))),
+            sum(self.xs.iter().map(|x| dx(x).powi(2))),
+            sum(self.ys.iter().map(|y| dy(y).powi(2))),
+        )
     }
 
     /// §6.18.17 `CORREL`, §6.18.56 `PEARSON`.
