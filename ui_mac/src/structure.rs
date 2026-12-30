@@ -26,7 +26,6 @@ use crate::page_view::TextPane;
 use crate::places::NameVerb;
 use crate::prompt;
 use crate::sheet::chart;
-use crate::sheet::filter;
 use crate::sheet::geom::{HEADER_H, HEADER_W, PT_PER_MM};
 use crate::sheet::verbs;
 use crate::text::state::table_size;
@@ -175,14 +174,10 @@ impl Pane {
                     Ok(())
                 })
             }
-            Command::Freeze => match self.app.frozen(sheet) {
-                Ok((0, 0)) => {
-                    self.app
-                        .set_frozen(sheet, selection.active.row, selection.active.col)
-                }
-                Ok(_) => self.app.set_frozen(sheet, 0, 0),
-                Err(error) => Err(error),
-            },
+            Command::Freeze => {
+                let done = verbs::toggle_freeze(&self.app, sheet, selection.active);
+                return self.say(done.err().as_deref().map(|why| (why, None)));
+            }
             Command::PrintRange => verbs::toggle_print_range(&self.app, sheet, selection)
                 .map(|said| self.say(Some((&said, None)))),
             Command::PrintRepeat => verbs::toggle_print_repeat(&self.app, sheet, selection)
@@ -563,21 +558,8 @@ impl Pane {
                     .map(|sorted| self.select(sorted))
             }
             Command::Filter => {
-                if self.app.filter(sheet).ok().flatten().is_some() {
-                    self.app.set_filter(sheet, None)
-                } else {
-                    let used = self.app.used_extent(sheet).unwrap_or((0, 0));
-                    match filter::range(selection.rect(), used) {
-                        Ok((start, end)) => self.app.set_filter(
-                            sheet,
-                            Some(grind_sheet::Filter::new(filter::NAME, start, end)),
-                        ),
-                        Err(why) => {
-                            self.say(Some((why, None)));
-                            return;
-                        }
-                    }
-                }
+                let done = verbs::toggle_filter(&self.app, sheet, selection);
+                return self.say(done.err().as_deref().map(|why| (why, None)));
             }
             _ => return,
         };

@@ -124,7 +124,7 @@ use crate::theme::{self, Mode, Theme};
 use crate::welcome;
 use grind_core::DocumentKind;
 use grind_sheet::clip;
-use grind_sheet::{App, BarChoice, Filter, Pos, RecalcMode, TableOptions, a1, csv, find};
+use grind_sheet::{App, BarChoice, Pos, RecalcMode, TableOptions, a1, csv, find};
 use grind_text::caret::{Editor, Intent, Unit};
 use grind_text::table_look::Axis;
 use grind_text::{Caret, markdown};
@@ -6969,21 +6969,9 @@ fn show_shortcuts(hwnd: HWND) {
 /// Drawing the buttons and folding the hidden rows is `sheet/draw.rs`'s and `relayout`'s.
 fn toggle_filter(hwnd: HWND) {
     with_sheet(hwnd, |state| {
-        if state.app.filter(state.current).unwrap_or(None).is_some() {
-            if let Err(error) = state.app.set_filter(state.current, None) {
-                state.say(Some(error.to_string()));
-            }
-            return;
-        }
-        let (start, end) = state.selection.rect();
-        let used = state.app.used_extent(state.current).unwrap_or((0, 0));
-        match Filter::over_selection(start, end, used) {
-            Ok(filter) => {
-                if let Err(error) = state.app.set_filter(state.current, Some(filter)) {
-                    state.say(Some(error.to_string()));
-                }
-            }
-            Err(why) => state.say(Some(why.to_owned())),
+        let done = grind_sheet::verbs::toggle_filter(&state.app, state.current, state.selection);
+        if let Err(why) = done {
+            state.say(Some(why));
         }
     });
     refresh(hwnd);
@@ -8635,7 +8623,6 @@ fn sheet_unhide(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// View ▸ Freeze Rows and Columns — at the active cell, or off on a sheet with a freeze.
 /// View ▸ Details Pane: open or close it, the cells giving it room.
 fn toggle_details(hwnd: HWND) {
     with_sheet(hwnd, |state| state.details = !state.details);
@@ -8643,19 +8630,11 @@ fn toggle_details(hwnd: HWND) {
     refresh(hwnd);
 }
 
+/// View ▸ Freeze Rows and Columns — at the active cell, or off on a sheet with a freeze.
 fn toggle_freeze(hwnd: HWND) {
     let refused = with_sheet(hwnd, |state| {
         let at = state.selection.active;
-        let freeze = match state.app.frozen(state.current) {
-            Ok((0, 0)) => (at.row, at.col),
-            Ok(_) => (0, 0),
-            Err(error) => return Some(error.to_string()),
-        };
-        state
-            .app
-            .set_frozen(state.current, freeze.0, freeze.1)
-            .err()
-            .map(|error| error.to_string())
+        grind_sheet::verbs::toggle_freeze(&state.app, state.current, at).err()
     });
     if let Some(message) = refused.flatten() {
         dialog::error(hwnd, &message);

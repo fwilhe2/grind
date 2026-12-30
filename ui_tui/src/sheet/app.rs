@@ -2801,21 +2801,14 @@ impl App {
     /// `:filter` — an autofilter over the selection (or the table round one cell), or off again
     /// (`grind_sheet::Filter::over_selection`).
     fn cmd_filter(&mut self) {
-        if self.core.filter(self.sheet).ok().flatten().is_some() {
-            self.status = match self.core.set_filter(self.sheet, None) {
-                Ok(()) => tr!("filter off").to_owned(),
-                Err(e) => e.to_string(),
-            };
-            return;
-        }
-        let (start, end) = self.rect();
-        let used = self.core.used_extent(self.sheet).unwrap_or((0, 0));
-        self.status = match grind_sheet::Filter::over_selection(start, end, used) {
-            Ok(filter) => match self.core.set_filter(self.sheet, Some(filter)) {
-                Ok(()) => tr!("filter on").to_owned(),
-                Err(e) => e.to_string(),
-            },
-            Err(why) => why.to_owned(),
+        let selection = grind_sheet::nav::Selection {
+            anchor: self.anchor.unwrap_or(self.active),
+            active: self.active,
+        };
+        self.status = match grind_sheet::verbs::toggle_filter(&self.core, self.sheet, selection) {
+            Ok(true) => tr!("filter on").to_owned(),
+            Ok(false) => tr!("filter off").to_owned(),
+            Err(why) => why,
         };
         self.leave_visual();
     }
@@ -3961,23 +3954,24 @@ impl App {
     /// `:freeze` — the rows above the cursor and the columns left of it stay put, or, on a
     /// sheet with a freeze, nothing does; `:freeze N` freezes `N` rows.
     fn cmd_freeze(&mut self, arg: Option<&str>) {
-        let (rows, cols) = match (arg, self.core.frozen(self.sheet)) {
-            (Some(arg), Ok((_, cols))) => match arg.parse::<u32>() {
-                Ok(rows) => (rows, cols),
-                Err(_) => return tr!("usage: :freeze [rows]").clone_into(&mut self.status),
-            },
-            (None, Ok((0, 0))) => (self.active.row, self.active.col),
-            (None, Ok(_)) => (0, 0),
-            (_, Err(e)) => return self.status = e.to_string(),
+        let frozen = match arg.map(str::parse::<u32>) {
+            None => grind_sheet::verbs::toggle_freeze(&self.core, self.sheet, self.active),
+            Some(Ok(rows)) => (self.core.frozen(self.sheet))
+                .and_then(|(_, cols)| {
+                    self.core.set_frozen(self.sheet, rows, cols)?;
+                    Ok((rows, cols))
+                })
+                .map_err(|e| e.to_string()),
+            Some(Err(_)) => Err(tr!("usage: :freeze [rows]").to_owned()),
         };
-        self.status = match self.core.set_frozen(self.sheet, rows, cols) {
-            Ok(()) if (rows, cols) == (0, 0) => tr!("unfrozen").to_owned(),
-            Ok(()) => tr!(
+        self.status = match frozen {
+            Ok((0, 0)) => tr!("unfrozen").to_owned(),
+            Ok((rows, cols)) => tr!(
                 "frozen: rows {rows}, columns {columns}",
                 rows = rows,
                 columns = cols
             ),
-            Err(e) => e.to_string(),
+            Err(why) => why,
         };
     }
 

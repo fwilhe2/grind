@@ -2527,17 +2527,9 @@ impl Ui {
     /// Freeze the rows above the active cell and the columns left of it, or lift the freeze a
     /// sheet has.
     fn toggle_freeze(&self) {
-        let sheet = self.sheet.get();
-        let (rows, cols) = match self.app.frozen(sheet) {
-            Ok((0, 0)) => {
-                let at = self.selection.get().active;
-                (at.row, at.col)
-            }
-            Ok(_) => (0, 0),
-            Err(error) => return self.set_message(error.to_string()),
-        };
-        if let Err(error) = self.app.set_frozen(sheet, rows, cols) {
-            self.set_message(error.to_string());
+        let at = self.selection.get().active;
+        if let Err(why) = grind_sheet::verbs::toggle_freeze(&self.app, self.sheet.get(), at) {
+            self.set_message(why);
         }
     }
 
@@ -3526,23 +3518,10 @@ impl Ui {
     /// Filter the selection, or clear the sheet's filter (`sheet.filter`): over a sheet with one
     /// this clears it; otherwise the selection becomes the range, its first row the heading.
     fn toggle_filter(&self) {
-        let sheet = self.sheet.get();
-        if self.filter().is_some() {
-            self.close_filter_menu();
-            if let Err(error) = self.app.set_filter(sheet, None) {
-                self.set_message(error.to_string());
-            }
-            return;
-        }
-        let (start, end) = self.selection.get().rect();
-        let used = self.app.used_extent(sheet).unwrap_or((0, 0));
-        match Filter::over_selection(start, end, used) {
-            Ok(filter) => {
-                if let Err(error) = self.app.set_filter(sheet, Some(filter)) {
-                    self.set_message(error.to_string());
-                }
-            }
-            Err(why) => self.set_message(why.to_owned()),
+        self.close_filter_menu();
+        let (sheet, selection) = (self.sheet.get(), self.selection.get());
+        if let Err(why) = grind_sheet::verbs::toggle_filter(&self.app, sheet, selection) {
+            self.set_message(why);
         }
     }
 

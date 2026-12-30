@@ -13,19 +13,9 @@ use super::geom::{Grid, Rect};
 use super::paint::Palette;
 use crate::ops::Op;
 
-/// The name LibreOffice gives an autofilter nobody named; `grind sheet filter` and the browser
-/// write the same one, so a document does not say which shell made it.
-pub const NAME: &str = grind_sheet::filter::ANONYMOUS;
-
 /// A button's side, and its gap from the heading cell's right and top edges.
 const BUTTON: f64 = 14.0;
 const INSET: f64 = 2.0;
-
-/// The rectangle a new filter covers: the selection, or from a single cell to the end of the
-/// used part of the sheet — or why there is none, since a filter needs a heading and a row.
-pub fn range(selection: (Pos, Pos), used: (u32, u32)) -> Result<(Pos, Pos), &'static str> {
-    Filter::over_selection(selection.0, selection.1, used).map(|filter| (filter.start, filter.end))
-}
 
 /// Every field's button, in the sheet's own coordinates: at the right of its heading cell,
 /// vertically centred. None when the document turned its buttons off, and none for a hidden
@@ -135,34 +125,16 @@ mod tests {
     }
 
     #[test]
-    fn a_filter_covers_the_selection_or_runs_from_one_cell_to_the_used_end() {
-        let cell = Pos::new(0, 0);
-        assert_eq!(
-            range((cell, cell), (5, 3)),
-            Ok((cell, Pos::new(4, 2))),
-            "one cell: to the end of the used part"
-        );
-        assert_eq!(
-            range((cell, Pos::new(3, 1)), (5, 3)),
-            Ok((cell, Pos::new(3, 1)))
-        );
-        assert!(
-            range((cell, Pos::new(0, 4)), (5, 5)).is_err(),
-            "no data row"
-        );
-        assert!(
-            range((cell, cell), (1, 1)).is_err(),
-            "nothing under the heading"
-        );
-    }
-
-    #[test]
     fn every_heading_has_a_button_at_its_right_edge() {
         let app = App::new();
         app.enter(0, Pos::new(0, 0), "Product", RecalcMode::Document)
             .unwrap();
         let grid = Grid::of(&app, 0);
-        let filter = Filter::new(NAME, Pos::new(0, 0), Pos::new(3, 1));
+        let filter = Filter::new(
+            grind_sheet::filter::ANONYMOUS,
+            Pos::new(0, 0),
+            Pos::new(3, 1),
+        );
         let buttons = buttons(&filter, &grid);
         assert_eq!(buttons.len(), 2);
         let (field, rect) = buttons[1];
@@ -186,7 +158,11 @@ mod tests {
     #[test]
     fn a_filtered_field_is_drawn_in_the_accent() {
         let grid = Grid::of(&App::new(), 0);
-        let mut filter = Filter::new(NAME, Pos::new(0, 0), Pos::new(3, 1));
+        let mut filter = Filter::new(
+            grind_sheet::filter::ANONYMOUS,
+            Pos::new(0, 0),
+            Pos::new(3, 1),
+        );
         filter.keep.insert(0, ["Desk".to_owned()].into());
         let view = Rect::new(0.0, 0.0, 1000.0, 1000.0);
         let grounds: Vec<Rgb> = ops(&filter, &grid, &view, &Palette::LIGHT)

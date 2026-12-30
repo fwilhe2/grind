@@ -3786,23 +3786,10 @@ mod imp {
             let Some(app) = self.app.borrow().clone() else {
                 return;
             };
-            let sheet = self.sheet.get();
-            if self.filter().is_some() {
-                if let Err(error) = app.set_filter(sheet, None) {
-                    self.notice(Notice::Refused(error.to_string()));
-                }
-                self.obj().queue_draw();
-                return;
-            }
-            let (start, end) = self.selection.get().rect();
-            let used = app.used_extent(sheet).unwrap_or((0, 0));
-            match grind_sheet::Filter::over_selection(start, end, used) {
-                Ok(filter) => {
-                    if let Err(error) = app.set_filter(sheet, Some(filter)) {
-                        self.notice(Notice::Refused(error.to_string()));
-                    }
-                }
-                Err(why) => self.notice(Notice::Refused(why.to_owned())),
+            let done =
+                grind_sheet::verbs::toggle_filter(&app, self.sheet.get(), self.selection.get());
+            if let Err(why) = done {
+                self.notice(Notice::Refused(why));
             }
             self.obj().queue_draw();
         }

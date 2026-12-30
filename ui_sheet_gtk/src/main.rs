@@ -2985,17 +2985,9 @@ impl Ui {
     /// Freeze the rows above the active cell and the columns left of it, or unfreeze a sheet that
     /// has a freeze — one command, as in LibreOffice.
     fn toggle_freeze(self: &Rc<Self>) {
-        let sheet = self.grid.sheet();
-        let (rows, cols) = match self.app.frozen(sheet) {
-            Ok((0, 0)) => {
-                let at = self.grid.selection().active;
-                (at.row, at.col)
-            }
-            Ok(_) => (0, 0),
-            Err(error) => return self.toast(&error.to_string()),
-        };
-        if let Err(error) = self.app.set_frozen(sheet, rows, cols) {
-            self.toast(&error.to_string());
+        let at = self.grid.selection().active;
+        if let Err(why) = grind_sheet::verbs::toggle_freeze(&self.app, self.grid.sheet(), at) {
+            self.toast(&why);
         }
     }
 

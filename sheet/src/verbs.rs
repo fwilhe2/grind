@@ -36,6 +36,40 @@ pub fn freeze_first_row(app: &App, sheet: usize) -> crate::Result<()> {
     app.set_frozen(sheet, 1, cols)
 }
 
+/// Freeze the rows above `at` and the columns left of it, or lift the freeze a sheet has: one
+/// command, as in LibreOffice. The rows and columns frozen now, or why there is nothing to freeze.
+pub fn toggle_freeze(app: &App, sheet: usize, at: Pos) -> Result<(u32, u32), String> {
+    let said = |error: crate::Error| error.to_string();
+    let frozen = match app.frozen(sheet).map_err(said)? {
+        (0, 0) if at == Pos::new(0, 0) => {
+            return Err(tr!(
+                "Nothing to freeze: select a cell below the rows or right of the columns to keep in view"
+            )
+            .to_owned());
+        }
+        (0, 0) => (at.row, at.col),
+        _ => (0, 0),
+    };
+    app.set_frozen(sheet, frozen.0, frozen.1).map_err(said)?;
+    Ok(frozen)
+}
+
+/// Filter the selection, or the table from a single cell on, its first row the headings; on a sheet
+/// with a filter, take it off. Whether there is one now, or why there is nothing to filter.
+pub fn toggle_filter(app: &App, sheet: usize, selection: Selection) -> Result<bool, String> {
+    let said = |error: crate::Error| error.to_string();
+    let filter = if app.filter(sheet).map_err(said)?.is_some() {
+        None
+    } else {
+        let (start, end) = selection.rect();
+        let used = app.used_extent(sheet).map_err(said)?;
+        Some(crate::Filter::over_selection(start, end, used)?)
+    };
+    let on = filter.is_some();
+    app.set_filter(sheet, filter).map_err(said)?;
+    Ok(on)
+}
+
 /// Print only the selection, or, on a sheet that prints ranges, the whole sheet again. What to say
 /// about it.
 pub fn toggle_print_range(app: &App, sheet: usize, selection: Selection) -> crate::Result<String> {
@@ -593,6 +627,41 @@ mod tests {
             anchor: Pos::new(a.0, a.1),
             active: Pos::new(b.0, b.1),
         }
+    }
+
+    #[test]
+    fn freezing_is_undone_by_the_same_command_and_a1_has_nothing_to_freeze() {
+        let app = App::new();
+        assert!(toggle_freeze(&app, 0, Pos::new(0, 0)).is_err());
+        assert_eq!(app.frozen(0).unwrap(), (0, 0));
+        assert_eq!(toggle_freeze(&app, 0, Pos::new(2, 1)), Ok((2, 1)));
+        assert_eq!(app.frozen(0).unwrap(), (2, 1));
+        assert_eq!(toggle_freeze(&app, 0, Pos::new(0, 0)), Ok((0, 0)));
+        assert_eq!(app.frozen(0).unwrap(), (0, 0));
+    }
+
+    #[test]
+    fn a_filter_covers_the_selection_or_runs_from_one_cell_to_the_used_end() {
+        let app = App::new();
+        assert!(toggle_filter(&app, 0, range((0, 0), (0, 0))).is_err());
+        app.enter(0, Pos::new(4, 2), "x", crate::RecalcMode::No)
+            .unwrap();
+        let covers = |app: &App| {
+            app.filter(0)
+                .unwrap()
+                .map(|filter| (filter.start, filter.end))
+        };
+        assert_eq!(toggle_filter(&app, 0, range((0, 0), (0, 0))), Ok(true));
+        assert_eq!(covers(&app), Some((Pos::new(0, 0), Pos::new(4, 2))));
+        assert_eq!(toggle_filter(&app, 0, range((0, 0), (0, 0))), Ok(false));
+        assert_eq!(covers(&app), None);
+        assert_eq!(toggle_filter(&app, 0, range((3, 1), (0, 0))), Ok(true));
+        assert_eq!(covers(&app), Some((Pos::new(0, 0), Pos::new(3, 1))));
+        toggle_filter(&app, 0, range((0, 0), (0, 0))).unwrap();
+        assert!(
+            toggle_filter(&app, 0, range((0, 0), (0, 4))).is_err(),
+            "no row under it"
+        );
     }
 
     #[test]

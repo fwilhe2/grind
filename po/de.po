@@ -5446,6 +5446,9 @@ msgstr "ändern – {hint}"
 msgid "{number} of {count}: “{word}” — {offers}  (:fix N, :spell ignore, :spell add)"
 msgstr "{number} von {count}: „{word}“ – {offers}  (:fix N, :spell ignore, :spell add)"
 
+msgid "Nothing to freeze: select a cell below the rows or right of the columns to keep in view"
+msgstr "Nichts zu fixieren: eine Zelle unter den Zeilen oder rechts von den Spalten wählen, die sichtbar bleiben sollen"
+
 msgid "nothing"
 msgstr "nichts"
 
