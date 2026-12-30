@@ -24,14 +24,12 @@ on:
       - deny
       - Documents
       - fuzz
-      - gtk
-      - macos
       - macos-current
       - mutants
       - proofs
       - serverless
       - setup-action
-      - win32
+      - win32-wine
     types: [completed]
   schedule:
     - cron: '23 * * * *'

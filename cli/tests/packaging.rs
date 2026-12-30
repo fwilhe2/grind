@@ -6,7 +6,7 @@
 //! `build/tests/manifest.rs`: read the manifests and the workflow, and fail the build.
 //!
 //! The bug this exists to prevent already happened once. `grind-text-gtk` was built by
-//! `gtk.yml`, tested, linted and documented, and the packaging workflow produced packages for
+//! CI, tested, linted and documented, and the packaging workflow produced packages for
 //! the other three binaries — so the word processor was a shell somebody could run from a
 //! checkout and not one anybody could install, and nothing said so. A shell with no `.deb` is
 //! invisible in exactly the way `doc/plan.md` rule 4 says a capability with no CLI verb is, and

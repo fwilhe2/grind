@@ -27,7 +27,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "")
 PASSED = ("success", "skipped", "neutral")
 # The workflows every push to main starts, by file: a release starts them itself on a commit whose
 # push started none, as `[no ci]` does. reruns-test.py holds the list against the workflows.
-CHECKS = ("artifacts", "ci", "container", "deny", "gtk", "macos", "win32")
+CHECKS = ("artifacts", "ci", "container", "deny")
 
 # main-passed's exit codes: main is red and stays so, main has a newer commit, and GitHub did not
 # get there in time. Only the first is a refusal; runner-retry.yml takes the last up again.

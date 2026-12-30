@@ -4,7 +4,7 @@
 
 # Run `grind-win32 <document> --render-to <bmp>` and wait for the frame, or fail.
 #
-# One function rather than four copies of it in `win32.yml`, because every part of it is a
+# One function rather than four copies of it in the workflow, because every part of it is a
 # lesson paid for by a timed-out job — see that workflow's own comment for the three properties
 # it has to have. In short: arguments quoted by .NET rather than joined by PowerShell, the wait
 # is real because a GUI-subsystem process detaches at once, and the wait is bounded so that a

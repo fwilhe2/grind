@@ -28,7 +28,7 @@
 // resource's *name* position is not an error to `rc.exe`. It is a **string name**. So the
 // resource compiled cleanly, linked cleanly, and landed in the binary as
 // `RT_VERSION`/"VS_VERSION_INFO" instead of `RT_VERSION`/1, which is the one name
-// `GetFileVersionInfo` — and so Explorer's Properties dialog, and `win32.yml`'s check — will
+// `GetFileVersionInfo` — and so Explorer's Properties dialog, and `artifacts.yml`'s check — will
 // ask for. Every field came back empty from a resource that was demonstrably there.
 //
 // Microsoft's own VERSIONINFO reference says the identifier "must be 1", so the literal is the

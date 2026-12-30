@@ -242,8 +242,8 @@ class MainPassed(unittest.TestCase):
         self.assertGreater(len(self.reran), 0)
 
     def test_one_that_never_shows_up_is_started_again_and_never_passed_over(self):
-        self.assertEqual(self.play([[]], lost="macos"), UNFINISHED)
-        self.assertGreater(self.asked.count("macos"), 2)
+        self.assertEqual(self.play([[]], lost="artifacts"), UNFINISHED)
+        self.assertGreater(self.asked.count("artifacts"), 2)
         self.assertEqual(self.asked.count("ci"), 1)
 
     def test_a_second_release_of_the_same_thing_is_refused(self):

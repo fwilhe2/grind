@@ -441,7 +441,7 @@ as much of it as possible is a test, and most of those tests are portable:
 
 **One build per platform** still holds (`CLAUDE.md`, "CI"):
 
-- **`macos.yml` → `check-from-linux`** (ubuntu): `check`, `clippy -D warnings` and
+- **`ci.yml` → `macos`** (ubuntu): `check`, `clippy -D warnings` and
   `doc -D warnings` for `aarch64-apple-darwin` and `x86_64-apple-darwin`, then the portable
   tests. The fast signal, with its own cache key. *Built in M0.*
 - **`artifacts.yml` → `macos`** (`macos-15`): one release build of both slices, then everything
@@ -464,7 +464,7 @@ as much of it as possible is a test, and most of those tests are portable:
   Tailscale's, through an OAuth client rather than a reusable key.
 
 The cost: macOS minutes are free on public repositories and billed at ten times the Linux rate
-on private ones. `check-from-linux` carries the everyday signal on the cheapest runner there is.
+on private ones. `ci.yml`'s `macos` job carries the everyday signal on the cheapest runner there is.
 
 ## What it will not do
 

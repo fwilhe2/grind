@@ -43,7 +43,7 @@ Much of this is in place already:
       (`uname -m` → `aarch64-pc-windows-msvc` on `aarch64`), so `scripts/run.sh win32` just works.
 - [x] Docs: `doc/windows-shell.md` (*Driving it on Linux*), `doc/claude-vm.md` ("amd64 hosts
       only"), and the target list in `CLAUDE.md` / `doc/rust-idioms.md` if one is kept there.
-- [x] Optional: a `cargo check`/clippy line for the arm64 target in `win32.yml`, so it keeps
+- [x] Optional: a `cargo check`/clippy line for the arm64 target in `ci.yml`, so it keeps
       compiling.
 
 ## Progress
@@ -52,7 +52,7 @@ Checked and linted clean for `aarch64-pc-windows-msvc`; links with cargo-xwin fr
 (an ARM64 PE). This host has no `llvm-rc`, so the resource step was not attempted here, as for
 x64. `artifacts.yml` now builds and checks the arm64 shell on `windows-11-arm` (resource,
 manifest, imports, stack, renders) and the release attaches it. Running under arm64 Wine is
-`win32.yml`'s dispatch-only `arm64-wine` job on `ubuntu-24.04-arm`. Its last run (48855532988,
+`win32-wine.yml`'s dispatch-only job on `ubuntu-24.04-arm`. Its last run (48855532988,
 2026-12-11) built and linked, created the Wine prefix, and was ended by its five-minute `timeout`
 (exit 124) before a frame came back.
 

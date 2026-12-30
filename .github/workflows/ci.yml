@@ -82,7 +82,7 @@ jobs:
 
   clippy:
     # Warnings are errors here, which is the only setting that keeps a lint list at zero.
-    # `ui_sheet_gtk` is linted by the shells' own workflow, where the GTK packages are.
+    # The GTK shells are linted in the `gtk` job, where their packages are.
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -128,9 +128,8 @@ jobs:
         with:
           shared-key: linux-debug
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # Named crates rather than --workspace: `ui_sheet_gtk` needs GTK4 and libadwaita
-      # development packages, which this job does not install and the shells' own
-      # workflow does.
+      # Named crates rather than --workspace: the GTK shells need GTK4 and libadwaita
+      # development packages, which the `gtk` job installs.
       # `--locked`: `Cargo.lock` is committed, and a build that quietly updates it is a
       # build of something other than what the commit says.
       - run: cargo build --locked -p grind-core -p grind-sheet -p grind-text -p grind-build -p grind-cli -p grind-xlsx -p grind-ooxml -p grind-docx -p grind-print -p grind-spell -p grind-grammar -p grind-lsp -p grind-server -p grind-open -p grind-tui -p grind-web -p grind-win32 -p grind-mac
@@ -243,3 +242,105 @@ jobs:
       - run: cargo test --locked -p grind-docx -- --nocapture
         env:
           GRIND_LO_CORPUS: /tmp/lo-core
+
+  gtk:
+    # Both GTK shells, on a runner of their own: only this job needs the GTK packages.
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Not the `linux-debug` key: this is the only job that compiles the GTK
+          # bindings, and mixing them into that cache would make every other job restore
+          # gtk4-rs to ignore it.
+          shared-key: linux-gtk
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev xvfb at-spi2-core dbus-daemon gir1.2-atspi-2.0 libxtst6 python3-gi
+      # Most of what is tested is the widget-free modules. The widgets' own tests, and the one
+      # that kills a window and finds its work again, skip without a display, so there is one.
+      - run: xvfb-run -a cargo test --locked -p grind-sheet-gtk -p grind-text-gtk --all-targets
+        env:
+          GSK_RENDERER: cairo
+          GTK_A11Y: none
+      # The spreadsheet as a screen reader finds it (`doc/sheet-shell.md`, "Theme, accessibility").
+      - run: |
+          cargo build --locked -p grind-sheet-gtk
+          dbus-run-session xvfb-run -a python3 .github/scripts/gtk-a11y.py target/debug/grind-sheet-gtk
+        timeout-minutes: 20
+        env:
+          GSK_RENDERER: cairo
+      - run: cargo clippy --locked -p grind-sheet-gtk -p grind-text-gtk --all-targets -- -D warnings
+      - run: cargo doc --no-deps --locked -p grind-sheet-gtk -p grind-text-gtk
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  win32:
+    # The Windows shell without Windows: `cargo check`, `clippy` and `rustdoc` never link, so they
+    # need no MSVC, and a contributor can run the same on a Linux laptop. `cargo build` would link,
+    # and fail here. What needs Windows is `artifacts.yml`'s `windows` job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install --no-self-update && rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Its own key: this job builds for a target no other job here does, and every step
+          # below shares the one target directory.
+          shared-key: linux-msvc-check
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Type-check the Windows source without Windows
+        run: cargo check --locked -p grind-win32 --target x86_64-pc-windows-msvc
+      # The *only* clippy run for this crate as Windows compiles it.
+      - name: Lint it, for Windows, without Windows
+        run: cargo clippy --locked -p grind-win32 --target x86_64-pc-windows-msvc --all-targets -- -D warnings
+      # The same for arm64 Windows, which `artifacts.yml` builds on `windows-11-arm` and the
+      # arm64 Wine loop links from Linux (`scripts/run.sh win32` on an arm64 host).
+      - name: Lint it, for arm64 Windows, without Windows
+        run: cargo clippy --locked -p grind-win32 --target aarch64-pc-windows-msvc --all-targets -- -D warnings
+      # The `docs` job runs this crate too, but on the *host* target, where every `cfg(windows)`
+      # item is compiled out and a broken link in one is invisible.
+      - name: Document it, for Windows, without Windows
+        run: cargo doc --no-deps --locked -p grind-win32 --target x86_64-pc-windows-msvc
+        env:
+          RUSTDOCFLAGS: -D warnings
+      # The portable half — the argument handling, the pixel arithmetic, the key tables, the
+      # menus as data — tested where every other crate in this workspace is tested. The
+      # `cfg(windows)` half of the same test files, including the virtual-key codes checked
+      # against the real `winuser.h` values, runs on `windows-latest` in `artifacts.yml`.
+      - name: Test the windowless modules
+        run: cargo test --locked -p grind-win32
+
+  macos:
+    # The macOS shell without a Mac (`doc/macos-shell.md`), as `win32` does it: objc2's framework
+    # crates are pure Rust, so the AppKit half type-checks with no SDK. What needs a Mac is
+    # `artifacts.yml`'s `macos` job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install --no-self-update && rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Its own key: two targets no other job builds for, sharing one target directory.
+          shared-key: linux-apple-check
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Both architectures, because the release is universal (decision 11) and a `cfg` that
+      # differs between them is exactly what one of them alone would miss.
+      - name: Type-check the macOS source without a Mac
+        run: |
+          cargo check --locked -p grind-mac --all-targets --target aarch64-apple-darwin
+          cargo check --locked -p grind-mac --all-targets --target x86_64-apple-darwin
+      - name: Lint it, for macOS, without a Mac
+        run: |
+          cargo clippy --locked -p grind-mac --all-targets --target aarch64-apple-darwin -- -D warnings
+          cargo clippy --locked -p grind-mac --all-targets --target x86_64-apple-darwin -- -D warnings
+      # For macOS and not the host, for the reason `win32` gives.
+      - name: Document it, for macOS, without a Mac
+        run: cargo doc --no-deps --locked -p grind-mac --target aarch64-apple-darwin
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - name: Test the portable half
+        run: cargo test --locked -p grind-mac

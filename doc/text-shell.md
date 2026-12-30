@@ -384,5 +384,4 @@ scripts/run.sh web /tmp/grind-demo/sample.fodt       # served next to the page, 
 `cargo test -p grind-text-gtk` runs two kinds of test. What a key does, where a motion lands
 and what an edit does to the selection are `grind_text::caret`'s (`intent_for`, `Editor`), and
 tested there; the pages are `grind_print`'s. The widget tests in `view.rs` need a display and
-**skip with a notice** where there is none, which is where CI runs: `.github/workflows/gtk.yml` installs the
-GTK development packages and no compositor, on purpose.
+**skip with a notice** where there is none; `ci.yml`'s `gtk` job gives them one, under Xvfb.

@@ -6,7 +6,7 @@
 #
 # This workflow is the answer to a question the previous arrangement kept answering badly:
 # how many times is one binary compiled to produce one release? `grind-sheet-gtk` was built
-# four times per push — by `gtk.yml` (which then threw the result away), by `packaging.yml`'s
+# four times per push — by the GTK checks (which then threw the result away), by `packaging.yml`'s
 # `deb` job, again by its `rpm` job, and again by `size.yml` — on four runners, none of which
 # could see the other three's output. `grind-win32.exe` was built three times and
 # `grind_web_bg.wasm` four. Nothing was wrong with any single job; the duplication was the
@@ -408,9 +408,9 @@ jobs:
 
       # The assertions that genuinely need Windows — the virtual-key codes copied out of
       # `winuser.h` being the real ones, and everything else behind `cfg(windows)`. The
-      # portable half runs on Linux in `ci.yml` and `win32.yml`; this is the other half.
+      # portable half runs on Linux in `ci.yml`; this is the other half.
       #
-      # There is no `cargo clippy` step here any more: `win32.yml`'s `check-from-linux` job
+      # There is no `cargo clippy` step here: `ci.yml`'s `win32` job
       # lints this crate for `x86_64-pc-windows-msvc`, which is this runner's host target, so
       # the two invocations produced the same lints from the same source.
       - name: Test
@@ -850,7 +850,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # The assertions that need a Mac — everything behind `cfg(target_os = "macos")`. The
-      # portable half runs on Linux in `ci.yml` and `macos.yml`; this is the other half.
+      # portable half runs on Linux in `ci.yml`; this is the other half.
       - name: Test
         run: cargo test --locked -p grind-mac
 

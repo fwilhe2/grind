@@ -1229,8 +1229,8 @@ on an Apple Silicon Mac, an arm64 laptop, a Raspberry Pi) `scripts/run.sh win32`
 `aarch64-pc-windows-msvc` instead and runs it under the distribution's arm64 Wine, with no x86
 emulation; `GRIND_WIN32_TARGET` overrides the choice. Wine on arm64 needs a kernel with 4K pages:
 Linux VMs on a Mac have one, while Raspberry Pi OS's Pi 5 kernel and Asahi Linux use 16K and must
-boot their 4K kernel first. `win32.yml`'s `arm64-wine` job, run by hand (`gh workflow run
-win32.yml`), does the same on GitHub's arm64 runner and keeps the frames it draws.
+boot their 4K kernel first. `win32-wine.yml`, run by hand (`gh workflow run
+win32-wine.yml`), does the same on GitHub's arm64 runner and keeps the frames it draws.
 
 It builds **debug**, which works only because `.cargo/config.toml` reserves 8 MB of stack; with
 the MSVC default of 1 MB it overflowed before `main` did anything (W0, below). Under a nested
@@ -1313,9 +1313,7 @@ downloads** (its README: "By using this software you are consented to accept the
 https://go.microsoft.com/fwlink/?LinkId=2086102"). Kept knowingly, 2026-12-21: no shipped
 binary is linked with it. **The
 artifacts that ship come off `windows-latest` (x64) and `windows-11-arm` (arm64) and nowhere
-else**, the same rule
-`.github/workflows/gtk.yml` states for the GTK shells: "its own workflow on its own runner,
-never cross-compiled". A green Wine run is not evidence that Windows is happy, and putting one
+else**. A green Wine run is not evidence that Windows is happy, and putting one
 in CI would quietly turn a debugging convenience into a release path.
 
 It earns its place because of what it catches. In the sibling repository, driving the window
@@ -1350,7 +1348,7 @@ about it is made here:
 
 **In CI, two jobs — and they used to be three.**
 
-1. `win32.yml`'s `check-from-linux` (ubuntu) — `cargo check --target`, `cargo clippy --target`,
+1. `ci.yml`'s `win32` (ubuntu) — `cargo check --target`, `cargo clippy --target`,
    `cargo doc --target`, and `cargo test -p grind-win32` for the portable half. This is also the
    only clippy run this crate gets: `x86_64-pc-windows-msvc` is the Windows runner's own host
    target, so a second lint pass there read the same source through the same `cfg`s.
@@ -1400,9 +1398,9 @@ about it is made here:
 `windows-latest` runners, and each compiled `grind-win32` in release to do its own half — plus a
 third in the former `size.yml`, which compiled it again to weigh it. Three release builds of one
 executable, on three runners, none able to see the others' output. They are now steps of one
-job in `artifacts.yml`, which builds it once; the checks, the renders, the size and the
-breakdown all read that. Nothing was dropped in the merge except the duplicate `cargo clippy`
-noted above, which `check-from-linux` already ran for the same target. What could *not* be
+job in `artifacts.yml`, which builds it once; the checks, the renders and the size
+all read that. Nothing was dropped in the merge except the duplicate `cargo clippy`
+noted above, which `ci.yml`'s `win32` already ran for the same target. What could *not* be
 merged is the Linux job: `cargo check` needs no MSVC and answers in about a minute, which is the
 whole reason it exists.
 
