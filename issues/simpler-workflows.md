@@ -35,8 +35,9 @@ Not touched: the weekly reports (`fuzz`, `mutants`, `coverage`, `proofs`), which
 
 ## Status
 
-0.11.2 is tagged. Steps 1 to 4 are on main since 2026-12-30, and its checks are green. Step 5 is
-on the branch `one-mac-a-release`, which replaces `two-macs-a-release`.
+0.11.2 is tagged. All five steps are on main since 2026-12-30. The dry run of step 5 (run
+52731646474) failed in "The command lines a release attaches": `--bin grind-tui` names no default
+package. It names the packages now, and needs a new dry run before the next release.
 
 To go on after an interruption: `git log origin/main..` shows which steps are committed, the boxes
 below say which are done, and `git status` shows the one in progress.
@@ -49,7 +50,6 @@ below say which are done, and `git status` shows the one in progress.
 - [x] 4. `mac-session.yml`
 - [x] Pushed after `v0.11.2` is tagged, and every check on main green
 - [x] 5. One Mac a release: written, on the branch `one-mac-a-release`
-- [ ] 5. One Mac a release: a dry run of the branch went through, once 0.11.2 is out: push the
-      branch, then `gh workflow run release.yml --ref one-mac-a-release -f dry_run=true`. A dry
-      run does not attach, so look into its `grind-cli-macos` artifact too.
-- [ ] 5. One Mac a release: merged into main
+- [x] 5. One Mac a release: merged into main
+- [ ] 5. One Mac a release: a dry run went through: `gh workflow run release.yml -f dry_run=true`.
+      A dry run does not attach, so look into its `grind-cli-macos` artifact too.

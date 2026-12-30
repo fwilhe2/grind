@@ -208,20 +208,18 @@ const INSTALLED: [&str; 4] = [
 
 /// The Linux job's release build, which is the one line naming every packaged binary at once.
 ///
-/// `artifacts.yml` has more than one `cargo build --release` — the `windows` job has its own,
-/// for a binary that is deliberately not packaged ([`UNPACKAGED`]) — so this cannot simply take
-/// the first one and must say which it means. Matching on `-p grind-cli` is that: the CLI is in
-/// every packaged set and in no other job's build line.
+/// `artifacts.yml` has more than one `cargo build --release`, so this says which it means: only
+/// the Linux job builds a GTK shell.
 fn release_line() -> &'static str {
-    let mut lines = WORKFLOW
-        .lines()
-        .filter(|line| line.contains("cargo build --release") && line.contains("-p grind-cli"));
+    let mut lines = WORKFLOW.lines().filter(|line| {
+        line.contains("cargo build --release") && line.contains("-p grind-sheet-gtk")
+    });
     let line = lines
         .next()
         .expect("artifacts.yml's linux job builds the binaries before packaging them");
     assert!(
         lines.next().is_none(),
-        "more than one release build in artifacts.yml names grind-cli, so this test cannot \
+        "more than one release build in artifacts.yml names grind-sheet-gtk, so this test cannot \
          tell which one the packaging steps read"
     );
     line
