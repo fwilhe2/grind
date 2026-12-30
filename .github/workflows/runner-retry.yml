@@ -29,7 +29,6 @@ on:
       - macos-current
       - mutants
       - proofs
-      - screenshots
       - serverless
       - setup-action
       - win32

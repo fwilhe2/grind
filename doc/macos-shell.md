@@ -452,7 +452,6 @@ as much of it as possible is a test, and most of those tests are portable:
   the newest successful `artifacts.yml` run on `main` built, compiling nothing. A break only the
   current macOS shows is found here, up to a week late: hosted Macs are too scarce to ask for two
   on every push. The unit tests do not run on it.
-- **`screenshots.yml`** gains a Mac job reading that `.app`; it compiles nothing. *From M2.*
 - **`mac-drive.yml`** (`workflow_dispatch`, a drive script as its input) runs the latest `.app`
   against the script and uploads the transcript and the PNGs — and emits the transcript as an
   annotation, which a session with no credentials can read. It is the Linux side's "see it
