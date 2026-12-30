@@ -25,6 +25,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- *Fill Down* and *Fill Right* over several columns or rows are one undo step, not one for each.
+- Ctrl+D or Ctrl+R with a single cell selected on Linux no longer overwrites the cell beside it: it asks for a larger
+  selection, as in the other windows.
 - Making a paragraph a heading in the browser no longer takes off a style of the document's own.
 - *Page Setup* on Windows, on the Mac and in the browser no longer makes margins that differ all the same when nothing
   is changed in it.

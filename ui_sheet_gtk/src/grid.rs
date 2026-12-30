@@ -3130,48 +3130,13 @@ mod imp {
             grind_sheet::clip::rect_text(app, self.sheet.get(), start, end, get, "\n")
         }
 
-        /// Extend the selection's first row (`Dir::Down`) or column (`Dir::Right`) into the rest
-        /// of it — Ctrl+D / Ctrl+R, the fill handle's keyboard twin. [`keymap::fill_span`] says
-        /// which line is the source; each column (or row) keeps its own, so a multi-column Fill
-        /// Down replicates column by column.
-        ///
-        /// ponytail: one `App::fill_shown`, one undo entry, per line — five undo steps for a Fill Down
-        /// across five columns. The upgrade is a multi-source fill in the core.
+        /// Ctrl+D / Ctrl+R, the fill handle's keyboard twin (`grind_sheet::verbs::fill`).
         pub fn fill(&self, dir: Dir) {
             let app = self.app.borrow().clone();
             let Some(app) = app else { return };
-            let (start, end) = self.selection.get().rect();
-            let sheet = self.sheet.get();
-            match dir {
-                Dir::Down => {
-                    let Some((src, from, to)) = keymap::fill_span(start.row, end.row) else {
-                        return;
-                    };
-                    for col in start.col..=end.col {
-                        let _ = app.fill_shown(
-                            sheet,
-                            Pos::new(src, col),
-                            Pos::new(from, col),
-                            Pos::new(to, col),
-                            RecalcMode::Document,
-                        );
-                    }
-                }
-                Dir::Right => {
-                    let Some((src, from, to)) = keymap::fill_span(start.col, end.col) else {
-                        return;
-                    };
-                    for row in start.row..=end.row {
-                        let _ = app.fill_shown(
-                            sheet,
-                            Pos::new(row, src),
-                            Pos::new(row, from),
-                            Pos::new(row, to),
-                            RecalcMode::Document,
-                        );
-                    }
-                }
-                Dir::Up | Dir::Left => {}
+            let (sheet, down) = (self.sheet.get(), dir == Dir::Down);
+            if let Err(why) = grind_sheet::verbs::fill(&app, sheet, self.selection.get(), down) {
+                self.notice(Notice::Refused(why));
             }
             self.obj().queue_draw();
         }

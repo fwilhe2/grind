@@ -4829,12 +4829,6 @@ msgstr "wieder die Ergebnisse"
 msgid "usage: :pdf [--anonymous | --without-properties] <file>"
 msgstr "Aufruf: :pdf [--anonymous | --without-properties] <Datei>"
 
-msgid "select more than one row first"
-msgstr "wählen Sie erst mehr als eine Zeile aus"
-
-msgid "select more than one column first"
-msgstr "wählen Sie erst mehr als eine Spalte aus"
-
 msgid "no formula in the selection"
 msgstr "keine Formel in der Auswahl"
 
@@ -6749,12 +6743,6 @@ msgstr "Welches Blatt anzeigen? Ausgeblendet: {sheets}"
 
 msgid "No traced cause for this cell"
 msgstr "Für diese Zelle ist keine Ursache bekannt"
-
-msgid "Select the cells to fill into as well — more than one row"
-msgstr "Wählen Sie auch die Zellen aus, die gefüllt werden sollen – mehr als eine Zeile"
-
-msgid "Select the cells to fill into as well — more than one column"
-msgstr "Wählen Sie auch die Zellen aus, die gefüllt werden sollen – mehr als eine Spalte"
 
 msgid "Merged — what the other cells held is kept, out of sight"
 msgstr "Verbunden – der Inhalt der anderen Zellen bleibt unsichtbar erhalten"

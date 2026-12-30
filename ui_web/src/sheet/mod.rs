@@ -2566,29 +2566,15 @@ impl Ui {
         ));
     }
 
-    /// Replicate each column's top cell down the selection, or each row's left cell across it —
-    /// `App::fill_shown` over `grind_sheet::nav::fills`.
+    /// Replicate each column's top cell down the selection, or each row's left cell across it.
     fn fill(&self, down: bool) {
-        let (start, end) = self.rect();
-        let lines = grind_sheet::nav::fill_lines(start, end, down);
-        if lines.is_empty() {
-            return self.set_message(if down {
-                tr!("Select the cells to fill into as well — more than one row").to_owned()
-            } else {
-                tr!("Select the cells to fill into as well — more than one column").to_owned()
-            });
-        }
-        let mut cells = 0;
-        for (source, start, end) in lines {
-            match self
-                .app
-                .fill_shown(self.sheet.get(), source, start, end, RecalcMode::Document)
-            {
-                Ok(outcome) => cells += outcome.cells,
-                Err(error) => return self.set_message(error.to_string()),
-            }
-        }
-        self.set_message(tr_n!("Filled {count} cell", "Filled {count} cells", cells));
+        let (sheet, selection) = (self.sheet.get(), self.selection.get());
+        self.set_message(
+            match grind_sheet::verbs::fill(&self.app, sheet, selection, down) {
+                Ok(cells) => tr_n!("Filled {count} cell", "Filled {count} cells", cells),
+                Err(why) => why,
+            },
+        );
     }
 
     /// The summary, clicked: its number on the clipboard.

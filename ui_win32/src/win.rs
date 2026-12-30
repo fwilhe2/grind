@@ -5540,22 +5540,11 @@ fn clear_cells(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Edit ▸ Fill Down / Fill Right: one `App::fill_shown` per column (or row), each from its own leading
-/// cell, over the lines `grind_sheet::nav::fills` names — so a two-column fill copies column A
-/// into A and column B into B.
+/// Edit ▸ Fill Down / Fill Right (`grind_sheet::verbs::fill`).
 fn fill(hwnd: HWND, down: bool) {
     with_sheet(hwnd, |state| {
-        let mut cells = 0;
-        for (source, start, end) in grind_sheet::nav::fills(state.selection, down) {
-            match state
-                .app
-                .fill_shown(state.current, source, start, end, RecalcMode::Document)
-            {
-                Ok(done) => cells += done.cells as u64,
-                Err(error) => return state.say(Some(error.to_string())),
-            }
-        }
-        state.say(Some(notice::filled(cells, down)));
+        let done = grind_sheet::verbs::fill(&state.app, state.current, state.selection, down);
+        state.say(Some(done.map_or_else(|why| why, notice::filled)));
     });
     refresh(hwnd);
 }
@@ -5951,7 +5940,7 @@ fn fill_across(hwnd: HWND) {
                 end,
                 RecalcMode::Document,
             ) {
-                Ok(done) => notice::filled(done.cells as u64, true),
+                Ok(done) => notice::filled(done.cells),
                 Err(error) => error.to_string(),
             },
         ));

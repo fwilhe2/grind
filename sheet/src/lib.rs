@@ -1044,82 +1044,59 @@ impl App {
         recalc: RecalcMode,
     ) -> Result<EnterOutcome> {
         let targets = Self::rectangle(start, end)?.collect();
-        self.fill_into(sheet, source, targets, recalc)
+        self.fill_into(sheet, &[(source, targets)], recalc)
     }
 
-    /// [`App::fill`] over these cells.
+    /// [`App::fill`] from each source into its own cells, as one undo step.
     fn fill_into(
         &self,
         sheet: usize,
-        source: Pos,
-        targets: Vec<Pos>,
+        fills: &[(Pos, Vec<Pos>)],
         recalc: RecalcMode,
     ) -> Result<EnterOutcome> {
-        let (formula, value) = {
-            let state = self.state.read().unwrap();
-            let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
-            (s.formula(source).map(str::to_owned), s.get(source))
-        };
-        // A formula that will not parse is copied verbatim.
-        let parsed = formula
-            .as_deref()
-            .and_then(|f| formula::parse::parse(f).ok());
         self.mutate(|state| {
-            if state.doc.sheet(sheet).is_none() {
-                return Err(Error::NoSuchSheet(sheet));
-            }
-            let mut kind = Entered::Cleared;
+            let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+            let mut first = None;
             let mut edits = Vec::new();
-            for (i, pos) in targets.iter().copied().enumerate() {
-                // The text to store as this target's formula, `None` when `source` holds a
-                // plain value instead.
-                let text = match (&parsed, &formula) {
-                    (Some(expr), _) => {
-                        let shifted = formula::shift::shift(
-                            expr,
-                            i64::from(pos.row) - i64::from(source.row),
-                            i64::from(pos.col) - i64::from(source.col),
-                        );
-                        Some(format!("={shifted}"))
-                    }
-                    (None, Some(text)) => Some(text.clone()),
-                    (None, None) => None,
-                };
-                let (this, edit) = match text {
-                    Some(text) => {
-                        let value = formula::eval::to_cell(
-                            formula::eval::Engine::new(&state.doc)
-                                .eval(&text, formula::eval::Address::new(sheet, pos)),
-                        );
-                        (
+            for (source, targets) in fills {
+                let (formula, held) = (s.formula(*source), s.get(*source));
+                // A formula that will not parse is copied verbatim.
+                let parsed = formula.and_then(|f| formula::parse::parse(f).ok());
+                for pos in targets.iter().copied() {
+                    let formula = match &parsed {
+                        Some(expr) => {
+                            let shifted = formula::shift::shift(
+                                expr,
+                                i64::from(pos.row) - i64::from(source.row),
+                                i64::from(pos.col) - i64::from(source.col),
+                            );
+                            Some(format!("={shifted}"))
+                        }
+                        None => formula.map(str::to_owned),
+                    };
+                    let (kind, value) = match &formula {
+                        Some(text) => (
                             Entered::Formula,
-                            Action::SetFormula {
-                                sheet,
-                                pos,
-                                formula: Some(text),
-                                value,
-                            },
-                        )
-                    }
-                    None => (
-                        entered_kind(&value),
-                        Action::SetFormula {
-                            sheet,
-                            pos,
-                            formula: None,
-                            value: value.clone(),
-                        },
-                    ),
-                };
-                if i == 0 {
-                    kind = this;
+                            formula::eval::to_cell(
+                                formula::eval::Engine::new(&state.doc)
+                                    .eval(text, formula::eval::Address::new(sheet, pos)),
+                            ),
+                        ),
+                        None => (entered_kind(&held), held.clone()),
+                    };
+                    first.get_or_insert(kind);
+                    edits.push(Action::SetFormula {
+                        sheet,
+                        pos,
+                        formula,
+                        value,
+                    });
                 }
-                edits.push(edit);
             }
             let cells = edits.len();
             let recalc = commit(state, sheet, edits, recalc)?;
             Ok(EnterOutcome {
-                kind,
+                kind: first.unwrap_or(Entered::Cleared),
                 cells,
                 recalc,
                 reading: None,

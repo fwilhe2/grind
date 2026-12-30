@@ -154,18 +154,13 @@ pub fn replaced(cells: usize, refused: Option<(&str, usize)>) -> String {
     }
 }
 
-/// What a fill did, or why it did nothing — a selection one cell deep along the fill has no
-/// cell to copy *into*, and says so rather than staying silent.
-pub fn filled(cells: u64, down: bool) -> String {
-    match (cells, down) {
-        (0, true) => tr!("Select more than one row to fill down.").to_owned(),
-        (0, false) => tr!("Select more than one column to fill right.").to_owned(),
-        (n, _) => tr_n!(
-            "Filled {count} cell. Ctrl+Z takes it back.",
-            "Filled {count} cells. Ctrl+Z takes it back.",
-            n as usize
-        ),
-    }
+/// What a fill did.
+pub fn filled(cells: usize) -> String {
+    tr_n!(
+        "Filled {count} cell. Ctrl+Z takes it back.",
+        "Filled {count} cells. Ctrl+Z takes it back.",
+        cells
+    )
 }
 
 /// Paste Formatting with nothing copied.
@@ -470,11 +465,9 @@ mod tests {
     }
 
     #[test]
-    fn a_fill_says_what_it_copied_or_what_to_select() {
-        assert!(filled(6, true).starts_with("Filled 6 cells"));
-        assert!(filled(1, false).starts_with("Filled 1 cell."));
-        assert!(filled(0, true).contains("more than one row"));
-        assert!(filled(0, false).contains("more than one column"));
+    fn a_fill_says_what_it_copied() {
+        assert!(filled(6).starts_with("Filled 6 cells"));
+        assert!(filled(1).starts_with("Filled 1 cell."));
     }
 
     #[test]

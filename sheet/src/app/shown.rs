@@ -52,7 +52,36 @@ impl App {
     ) -> Result<EnterOutcome> {
         let hidden = self.filtered_out(sheet, start.row, end.row)?;
         let targets = Self::rectangle_but(start, end, &hidden)?.collect();
-        self.fill_into(sheet, source, targets, recalc)
+        self.fill_into(sheet, &[(source, targets)], recalc)
+    }
+
+    /// Each column of `start..=end` filled with its top cell when `down`, else each row with its
+    /// first, on the rows that show and as one undo step. How many cells, none for one line alone.
+    pub(crate) fn fill_along(
+        &self,
+        sheet: usize,
+        start: Pos,
+        end: Pos,
+        down: bool,
+    ) -> Result<usize> {
+        let hidden = self.filtered_out(sheet, start.row, end.row)?;
+        let mut fills: std::collections::BTreeMap<Pos, Vec<Pos>> =
+            std::collections::BTreeMap::new();
+        for pos in Self::rectangle_but(start, end, &hidden)? {
+            let source = if down {
+                Pos::new(start.row, pos.col)
+            } else {
+                Pos::new(pos.row, start.col)
+            };
+            if pos != source {
+                fills.entry(source).or_default().push(pos);
+            }
+        }
+        if fills.is_empty() {
+            return Ok(0);
+        }
+        let fills: Vec<_> = fills.into_iter().collect();
+        Ok(self.fill_into(sheet, &fills, RecalcMode::Document)?.cells)
     }
 
     /// [`App::extend`] on the rows that show: a series counts those alone.
@@ -295,6 +324,10 @@ mod tests {
         let recalc = RecalcMode::Document;
         app.fill_shown(0, Pos::new(1, 0), Pos::new(2, 0), Pos::new(4, 0), recalc)
             .unwrap();
+        assert_eq!(column(&app, 0), ["Who", "a", "x", "x", "a", "c"]);
+        app.undo();
+        let filled = app.fill_along(0, Pos::new(1, 0), Pos::new(4, 1), true);
+        assert_eq!(filled.unwrap(), 2, "a cell of each column shows");
         assert_eq!(column(&app, 0), ["Who", "a", "x", "x", "a", "c"]);
         app.undo();
 

@@ -2114,37 +2114,15 @@ impl App {
     }
 
     /// `:down` / `:right` — replicate the selection's leading line across the rest, relative
-    /// references shifted (`App::fill_shown`).
-    ///
-    /// ponytail: one `App::fill_shown`, so one undo entry, per line — five undo steps for a fill down
-    /// across five columns. The upgrade is a multi-source fill in the core.
+    /// references shifted (`grind_sheet::verbs::fill`).
     fn cmd_fill(&mut self, down: bool) {
-        let (start, end) = self.rect();
-        let lines = grind_sheet::nav::fill_lines(start, end, down);
-        if lines.is_empty() {
-            self.status = if down {
-                tr!("select more than one row first").to_owned()
-            } else {
-                tr!("select more than one column first").to_owned()
-            };
-            return;
-        }
-        let mut cells = 0;
-        let mut failed = None;
-        for (source, first, last) in lines {
-            match self
-                .core
-                .fill_shown(self.sheet, source, first, last, RecalcMode::Document)
-            {
-                Ok(outcome) => cells += outcome.cells,
-                Err(e) => failed = Some(e.to_string()),
+        self.status = match grind_sheet::verbs::fill(&self.core, self.sheet, self.selection(), down)
+        {
+            Ok(cells) => {
+                self.leave_visual();
+                tr_n!("filled {count} cell", "filled {count} cells", cells)
             }
-        }
-        self.leave_visual();
-        self.status = if let Some(e) = failed {
-            e
-        } else {
-            tr_n!("filled {count} cell", "filled {count} cells", cells)
+            Err(why) => why,
         };
     }
 
@@ -2801,15 +2779,12 @@ impl App {
     /// `:filter` — an autofilter over the selection (or the table round one cell), or off again
     /// (`grind_sheet::Filter::over_selection`).
     fn cmd_filter(&mut self) {
-        let selection = grind_sheet::nav::Selection {
-            anchor: self.anchor.unwrap_or(self.active),
-            active: self.active,
-        };
-        self.status = match grind_sheet::verbs::toggle_filter(&self.core, self.sheet, selection) {
-            Ok(true) => tr!("filter on").to_owned(),
-            Ok(false) => tr!("filter off").to_owned(),
-            Err(why) => why,
-        };
+        self.status =
+            match grind_sheet::verbs::toggle_filter(&self.core, self.sheet, self.selection()) {
+                Ok(true) => tr!("filter on").to_owned(),
+                Ok(false) => tr!("filter off").to_owned(),
+                Err(why) => why,
+            };
         self.leave_visual();
     }
 
@@ -3602,16 +3577,20 @@ impl App {
         }
     }
 
+    /// The selected rectangle, or the active cell alone.
+    fn selection(&self) -> nav::Selection {
+        nav::Selection {
+            anchor: self.anchor.unwrap_or(self.active),
+            active: self.active,
+        }
+    }
+
     /// Change what the sheet prints by the selection, and say what `verb` says of it.
     fn say_printed(
         &mut self,
         verb: fn(&CoreApp, usize, nav::Selection) -> grind_sheet::Result<String>,
     ) {
-        let selection = nav::Selection {
-            anchor: self.anchor.unwrap_or(self.active),
-            active: self.active,
-        };
-        let said = verb(&self.core, self.sheet, selection);
+        let said = verb(&self.core, self.sheet, self.selection());
         self.status = said.unwrap_or_else(|e| e.to_string());
     }
 
@@ -6831,7 +6810,7 @@ mod tests {
         assert_eq!(app.active, Pos::new(0, 0));
     }
 
-    /// Fill down, with the references shifting — `App::fill_shown`, one call per line.
+    /// Fill down, with the references shifting.
     #[test]
     fn filling_down_shifts_every_relative_reference() {
         let mut app = app();

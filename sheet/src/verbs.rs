@@ -36,6 +36,19 @@ pub fn freeze_first_row(app: &App, sheet: usize) -> crate::Result<()> {
     app.set_frozen(sheet, 1, cols)
 }
 
+/// Fill Down (`down`) or Fill Right: each column's top cell copied into the rest of the selection's
+/// column, or each row's first across it, on the rows that show. One undo step; how many cells were
+/// filled, or what to select first.
+pub fn fill(app: &App, sheet: usize, selection: Selection, down: bool) -> Result<usize, String> {
+    let (start, end) = selection.rect();
+    match app.fill_along(sheet, start, end, down) {
+        Ok(0) if down => Err(tr!("Select more than one row to fill down.").to_owned()),
+        Ok(0) => Err(tr!("Select more than one column to fill right.").to_owned()),
+        Ok(cells) => Ok(cells),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 /// Freeze the rows above `at` and the columns left of it, or lift the freeze a sheet has: one
 /// command, as in LibreOffice. The rows and columns frozen now, or why there is nothing to freeze.
 pub fn toggle_freeze(app: &App, sheet: usize, at: Pos) -> Result<(u32, u32), String> {
@@ -627,6 +640,38 @@ mod tests {
             anchor: Pos::new(a.0, a.1),
             active: Pos::new(b.0, b.1),
         }
+    }
+
+    #[test]
+    fn a_fill_copies_each_lines_first_cell_in_one_step_and_asks_for_more_than_one_line() {
+        let app = App::new();
+        let typed = [
+            ((0, 0), "2"),
+            ((1, 0), "3"),
+            ((0, 1), "=[.A1]*10"),
+            ((0, 2), "x"),
+        ];
+        for ((row, col), text) in typed {
+            app.enter(0, Pos::new(row, col), text, crate::RecalcMode::Document)
+                .unwrap();
+        }
+        let shows = |row, col| app.value_text(0, Pos::new(row, col)).unwrap();
+        assert_eq!(fill(&app, 0, range((0, 1), (2, 2)), true), Ok(4));
+        assert_eq!(
+            (shows(1, 1), shows(2, 2)),
+            ("30".to_owned(), "x".to_owned())
+        );
+        app.undo();
+        assert_eq!((shows(1, 1), shows(2, 2)), (String::new(), String::new()));
+        assert_eq!(fill(&app, 0, range((0, 2), (1, 4)), false), Ok(4));
+        assert_eq!((shows(0, 4), shows(1, 4)), ("x".to_owned(), String::new()));
+        app.undo();
+
+        let below = Pos::new(1, 0);
+        assert!(fill(&app, 0, range((0, 0), (0, 0)), true).is_err());
+        assert!(fill(&app, 0, range((0, 0), (0, 2)), true).is_err());
+        assert!(fill(&app, 0, range((0, 0), (1, 0)), false).is_err());
+        assert_eq!(app.value_text(0, below).unwrap(), "3", "left as it was");
     }
 
     #[test]

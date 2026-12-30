@@ -263,44 +263,6 @@ pub fn target(selection: Selection, used: (u32, u32)) -> (Pos, Pos) {
     (start, Pos::new(row, col))
 }
 
-/// The fills Fill Down (`down`) or Fill Right makes over `selection`: each column's top cell
-/// copied down the rest, or each row's leftmost across, as `(source, start, end)` for
-/// [`App::fill`]. Nothing outside the selection is read.
-///
-/// ponytail: one `App::fill`, so one undo step, per line; a multi-source fill in the core is the
-/// upgrade.
-#[must_use]
-pub fn fills(selection: Selection, down: bool) -> Vec<(Pos, Pos, Pos)> {
-    let (start, end) = selection.rect();
-    fill_lines(start, end, down)
-}
-
-/// [`fills`] over a rectangle, for a shell whose selection is not this type.
-#[must_use]
-pub fn fill_lines(start: Pos, end: Pos, down: bool) -> Vec<(Pos, Pos, Pos)> {
-    match down {
-        true if end.row > start.row => (start.col..=end.col)
-            .map(|col| {
-                (
-                    Pos::new(start.row, col),
-                    Pos::new(start.row + 1, col),
-                    Pos::new(end.row, col),
-                )
-            })
-            .collect(),
-        false if end.col > start.col => (start.row..=end.row)
-            .map(|row| {
-                (
-                    Pos::new(row, start.col),
-                    Pos::new(row, start.col + 1),
-                    Pos::new(row, end.col),
-                )
-            })
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
 /// Where a fill-handle drag points, given the selection and the cell under the pointer: which way
 /// to fill and the last line. **One axis at a time**, the one the pointer left the selection
 /// furthest on, a tie going vertical. `None` while the pointer is inside the selection.
@@ -886,35 +848,6 @@ mod tests {
             active: Pos::new(4, 2),
         };
         assert_eq!(onto_merge(dragged, &merge_at), dragged);
-    }
-
-    #[test]
-    fn fill_down_copies_each_columns_top_cell_and_right_each_rows_first() {
-        let sel = |a: (u32, u32), b: (u32, u32)| Selection {
-            anchor: Pos::new(a.0, a.1),
-            active: Pos::new(b.0, b.1),
-        };
-        let b2_c4 = sel((1, 1), (3, 2));
-        assert_eq!(
-            fills(b2_c4, true),
-            [
-                (Pos::new(1, 1), Pos::new(2, 1), Pos::new(3, 1)),
-                (Pos::new(1, 2), Pos::new(2, 2), Pos::new(3, 2)),
-            ]
-        );
-        assert_eq!(fills(b2_c4, false).len(), 3, "a fill per row");
-        assert_eq!(
-            fills(b2_c4, false)[0],
-            (Pos::new(1, 1), Pos::new(1, 2), Pos::new(1, 2))
-        );
-        assert!(
-            fills(sel((0, 0), (0, 4)), true).is_empty(),
-            "nothing below to fill"
-        );
-        assert!(
-            fills(sel((0, 0), (4, 0)), false).is_empty(),
-            "nothing beside to fill"
-        );
     }
 
     use super::*;

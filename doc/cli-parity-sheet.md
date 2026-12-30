@@ -41,7 +41,7 @@ stops ratcheting.
   `--trim`. One undo entry for the whole file, formats included
 - `fill` — `grind sheet fill <source> <range>`, replicating one cell across a rectangle with its
   relative references shifted and its absolute ones left alone — "extend a calculation into
-  the next cell"
+  the next cell". Fill Down and Fill Right in a window are this for each column or row, as one undo step
 - `insert_rows` — `grind sheet insert-rows <cell> [--count N]`, above the cell's row
 - `delete_rows` — `grind sheet delete-rows <cell> [--count N]`, from the cell's row down
 - `insert_cols` — `grind sheet insert-cols <cell> [--count N]`, left of the cell's column

@@ -59,7 +59,7 @@ pub enum Command {
     ClearCells,
     /// Fill Down (Ctrl+D) and Fill Right (Ctrl+R): each column's top cell, or each row's left
     /// one, copied across the rest of the selection with its relative references shifted —
-    /// `App::fill_shown` over `grind_sheet::nav::fills`, the lines the Mac and the browser fill too.
+    /// `grind_sheet::verbs::fill`.
     FillDown,
     FillRight,
     /// The cell the selection grew from, copied across the whole selection, references shifted —
