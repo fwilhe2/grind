@@ -539,6 +539,14 @@ mod mac {
     /// the saved document. Caching a view into a bitmap needs no Screen Recording permission.
     fn snap(app: &NSApplication, drive: &Drive, name: &str) -> Result<(), String> {
         let window = window(app)?;
+        picture(&window, &drive.out.join(format!("{name}.png")))?;
+        for (n, child) in window.childWindows().iter().flatten().enumerate() {
+            picture(&child, &drive.out.join(format!("{name}-popover-{n}.png")))?;
+        }
+        Ok(())
+    }
+
+    fn picture(window: &NSWindow, path: &std::path::Path) -> Result<(), String> {
         let content = window
             .contentView()
             .ok_or("the window has no content view")?;
@@ -554,8 +562,7 @@ mod mac {
             rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
         }
         .ok_or("no PNG of the window")?;
-        let path = drive.out.join(format!("{name}.png"));
-        std::fs::write(&path, png.to_vec()).map_err(|error| format!("{}: {error}", path.display()))
+        std::fs::write(path, png.to_vec()).map_err(|error| format!("{}: {error}", path.display()))
     }
 
     /// One line of what a step left: the window, whether the document is edited, and where the

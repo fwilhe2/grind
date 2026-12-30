@@ -15,8 +15,8 @@ use grind_core::layout::Metrics;
 use grind_sheet::tracks::Sizes;
 use grind_sheet::{App, MAX_COLS, MAX_ROWS};
 
-/// A column nobody sized: **one inch**, the suite's default column, in points.
-pub const COL_W: f64 = 72.0;
+/// A column nobody sized, in points: wide enough for a date.
+pub const COL_W: f64 = 80.0;
 
 /// A row nobody sized: a quarter of an inch.
 pub const ROW_H: f64 = 18.0;
@@ -313,7 +313,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unsized_sheet_is_inches_and_quarter_inches() {
+    fn an_unsized_sheet_has_the_default_tracks() {
         let grid = Grid::of(&app(), 0);
         assert_eq!(grid.cell(0, 0), Rect::new(0.0, 0.0, COL_W, ROW_H));
         assert_eq!(

@@ -65,6 +65,7 @@ lands, and the release workflow publishes the section as it stands.
   that is no picture is refused.
 - *Replace* in a spreadsheet on Windows and the Mac says how many cells changed even when it could not recalculate, and
   on the Mac it says when no cell holds the word.
+- A date fits a column of the usual width on the Mac instead of showing as `########`.
 
 ## 0.11.2 — 2026-12-30
 
