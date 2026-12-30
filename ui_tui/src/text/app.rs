@@ -2421,10 +2421,7 @@ impl App {
 
     /// The grammar finding the caret is in, if any.
     fn grammar_here(&self) -> Option<grind_text::grammar::Flag> {
-        let at = self.caret;
-        self.grammar_flags(at.block..at.block + 1)
-            .into_iter()
-            .find(|f| f.finding.range.start <= at.offset && at.offset <= f.finding.range.end)
+        self.core.grammar_at(self.caret)
     }
 
     fn grammar_on(&self) -> bool {
@@ -2492,26 +2489,12 @@ impl App {
             }
             Err(_) => with.to_owned(),
         };
-        let range = flag.finding.range.clone();
-        let covered: String = self
-            .core
-            .get_viewport(flag.block..flag.block + 1)
-            .get(flag.block)
-            .map_or_default(|view| {
-                view.text
-                    .chars()
-                    .skip(range.start)
-                    .take(range.len())
-                    .collect()
-            });
-        match self.core.correct(flag.caret(), &covered, &with) {
-            Ok(()) => {
-                self.caret = Caret {
-                    block: flag.block,
-                    offset: range.start + with.chars().count(),
-                };
+        match self.core.correct_flag(flag, &with) {
+            Ok(after) => {
+                self.caret = after;
                 self.anchor = None;
                 self.goal_x = None;
+                let covered = &flag.covers;
                 self.status = format!("\u{201c}{covered}\u{201d} \u{2192} \u{201c}{with}\u{201d}");
             }
             Err(e) => self.status = e.to_string(),

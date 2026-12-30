@@ -42,28 +42,6 @@ impl TextPane {
         self.app.grammar(blocks)
     }
 
-    /// The grammar finding at `at`, if one covers it.
-    pub(crate) fn grammar_at(&self, at: Caret) -> Option<Flag> {
-        self.grammar_flags(at.block..at.block + 1)
-            .into_iter()
-            .find(|f| f.finding.range.start <= at.offset && at.offset <= f.finding.range.end)
-    }
-
-    /// What a finding covers, as text.
-    fn covered(&self, flag: &Flag) -> String {
-        let range = flag.finding.range.clone();
-        self.app
-            .get_viewport(flag.block..flag.block + 1)
-            .get(flag.block)
-            .map_or_default(|view| {
-                view.text
-                    .chars()
-                    .skip(range.start)
-                    .take(range.len())
-                    .collect()
-            })
-    }
-
     /// One of Edit ▸ Spelling's grammar verbs, or a context-menu row's.
     pub fn grammar(&self, verb: Grammar, mtm: MainThreadMarker) {
         match verb {
@@ -83,18 +61,9 @@ impl TextPane {
                 let Some(with) = flag.finding.replacements.get(usize::from(index)).cloned() else {
                     return;
                 };
-                let covered = self.covered(&flag);
-                let app = self.app.clone();
-                self.act_on(move |page, _, _| {
-                    app.correct(flag.caret(), &covered, &with)
-                        .map_err(|e| e.to_string())?;
-                    page.place(
-                        Caret {
-                            block: flag.block,
-                            offset: flag.finding.range.start + with.chars().count(),
-                        },
-                        false,
-                    );
+                self.act_on(move |page, app, _| {
+                    let after = app.correct_flag(&flag, &with).map_err(|e| e.to_string())?;
+                    page.place(after, false);
                     Ok(())
                 });
             }
@@ -136,11 +105,10 @@ impl TextPane {
 /// nothing at all elsewhere. The finding is kept on the page, which is what a
 /// `Grammar::Correct(n)` row later means.
 pub fn lead_menu(pane: &TextPane, menu: &NSMenu, caret: Caret, mtm: MainThreadMarker) {
-    let Some(flag) = pane.grammar_at(caret) else {
+    let Some(flag) = pane.app.grammar_at(caret) else {
         *pane.grammar_offer.borrow_mut() = None;
         return;
     };
-    let covered = pane.covered(&flag);
     let mut rows: Vec<objc2::rc::Retained<NSMenuItem>> =
         vec![item(&flag.finding.message, None, mtm)];
     for (index, with) in flag
@@ -151,7 +119,7 @@ pub fn lead_menu(pane: &TextPane, menu: &NSMenu, caret: Caret, mtm: MainThreadMa
         .enumerate()
     {
         let title = if with.is_empty() {
-            tr!("Remove “{word}”", word = covered)
+            tr!("Remove “{word}”", word = flag.covers)
         } else {
             with.clone()
         };

@@ -1293,7 +1293,6 @@ fn run_grammar(args: &verb::Grammar) -> Result<Report, Failure> {
         Some(range) => span(&app, range)?,
         None => 0..app.block_count(),
     };
-    let viewport = app.get_viewport(blocks.clone());
     let mut flags = app.grammar(blocks.clone());
     flags.extend(app.note_grammar(blocks));
     flags.sort_by_key(|f| (f.caret(), f.mark.is_some(), f.block, f.finding.range.start));
@@ -1301,27 +1300,12 @@ fn run_grammar(args: &verb::Grammar) -> Result<Report, Failure> {
         flags
             .into_iter()
             .map(|flag| {
-                let text = match flag.mark {
-                    Some(mark) => app
-                        .in_note(mark, |note| {
-                            let views = note.get_viewport(flag.block..flag.block + 1);
-                            Ok(views.iter().next().map(|view| view.text.clone()))
-                        })
-                        .ok()
-                        .flatten()
-                        .unwrap_or_default(),
-                    None => viewport
-                        .iter()
-                        .find(|view| view.index == flag.block)
-                        .map_or_default(|view| view.text.clone()),
-                };
-                let range = flag.finding.range.clone();
-                let covered: String = text.chars().skip(range.start).take(range.len()).collect();
                 format!(
-                    "{}\t{}\t{}\t{covered}\t{}\t{}",
+                    "{}\t{}\t{}\t{}\t{}\t{}",
                     flag.address(),
                     flag.finding.rule,
                     flag.finding.kind.as_str(),
+                    flag.covers,
                     flag.finding.message,
                     flag.finding.replacements.join(", ")
                 )

@@ -4,7 +4,7 @@
 
 //! Grammar: the checker a shell attaches, and checking against it (`doc/grammar.md`).
 
-use crate::{App, Arc, Range, grammar};
+use crate::{App, Arc, Caret, Range, Result, grammar};
 
 impl App {
     /// Check grammar with `checker` from now on, or with `None` stop. Observers are not told, as
@@ -30,6 +30,24 @@ impl App {
         let mut flags = grammar::check_blocks(blocks, language.as_deref(), checker.as_ref());
         flags.sort_by_key(|f| (f.block, f.finding.range.start, f.finding.range.end));
         flags
+    }
+
+    /// The grammar finding `at` is in or beside.
+    pub fn grammar_at(&self, at: Caret) -> Option<grammar::Flag> {
+        self.grammar(at.block..at.block + 1)
+            .into_iter()
+            .find(|f| f.finding.range.start <= at.offset && at.offset <= f.finding.range.end)
+    }
+
+    /// Replace what `flag` covers with `with`, as [`App::correct`] does, and answer the caret after
+    /// it. Refused when that text has changed since the checker read it.
+    pub fn correct_flag(&self, flag: &grammar::Flag, with: &str) -> Result<Caret> {
+        let at = flag.caret();
+        self.correct(at, &flag.covers, with)?;
+        Ok(Caret {
+            offset: at.offset + with.chars().count(),
+            ..at
+        })
     }
 
     /// Every grammar finding in the footnotes and endnotes cited in `blocks`, in document order.

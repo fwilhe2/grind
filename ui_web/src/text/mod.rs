@@ -929,32 +929,14 @@ impl Ui {
 
     /// The grammar finding the caret is in, if any.
     pub fn grammar_here(&self) -> Option<grind_text::grammar::Flag> {
-        let at = self.caret();
-        self.grammar_flags(at.block..at.block + 1)
-            .into_iter()
-            .find(|f| f.finding.range.start <= at.offset && at.offset <= f.finding.range.end)
-    }
-
-    /// What a finding covers, as text.
-    fn covered(&self, flag: &grind_text::grammar::Flag) -> String {
-        let range = flag.finding.range.clone();
-        self.app
-            .get_viewport(flag.block..flag.block + 1)
-            .get(flag.block)
-            .map_or_default(|view| {
-                view.text
-                    .chars()
-                    .skip(range.start)
-                    .take(range.len())
-                    .collect()
-            })
+        self.app.grammar_at(self.caret())
     }
 
     fn grammar_entries(&self, query: &str) -> Vec<Entry> {
         let Some(flag) = self.grammar_here() else {
             return Vec::new();
         };
-        crate::grammar::offers(&flag.finding, &self.covered(&flag), query)
+        crate::grammar::offers(&flag.finding, &flag.covers, query)
     }
 
     /// Replace the finding at the caret with its `n`th replacement — one undo step.
@@ -965,13 +947,10 @@ impl Ui {
         let Some(with) = flag.finding.replacements.get(n).cloned() else {
             return self.set_message(tr!("No replacement {n} here", n = n + 1));
         };
-        let covered = self.covered(&flag);
-        match self.app.correct(flag.caret(), &covered, &with) {
-            Ok(()) => {
-                self.move_to(Caret {
-                    block: flag.block,
-                    offset: flag.finding.range.start + with.chars().count(),
-                });
+        match self.app.correct_flag(&flag, &with) {
+            Ok(after) => {
+                self.move_to(after);
+                let covered = &flag.covers;
                 self.set_message(format!(
                     "\u{201c}{covered}\u{201d} \u{2192} \u{201c}{with}\u{201d}"
                 ));

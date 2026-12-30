@@ -1966,12 +1966,7 @@ mod imp {
 
         /// The grammar finding at a caret, if one covers it.
         pub fn grammar_at(&self, caret: Caret) -> Option<grind_text::grammar::Flag> {
-            self.grammar_flags(caret.block..caret.block + 1)
-                .into_iter()
-                .find(|flag| {
-                    flag.finding.range.start <= caret.offset
-                        && caret.offset <= flag.finding.range.end
-                })
+            self.app()?.grammar_at(caret)
         }
 
         /// Replace the finding the menu was opened on with `with` — one undo step, in the core,
@@ -1981,22 +1976,8 @@ mod imp {
                 return;
             };
             let Some(app) = self.app() else { return };
-            let range = flag.finding.range.clone();
-            let covered: String = app
-                .get_viewport(flag.block..flag.block + 1)
-                .get(flag.block)
-                .map_or_default(|view| {
-                    view.text
-                        .chars()
-                        .skip(range.start)
-                        .take(range.len())
-                        .collect()
-                });
-            match app.correct(flag.caret(), &covered, with) {
-                Ok(()) => self.move_caret(Caret {
-                    offset: range.start + with.chars().count(),
-                    ..flag.caret()
-                }),
+            match app.correct_flag(&flag, with) {
+                Ok(after) => self.move_caret(after),
                 Err(error) => self.notice(error.to_string()),
             }
         }

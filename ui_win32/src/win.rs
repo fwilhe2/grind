@@ -1154,28 +1154,6 @@ impl Text {
         self.app.grammar(blocks)
     }
 
-    /// The grammar finding at `at`, if one covers it.
-    fn grammar_at(&self, at: Caret) -> Option<grind_text::grammar::Flag> {
-        self.grammar_flags(at.block..at.block + 1)
-            .into_iter()
-            .find(|f| f.finding.range.start <= at.offset && at.offset <= f.finding.range.end)
-    }
-
-    /// What a finding covers, as text.
-    fn covered(&self, flag: &grind_text::grammar::Flag) -> String {
-        let range = flag.finding.range.clone();
-        self.app
-            .get_viewport(flag.block..flag.block + 1)
-            .get(flag.block)
-            .map_or_default(|view| {
-                view.text
-                    .chars()
-                    .skip(range.start)
-                    .take(range.len())
-                    .collect()
-            })
-    }
-
     /// Choose a spelling setting, remember it for every text document, and apply it.
     fn set_spelling(&mut self, setting: grind_spell::Setting) {
         self.say(None);
@@ -2946,7 +2924,7 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
             } else {
                 text.caret_at(f64::from(client.x), f64::from(client.y))?
             };
-            text.grammar_at(caret)
+            text.app.grammar_at(caret)
         })
         .flatten();
         if let Some(flag) = finding {
@@ -8089,7 +8067,6 @@ fn text_next_grammar(hwnd: HWND) {
 /// A popup over a grammar finding: its message (not a row to pick), its replacements, Ignore
 /// Rule, and `commands` under — the text pane's context menu and Ctrl+F7's.
 fn grammar_popup(hwnd: HWND, at: POINT, flag: grind_text::grammar::Flag, commands: &[Command]) {
-    let covered = with_text(hwnd, |text| text.covered(&flag)).unwrap_or_default();
     let offers: Vec<String> = flag
         .finding
         .replacements
@@ -8112,7 +8089,7 @@ fn grammar_popup(hwnd: HWND, at: POINT, flag: grind_text::grammar::Flag, command
         let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
         for (i, with) in offers.iter().enumerate() {
             let label = if with.is_empty() {
-                tr!("Remove “{covered}”", covered = covered)
+                tr!("Remove “{covered}”", covered = flag.covers)
             } else {
                 with.clone()
             };
@@ -8156,18 +8133,12 @@ fn grammar_popup(hwnd: HWND, at: POINT, flag: grind_text::grammar::Flag, command
             else {
                 return;
             };
-            with_text(hwnd, |text| {
-                match text.app.correct(flag.caret(), &covered, &with) {
-                    Ok(()) => {
-                        let end = Caret {
-                            block: flag.block,
-                            offset: flag.finding.range.start + with.chars().count(),
-                        };
-                        text.place(end, false);
-                        text.say(None);
-                    }
-                    Err(error) => text.say(Some(error.to_string())),
+            with_text(hwnd, |text| match text.app.correct_flag(&flag, &with) {
+                Ok(after) => {
+                    text.place(after, false);
+                    text.say(None);
                 }
+                Err(error) => text.say(Some(error.to_string())),
             });
             text_refresh(hwnd);
         }

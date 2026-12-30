@@ -72,8 +72,17 @@ fn findings_are_addressed_by_block_and_a_links_text_is_not_checked() {
             offset: 4
         }
     );
-    // Correcting one is spelling's correction, over the finding's span.
-    app.correct(flags[0].caret(), "xx", "x").unwrap();
+    assert_eq!(flags[0].covers, "xx");
+    let at = |offset| Caret { block: 1, offset };
+    assert_eq!(app.grammar_at(at(6)).as_ref(), Some(&flags[0]));
+    assert_eq!(app.grammar_at(at(7)), None);
+    assert_eq!(app.correct_flag(&flags[0], "x").unwrap(), at(5));
+    let before = app.get_viewport(1..2).get(1).unwrap().text.clone();
+    assert!(
+        app.correct_flag(&flags[0], "y").is_err(),
+        "its text has changed since"
+    );
+    assert_eq!(app.get_viewport(1..2).get(1).unwrap().text, before);
     assert!(
         app.grammar(0..app.block_count()).is_empty(),
         "{:?}",

@@ -14,6 +14,8 @@ use crate::model::Block;
 pub struct Flag {
     pub block: usize,
     pub finding: Finding,
+    /// The text it covers, as the checker read it.
+    pub covers: String,
     /// In a footnote or endnote, where its mark is; `block` is then the paragraph in the note.
     pub mark: Option<crate::Caret>,
 }
@@ -62,11 +64,16 @@ pub(crate) fn check_blocks<'a>(
             });
             grind_core::grammar::outside(findings, &skip)
                 .into_iter()
-                .map(move |finding| Flag {
+                .map(|finding| Flag {
                     block: index,
+                    covers: (text.chars())
+                        .skip(finding.range.start)
+                        .take(finding.range.len())
+                        .collect(),
                     finding,
                     mark: None,
                 })
+                .collect::<Vec<_>>()
         })
         .collect()
 }

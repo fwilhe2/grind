@@ -308,6 +308,7 @@ had no width and therefore no lines.
 - `set_lexicon` — `grind text spell` and `grind text lint`, which attach `grind_spell`'s dictionary for the document's language (`doc/spelling.md`); `--language` names one
 - `set_checker` — `grind text grammar` and `grind text lint`, which attach the built-in checker with the style level the setting `grammar.style` gives (`doc/grammar.md`)
 - `grammar` — `grind text grammar [range]`, one finding a line with its address, rule, kind and the text it covers
+- `grammar_at` — `grind text grammar p12`, whose lines give each finding's address
 - `note_grammar` — the same verb, for the footnotes and endnotes cited in the range, each address `p12+40/p1+3`
 - `spelling_language` — `grind text spell`, which prints the language it checks in, and why, on stderr
 - `language` — `grind text spell` without `--language`: the language the document states is the second thing asked
@@ -315,6 +316,7 @@ had no width and therefore no lines.
 - `note_misspellings` — the same verb, for the footnotes and endnotes cited in the range, each address `p12+40/p1+3`
 - `suggest` — `grind text spell --suggest`, a third column with what each word might have been
 - `correct` — `grind text correct <at> <word> <with>`, one undo step, the word's formatting kept
+- `correct_flag` — `grind text correct`, given the text `grind text grammar` printed for the finding
 - `counts` — `grind text words` — blocks, headings, words, characters
 - `counts_between` — `grind text inspect <file> <range>`, whose `words` and `characters` lines are a span's
 - `font_generics` — `grind text export-pdf`, `pages` and `preview`, which fall back to a face of the declared kind when a family is not installed; nothing prints the map on its own
