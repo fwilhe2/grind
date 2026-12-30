@@ -56,6 +56,11 @@ run set "$book" E1 '% of Total'
 run set "$book" F1 'Paid'
 run set "$book" G1 'Ref'
 run set "$book" H1 'Notes'
+# Dates typed the way people write them, and a number too long to be one, which stays text.
+run set "$book" I1 '30.12.2026'
+run set "$book" J1 '2026/12/30'
+run set "$book" K1 '12345678901234567890'
+run clear "$book" I1:K1
 run set "$book" A2 'Housing'
 run set "$book" A3 'Groceries'
 run set "$book" A4 'Transport'

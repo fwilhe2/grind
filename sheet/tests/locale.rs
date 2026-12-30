@@ -88,7 +88,8 @@ fn a_typed_number_is_read_the_documents_way() {
         // One separator and three digits: the document's way, a thousand.
         ("1.234", CellValue::Number(1234.0)),
         ("1,2,3", CellValue::Text("1,2,3".into())),
-        ("17.10.2026", CellValue::Text("17.10.2026".into())),
+        ("17.10.2026", CellValue::Number(46312.0)),
+        ("17.10.26", CellValue::Text("17.10.26".into())),
         ("'1.5", CellValue::Text("1.5".into())),
     ] {
         enter(&app, at, typed);
@@ -273,4 +274,160 @@ fn a_cell_shown_as_a_format_it_does_not_have_writes_nothing() {
     // The locale and the value are the only steps: nothing the samples did is one.
     assert!(app.undo() && app.undo());
     assert!(!app.can_undo());
+}
+
+/// What `typed` becomes in A1 of a document in `locale`, shown, and what is said of it.
+fn typed_in(locale: Option<&str>, typed: &str) -> (App, String, Option<String>) {
+    let app = App::new();
+    if let Some(tag) = locale {
+        app.set_locale(Locale::parse(tag)).unwrap();
+    }
+    let at = Pos::new(0, 0);
+    let outcome = app.enter(0, at, typed, RecalcMode::Document).unwrap();
+    let shown = app.value_text(0, at).unwrap();
+    let note = outcome.note(app.locale().as_ref());
+    (app, shown, note)
+}
+
+#[test]
+fn a_date_typed_the_local_way_shows_as_iso() {
+    for (locale, typed, shown, said) in [
+        (Some("de-DE"), "30.12.2026", "2026-12-30", false),
+        (Some("en-US"), "12/30/2026", "2026-12-30", false),
+        (Some("en-US"), "30/12/2026", "2026-12-30", false),
+        (Some("en-US"), "1/5/2026", "2026-01-05", true),
+        (Some("en-GB"), "1/5/2026", "2026-05-01", true),
+        (Some("de-DE"), "1/5/2026", "2026-05-01", true),
+        (None, "1/5/2026", "2026-01-05", true),
+        (Some("de-DE"), "1.5.2026", "2026-05-01", false),
+        (None, "2026/12/30", "2026-12-30", false),
+        (
+            Some("de-DE"),
+            "30.12.2026 14:05",
+            "2026-12-30 14:05:00",
+            false,
+        ),
+        (Some("de-DE"), "31.02.2026", "31.02.2026", false),
+        (Some("de-DE"), "2026-02-30", "2026-02-30", false),
+        (Some("de-DE"), "31/1", "31/1", false),
+        (Some("de-DE"), "1.2.3", "1.2.3", false),
+        (Some("de-DE"), "'30.12.2026", "30.12.2026", false),
+        (Some("de-DE"), "30.12.26", "30.12.26", true),
+    ] {
+        let (app, now, note) = typed_in(locale, typed);
+        assert_eq!(now, shown, "{typed} in {locale:?}");
+        assert_eq!(note.is_some(), said, "{typed} in {locale:?}: {note:?}");
+        // Opened for editing and left again, the cell keeps what it holds.
+        let at = Pos::new(0, 0);
+        let (held, input) = (value(&app, at), app.input_text(0, at).unwrap());
+        app.enter(0, at, &input, RecalcMode::Document).unwrap();
+        assert_eq!(value(&app, at), held, "{typed}, edited as {input}");
+    }
+    let (app, _, note) = typed_in(Some("en-US"), "1/5/2026");
+    assert_eq!(
+        note.as_deref(),
+        Some(
+            "Read 1/5/2026 as 2026-01-05: in this document the month comes first. For the other day, type 2026-05-01."
+        )
+    );
+    // The date and its format are one step.
+    assert!(app.undo());
+    assert_eq!(app.value_text(0, Pos::new(0, 0)).unwrap(), "");
+    assert!(!app.undo() || app.undo_name().is_none());
+}
+
+#[test]
+fn an_entry_kept_as_text_can_be_made_what_it_may_have_been() {
+    let at = Pos::new(0, 0);
+    for (typed, label, shown) in [
+        ("30.12.26", "Make It a Date", "2026-12-30"),
+        (
+            "12345678901234567890",
+            "Make It a Number",
+            "1.23456789012346E+19",
+        ),
+    ] {
+        let (app, now, _) = typed_in(Some("en-US"), typed);
+        assert_eq!(now, typed);
+        assert_eq!(app.entry_offer().unwrap().label, label);
+        app.take_entry_offer(RecalcMode::Document).unwrap().unwrap();
+        assert_eq!(app.value_text(0, at).unwrap(), shown);
+        assert!(app.entry_offer().is_none(), "it stands until it is taken");
+        assert!(app.undo());
+        assert_eq!(app.value_text(0, at).unwrap(), typed);
+    }
+    let (app, ..) = typed_in(None, "30.12.26");
+    enter(&app, Pos::new(1, 0), "next");
+    assert!(app.entry_offer().is_none(), "or until the next change");
+    assert!(app.take_entry_offer(RecalcMode::Document).is_none());
+}
+
+#[test]
+fn a_whole_number_keeps_every_digit_it_is_typed_with() {
+    for (typed, text) in [
+        ("9007199254740991", false),
+        ("1234567890123456", false),
+        ("-1234567890123456", false),
+        ("9007199254740992", false),
+        ("9007199254740993", true),
+        ("12345678901234567890", true),
+        ("-12345678901234567890", true),
+        ("12345678901234567168", false),
+        ("1E20", false),
+        ("3.14159265358979323846", false),
+        ("12345678901234567.5", false),
+    ] {
+        let (app, shown, note) = typed_in(Some("en-US"), typed);
+        let held = value(&app, Pos::new(0, 0));
+        assert_eq!(
+            matches!(held, CellValue::Text(_)),
+            text,
+            "{typed}: {held:?}"
+        );
+        assert_eq!(note.is_some(), text, "{typed}");
+        if text || !typed.contains(['E', '.']) && typed.len() <= 16 {
+            let whole = typed != "9007199254740992";
+            assert!(!whole || shown == typed, "{typed} shows as {shown}");
+        }
+    }
+    let (_, shown, note) = typed_in(Some("de-DE"), "12.345.678.901.234.567.890");
+    assert_eq!(shown, "12.345.678.901.234.567.890");
+    assert!(note.unwrap().contains("stays text"));
+
+    let app = App::new();
+    let options = grind_sheet::csv::Import::sniffed("id\n12345678901234567890\n42\n");
+    let csv = "id\n12345678901234567890\n42\n";
+    let outcome = (app.import_csv(0, Pos::new(0, 0), csv, &options, RecalcMode::Document)).unwrap();
+    assert_eq!(outcome.readings, 1);
+    assert_eq!(
+        value(&app, Pos::new(1, 0)),
+        CellValue::Text("12345678901234567890".into())
+    );
+    assert_eq!(value(&app, Pos::new(2, 0)), CellValue::Number(42.0));
+}
+
+#[test]
+fn pasted_dates_follow_the_one_order_their_column_allows() {
+    let paste = |fields: &[&str]| {
+        let app = App::new();
+        app.set_locale(Locale::parse("en-US")).unwrap();
+        let rows: Vec<Vec<String>> = fields.iter().map(|f| vec![(*f).to_owned()]).collect();
+        let outcome = (app.enter_range(0, Pos::new(0, 0), &rows, RecalcMode::Document)).unwrap();
+        let shown: Vec<String> = (0..fields.len() as u32)
+            .map(|row| app.value_text(0, Pos::new(row, 0)).unwrap())
+            .collect();
+        (shown, outcome.readings)
+    };
+    let both = |a: &str, b: &str| vec![a.to_owned(), b.to_owned()];
+    assert_eq!(
+        paste(&["1/5/2026", "13/5/2026"]),
+        (both("2026-05-01", "2026-05-13"), 0)
+    );
+    assert_eq!(
+        paste(&["1/5/2026", "2/6/2026"]),
+        (both("2026-01-05", "2026-02-06"), 2)
+    );
+    let (shown, said) = paste(&["1/5/2026", "13/5/2026", "5/13/2026"]);
+    assert_eq!(shown, ["1/5/2026", "13/5/2026", "5/13/2026"]);
+    assert_eq!(said, 3);
 }

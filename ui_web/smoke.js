@@ -1020,6 +1020,20 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("clicking Freeze Row 1 freezes it", document.querySelectorAll(".frozen-below").length > 0, true);
   check("and clears the offer", byId("message-freeze").hidden, true);
+  await goTo("D9");
+  await enter("30.12.26");
+  await goTo("D9");
+  check("a two-digit year stays text", shown(), "30.12.26");
+  check("and a button offers the date", byId("message-reread").textContent, "Make It a Date");
+  byId("message-reread").click();
+  await frame();
+  check("which it then is", shown(), "2026-12-30");
+  check("and the button goes", byId("message-reread").hidden, true);
+  press("z", { ctrlKey: true });
+  await frame();
+  press("z", { ctrlKey: true });
+  await frame();
+  await goTo("A1");
   await command("Freeze rows and columns");
   await frame();
   byId("surface").dispatchEvent(

@@ -105,15 +105,24 @@ the strings `=x` and `123` are unenterable. Empty clears. Otherwise the literal 
 (number / TRUE / FALSE / text), moved from `cli::literal()` into the core so the CLI and
 GUI cannot drift. An ISO 8601 date (`2026-01-31`, with a time after `T` or a space) or a clock
 time (`12:30`) is a number, and a cell with no format of its own gets a date or time format in
-the same undo step, so it shows as typed: no locale reads those characters another way. A
+the same undo step, so it shows as typed. A
 number with `%` after it is its hundredth, in a per-cent format with the decimals typed. A
 duration is a number of days, in a `0.## "days"` format: a number in the document's spelling and
 a unit, with or without a space — `w`, `week(s)`, `d`, `day(s)`, `h`, `hour(s)`, `min`,
 `minute(s)`, any case — several terms in a row (`2 days 4 hours`), or `half day`. Units with no
 fixed length in days (`1 month`, `1 year`, `3 business days`) and other languages' words stay
 text; `1:30` stays a clock time. A CSV field is read the same way unless the import is `--text`,
-its number in the file's spelling. A CSV field keeps its own switch for dates (`--dates`). Locale-aware literal dates (`31/01/2026`): out of scope,
-on purpose — the same characters are two different days in two countries.
+its number in the file's spelling. A CSV field keeps its own switch for dates (`--dates`).
+
+A date is also read the way people write one (`sheet/src/day.rs`), and always becomes the ISO date
+it stands for: with points the day first (`30.12.2026`), with slashes or hyphens whichever day there
+is (`12/30/2026`, `30/12/2026`), the year first with any of the three. Where two days are possible
+(`1/5/2026`) the document's language decides, the month first in a US document and in one with no
+language, and `EnterOutcome::note` names the other day. In a paste the column decides, by any date in
+it that only one order allows; a column whose dates contradict each other stays text. A year of two
+digits stays text, and so does a whole number with more digits than a number keeps
+(`12345678901234567890`): `App::entry_offer` is the date or the number either may have been meant as,
+for a button beside the note, and `App::take_entry_offer` enters it.
 
 `RecalcMode::Document`: inside the same lock, after the edit, run the existing
 `recalculated()` walk — the same check `recalc` performs, single-sourced. `spoiled == 0`:

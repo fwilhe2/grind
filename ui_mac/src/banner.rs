@@ -33,6 +33,8 @@ pub enum Action {
     Undo,
     /// Freeze row 1 to keep headings in view (`grind_sheet::verbs::freeze_first_row`).
     FreezeHeader,
+    /// Enter what the last entry may have been meant as (`App::entry_offer`), by this name.
+    Reread(&'static str),
 }
 
 /// The banner of one window: its controller, its sentence and its button.
@@ -76,6 +78,10 @@ impl Banner {
                         self.button.setTitle(&NSString::from_str(
                             grind_sheet::verbs::FREEZE_HEADER_BUTTON,
                         ));
+                        self.button.setHidden(false);
+                    }
+                    Some(Action::Reread(label)) => {
+                        self.button.setTitle(&NSString::from_str(label));
                         self.button.setHidden(false);
                     }
                     None => self.button.setHidden(true),

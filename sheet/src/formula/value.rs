@@ -202,14 +202,17 @@ pub(crate) fn sum(numbers: impl IntoIterator<Item = f64>) -> f64 {
     total + lost
 }
 
+/// Whether `n` is a whole number below 2⁵³, where every one of them is stored exactly.
+pub(crate) fn exact(n: f64) -> bool {
+    n.fract() == 0.0 && n.abs() < (1u64 << 53) as f64
+}
+
 /// Whether two numbers are one but for a rounding error, as LibreOffice compares
 /// (`doc/ods-format.md` §4.9): they differ by less than 2⁻⁴⁸ of the smaller, or by less than half a
 /// unit of its fifteenth digit. Whole numbers that are stored exactly are compared exactly.
 ///
 /// It does not carry over from a pair to the next, so nothing may be sorted by it.
 pub(crate) fn nearly(a: f64, b: f64) -> bool {
-    /// Above it not every whole number can be stored.
-    const EXACT: f64 = (1u64 << 53) as f64;
     if a == b {
         return true;
     }
@@ -218,8 +221,7 @@ pub(crate) fn nearly(a: f64, b: f64) -> bool {
     if apart > least * 5e-15 {
         return false;
     }
-    let whole = |n: f64| n.fract() == 0.0 && n.abs() < EXACT;
-    if whole(a) && whole(b) {
+    if exact(a) && exact(b) {
         return false;
     }
     apart < least * 2f64.powi(-48) || apart < 5.0 * 10f64.powi(least.log10().floor() as i32 - 15)
@@ -246,8 +248,8 @@ pub(super) fn parse_number(s: &str) -> Option<f64> {
 }
 
 /// Number → Text (§6.3.14): 15 significant digits, what LibreOffice writes (`doc/ods-format.md`
-/// §3.4), and C's `%G` switch to exponent form outside `[1e-5, 1e15)`. Rounding first is what
-/// makes `0.1 + 0.2` come back `"0.3"`.
+/// §3.4), and C's `%G` switch to exponent form outside `[1e-5, 1e15)`; a whole number stored exactly
+/// shows every digit. Rounding first is what makes `0.1 + 0.2` come back `"0.3"`.
 ///
 /// ponytail: the exponent spelling (`1E+20`) is asserted only against "no whitespace"; loop B will
 /// pin it.
@@ -258,6 +260,10 @@ pub fn format_number(n: f64) -> String {
     }
     if !n.is_finite() {
         return FormulaError::Num.name().to_owned();
+    }
+    // One stored exactly keeps every digit, up to sixteen: an account number is not rounded.
+    if exact(n) {
+        return format!("{n}");
     }
     let exponent = n.abs().log10().floor() as i32;
     if !(-5..15).contains(&exponent) {

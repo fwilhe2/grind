@@ -15,6 +15,7 @@ use crate::formula::eval::{Address, Engine, from_cell, order};
 use crate::formula::parse::{Expr, parse};
 use crate::formula::shift::shift;
 use crate::formula::value::{Value, nearly};
+use crate::locale::Locale;
 use crate::model::{CellValue, Document, NumberKind, Pos};
 use crate::rule::{call, split_pair};
 
@@ -132,11 +133,12 @@ const TYPES: [(&str, Measure); 4] = [
 
 impl Test {
     /// A test as somebody types one: `1..5`, `not 1..5`, `>=18`, `!=0`, and `7` for `=7`. A bound
-    /// is a date or a time as ISO 8601 has it, or a formula, which `formula` reads into ODF syntax.
+    /// is a date or a time as a cell reads one, or a formula, which `formula` reads into ODF syntax.
     /// The `Err` is a sentence.
     pub fn typed(
         text: &str,
         null_date: i64,
+        locale: Option<&Locale>,
         formula: impl Fn(&str) -> Result<String, String>,
     ) -> Result<Test, String> {
         let bound = |text: &str| -> Result<String, String> {
@@ -144,7 +146,7 @@ impl Test {
             if text.is_empty() {
                 return Err(tr!("a test needs a value: 1..5, >=18, !=0").to_owned());
             }
-            match crate::iso_typed(text, null_date) {
+            match crate::date_typed(text, locale, null_date) {
                 Some(serial) => Ok(Expr::Number(serial).to_string()),
                 None => formula(text),
             }
@@ -1038,10 +1040,10 @@ fn from_line(app: &crate::App, line: &str) -> crate::Result<Option<Accepts>> {
     if let Some((measure, test)) =
         worded.or_else(|| is_test(line).then_some((Measure::Decimal, line)))
     {
-        let null_date = app.null_date();
-        let test = Test::typed(test, null_date, canonical).map_err(bad)?;
+        let (null_date, locale) = (app.null_date(), app.locale());
+        let test = Test::typed(test, null_date, locale.as_ref(), canonical).map_err(bad)?;
         return Ok(Some(Accepts::Measured(
-            implied(measure, line, null_date),
+            implied(measure, line, null_date, locale.as_ref()),
             test,
         )));
     }
@@ -1051,7 +1053,7 @@ fn from_line(app: &crate::App, line: &str) -> crate::Result<Option<Accepts>> {
 }
 
 /// A test with no word in front is of dates or times when its first bound is one.
-fn implied(measure: Measure, line: &str, null_date: i64) -> Measure {
+fn implied(measure: Measure, line: &str, null_date: i64, locale: Option<&Locale>) -> Measure {
     if measure != Measure::Decimal {
         return measure;
     }
@@ -1059,6 +1061,8 @@ fn implied(measure: Measure, line: &str, null_date: i64) -> Measure {
         .trim_prefix("not ")
         .trim_start_matches(['<', '>', '=', '!']);
     let first = first.split("..").next().unwrap_or(first).trim();
+    let iso = crate::day::iso(first, None, locale);
+    let first = iso.as_deref().unwrap_or(first);
     match crate::csv::dated(first, null_date).map(|format| format.kind) {
         Some(crate::numfmt::Kind::Date) => Measure::Date,
         Some(crate::numfmt::Kind::Time) => Measure::Time,

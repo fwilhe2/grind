@@ -7,7 +7,7 @@
 use crate::clip::{Operation, literal};
 use crate::{
     Action, App, CellValue, EnterOutcome, Entered, Error, MAX_EDITED_CELLS, Pos, RecalcMode,
-    Result, at_most, commit, formula, typed,
+    Result, at_most, commit, day, formula, typed_as,
 };
 
 impl App {
@@ -69,6 +69,7 @@ impl App {
         let targets = cells.flat_map(|(line, row)| {
             (start.col..=last_col).map(move |col| (Pos::new(*line, col), row))
         });
+        let orders = day::Order::of_columns(rows);
         self.mutate(|state| {
             let doc = &state.doc;
             let s = doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
@@ -77,7 +78,8 @@ impl App {
                 let Some(input) = row.get(((pos.col - start.col) % width) as usize) else {
                     continue;
                 };
-                let (_, typed, _) = typed(doc, sheet, pos, input);
+                let order = orders[((pos.col - start.col) % width) as usize];
+                let (_, typed, _) = typed_as(doc, sheet, pos, input, order);
                 let Action::SetFormula {
                     formula: None,
                     value: CellValue::Number(n),

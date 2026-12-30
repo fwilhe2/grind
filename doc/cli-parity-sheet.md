@@ -31,6 +31,9 @@ stops ratcheting.
 
 - `enter` — `grind sheet set` (the typing rule: `=` a formula, `'` text, empty clears, `--recalc`
   recalculates the document in the same undo step)
+- `entry_offer` — not exposed: the label of a button beside a message, and `set` prints the
+  message with the date or the number to type instead
+- `take_entry_offer` — not exposed: the same button pressed; `set` enters what the message names
 - `enter_range` — `grind sheet paste <anchor> <tsv>`, or `-` to read the rows from stdin;
   `--transpose` turns them into columns first (`clip::transpose`, *Paste Transposed*)
 - `paste_operation` — `grind sheet paste <range> <tsv> --op add|subtract|multiply|divide`, the

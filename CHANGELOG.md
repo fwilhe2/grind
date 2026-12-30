@@ -13,6 +13,12 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Breaking changes
 
+- A date typed or pasted the way people write it is a date: `30.12.2026`, `12/30/2026` and `2026/12/30` all show as
+  `2026-12-30`. Where `1/5/2026` could be two days, the document's language decides and a message names the other one;
+  in a paste, the other dates of the column decide. A script that wants the text back uses `grind sheet set --text`.
+- A whole number with more digits than a number can keep, such as `12345678901234567890`, stays text, typed, pasted or
+  imported, and a message says so. One button makes it a number all the same.
+- A date that does not exist, such as `2026-02-30`, is text and no longer 2 March, and in a formula it is an error.
 - Numbers that differ only by a rounding error are equal, as in LibreOffice: `=0.1+0.2=0.3` is TRUE, and `=0.1+0.2-0.3`
   is 0. `COUNTIF`, `SUMIF`, `MATCH`, `VLOOKUP`, `XLOOKUP`, `SWITCH` and their like follow. A formula that relied on such
   a difference gives another answer; to compare more loosely or strictly, compare the size of the difference yourself.
@@ -23,6 +29,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A date with a two-digit year, `30.12.26`, stays text, with a button that makes it a date.
+- A whole number of sixteen digits shows and is edited with all of them, not as `1.23456789012346E+15`.
 - Choosing a heading, *Paragraph* or *Title* changes every selected paragraph in every window, not only the one the
   cursor is in, and one undo takes it back. `grind text kind` takes a range too, such as `p3:p7`.
 - Saving a new document on Linux, Windows or the Mac suggests its title as the file name, or else what it begins with,

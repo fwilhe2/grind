@@ -3538,12 +3538,13 @@ impl App {
             RecalcMode::Document,
         ) {
             Ok(outcome) => {
-                self.status = tr_n!(
+                let said = tr_n!(
                     "read {count} cell from {path}",
                     "read {count} cells from {path}",
                     outcome.cells,
                     path = path
                 );
+                self.status = outcome.noted(said, self.core.locale().as_ref());
             }
             Err(e) => self.status = e.to_string(),
         }

@@ -213,11 +213,13 @@ grind decides what you typed by these rules:
 - A leading `=` makes a formula.
 - A number makes a number, read with the document's locale (section 3.10). `50%` makes a percentage, which calculates as 0.5 and shows as typed.
 - A date written year first, `2026-01-31`, makes a date; a clock time, `12:30`, makes a time, and one past a day, `37:30`, a length of time.
+- Other ways of writing a date work too, and always show as `2026-12-30`: `30.12.2026` with the day first, `12/30/2026` and `30/12/2026`, whichever day there is, and `2026/12/30`. When `1/5/2026` could be two days, the document's language decides and a message names the other day. In a paste, the other dates of the column decide.
+- A date with a two-digit year, `30.12.26`, stays text, and so does a whole number too long to keep all its digits, `12345678901234567890`. In every window a button beside the message makes it a date or a number.
 - A duration, `2 days`, `90 min`, `1 week` or `2 days 4 hours`, makes a number of days and shows as `7 days`, so a column of durations adds up. Months and years stay text.
 - `TRUE` and `FALSE` make logical values.
 - Anything else is text.
 
-**Tip:** To enter text that looks like a number, a date or a formula, such as the part number `007`, start it with an apostrophe: `'007`. Other ways of writing a date, such as `31/1` or `MARCH1`, stay text, so a gene symbol or a product code is never changed into a date behind your back. Editing a percentage starts from `50%`, not from `0.5`.
+**Tip:** To enter text that looks like a number, a date or a formula, such as the part number `007`, start it with an apostrophe: `'007`. A date without a year, such as `31/1` or `MARCH1`, stays text, so a gene symbol or a product code is never changed into a date behind your back. Editing a percentage starts from `50%`, not from `0.5`.
 
 ## **3.4 Formulas**
 
@@ -240,7 +242,7 @@ Arguments are separated by a semicolon. When you press **Enter**, the cell shows
 
 **Recalculation.** A formula recalculates when a cell it depends on changes. Press **F9** to recalculate the whole document. A recalculation that takes long does not stop you: in the terminal, in the browser, on Windows and on the Mac, what you type meanwhile is done afterwards, in order.
 
-**Rounding errors.** A computer stores 0.1, 0.2 and 0.3 not quite exactly. grind allows for that, as LibreOffice does: `=0.1+0.2=0.3` is TRUE and `=0.1+0.2-0.3` is 0. Numbers that differ by more than such an error are different, and whole numbers of up to 15 digits are always compared exactly.
+**Rounding errors.** A computer stores 0.1, 0.2 and 0.3 not quite exactly. grind allows for that, as LibreOffice does: `=0.1+0.2=0.3` is TRUE and `=0.1+0.2-0.3` is 0. Numbers that differ by more than such an error are different, and whole numbers of up to 15 digits are always compared exactly. The page `doc/arithmetic.md` in grind’s source code says how exact each group of functions is.
 
 **A range across sheets.** `=SUM(Jan.B2:Mar.B2)` adds up B2 on every sheet from *Jan* to *Mar*, including any sheet between them. Totals, counts, averages, minimum and maximum work across sheets this way; lookups and conditional sums such as `COUNTIF` do not, and show `#VALUE!`. Workbooks from Excel that write `Jan:Mar!B2` now calculate too. Deleting Jan or Mar narrows the range to the sheets that are left.
 

@@ -153,7 +153,7 @@ pub fn parse_date(s: &str, null_date: i64) -> Option<f64> {
         return None;
     }
     let y = if negative { -y } else { y };
-    let day = serial(y, m, d, null_date)?;
+    let day = serial(y, m, d, null_date).filter(|day| ymd(*day, null_date) == (y, m, d))?;
     match clock {
         Some(t) => Some(day + parse_clock(t)?),
         None => Some(day),
@@ -496,6 +496,28 @@ mod tests {
         assert_eq!(format_date(year_zero, DEFAULT_NULL_DATE), "0000-03-01");
         let before = (days_from_civil(-44, 3, 15) - DEFAULT_NULL_DATE) as f64;
         assert_eq!(format_date(before, DEFAULT_NULL_DATE), "-0044-03-15");
+    }
+
+    #[test]
+    fn a_date_in_text_is_a_day_its_month_has() {
+        for text in [
+            "2026-02-30",
+            "2027-02-29",
+            "2100-02-29",
+            "2026-04-31",
+            "2026-13-01",
+        ] {
+            assert_eq!(parse_date(text, 0), None, "{text}");
+        }
+        for text in [
+            "2028-02-29",
+            "2000-02-29",
+            "2026-12-31",
+            "-0001-11-25",
+            "1583-01-01",
+        ] {
+            assert!(parse_date(text, 0).is_some(), "{text}");
+        }
     }
 
     #[test]

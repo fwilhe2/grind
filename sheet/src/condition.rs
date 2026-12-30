@@ -108,7 +108,7 @@ fn operator(text: &str) -> Option<(Op, &str)> {
 fn number(typed: &str, locale: Option<&Locale>, null_date: i64) -> Option<f64> {
     let sign = |c: char| !c.is_alphanumeric() && !matches!(c, '-' | '+' | '.' | ',' | '%');
     let typed = typed.trim_matches(sign);
-    crate::iso_typed(typed, null_date)
+    crate::date_typed(typed, locale, null_date)
         .or_else(|| crate::per_cent(typed, locale).map(|(n, _)| n))
         .or_else(|| crate::reading::read(typed, locale, false).map(|(n, _)| n))
 }

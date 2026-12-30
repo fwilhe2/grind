@@ -531,7 +531,7 @@ fn a_test_is_typed_as_it_is_said() {
             _ => Err(format!("not {text}")),
         };
         let null_date = App::new().null_date();
-        let test = Test::typed(text, null_date, formula)?;
+        let test = Test::typed(text, null_date, None, formula)?;
         Ok::<_, String>(Accepts::Measured(grind_sheet::validation::Measure::Length, test).to_odf())
     };
     let length = "cell-content-text-length";

@@ -12,6 +12,9 @@
 //! * One separator with exactly three digits after it (`1.234`, `1,234`) is a thousand one way and
 //!   a little over one the other. It is read the document's way, as [`Reading::Ambiguous`].
 //!
+//! A date that could be two days, a year of two digits (`day`) and a whole number with more digits
+//! than a number keeps are said the same way.
+//!
 //! A leading `'` keeps text as text, by the typing rule (`App::enter`), ahead of this.
 
 use crate::csv;
@@ -19,7 +22,7 @@ use crate::locale::{self, Locale};
 use crate::numfmt;
 use grind_core::tr;
 
-/// A number read in a way the person typing it should be told about.
+/// An entry read in a way the person typing it should be told about.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Reading {
     /// Read with the separators the document does not use, since its own could not mean it.
@@ -27,15 +30,85 @@ pub enum Reading {
     /// One separator and three digits: read the document's way, though the other way would be a
     /// thousand times different.
     Ambiguous { typed: String, value: f64 },
+    /// A date that could be two days, both in ISO 8601: read as `iso`, the document's way.
+    Day {
+        typed: String,
+        month_first: bool,
+        iso: String,
+        other: String,
+    },
+    /// A date with a year of two digits, which stays text, and what it is with four.
+    ShortYear { typed: String, iso: String },
+    /// A date that stays text, since the dates pasted beside it are written both ways.
+    BothOrders { typed: String },
+    /// A whole number no number holds exactly, which stays text, and the one it would become.
+    TooLong { typed: String, value: f64 },
+}
+
+/// Another reading of what was typed, for a button.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Offer {
+    pub label: &'static str,
+    /// What to type into the cell for it.
+    pub input: String,
 }
 
 impl Reading {
+    /// The entry the person may have meant, where the cell holds text instead.
+    #[must_use]
+    pub fn offer(&self) -> Option<Offer> {
+        Some(match self {
+            Reading::ShortYear { iso, .. } => Offer {
+                label: tr!("Make It a Date"),
+                input: iso.clone(),
+            },
+            Reading::TooLong { value, .. } => Offer {
+                label: tr!("Make It a Number"),
+                input: digits(*value),
+            },
+            _ => return None,
+        })
+    }
+
     /// The sentence every shell shows after the entry.
     #[must_use]
     pub fn sentence(&self, locale: Option<&Locale>) -> String {
         let (decimal, group) = locale::separators(locale);
         let decimal_name = locale::separator_name(decimal);
         match self {
+            Reading::Day {
+                typed,
+                month_first: true,
+                iso,
+                other,
+            } => tr!(
+                "Read {typed} as {shown}: in this document the month comes first. For the other day, type {instead}.",
+                typed = typed,
+                shown = iso,
+                instead = other
+            ),
+            Reading::Day {
+                typed, iso, other, ..
+            } => tr!(
+                "Read {typed} as {shown}: in this document the day comes first. For the other day, type {instead}.",
+                typed = typed,
+                shown = iso,
+                instead = other
+            ),
+            Reading::ShortYear { typed, iso } => tr!(
+                "{typed} stays text, since its year has two digits. For the date, type {instead}.",
+                typed = typed,
+                instead = iso
+            ),
+            Reading::BothOrders { typed } => tr!(
+                "{typed} stays text: some dates in this column have the day first and some the month. Write them like 2026-12-30.",
+                typed = typed
+            ),
+            Reading::TooLong { typed, value } => tr!(
+                "{typed} stays text, which keeps every digit. As a number it would be {shown}.",
+                typed = typed,
+                shown = digits(*value)
+            ),
             Reading::Other { typed, value } => tr!(
                 "Read {typed} as {shown}: this document writes decimals with a {sign}. Type '{typed} to keep it as text.",
                 typed = typed,
@@ -111,6 +184,26 @@ pub(crate) fn read(
             value: n,
         }),
     ))
+}
+
+/// What to say of `input`, read as `n`, when it is a whole number written out in digits and `n` is
+/// another one.
+pub(crate) fn too_long(input: &str, n: f64) -> Option<Reading> {
+    if n.abs() < (1u64 << 53) as f64 || input.contains(char::is_alphabetic) {
+        return None;
+    }
+    let typed: String = input.chars().filter(char::is_ascii_digit).collect();
+    // A decimal point makes the digits in a row another number altogether.
+    let whole = typed.parse() == Ok(n.abs());
+    (whole && typed.trim_start_matches('0') != digits(n.abs())).then(|| Reading::TooLong {
+        typed: input.to_owned(),
+        value: n,
+    })
+}
+
+/// A whole number with every digit it is stored with.
+fn digits(n: f64) -> String {
+    format!("{n:.0}")
 }
 
 /// One point or comma with one to three digits before it (not a lone `0`) and exactly three after:

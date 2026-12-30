@@ -1216,6 +1216,24 @@ impl Ui {
         toast
     }
 
+    /// A toast whose button enters what the entry may have been meant as (`App::entry_offer`).
+    fn offer_toast(self: &Rc<Self>, text: &str, label: &str) {
+        let toast = adw::Toast::builder()
+            .title(text)
+            .button_label(label)
+            .build();
+        toast.connect_button_clicked(glib::clone!(
+            #[strong(rename_to = ui)]
+            self,
+            move |_| {
+                if let Some(Err(error)) = ui.app.take_entry_offer(RecalcMode::Document) {
+                    ui.toast(&error.to_string());
+                }
+            }
+        ));
+        self.toasts.add_toast(toast);
+    }
+
     /// Undo, or with `back` false redo, and light up what came back.
     fn step_back(&self, back: bool) {
         let stepped = if back {
@@ -1235,7 +1253,10 @@ impl Ui {
             }
             Notice::Refused(message) => self.toast(&message),
             // A toast with Undo: the entry landed, and taking it back is the other answer.
-            Notice::Read(sentence) => self.undoable_toast(&sentence),
+            Notice::Read(sentence) => match self.app.entry_offer() {
+                Some(offer) => self.offer_toast(&sentence, offer.label),
+                None => self.undoable_toast(&sentence),
+            },
             // A banner rather than a toast: this is a *state* the document is in, not an
             // event that happened, and it stays true until something recalculates.
             Notice::RecalcSkipped(spoiled) => {
@@ -1921,12 +1942,13 @@ impl Ui {
                 if let Some(recalc) = outcome.recalc.filter(|recalc| recalc.spoiled > 0) {
                     self.grid.report(Notice::RecalcSkipped(recalc.spoiled));
                 }
-                self.toast(&tr_n!(
+                let said = tr_n!(
                     "{count} cell imported at {place}",
                     "{count} cells imported at {place}",
                     outcome.cells,
                     place = a1::format(None, at)
-                ));
+                );
+                self.toast(&outcome.noted(said, self.app.locale().as_ref()));
             }
             Err(error) => self.toast(&error.to_string()),
         }

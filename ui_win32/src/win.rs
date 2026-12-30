@@ -580,6 +580,17 @@ pub struct Sheet {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BannerAction {
     FreezeHeader,
+    /// Enter what the last entry may have been meant as (`App::entry_offer`), by this name.
+    Reread(&'static str),
+}
+
+impl BannerAction {
+    fn label(self) -> &'static str {
+        match self {
+            BannerAction::FreezeHeader => grind_sheet::verbs::FREEZE_HEADER_BUTTON,
+            BannerAction::Reread(label) => label,
+        }
+    }
 }
 
 /// What a click on the strip landed on. The two fields there are *drawn* until somebody clicks
@@ -3987,11 +3998,19 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
             state.say(None);
             return true;
         }
-        if state.banner_action == Some(BannerAction::FreezeHeader)
+        if let Some(action) = state.banner_action
             && crate::sheet::geom::banner_action_in(card, state.geom.dpi).contains(x, y)
         {
-            let _ = grind_sheet::verbs::freeze_first_row(&state.app, state.current);
-            state.say(None);
+            let failed = match action {
+                BannerAction::FreezeHeader => {
+                    let _ = grind_sheet::verbs::freeze_first_row(&state.app, state.current);
+                    None
+                }
+                BannerAction::Reread(_) => (state.app)
+                    .take_entry_offer(RecalcMode::Document)
+                    .and_then(Result::err),
+            };
+            state.say(failed.map(|error| error.to_string()));
             return true;
         }
         false
@@ -4825,6 +4844,8 @@ fn commit_edit(hwnd: HWND, dir: Option<Dir>) {
                     // `1.5` in a German document was read as one and a half — the core's
                     // sentence, as `error.to_string()` is below.
                     state.say(Some(note));
+                    let offer = state.app.entry_offer();
+                    state.banner_action = offer.map(|offer| BannerAction::Reread(offer.label));
                 }
             }
             Some(Err(error)) => state.say(Some(error.to_string())),
@@ -8248,7 +8269,10 @@ fn import_csv(hwnd: HWND, with_options: bool) {
             Ok(outcome) => {
                 let spoiled = outcome.recalc.map_or(0, |recalc| recalc.spoiled);
                 state.say(match spoiled {
-                    0 => Some(notice::imported(outcome.cells, &a1::format(None, at))),
+                    0 => Some(outcome.noted(
+                        notice::imported(outcome.cells, &a1::format(None, at)),
+                        state.app.locale().as_ref(),
+                    )),
                     n => Some(notice::recalc_skipped(n)),
                 });
             }
@@ -9527,9 +9551,7 @@ fn draw_frame(dc: HDC, state: &Sheet) {
             formula: friendly.as_deref().unwrap_or(&formula),
             friendly: friendly.is_some(),
             banner: state.banner.as_deref(),
-            banner_action: state
-                .banner_action
-                .map(|_| grind_sheet::verbs::FREEZE_HEADER_BUTTON),
+            banner_action: state.banner_action.map(BannerAction::label),
             hint: &state.hint,
             selection: state.selection,
             flash: state

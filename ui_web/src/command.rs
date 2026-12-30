@@ -673,6 +673,13 @@ pub const SHEET: &[Command] = &[
     cmd("sheet.freeze", "Freeze rows and columns", "View", "", false),
     cmd("sheet.freeze-row", "Freeze row 1", "View", "", false),
     cmd(
+        "sheet.reread",
+        "Make the last entry a date or a number",
+        "Data",
+        "",
+        false,
+    ),
+    cmd(
         "sheet.print-range",
         "Print only the selection, or the whole sheet again",
         "Document",

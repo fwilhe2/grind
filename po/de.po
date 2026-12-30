@@ -12378,3 +12378,30 @@ msgid "{count} value kept"
 msgid_plural "{count} values kept"
 msgstr[0] "{count} Wert behalten"
 msgstr[1] "{count} Werte behalten"
+
+msgid "Read {typed} as {shown}: in this document the month comes first. For the other day, type {instead}."
+msgstr "{typed} als {shown} gelesen: In diesem Dokument steht der Monat vorn. Für den anderen Tag geben Sie {instead} ein."
+
+msgid "Read {typed} as {shown}: in this document the day comes first. For the other day, type {instead}."
+msgstr "{typed} als {shown} gelesen: In diesem Dokument steht der Tag vorn. Für den anderen Tag geben Sie {instead} ein."
+
+msgid "{typed} stays text, since its year has two digits. For the date, type {instead}."
+msgstr "{typed} bleibt Text, weil das Jahr nur zwei Ziffern hat. Für das Datum geben Sie {instead} ein."
+
+msgid "{typed} stays text: some dates in this column have the day first and some the month. Write them like 2026-12-30."
+msgstr "{typed} bleibt Text: In dieser Spalte steht mal der Tag vorn und mal der Monat. Schreiben Sie die Daten wie 2026-12-30."
+
+msgid "{typed} stays text, which keeps every digit. As a number it would be {shown}."
+msgstr "{typed} bleibt Text und behält so jede Ziffer. Als Zahl wäre es {shown}."
+
+msgid "Make It a Date"
+msgstr "Als Datum lesen"
+
+msgid "Make It a Number"
+msgstr "Als Zahl lesen"
+
+msgid "Make the last entry a date or a number"
+msgstr "Letzte Eingabe als Datum oder Zahl lesen"
+
+msgid "The last entry is not a date or a number kept as text."
+msgstr "Die letzte Eingabe ist kein Datum und keine Zahl, die Text geblieben ist."

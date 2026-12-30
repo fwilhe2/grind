@@ -40,4 +40,4 @@ Alt+Down opens it on a cell that holds a date and has no list to choose from; wi
 - The browser and the Mac show the day in the person's own order while picking. The cell shows ISO all the same.
 - A rule that accepts only some dates (`grind sheet validate --date`) refuses a picked one as it does a typed one.
 - The command line needs nothing new: `grind sheet set` enters a date already.
-- After `dates-typed-the-local-way.md` and `todays-date-with-one-key.md`, which are more useful sooner.
+- After `todays-date-with-one-key.md`, which is more useful sooner.

@@ -644,7 +644,11 @@ impl Pane {
             .app
             .import_csv(self.sheet.get(), at, &text, &options, RecalcMode::Document)
         {
-            Ok(outcome) => self.say(Some((&notice::imported(outcome.cells, at), None))),
+            Ok(outcome) => {
+                let said = notice::imported(outcome.cells, at);
+                let said = outcome.noted(said, self.app.locale().as_ref());
+                self.say(Some((&said, None)));
+            }
             Err(error) => prompt::tell(
                 mtm,
                 tr!("That file could not be imported."),

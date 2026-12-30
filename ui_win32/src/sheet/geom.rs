@@ -640,7 +640,7 @@ pub fn dismiss_in(card: Rect) -> Rect {
 pub fn banner_action_in(card: Rect, dpi: u32) -> Rect {
     let close = dismiss_in(card);
     let pad = scale(3.0, dpi);
-    let w = scale(96.0, dpi).min((close.x - card.x - pad * 2.0).max(0.0));
+    let w = scale(150.0, dpi).min((close.x - card.x - pad * 2.0).max(0.0));
     let h = (card.h - pad * 2.0).max(0.0);
     Rect {
         x: close.x - pad - w,

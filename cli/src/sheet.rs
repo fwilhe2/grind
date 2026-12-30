@@ -424,6 +424,9 @@ fn run_import_csv(args: &verb::ImportCsv, cli: &Cli) -> Result<Report, Failure> 
     let outcome = app
         .import_csv(sheet, pos, &csv, &options, mode(*recalc))
         .say()?;
+    if let Some(note) = outcome.note(app.locale().as_ref()) {
+        eprintln!("grind: {note}");
+    }
     finish(&app, cli, file, outcome.cells > 0)
 }
 
@@ -2605,7 +2608,7 @@ fn accepted(app: &App, said: &ValidateAccepts) -> Result<Option<Accepts>, String
     ];
     for (test, measure) in measured {
         if let Some(test) = test {
-            let test = Test::typed(test, app.null_date(), formula)?;
+            let test = Test::typed(test, app.null_date(), app.locale().as_ref(), formula)?;
             return Ok(Some(Accepts::Measured(measure, test)));
         }
     }

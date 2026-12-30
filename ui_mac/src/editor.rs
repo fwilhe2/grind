@@ -642,7 +642,10 @@ impl Pane {
                     // `1.5` in a German document was read as one and a half: the core's
                     // sentence, on the banner.
                     None => match outcome.note(self.app.locale().as_ref()) {
-                        Some(note) => self.say(Some((&note, None))),
+                        Some(note) => {
+                            let offer = self.app.entry_offer();
+                            self.say(Some((&note, offer.map(|o| Action::Reread(o.label)))));
+                        }
                         None => self.say(None),
                     },
                 }
@@ -869,6 +872,12 @@ impl Pane {
             Some(Action::FreezeHeader) => {
                 self.say(None);
                 let _ = grind_sheet::verbs::freeze_first_row(&self.app, self.sheet.get());
+            }
+            Some(Action::Reread(_)) => {
+                self.say(None);
+                if let Some(Err(error)) = self.app.take_entry_offer(RecalcMode::Document) {
+                    self.say(Some((&error.to_string(), None)));
+                }
             }
             None => {}
         }

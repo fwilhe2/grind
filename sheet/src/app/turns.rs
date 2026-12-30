@@ -110,7 +110,7 @@ impl App {
             let value = CellValue::Empty;
             vec![Action::SetCell { sheet, pos, value }]
         } else {
-            let (kind, edits, _) = typed_edits(&state.doc, sheet, pos, input);
+            let (kind, edits, _) = typed_edits(&state.doc, sheet, pos, input, None);
             if let Some((crate::validation::Severity::Stop, why)) =
                 crate::objection(&state.doc, sheet, pos, kind, &edits)
             {

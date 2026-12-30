@@ -124,6 +124,7 @@ struct Dom {
     message_undo: HtmlElement,
     /// *Freeze Row 1* beside a message offering to keep a heading row in view.
     message_freeze: HtmlElement,
+    message_reread: HtmlElement,
     error_cause: HtmlElement,
     summary: HtmlElement,
     /// `grind_sheet::locale::badge` — which sign is this document's decimal one.
@@ -170,6 +171,7 @@ impl Dom {
             message: element(document, "message")?,
             message_undo: element(document, "message-undo")?,
             message_freeze: element(document, "message-freeze")?,
+            message_reread: element(document, "message-reread")?,
             error_cause: element(document, "error-cause")?,
             summary: element(document, "summary")?,
             numbers: element(document, "numbers")?,
@@ -1196,6 +1198,11 @@ impl Ui {
             !self.freeze_offering.get()
                 || !grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet),
         );
+        let reread = self.app.entry_offer();
+        self.dom.message_reread.set_hidden(reread.is_none());
+        self.dom
+            .message_reread
+            .set_text_content(reread.map(|offer| offer.label));
         self.dom
             .message
             .set_text_content(Some(&self.message.borrow()));
@@ -1699,6 +1706,7 @@ impl Ui {
             "sheet.show" => self.show_sheet(),
             "sheet.freeze" => self.toggle_freeze(),
             "sheet.freeze-row" => self.freeze_first_row(),
+            "sheet.reread" => self.reread(),
             "sheet.print-range" => self.say_printed(grind_sheet::verbs::toggle_print_range),
             "sheet.print-repeat" => self.say_printed(grind_sheet::verbs::toggle_print_repeat),
             "sheet.error-cause" => self.go_to_cause(),
@@ -2385,6 +2393,15 @@ impl Ui {
     /// syntax back to ODF's, without which a formula copied here pasted back as `#NAME?`.
     pub fn paste_text(&self, text: &str, html: Option<&str>) {
         self.paste_rows(&grind_sheet::clip::pasted(Some(text), html));
+    }
+
+    /// Enter what the last entry may have been meant as (`App::entry_offer`).
+    fn reread(&self) {
+        self.set_message(match self.app.take_entry_offer(RecalcMode::Document) {
+            Some(Err(error)) => error.to_string(),
+            Some(Ok(_)) => String::new(),
+            None => tr!("The last entry is not a date or a number kept as text.").to_owned(),
+        });
     }
 
     fn paste_rows(&self, rows: &[Vec<String>]) {
@@ -3573,12 +3590,15 @@ impl Ui {
             .app
             .import_csv(sheet, at, text, &options, RecalcMode::Document)
         {
-            Ok(outcome) => self.set_message(tr_n!(
-                "{count} cell imported at {place}",
-                "{count} cells imported at {place}",
-                outcome.cells,
-                place = a1::format(None, at)
-            )),
+            Ok(outcome) => {
+                let said = tr_n!(
+                    "{count} cell imported at {place}",
+                    "{count} cells imported at {place}",
+                    outcome.cells,
+                    place = a1::format(None, at)
+                );
+                self.set_message(outcome.noted(said, self.app.locale().as_ref()));
+            }
             Err(error) => self.set_message(error.to_string()),
         }
     }

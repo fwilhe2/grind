@@ -18,6 +18,7 @@ use std::sync::{Arc, RwLock};
 
 mod app;
 mod calc;
+mod day;
 mod duration;
 mod kinds;
 mod notebook;
@@ -100,7 +101,7 @@ pub use locale_fix::Normalized;
 pub use model::{CellValue, Checkbox, Comment, Document, Hyperlink, Link, Pos, Sheet, Span};
 pub use notebook::{Done, Key, Notebook, Row, Step, TapeEditor};
 pub use print::{Marginal, PageStyle, Piece, Print, Printing, Regions, Said, Scale as PrintScale};
-pub use reading::Reading;
+pub use reading::{Offer, Reading};
 pub use sort::{SortKey, SortOrder};
 pub use spell::{Lexicon, Misspelling};
 pub use table_format::{TableOptions, TotalsFunction};
@@ -641,6 +642,9 @@ struct State {
     touched: Option<(u64, Footprint)>,
     /// What the last destructive edit did, with the [`State::version`] it made ([`App::undo_offer`]).
     offer: Option<UndoOffer>,
+    /// Another reading of the last entry, where it is, and the [`State::version`] it made
+    /// ([`App::entry_offer`]).
+    reread: Option<(u64, usize, Pos, Offer)>,
     /// Bumped by every [`App::mutate`], so work done under a read lock can tell the document moved
     /// before it writes.
     version: u64,
@@ -786,7 +790,7 @@ impl App {
         input: &str,
         recalc: RecalcMode,
     ) -> Result<EnterOutcome> {
-        self.mutate(|state| {
+        let outcome = self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
             }
@@ -805,7 +809,7 @@ impl App {
                     };
                     (Entered::Formula, vec![edit], None)
                 }
-                None => typed_edits(&state.doc, sheet, pos, input),
+                None => typed_edits(&state.doc, sheet, pos, input, None),
             };
             let objection = match objection(&state.doc, sheet, pos, kind, &edits) {
                 Some((validation::Severity::Stop, why)) => return Err(Error::NotAccepted(why)),
@@ -820,7 +824,12 @@ impl App {
                 reading,
                 objection,
             })
-        })
+        })?;
+        if let Some(offer) = outcome.reading.as_ref().and_then(Reading::offer) {
+            let mut state = self.state.write().unwrap();
+            state.reread = Some((state.version, sheet, pos, offer));
+        }
+        Ok(outcome)
     }
 
     /// Fill a rectangle from `anchor`, one row per row — the core half of a paste. Every cell goes
@@ -860,12 +869,13 @@ impl App {
             let mut kind = Entered::Cleared;
             let mut edits = Vec::new();
             let (mut reading, mut readings) = (None, 0);
+            let orders = day::Order::of_columns(rows);
             for (r, (row, line)) in rows.iter().zip(lines).enumerate() {
                 for (c, input) in row.iter().enumerate() {
                     let pos = Pos::new(*line, first_col + c as u32);
                     check_formula(&state.doc, input)
                         .map_err(|e| Error::Formula(format!("{}: {e}", a1::format(None, pos))))?;
-                    let (this, edit, read) = typed_edits(&state.doc, sheet, pos, input);
+                    let (this, edit, read) = typed_edits(&state.doc, sheet, pos, input, orders[c]);
                     if (r, c) == (0, 0) {
                         kind = this;
                     }
@@ -968,13 +978,14 @@ impl App {
 
             // Pass two: the values, through the rule a keystroke uses.
             let mut kind = Entered::Cleared;
+            let (mut reading, mut readings) = (None, 0);
             let mut edits = Vec::new();
             for (row, line) in fields.iter().enumerate() {
                 for (col, field) in line.iter().enumerate() {
                     let pos = at(row, col);
                     // `csv::input` spells a number the ISO way, whatever the file or the
                     // document spell one, so it is read the ISO way too.
-                    let (this, edit, _) = typed_in(
+                    let (this, edit, read) = typed_in(
                         &state.doc,
                         sheet,
                         pos,
@@ -985,6 +996,10 @@ impl App {
                     if (row, col) == (0, 0) {
                         kind = this;
                     }
+                    if let Some(long @ Reading::TooLong { .. }) = read {
+                        readings += 1;
+                        reading.get_or_insert(long);
+                    }
                     edits.push(edit);
                 }
             }
@@ -994,8 +1009,8 @@ impl App {
                 kind,
                 cells,
                 recalc,
-                reading: None,
-                readings: 0,
+                reading,
+                readings,
                 objection: None,
             })
         })
@@ -1276,7 +1291,7 @@ impl App {
                         continue;
                     }
                 };
-                edits.extend(typed_edits(&state.doc, hit.sheet, hit.pos, &input).1);
+                edits.extend(typed_edits(&state.doc, hit.sheet, hit.pos, &input, None).1);
                 cells += 1;
             }
             at_most(cells as u64, MAX_EDITED_CELLS)?;
@@ -1706,6 +1721,22 @@ impl App {
         let mut state = self.state.write().unwrap();
         let version = state.version;
         state.offer = Some(UndoOffer { said, version });
+    }
+
+    /// The other thing the last entry may have been meant as, for a button beside
+    /// [`EnterOutcome::note`]: a date with a year of two digits, a number too long to keep its
+    /// digits. It stands until the next change.
+    pub fn entry_offer(&self) -> Option<Offer> {
+        let state = self.state.read().unwrap();
+        let (version, _, _, offer) = state.reread.as_ref()?;
+        (*version == state.version).then(|| offer.clone())
+    }
+
+    /// Enter [`App::entry_offer`] in the cell it is about; `None` when there is none.
+    pub fn take_entry_offer(&self, recalc: RecalcMode) -> Option<Result<EnterOutcome>> {
+        let offer = self.entry_offer()?;
+        let (_, sheet, pos, _) = self.state.write().unwrap().reread.take()?;
+        Some(self.enter(sheet, pos, &offer.input, recalc))
     }
 
     /// What [`App::undo`] would take back, as a menu names it after *Undo* — `Typing in B4`.
@@ -2524,9 +2555,9 @@ pub struct EnterOutcome {
     /// The recalculation, when asked for. `spoiled > 0` means it was skipped, and `changed` is
     /// what it would have changed — what a banner offers.
     pub recalc: Option<Recalc>,
-    /// The first number read in a way worth telling the person about — the other decimal sign, or
-    /// an ambiguous thousands separator (`reading`). A shell shows its [`Reading::sentence`]
-    /// once.
+    /// The first entry read in a way worth telling the person about — the other decimal sign, an
+    /// ambiguous thousands separator, a date that could be two days (`reading`). A shell shows its
+    /// [`Reading::sentence`] once.
     pub reading: Option<Reading>,
     /// How many cells were read that way, of which `reading` is the first.
     pub readings: usize,
@@ -2543,6 +2574,15 @@ impl EnterOutcome {
         match (self.objection.clone(), read) {
             (Some(objection), Some(read)) => Some(format!("{objection} {read}")),
             (objection, read) => objection.or(read),
+        }
+    }
+
+    /// `said`, and [`EnterOutcome::note`] after it where there is one.
+    #[must_use]
+    pub fn noted(&self, said: String, locale: Option<&locale::Locale>) -> String {
+        match self.note(locale) {
+            Some(note) => format!("{said} {note}"),
+            None => said,
         }
     }
 
@@ -2762,7 +2802,45 @@ fn typed(
     pos: Pos,
     input: &str,
 ) -> (Entered, Action, Option<Reading>) {
-    typed_in(doc, sheet, pos, input, doc.locale.as_ref(), false)
+    typed_as(doc, sheet, pos, input, None)
+}
+
+/// [`typed`], a date that could be two days read in `order`, or as the document's language has it.
+fn typed_as(
+    doc: &Document,
+    sheet: usize,
+    pos: Pos,
+    input: &str,
+    order: Option<day::Order>,
+) -> (Entered, Action, Option<Reading>) {
+    let locale = doc.locale.as_ref();
+    let rule = |input: &str| typed_in(doc, sheet, pos, input, locale, false);
+    let text = |reading| {
+        let (kind, action, _) = rule(&format!("'{input}"));
+        (kind, action, Some(reading))
+    };
+    let typed = || input.to_owned();
+    let own = day::Order::of(locale);
+    match day::read(input, order.unwrap_or(own)) {
+        Some(day::Day::Read { iso, other }) => {
+            let (kind, action, _) = rule(&iso);
+            // Nothing to say where the dates beside it settled the order.
+            let other = other.filter(|_| order.is_none());
+            let reading = other.map(|other| Reading::Day {
+                typed: typed(),
+                month_first: own == day::Order::MonthFirst,
+                iso,
+                other,
+            });
+            (kind, action, reading)
+        }
+        Some(day::Day::Short { iso }) => text(Reading::ShortYear {
+            typed: typed(),
+            iso,
+        }),
+        Some(day::Day::Unknown) => text(Reading::BothOrders { typed: typed() }),
+        None => rule(input),
+    }
 }
 
 fn default_font_pt(doc: &Document) -> f64 {
@@ -2844,6 +2922,10 @@ fn typed_in(
         return cell(Entered::Number, CellValue::Number(n));
     }
     if let Some((n, note)) = reading::read(input, reading, strict) {
+        if let Some(note) = reading::too_long(input, n) {
+            let (kind, action, _) = cell(Entered::Text, CellValue::Text(input.to_owned()));
+            return (kind, action, Some(note));
+        }
         let (kind, action, _) = cell(Entered::Number, CellValue::Number(n));
         return (kind, action, note);
     }
@@ -2853,6 +2935,12 @@ fn typed_in(
         "" => cell(Entered::Cleared, CellValue::Empty),
         _ => cell(Entered::Text, CellValue::Text(input.to_owned())),
     }
+}
+
+/// What a typed date, date and time, or clock time is as a number: ISO 8601, or as `locale` has it.
+fn date_typed(input: &str, locale: Option<&locale::Locale>, null_date: i64) -> Option<f64> {
+    let iso = day::iso(input, None, locale);
+    iso_typed(iso.as_deref().unwrap_or(input), null_date)
 }
 
 /// What a typed ISO 8601 date, date and time, or clock time is as a number.
@@ -2904,8 +2992,11 @@ fn typed_edits(
     sheet: usize,
     pos: Pos,
     input: &str,
+    order: Option<day::Order>,
 ) -> (Entered, Vec<Action>, Option<Reading>) {
-    let (kind, edit, reading) = typed(doc, sheet, pos, input);
+    let (kind, edit, reading) = typed_as(doc, sheet, pos, input, order);
+    let date = day::iso(input, order, doc.locale.as_ref());
+    let input = date.as_deref().unwrap_or(input);
     let mut edits = vec![edit];
     let unformatted = doc.sheet(sheet).is_some_and(|s| s.format(pos).is_none());
     let format = match input.starts_with(['\'', '=']) {
