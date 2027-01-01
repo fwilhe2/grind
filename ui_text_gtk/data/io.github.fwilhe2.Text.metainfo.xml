@@ -58,6 +58,6 @@ SPDX-License-Identifier: CC0-1.0
   </supports>
   <content_rating type="oars-1.1" />
   <releases>
-    <release version="0.0.0" date="2026-09-02" />
+    <release version="0.12.3~dev" date="2027-01-01" />
   </releases>
 </component>

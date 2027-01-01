@@ -22,6 +22,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- The Flatpak commands on the release page install the spreadsheet and the word processor one after the other; the single
+  command for both failed with "Too many arguments".
+- `flatpak list` and the software centres show the version of the installed Flatpaks instead of 0.0.0.
+
 ## 0.12.2 — 2027-01-01
 
 ### Changes

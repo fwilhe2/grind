@@ -10,6 +10,8 @@
 #     the version as artifacts.yml packages it, `-dev` as `~dev` so that it sorts before the
 #     release in dpkg and rpm alike, and the release `-1` both packagers append;
 #   * the VS Code extension's, the number alone: the Marketplace takes no `-dev`;
+#   * the release each GNOME window's AppStream metainfo names, which is the version Flatpak and
+#     the software centres show: `-dev` as `~dev`, as the packages have it, and today's date;
 #   * Cargo.lock, whose entries for the workspace's own crates carry the version too;
 #   * the user guide's `#version` paragraph, through `grind text set`, its table of contents and
 #     its Markdown export.
@@ -33,6 +35,9 @@ number="${version%%-*}"
 sed -i -E "0,/^    \"version\": /s/^(    \"version\": \")[^\"]*/\1${number}/" editors/vscode/package.json
 sed -i -E "1,/^            \"version\": /s/^((    |            )\"version\": \")[^\"]*/\1${number}/" \
     editors/vscode/package-lock.json
+sed -i -E "s/<release version=\"[^\"]*\" date=\"[^\"]*\"/<release version=\"${version/-/\~}\" date=\"$(date -u +%F)\"/" \
+    ui_sheet_gtk/data/io.github.fwilhe2.Sheet.metainfo.xml \
+    ui_text_gtk/data/io.github.fwilhe2.Text.metainfo.xml
 cargo update --workspace
 grind() { cargo run -q -p grind-cli -- "$@" > /dev/null; }
 grind text set doc/user-guide.fodt '#version' "This guide describes grind ${version}."

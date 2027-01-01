@@ -177,7 +177,8 @@ By hand, Flathub first for the runtime they run on:
 
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user io.github.fwilhe2.Sheet-{version}-x86_64.flatpak io.github.fwilhe2.Text-{version}-x86_64.flatpak
+flatpak install --user ./io.github.fwilhe2.Sheet-{version}-x86_64.flatpak
+flatpak install --user ./io.github.fwilhe2.Text-{version}-x86_64.flatpak
 ```
 
 **Only the command line**, no spreadsheet or word processor: `grind` and `grind-tui`, with Homebrew on macOS and Linux, kept up to date by `brew upgrade`:

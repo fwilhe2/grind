@@ -350,6 +350,23 @@ fn the_meta_package_pins_the_workspace_version() {
     }
 }
 
+/// `flatpak list` and the software centres show the version the AppStream metainfo names.
+#[test]
+fn the_metainfo_names_the_workspace_version() {
+    let version = WORKSPACE
+        .lines()
+        .find_map(|line| line.strip_prefix("version = \""))
+        .and_then(|rest| rest.strip_suffix('"'))
+        .expect("the workspace declares its version");
+    let release = format!("<release version=\"{}\" ", version.replacen('-', "~", 1));
+    for (app, text) in [("Sheet", INSTALLED[0]), ("Text", INSTALLED[2])] {
+        assert!(
+            text.contains(&release),
+            "io.github.fwilhe2.{app}.metainfo.xml lacks `{release}`: run scripts/set-version.sh {version}"
+        );
+    }
+}
+
 /// The VS Code extension carries the suite's version, the number alone.
 #[test]
 fn the_vscode_extension_has_the_workspace_version() {

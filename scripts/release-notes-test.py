@@ -113,5 +113,16 @@ class Unversioned(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
 
 
+class Flatpaks(unittest.TestCase):
+    def test_each_command_installs_one_bundle(self):
+        """`flatpak install` refuses a second file: "Too many arguments"."""
+        page = runpy.run_path(str(SCRIPT))["downloads"]("1.2.3", "o/r")
+        installs = [line for line in page.splitlines() if line.startswith("flatpak install ")]
+        self.assertEqual(
+            installs,
+            [f"flatpak install --user ./io.github.fwilhe2.{app}-1.2.3-x86_64.flatpak" for app in ("Sheet", "Text")],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
