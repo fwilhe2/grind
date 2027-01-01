@@ -6,6 +6,7 @@
 # screenshots.sh — the same two documents, photographed by this platform's own shell.
 #
 #   scripts/screenshots.sh [--desktop] [output-directory]    # default: screenshots/<platform>
+#   scripts/screenshots.sh --windows [output-directory]      # the Windows shell's, from Linux
 #
 # Run it on Linux, Windows (Git Bash or MSYS2) and macOS in turn; each run photographs only the
 # shell native to the machine it is on, light and dark. The documents are built through the CLI
@@ -15,16 +16,19 @@
 #   Linux    grind-sheet-gtk, grind-text-gtk  --render-to on a private Broadway display, so the
 #                                             desktop's scale, fonts and accent stay out of it;
 #                                             --desktop uses the session's own display instead
-#   Windows  grind-win32.exe                  --render-to, BMP converted to PNG
+#   Windows  grind-win32.exe                  --render-to, BMP converted to PNG; with --windows,
+#                                             a real window in scripts/windows-vm.sh's machine
 #   macOS    Grind.app                        --drive, a real window with its title bar
 #
-# Binaries: the newer of target/release and target/debug, else PATH; GRIND, GRIND_SHEET_GTK,
+# Binaries: the newer of target/release and target/debug, else PATH (--windows looks under
+# target/x86_64-pc-windows-msvc, where cargo xwin builds); GRIND, GRIND_SHEET_GTK,
 # GRIND_TEXT_GTK, GRIND_WIN32 and GRIND_MAC name one directly. Linux without --desktop needs
 # gtk4-broadwayd and firefox.
 
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+die() { echo "screenshots: $*" >&2; exit 1; }
 
 case "$(uname -s)" in
     Linux) platform=linux exe= ;;
@@ -37,8 +41,12 @@ desktop=
 if [ "${1:-}" = --desktop ]; then
     desktop=1
     shift
+elif [ "${1:-}" = --windows ]; then
+    [ "$platform" = linux ] || die "--windows is for Linux; on Windows there is nothing to add"
+    platform=windows_vm
+    shift
 fi
-out=${1:-$root/screenshots/$platform}
+out=${1:-$root/screenshots/${platform%_vm}}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 work=$(mktemp -d)
@@ -49,12 +57,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-die() { echo "screenshots: $*" >&2; exit 1; }
-
-# The newer of target/release/<name> and target/debug/<name>, else the one on PATH.
+# The newer of target/release/<name> and target/debug/<name>, else the one on PATH; $2 is the
+# folder of another target under target/.
 find_bin() {
     local name="$1$exe" found=
-    for dir in "$root/target/release" "$root/target/debug"; do
+    for dir in "$root/target/${2:-}/release" "$root/target/${2:-}/debug"; do
         if [ -x "$dir/$name" ] && { [ -z "$found" ] || [ "$dir/$name" -nt "$found" ]; }; then
             found="$dir/$name"
         fi
@@ -236,7 +243,7 @@ EOF
 # The same studio quoting the poster series on the scratch calculator: an hourly rate and a
 # printer's unit price in dollars, hours as a plain count, a discount and sales tax as
 # percentages, the deposit, and a font licence bought in euros —
-# each shown as what it is, typed without a currency symbol. Linux only for now: the Windows
+# each shown as what it is, typed without a currency symbol. Linux and --windows only: the Windows
 # shell's tape is a modal --render-to does not draw, and the Mac's a window of its own.
 
 build_tape() {
@@ -318,6 +325,17 @@ shoot_windows() {
         }"
 }
 
+# The same window a person has, photographed from a Windows that is thrown away afterwards.
+shoot_windows_vm() {
+    local win32
+    win32=${GRIND_WIN32:-$(exe=.exe find_bin grind-win32 x86_64-pc-windows-msvc)}
+    mkdir -p "$work/vm"
+    cp "$win32" "$work/vm/grind-win32.exe"
+    cp "$work"/{invoices.fods,brief.fodt,quote.txt,quote.fods} "$work/vm/"
+    cp "$root/scripts/windows-vm/photograph.ps1" "$work/vm/run.ps1"
+    "$root/scripts/windows-vm.sh" run "$work/vm" "$out"
+}
+
 # A drive opens a real window, so the picture has the title bar a person sees. The appearance is
 # asked of AppKit through its argument domain, which outranks the system setting.
 shoot_macos() {
@@ -348,7 +366,7 @@ shoot_macos() {
 cp "$work/invoices.fods" "$work/brief.fodt" "$work/quote.txt" "$work/quote.fods" "$out/"
 "$GRIND" --version >"$out/version.txt"
 pictures=(sheet sheet-dark text text-dark)
-[ "$platform" = linux ] && pictures+=(tape tape-dark tape-sheet tape-sheet-dark)
+[[ "$platform" = linux || "$platform" = windows_vm ]] && pictures+=(tape tape-dark tape-sheet tape-sheet-dark)
 for picture in "${pictures[@]}"; do
     [ -s "$out/$picture.png" ] || die "$picture.png was not drawn"
 done

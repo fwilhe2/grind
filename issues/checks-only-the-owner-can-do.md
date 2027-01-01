@@ -34,7 +34,7 @@ features: a step done here ticks its box there in the same commit.
 - [x] Actions → Release with `dry_run`: it is green to the end (run 52089169923, on `bfa8ab72`). This
       checks the changed permissions. It skips the release's own `wasi-registry` job.
 - [x] At the next real release: `grind-wasi:<version>` and `:latest` exist and are one digest (0.11.0).
-- [ ] On Windows, with File ▸ Open rather than a file named on the command line:
+- [ ] On Windows (`scripts/windows-vm.sh start` has one), with File ▸ Open rather than a file named on the command line:
       - a small file opens as before, with no dialog flashing up;
       - a large one (a workbook of a million cells, a long `.docx`) shows the dialog after a moment, and
         the window under it still redraws and is not marked "Not responding";

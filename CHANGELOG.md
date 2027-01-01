@@ -17,6 +17,7 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- On Windows, the title bar and the taskbar show grind's icon instead of a blank window's.
 - Pictures side by side in a table are as wide as their columns, in LibreOffice too. A picture from a Markdown file was
   a thumbnail there, a picture put into a cell was as wide as the page, and text and rows ran over both.
 

@@ -1322,6 +1322,42 @@ screenshot.
 On Windows there is nothing to arrange and the script has no arm for it: `cargo run -p
 grind-win32 -- book.fods` is the whole of it.
 
+### A Windows of its own
+
+`scripts/windows-vm.sh` is a real Windows 10 on a Linux machine, installed once with nobody clicking
+and thrown away after every use:
+
+```sh
+scripts/windows-vm.sh install Win10.iso              # once; asks about Microsoft's licence first
+scripts/windows-vm.sh start                          # a clean Windows with the newest release
+scripts/windows-vm.sh start path/to/grind-win32.exe  # the same with a build of one's own, or an .msi
+scripts/screenshots.sh --windows                     # the Windows shell's pictures, screenshots/windows
+scripts/windows-vm.sh remove                         # the installed Windows and everything beside it
+```
+
+The ISO is your own, a Windows 10 22H2 for x64; its language is read from it and the edition is Pro.
+No product key is given and Windows runs unactivated. Measured on a
+laptop, with 4 of its 8 threads and 4 GB for the machine: 11 to 12 minutes to install, 10 GB of disk, under a
+minute from `start` to the desktop, two and a half minutes for the eight pictures.
+
+- **Every start is a first start.** The machine writes to a copy libvirt deletes when it stops.
+- **What a start does is on a CD made for it**, and the installed Windows only runs the `logon.ps1` of
+  whatever CD is in it. Changing the program, the samples or the scripts never needs a new installation.
+- **It is in your own libvirt session**, as Boxes' machines are, and touches only the one named
+  `grind-windows`. Boxes goes on listing it after a shutdown; that entry has nothing behind it, and the next
+  start replaces it.
+- **`run DIR OUT` is the unattended half**: it plays `DIR/run.ps1` with no network and with a small
+  disk for what comes back, and shuts Windows down. What the script says arrives over the serial port.
+
+`scripts/screenshots.sh --windows` is a `run`. It photographs the documents the GTK shells are
+photographed with, at the same 1024 × 682, in the window a person has: title bar, system theme and real
+fonts. The tape is typed in by `--drive`, and its two pictures are 728 high, since its dialog is taller than
+the window. Two runs give the same bytes, but for the caret in the tape's line.
+
+It takes the newest `grind-win32.exe` under `target/x86_64-pc-windows-msvc/`, or `GRIND_WIN32`. Built
+without `llvm-rc` (Fedora's `llvm`), that has neither icon nor manifest, and the title bar shows Windows'
+generic icon; the build says so in a warning.
+
 **What Wine cannot speak for**, and what therefore needs a real Windows machine before any claim
 about it is made here:
 

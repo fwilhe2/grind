@@ -55,7 +55,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, DispatchMessageW, EN_CHANGE,
     EN_KILLFOCUS, ES_AUTOHSCROLL, GetCursorPos, GetMessageW, GetParent, GetWindowTextLengthW,
     GetWindowTextW, HMENU, IDC_ARROW, IDC_SIZEALL, IDC_SIZENESW, IDC_SIZENS, IDC_SIZENWSE,
-    IDC_SIZEWE, KillTimer, LoadCursorW, MF_BYCOMMAND, MF_CHECKED, MF_GRAYED, MF_POPUP,
+    IDC_SIZEWE, KillTimer, LoadCursorW, LoadIconW, MF_BYCOMMAND, MF_CHECKED, MF_GRAYED, MF_POPUP,
     MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, MoveWindow, PM_REMOVE, PeekMessageW, PostMessageW,
     PostQuitMessage, RegisterClassW, SB_BOTTOM, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN,
     SB_PAGEUP, SB_THUMBPOSITION, SB_THUMBTRACK, SB_TOP, SB_VERT, SCROLLINFO, SCROLLINFO_MASK,
@@ -135,6 +135,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 /// The display name, which is not the file name (`doc/windows-shell.md`, decision 1).
 const APP_NAME: &str = "Grind";
+/// The icon's number in `grind.rc`.
+const ICON: usize = 1;
 const CLASS_NAME: &str = "GrindWindowClass";
 
 /// The face everything in this window is drawn in, **asked for rather than assumed**
@@ -1854,6 +1856,13 @@ pub fn run(
             hInstance: instance.into(),
             lpszClassName: PCWSTR(class.as_ptr()),
             hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
+            // `grind.rc`'s icon 1, for the title bar and the taskbar: Windows takes neither from
+            // the executable by itself.
+            hIcon: LoadIconW(
+                Some(instance.into()),
+                PCWSTR(std::ptr::without_provenance(ICON)),
+            )
+            .unwrap_or_default(),
             // No class brush at all: `WM_ERASEBKGND` is answered below and every pixel is
             // written by the painter, so a brush here would only be a flash of the wrong
             // colour before each frame.
