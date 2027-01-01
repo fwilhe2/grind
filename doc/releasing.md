@@ -43,6 +43,11 @@ heading a line is under: `CLAUDE.md`, *Conventions*, has the questions that deci
 
 It then sets the version, tags it, and starts the next `-dev` with an empty `## Unreleased`.
 
+- **Six files are attached a second time without the version in their names**
+  (`.github/scripts/unversioned.sh`): the Windows and Mac installers, and the spreadsheet's and the
+  word processor's `.deb` and `.rpm` for x86_64. A link such as
+  `https://github.com/fwilhe2/grind/releases/latest/download/grind-x86_64.msi` fetches the newest
+  published release's and never needs an edit. Such links are on other people's pages, so these names stay.
 - **A second release straight after the first** is refused until something is pushed: there is
   nothing new in it.
 - **A commit with `[no ci]` on top of main** has no checks, so the release starts them itself after

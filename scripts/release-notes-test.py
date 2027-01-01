@@ -3,15 +3,18 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# scripts/release-notes-test.py — `release-notes.py next`, run in a repository made for each case.
+# scripts/release-notes-test.py — `release-notes.py next`, run in a repository made for each case, and the
+# downloads without a version in their names (.github/scripts/unversioned.sh).
 
 import pathlib
+import runpy
 import shutil
 import subprocess
 import tempfile
 import unittest
 
 SCRIPT = pathlib.Path(__file__).resolve().parent / "release-notes.py"
+UNVERSIONED = SCRIPT.parent.parent / ".github/scripts/unversioned.sh"
 BREAKING = "### Breaking changes\n\n- A verb is gone.\n  Use the other.\n\n"
 CHANGES = "### Changes\n\n- A new verb.\n\n"
 FIXES = "### Fixes\n\n- A crash.\n\n"
@@ -79,6 +82,35 @@ class Next(unittest.TestCase):
             done = self.run_next(unreleased, ["v1.2.3"], "1.2.4-dev")
             self.assertEqual((done.returncode, done.stdout), (1, ""))
             self.assertIn("A slip.", done.stderr)
+
+
+class Unversioned(unittest.TestCase):
+    """Each copy is of a file the release page links to, under a name that is never changed."""
+
+    NAMES = {
+        "grind-x86_64.msi": "grind-1.2.3-x86_64.msi",
+        "Grind.pkg": "Grind-1.2.3.pkg",
+        "grind-sheet-gtk_amd64.deb": "grind-sheet-gtk_1.2.3-1_amd64.deb",
+        "grind-text-gtk_amd64.deb": "grind-text-gtk_1.2.3-1_amd64.deb",
+        "grind-sheet-gtk.x86_64.rpm": "grind-sheet-gtk-1.2.3-1.x86_64.rpm",
+        "grind-text-gtk.x86_64.rpm": "grind-text-gtk-1.2.3-1.x86_64.rpm",
+    }
+
+    def test_copies_of_what_the_page_links(self):
+        page = runpy.run_path(str(SCRIPT))["downloads"]("1.2.3", "o/r")
+        with tempfile.TemporaryDirectory() as root:
+            release = pathlib.Path(root)
+            for name in self.NAMES.values():
+                self.assertIn(f"/v1.2.3/{name})", page)
+                (release / name).write_text(name)
+            subprocess.run([UNVERSIONED, "1.2.3", release], check=True)
+            made = {p.name: p.read_text() for p in release.iterdir() if "1.2.3" not in p.name}
+        self.assertEqual(made, self.NAMES)
+
+    def test_a_missing_file_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            done = subprocess.run([UNVERSIONED, "1.2.3", root], capture_output=True)
+        self.assertNotEqual(done.returncode, 0)
 
 
 if __name__ == "__main__":

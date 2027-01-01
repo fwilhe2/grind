@@ -382,6 +382,7 @@ jobs:
           (cd release && sha256sum "grind-$VERSION-wasi.wasm" > "grind-$VERSION-wasi.wasm.sha256")
           cp scripts/grind-wasi release/
           (cd release && sha256sum grind-wasi > grind-wasi.sha256)
+          .github/scripts/unversioned.sh "$VERSION" release
           ls -l release
           .github/scripts/retry.sh gh release upload "v$VERSION" release/* --clobber
 
