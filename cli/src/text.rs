@@ -392,6 +392,7 @@ fn run_image(args: &verb::Image, cli: &Cli) -> Result<Report, Failure> {
             .map_err(|e| format!("{}: {e}", from.display()))?
             .to_owned(),
     };
+    app.link_picture(Some(file), from, &data);
     if *replace {
         app.replace_image(caret, mime, data)
     } else {

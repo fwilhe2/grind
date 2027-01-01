@@ -118,6 +118,8 @@ operations that feel like they belong to a UI.
 - `insert_image` — `grind text image <at> --from <path>`. One caret position, like a tab — the
   MIME type is read from the file's content, a file that is no picture is refused unless `--mime` names one, and
   `--width`/`--height` are ODF lengths, both optional
+- `link_picture` — `grind text image <at> --from <path>` in a Markdown file, with `<path>` in its
+  directory or below: the picture is linked there rather than copied
 - `replace_image` — `grind text image <at> --from <path> --replace`. The picture at `<at>` given
   new bytes: as wide as it was, its height from the new picture's shape, its anchor and
   alternative text kept

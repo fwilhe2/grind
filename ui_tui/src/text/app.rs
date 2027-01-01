@@ -1661,6 +1661,8 @@ impl App {
                 return;
             }
         };
+        self.core
+            .link_picture(self.path.as_deref(), Path::new(path), &data);
         match grind_text::picture::insert_below(&self.core, self.caret.block, mime, data) {
             Ok(block) => {
                 self.caret = Caret { block, offset: 1 };
@@ -1694,6 +1696,8 @@ impl App {
                 return;
             }
         };
+        self.core
+            .link_picture(self.path.as_deref(), Path::new(path), &data);
         self.status = match self.core.replace_image(at, mime.to_owned(), data) {
             Ok(()) if image.title.is_some() => {
                 tr!("picture replaced, its alt text kept — :alt to change it; u takes it back")

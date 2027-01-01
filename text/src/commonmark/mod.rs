@@ -23,7 +23,7 @@
 //! `svg:title` and `svg:desc`, so alternative text comes back.
 
 use grind_core::{tr, tr_n};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::ops::Range;
 
@@ -167,6 +167,39 @@ pub fn beside(markdown: &std::path::Path) -> impl Fn(&str) -> Option<Vec<u8>> + 
         }
         std::fs::read(dir.join(relative)).ok()
     }
+}
+
+/// How the Markdown file at `markdown` names the file at `picture`, when it is in the same
+/// directory or below it: what [`beside`] reads back. `None` for a file anywhere else.
+pub(crate) fn link_to(markdown: &std::path::Path, picture: &std::path::Path) -> Option<String> {
+    use std::path::{Component, Path};
+    let below = |dir: &Path, picture: &Path| {
+        let mut parts = Vec::new();
+        for part in picture.strip_prefix(dir).ok()?.components() {
+            let Component::Normal(part) = part else {
+                return None;
+            };
+            // `beside` takes a colon for an address, and a backslash is a separator on Windows.
+            parts.push(part.to_str().filter(|part| !part.contains([':', '\\']))?);
+        }
+        Some(parts.join("/"))
+    };
+    let parent = |path: &Path| path.parent().map(Path::to_path_buf);
+    let dir = parent(markdown)?;
+    let path = below(&dir, picture).or_else(|| {
+        let real = |dir: &Path| {
+            let empty = dir.as_os_str().is_empty();
+            std::fs::canonicalize(if empty { Path::new(".") } else { dir }).ok()
+        };
+        let picture = real(&parent(picture)?)?.join(picture.file_name()?);
+        below(&real(&dir)?, &picture)
+    })?;
+    Some(
+        path.replace('%', "%25")
+            .replace(' ', "%20")
+            .replace('#', "%23")
+            .replace('?', "%3F"),
+    )
 }
 
 /// A picture being read: where it points, the long text, the alt text as it arrives, and its
@@ -718,7 +751,9 @@ impl Reader<'_> {
             self.habits
                 .spelling
                 .pictures
-                .insert(fnv(&data), image.url.clone());
+                .entry(fnv(&data))
+                .or_default()
+                .push(image.url.clone());
         }
         self.ensure();
         let some = |s: String| (!s.is_empty()).then_some(s);
@@ -839,6 +874,7 @@ impl Reader<'_> {
                 bom: false,
                 spans,
                 spelling: habits.spelling,
+                relinked: HashSet::new(),
             },
         )
     }
@@ -1049,6 +1085,8 @@ impl Exported {
 struct Out<'a> {
     mode: &'a Pictures,
     pictures: Vec<Picture>,
+    /// The stretch of the file being written again, whose own paths come first.
+    near: &'a str,
     /// The notes cited so far, and how many are labelled `[^1]` on: their texts follow the
     /// document's. A note past them is written as its mark.
     cited: usize,
@@ -1061,8 +1099,8 @@ impl Out<'_> {
     /// from a file points where it pointed.
     fn target(&mut self, mime: &str, data: &[u8], spelling: &Spelling) -> String {
         use base64::Engine as _;
-        if let Some(url) = spelling.pictures.get(&fnv(data)) {
-            return url.clone();
+        if let Some(url) = spelling.picture(fnv(data), self.near) {
+            return url.to_owned();
         }
         match self.mode {
             Pictures::Inline => format!(
@@ -1088,7 +1126,7 @@ impl Out<'_> {
 }
 
 /// FNV-1a, 64 bits: stable across machines and builds, which `DefaultHasher` does not promise.
-fn fnv(data: &[u8]) -> u64 {
+pub(crate) fn fnv(data: &[u8]) -> u64 {
     data.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
         (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
     })
@@ -1156,6 +1194,7 @@ fn exported(
     let mut sink = Out {
         mode: pictures,
         pictures: Vec::new(),
+        near: "",
         cited: 0,
         labelled: notes.len(),
     };
@@ -2141,6 +2180,7 @@ mod tests {
         let mut out = Out {
             mode: &Pictures::Inline,
             pictures: Vec::new(),
+            near: "",
             cited: 0,
             labelled: 0,
         };
@@ -2614,6 +2654,7 @@ mod tests {
         let mut out = Out {
             mode: &Pictures::Inline,
             pictures: Vec::new(),
+            near: "",
             cited: 0,
             labelled: 0,
         };

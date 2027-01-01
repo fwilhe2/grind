@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A picture put into a Markdown file from the file's own folder, or a folder in it, is linked where it is. It was copied
+  into a folder of its own. A picture from anywhere else is still copied there, and the browser, which is not told where a
+  picture is, still puts it into the file.
 ### Fixes
 
 - On Windows, the title bar and the taskbar show grind's icon instead of a blank window's.

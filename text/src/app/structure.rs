@@ -9,6 +9,7 @@ use grind_core::tr;
 use grind_core::tr_later;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::Path;
 
 use crate::{
     Action, App, Block, BlockId, BlockKind, Caret, Cell, Error, Range, Result, Run, Table,
@@ -151,6 +152,19 @@ impl App {
         })
     }
 
+    /// Say that `data`, about to be inserted, is the file at `picture`: a Markdown document at
+    /// `document` with that file beside or below it then links to it where it is, instead of
+    /// writing a copy. Any other document, and a file anywhere else, is left as it was.
+    pub fn link_picture(&self, document: Option<&Path>, picture: &Path, data: &[u8]) {
+        let Some(link) = document.and_then(|document| commonmark::link_to(document, picture))
+        else {
+            return;
+        };
+        if let Some(source) = &mut self.state.write().unwrap().doc.markdown {
+            source.spelling.linked.insert(commonmark::fnv(data), link);
+        }
+    }
+
     /// Give the picture just after `at` its alternative text: `title` the short one a screen
     /// reader says and Markdown writes as `![title]`, `description` the long one (`svg:title`,
     /// `svg:desc`). `None` removes either. An error when the next character is not a picture.
@@ -191,6 +205,11 @@ impl App {
             let measure = room(&state.doc, at.block);
             let mut block = block_at(state, at.block)?;
             let index = image_run(&block, at)?;
+            if let Some(source) = &mut state.doc.markdown
+                && source.spelling.linked.contains_key(&commonmark::fnv(&data))
+            {
+                source.relinked.insert(block.id);
+            }
             if let Run::Image {
                 mime: old_mime,
                 data: old_data,

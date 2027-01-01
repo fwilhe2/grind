@@ -811,3 +811,87 @@ fn a_reference_link_and_a_pictures_path_survive_an_edit() {
     .unwrap();
     assert_eq!(saved(&app), format!("x{source}"));
 }
+
+/// Putting a picture from beside the Markdown file into it links to that file, whatever it is
+/// called; one from elsewhere is copied beside it.
+#[test]
+fn a_picture_beside_the_file_is_linked_where_it_is() {
+    let dir = std::env::temp_dir().join(format!("grind-md-link-{}", std::process::id()));
+    let (docs, odd) = (dir.join("docs"), "100% #1 (a)?.png");
+    std::fs::create_dir_all(docs.join("images")).unwrap();
+    let notes = docs.join("notes.md");
+    let insert = |picture: &Path, data: &[u8]| {
+        std::fs::write(&notes, "Text\n").unwrap();
+        // A picture Windows cannot name so is read back all the same where it can.
+        let _ = std::fs::write(picture, data);
+        let app = App::new();
+        app.open_file(&notes).unwrap();
+        app.link_picture(Some(&notes), picture, data);
+        grind_text::picture::insert_below(&app, 0, "image/png", data.to_vec()).unwrap();
+        app.save_file(&notes, grind_text::Form::Flat).unwrap();
+        std::fs::read_to_string(&notes).unwrap()
+    };
+    let png = b"\x89PNG\r\n\x1a\n";
+    assert_eq!(
+        insert(&docs.join("images/a.png"), png),
+        "Text\n\n![](images/a.png)\n"
+    );
+    // The same folder by another way round.
+    assert_eq!(
+        insert(&docs.join("images/../images/a.png"), png),
+        "Text\n\n![](images/a.png)\n"
+    );
+    assert!(!docs.join("notes.images").exists(), "no copy is made");
+
+    let written = insert(&docs.join("images").join(odd), png);
+    assert_eq!(
+        written,
+        "Text\n\n![](<images/100%25%20%231%20(a)%3F.png>)\n"
+    );
+    if cfg!(unix) {
+        let again = App::new();
+        again.open_file(&notes).unwrap();
+        let view = again.get_viewport(0..2);
+        assert!(view.get(1).unwrap().runs[0].image.is_some(), "read back");
+    }
+
+    assert!(insert(&dir.join("b.png"), png).contains("](notes.images/img-"));
+    assert!(docs.join("notes.images").exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Two files can hold the same picture. Each paragraph keeps the one it names, and a picture just
+/// inserted names its own file.
+#[test]
+fn the_same_picture_in_two_files_keeps_both_paths() {
+    let dir = std::env::temp_dir().join(format!("grind-md-same-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("images")).unwrap();
+    let (notes, png) = (dir.join("notes.md"), b"\x89PNG\r\n\x1a\n");
+    for name in ["old.png", "images/a.png"] {
+        std::fs::write(dir.join(name), png).unwrap();
+    }
+    let edited = |source: &str, edit: &dyn Fn(&App)| {
+        std::fs::write(&notes, source).unwrap();
+        let app = App::new();
+        app.open_file(&notes).unwrap();
+        edit(&app);
+        app.save_file(&notes, grind_text::Form::Flat).unwrap();
+        std::fs::read_to_string(&notes).unwrap()
+    };
+    let at = |offset| Caret { block: 0, offset };
+    let both = "![](images/a.png)\n\n![](old.png)\n";
+    assert_eq!(
+        edited(both, &|app| app.insert_text(at(1), " new").unwrap()),
+        "![](images/a.png) new\n\n![](old.png)\n"
+    );
+    assert_eq!(
+        edited("![](old.png)\n", &|app| {
+            app.link_picture(Some(&notes), &dir.join("images/a.png"), png);
+            app.replace_image(at(0), "image/png".into(), png.to_vec())
+                .unwrap();
+        }),
+        "![](images/a.png)\n",
+        "replaced by the same picture from another file"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

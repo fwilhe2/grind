@@ -57,7 +57,9 @@ What the writer spells, it spells as the file does where the file shows it: the 
 strong markers (`*` or `_`) and bullet by majority, the line width paragraphs are wrapped at
 (nearly the longest line a paragraph was broken after; none when fewer than half
 of those breaks are where that width ran out, as in a file with one sentence per line), links to a URL
-the file names by reference as `[text][label]`, and a picture's original path. A new document
+the file names by reference as `[text][label]`, and a picture's original path. A picture
+inserted from the file's directory or below it is linked there (`App::link_picture`); any other is written as a
+copy in `<name>.images/`. A new document
 writes `*`, `**`, `-` and no wrapping.
 
 ## 4. The three decisions

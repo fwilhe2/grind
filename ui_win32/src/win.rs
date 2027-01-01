@@ -10955,6 +10955,7 @@ fn insert_picture_from(hwnd: HWND, path: &Path) {
         Err(why) => return dialog::error(hwnd, &why.to_string()),
     };
     let outcome = with_text(hwnd, |text| {
+        text.app.link_picture(text.path.as_deref(), path, &data);
         grind_text::picture::insert_below(&text.app, text.editor.caret.block, mime, data)
             .map_err(|error| error.to_string())
     });
@@ -11025,6 +11026,7 @@ fn text_replace_picture(hwnd: HWND) {
         Err(why) => return dialog::error(hwnd, &why.to_string()),
     };
     let outcome = with_text(hwnd, |text| {
+        text.app.link_picture(text.path.as_deref(), &path, &data);
         let done = text.app.replace_image(at, mime.to_owned(), data);
         // Alt text that said what the old picture showed may not say what this one does.
         if done.is_ok() && image.title.is_some() {

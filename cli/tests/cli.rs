@@ -192,6 +192,32 @@ fn a_picture_is_what_its_bytes_say_and_not_its_name() {
 }
 
 #[test]
+fn a_picture_beside_a_markdown_file_is_linked_and_not_copied() {
+    let dir = Sandbox::new("markdown-picture");
+    let (notes, picture) = (dir.path("notes.md"), dir.path("images/a.png"));
+    std::fs::create_dir_all(picture.parent().unwrap()).unwrap();
+    std::fs::write(&notes, "One\n\nTwo\n").unwrap();
+    std::fs::write(&picture, b"\x89PNG\r\n\x1a\n").unwrap();
+    // Both as they are typed in the file's own folder.
+    let run = Command::new(env!("CARGO_BIN_EXE_grind"))
+        .current_dir(notes.parent().unwrap())
+        .args([
+            "text",
+            "image",
+            "notes.md",
+            "p2+3",
+            "--from",
+            "images/a.png",
+        ])
+        .output()
+        .unwrap();
+    assert!(run.status.success(), "{run:?}");
+    let written = std::fs::read_to_string(&notes).unwrap();
+    assert_eq!(written, "One\n\nTwo![](images/a.png)\n");
+    assert!(!dir.path("notes.images").exists());
+}
+
+#[test]
 fn a_chart_is_scaled_and_saved_as_a_picture() {
     let dir = Sandbox::new("chart-export");
     let file = s(&dir.path("book.fods"));

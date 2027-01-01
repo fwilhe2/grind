@@ -23,6 +23,9 @@ pub struct Source {
     pub(crate) bom: bool,
     pub(crate) spans: Vec<Span>,
     pub(crate) spelling: Spelling,
+    /// Blocks whose picture was replaced from a file: written again even when the new file holds
+    /// the same picture, since its path differs.
+    pub(crate) relinked: HashSet<BlockId>,
 }
 
 /// One stretch of the file — a paragraph, a heading, a top-level list item with what is nested in
@@ -67,8 +70,28 @@ pub(crate) struct Spelling {
     pub wrap: Option<usize>,
     /// Address to the label the file defines it under.
     pub references: HashMap<String, String>,
-    /// A picture's bytes, by [`super::fnv`], to the path the file gave it.
-    pub pictures: HashMap<u64, String>,
+    /// A picture's bytes, by [`super::fnv`], to the paths the file gives it: two files can hold
+    /// the same picture.
+    pub pictures: HashMap<u64, Vec<String>>,
+    /// The same for the pictures inserted from a file since (`App::link_picture`).
+    pub linked: HashMap<u64, String>,
+}
+
+impl Spelling {
+    /// The path for the picture `bytes` in the stretch of the file that read `near`: the one it
+    /// was inserted from, else one named there, else one the file names anywhere.
+    pub(crate) fn picture(&self, bytes: u64, near: &str) -> Option<&str> {
+        self.linked
+            .get(&bytes)
+            .or_else(|| {
+                let paths = self.pictures.get(&bytes)?;
+                paths
+                    .iter()
+                    .find(|path| near.contains(*path))
+                    .or(paths.last())
+            })
+            .map(String::as_str)
+    }
 }
 
 impl Default for Spelling {
@@ -80,6 +103,7 @@ impl Default for Spelling {
             wrap: None,
             references: HashMap::new(),
             pictures: HashMap::new(),
+            linked: HashMap::new(),
         }
     }
 }
@@ -179,6 +203,7 @@ impl Source {
         let mut sink = Out {
             mode: pictures,
             pictures: Vec::new(),
+            near: "",
             cited: 0,
             labelled: 0,
         };
@@ -201,7 +226,7 @@ impl Source {
             .iter()
             .enumerate()
             .map(|(s, span)| {
-                if moved.contains(&s) {
+                if moved.contains(&s) || span.blocks.iter().any(|b| self.relinked.contains(&b.id)) {
                     return false;
                 }
                 let Some(first) = span.blocks.first() else {
@@ -266,6 +291,7 @@ impl Source {
                     let lines = &placed[range.clone()];
                     let default = super::Hints::default();
                     let hints = span.map_or(&default, |s| &self.spans[s].hints);
+                    sink.near = span.map_or("", |s| &self.text[self.spans[s].range.clone()]);
                     let text = fold(made, lines, hints, &self.spelling, &mut sink);
                     if !text.is_empty() {
                         pieces.push((text, *span, &made[0], &made[made.len() - 1]));

@@ -2345,6 +2345,8 @@ impl Ui {
                             ));
                         }
                     };
+                    ui.app
+                        .link_picture(ui.path.borrow().as_deref(), &path, &data);
                     let done = grind_text::picture::known(&data)
                         .and_then(|mime| ui.app.replace_image(at, mime.to_owned(), data));
                     match done {
@@ -2408,6 +2410,8 @@ impl Ui {
             }
         };
         let below = self.doc.caret().block;
+        self.app
+            .link_picture(self.path.borrow().as_deref(), path, &data);
         let done = grind_text::picture::known(&data)
             .and_then(|mime| grind_text::picture::insert_below(&self.app, below, mime, data));
         match done {

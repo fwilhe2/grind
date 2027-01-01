@@ -8,7 +8,7 @@
 //! where the verb needs an answer first.
 
 use grind_core::{said, tr};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use grind_sheet::nav::Dir;
 use grind_sheet::{Pos, RecalcMode, calendar};
@@ -16,7 +16,7 @@ use grind_text::caret::Editor;
 use grind_text::table_look::Axis;
 use grind_text::{App, Caret};
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSModalResponseOK, NSOpenPanel, NSSavePanel};
+use objc2_app_kit::{NSDocumentController, NSModalResponseOK, NSOpenPanel, NSSavePanel};
 use objc2_foundation::NSString;
 
 use crate::grid_view::Pane;
@@ -1060,6 +1060,8 @@ impl TextPane {
             }
         };
         let block = self.state.borrow().caret.block;
+        self.app
+            .link_picture(self.file(mtm).as_deref(), path, &data);
         let done = grind_text::picture::insert_below(&self.app, block, mime, data);
         match done {
             Ok(at) => self.go_to(grind_text::Caret {
@@ -1072,6 +1074,15 @@ impl TextPane {
 }
 
 impl TextPane {
+    /// The file the document in this pane's window was read from or saved to.
+    fn file(&self, mtm: MainThreadMarker) -> Option<PathBuf> {
+        let window = self.view()?.window()?;
+        NSDocumentController::sharedDocumentController(mtm)
+            .documentForWindow(&window)?
+            .fileURL()?
+            .to_file_path()
+    }
+
     /// Format ▸ Replace Image…: a file picked for the picture beside the caret, which keeps its
     /// width and description (`App::replace_image`) — one undo step.
     fn replace_picture(&self, mtm: MainThreadMarker) {
@@ -1117,6 +1128,8 @@ impl TextPane {
             block: caret.block,
             offset,
         };
+        self.app
+            .link_picture(self.file(mtm).as_deref(), &path, &data);
         if let Err(error) = self.app.replace_image(at, mime.to_owned(), data) {
             prompt::tell(mtm, tr!("That could not be done."), &error.to_string());
         }
