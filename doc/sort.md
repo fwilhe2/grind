@@ -8,8 +8,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 Sorting a range's rows by one or more of its columns: `App::sort`, `grind sheet sort`, and Data ▸
 Sort in every window. Behaviour is LibreOffice's Data ▸ Sort with its defaults, measured through
-UNO against LibreOffice 26.8 (`XSortable::sort` with a `TableSortField` per key); nothing here
-was read out of its source.
+UNO against LibreOffice 26.8 (`XSortable::sort` with a `TableSortField` per key); what was read out
+of its source instead is cited where it stands.
 
 ## 1. What was measured
 
@@ -59,4 +59,34 @@ was read out of its source.
    Insert ▸ Chart does — **and with no key, the column of the first cell is the key**: a window's
    Sort Ascending sorts by the column the cursor is in.
 7. **A window offers Sort Ascending and Sort Descending** on its selection, by the cursor's
-   column. More keys and case are the CLI's.
+   column. More keys, case and a list's order (§3) are the CLI's.
+
+## 3. The order a list gives
+
+`slow < usable < good < excellent` is no alphabet's order. `grind sheet sort book.ods A1:D20 C:desc
+--order C=Ratings` takes it from cells: a named range or an address, whose texts are read row by row
+before any row moves, so the list may lie in the range sorted.
+
+Measured in LibreOffice 26.8.4.1 through UNO (`IsUserListEnabled`), with the list
+`slow,usable,good,excellent`:
+
+- ascending `7, Slow, usable, good, excellent, not rated, zebra`, then the empty cells;
+- descending `zebra, not rated, excellent, good, usable, Slow, 7`, then the empty cells;
+- a value is looked up by its exact spelling first, then ignoring case
+  (`sc/source/core/tool/userlist.cxx:60`);
+- it saves `table:data-type="UserList6"`, a place in the user's own settings, without the values; any
+  other name comes back as `automatic`.
+
+Decisions:
+
+1. **The order is asked for, never guessed.** A validation list says what may be typed, not what
+   ranks above what: countries have no rank, and `not rated` has to be in the list to be accepted.
+2. **Text that is not in the list comes after what is, ascending and descending**, collated among
+   itself in the sort's direction. LibreOffice puts it first when descending, which would head a
+   best-first sort with `not rated`; this is a deliberate difference.
+3. **Exact spelling first, then ignoring case**, as LibreOffice; with `--case` the exact one only. A
+   text twice in the list has its first place.
+4. **The list orders text.** Numbers, errors and empty cells keep their place among the kinds (§1.1),
+   in the list as in the column; a list with no text in it is refused.
+5. **Nothing is stored.** ODF lets `table:sort-by` name a user-defined order but leaves it
+   "implementation-dependent" (Part 3, 19.615.3), with no place for its values.

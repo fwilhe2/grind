@@ -890,14 +890,7 @@ pub fn choices(app: &crate::App, sheet: usize, pos: Pos) -> Vec<Choice> {
 
 /// Whether the cells a list is taken from hold dates or times, by the first of them.
 fn source_kind(app: &crate::App, sheet: usize, formula: &str) -> Option<NumberKind> {
-    let names = app.names();
-    let named = names
-        .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case(formula));
-    let formula = named.map_or(formula, |(_, to)| to.trim_prefix('='));
-    let Ok(Expr::Ref(cells)) = parse(formula) else {
-        return None;
-    };
+    let cells = crate::a1::referred(app, formula)?;
     let (sheet, start, end) = crate::a1::resolve_in(app, sheet, &cells).ok()?;
     let state = app.state.read().unwrap();
     let sheet = state.doc.sheet(sheet)?;

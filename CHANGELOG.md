@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- `grind sheet sort --order C=Ratings` sorts a column of words in the order a list of cells gives, such as slow, usable,
+  good, excellent. Words that are not in the list come after those that are.
+
 ### Fixes
 
 ## 0.12.2 — 2027-01-01

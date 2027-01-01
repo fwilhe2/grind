@@ -111,6 +111,7 @@ const EDITS: &[Edit] = &[
             keys: vec![grind_sheet::SortKey {
                 col: 0,
                 descending: true,
+                list: None,
             }],
             header: None,
             case_sensitive: false,

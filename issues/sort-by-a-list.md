@@ -47,13 +47,13 @@ offered alphabetically (`table:display-list="sort-ascending"`) changes nothing.
 
 ## To do
 
-- [ ] `doc/sort.md`: what LibreOffice 26.8.4.1 was measured to do (Caveats), and the decisions above.
-- [ ] `sheet/src/sort.rs`, `sheet/src/app/sort.rs`: a key with an order. The values are read before any row
+- [x] `doc/sort.md`: what LibreOffice 26.8.4.1 was measured to do (Caveats), and the decisions above.
+- [x] `sheet/src/sort.rs`, `sheet/src/app/sort.rs`: a key with an order. The values are read before any row
       moves, since the list may lie in the range sorted.
-- [ ] `grind sheet sort --order <COLUMN>=<NAME|RANGE>`, repeatable. An error for a column that is not a key
+- [x] `grind sheet sort --order <COLUMN>=<NAME|RANGE>`, repeatable. An error for a column that is not a key
       and for a name that is not a range of cells.
-- [ ] Tests: both directions with unlisted, empty and numeric cells; case; two keys with an order each; undo.
-- [ ] `doc/cli-parity-sheet.md`, the *Sort* row of `doc/not-doing.md`, a line in
+- [x] Tests: both directions with unlisted, empty and numeric cells; case; two keys with an order each; undo.
+- [x] `doc/cli-parity-sheet.md`, the *Sort* row of `doc/not-doing.md`, a line in
       `examples/sample-sheet.sh`, the user guide and `CHANGELOG.md`.
 - [ ] The filter's list: `offered`, tests in `sheet/tests/filter.rs`, the user guide and `CHANGELOG.md`.
 

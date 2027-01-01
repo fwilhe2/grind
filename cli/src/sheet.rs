@@ -516,10 +516,11 @@ fn run_sort(args: &verb::Sort, cli: &Cli) -> Result<Report, Failure> {
         header,
         no_header,
         case,
+        order,
     } = args;
     let app = load(file, cli)?;
     let (sheet, start, end) = a1::resolve(&app, &a1::parse(range).say()?).say()?;
-    let keys = keys
+    let mut keys = keys
         .iter()
         .map(|key| {
             let (column, descending) = match key.rsplit_once(':') {
@@ -533,9 +534,37 @@ fn run_sort(args: &verb::Sort, cli: &Cli) -> Result<Report, Failure> {
             Ok(grind_sheet::SortKey {
                 col: at.col,
                 descending,
+                list: None,
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
+    for said in order {
+        let wrong = || {
+            tr!(
+                "{order}: expected a column and the cells with its order, C=Ratings or C=A1:A4",
+                order = said
+            )
+        };
+        let (column, cells) = said.split_once('=').ok_or_else(wrong)?;
+        let (_, at, _) = single(&app, &format!("{column}1")).map_err(|_| wrong())?;
+        let key = keys.iter_mut().find(|key| key.col == at.col);
+        let key = key.ok_or_else(|| {
+            tr!(
+                "{order}: column {column} is not one of those sorted by",
+                order = said,
+                column = column
+            )
+        })?;
+        let cells = a1::cells_named(&app, sheet, cells).say()?;
+        if key.list.replace(cells).is_some() {
+            return Err(tr!(
+                "{order}: column {column} has an order already",
+                order = said,
+                column = column
+            )
+            .into());
+        }
+    }
     let order = grind_sheet::SortOrder {
         keys,
         header: (*header || *no_header).then_some(*header),

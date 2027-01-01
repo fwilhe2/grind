@@ -1952,6 +1952,22 @@ fn the_sample_script_still_builds_its_document() {
         "Name\tScore\tDouble\napple\t3\t6\nbanana\t3\t6\nzebra\t2\t4\nÄpfel\t1\t2\n"
     );
     assert_eq!(ok(&["get", &sorted, "C4", "--formula"]).trim(), "=[.B4]*2");
+    // Best first by the list named Ratings, and what it does not have last.
+    let rated = s(&dir.path("out/rated.fods"));
+    assert_eq!(
+        ok(&["view", &rated, "A1:B5"]),
+        "Tool\tRating\nplane\texcellent\nsaw\tgood\nrasp\tslow\nfile\tnot rated\n"
+    );
+    for (order, said) in [
+        ("A=Ratings", "not one of those sorted by"),
+        ("B=Nowhere", "neither a range of cells nor the name of one"),
+        ("B", "expected a column and the cells"),
+    ] {
+        let output = sheet(&["sort", &rated, "A1:B5", "B", "--order", order]);
+        assert!(!output.status.success(), "{order}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains(said), "{order}: {stderr}");
+    }
     // The same cell summed across every sheet from the budget to the archive.
     assert_eq!(ok(&["get", &book, "Archive.B3", "--raw"]).trim(), "2000");
     // COUNTIF once per criterion in the braces: three budgets over 300, one over 1000.

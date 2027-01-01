@@ -7,7 +7,7 @@
 use grind_core::tr;
 use std::cmp::Ordering;
 
-use crate::sort::{collator, compare, has_header, moved_cell, sorts_as};
+use crate::sort::{Places, Sorts, collator, compare, has_header, moved_cell, sorts_as};
 use crate::{
     Action, App, CellValue, Error, Footprint, MAX_EDITED_CELLS, Pos, RecalcMode, Result, SortKey,
     SortOrder, Span, a1, at_most, chart, commit, formula,
@@ -31,7 +31,7 @@ impl App {
     /// guessed (§2.4). A moved formula moves as a copy does, and its format, style, date kind and
     /// hidden state move with it; nothing outside the range is rewritten. One undo step,
     /// recalculated. Refused for a key outside the range, a merged cell, an array formula or a
-    /// checkbox in it, or more than [`MAX_EDITED_CELLS`] cells.
+    /// checkbox in it, a key's list with no text in it, or more than [`MAX_EDITED_CELLS`] cells.
     pub fn sort(&self, sheet: usize, start: Pos, end: Pos, order: &SortOrder) -> Result<Sorted> {
         let sorted = self.sort_rows(sheet, start, end, order)?;
         if sorted.moved > 0 {
@@ -62,6 +62,7 @@ impl App {
             let default = [SortKey {
                 col: start.col,
                 descending: false,
+                list: None,
             }];
             let keys = if order.keys.is_empty() {
                 &default[..]
@@ -102,6 +103,27 @@ impl App {
                     tr!("a range with a checkbox in it cannot be sorted").into(),
                 ));
             }
+            let lists = (keys.iter())
+                .map(|key| {
+                    let Some(list) = &key.list else {
+                        return Ok(None);
+                    };
+                    let from = doc
+                        .sheet(list.sheet)
+                        .ok_or(Error::NoSuchSheet(list.sheet))?;
+                    let cells = u64::from(list.end.row - list.start.row + 1)
+                        * u64::from(list.end.col - list.start.col + 1);
+                    at_most(cells, MAX_EDITED_CELLS)?;
+                    let places = Places::of_cells(from, list, order.case_sensitive);
+                    if places.is_empty() {
+                        return Err(Error::BadSheet(tr!(
+                            "{cells} holds no text to take an order from",
+                            cells = a1::place(list)
+                        )));
+                    }
+                    Ok(Some(places))
+                })
+                .collect::<Result<Vec<_>>>()?;
             let header = order.header.unwrap_or_else(|| has_header(s, start, end));
             let mut sorted = Sorted {
                 start,
@@ -124,20 +146,25 @@ impl App {
                         .collect()
                 })
                 .collect();
+            let sorts: Vec<Vec<Sorts>> = (values.iter())
+                .map(|row| {
+                    (row.iter().zip(&lists))
+                        .map(|((value, formula), places)| {
+                            match (sorts_as(value, *formula), places) {
+                                (Sorts::Text(text), Some(places)) => {
+                                    places.of(text).map_or(Sorts::Text(text), Sorts::Listed)
+                                }
+                                (sorts, _) => sorts,
+                            }
+                        })
+                        .collect()
+                })
+                .collect();
             let mut rows: Vec<usize> = (0..values.len()).collect();
             rows.sort_by(|&a, &b| {
                 keys.iter()
                     .enumerate()
-                    .map(|(k, key)| {
-                        let (x, fx) = &values[a][k];
-                        let (y, fy) = &values[b][k];
-                        compare(
-                            &sorts_as(x, *fx),
-                            &sorts_as(y, *fy),
-                            key.descending,
-                            &collator,
-                        )
-                    })
+                    .map(|(k, key)| compare(&sorts[a][k], &sorts[b][k], key.descending, &collator))
                     .find(|o| o.is_ne())
                     .unwrap_or(Ordering::Equal)
             });

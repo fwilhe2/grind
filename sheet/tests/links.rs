@@ -116,6 +116,7 @@ fn a_link_goes_with_its_cell_when_rows_are_sorted_or_put_in() {
         keys: vec![SortKey {
             col: 0,
             descending: false,
+            list: None,
         }],
         ..SortOrder::default()
     };

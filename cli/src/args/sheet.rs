@@ -161,6 +161,10 @@ pub(crate) enum Command {
     /// --header or --no-header says otherwise. A moved formula keeps pointing at the same places
     /// relative to its row; formulas outside the range are left as they are. A range with merged
     /// cells or a checkbox in it is refused.
+    ///
+    /// Words with a rank of their own sort by a list that says it: with slow, usable, good and
+    /// excellent in the cells named Ratings, `sheet sort book.ods A1:D20 C:desc --order C=Ratings`
+    /// puts excellent first. Text that is not in the list comes after what is, either way.
     Sort(Sort),
 
     /// Insert empty rows above a cell's row, moving everything below down
@@ -849,6 +853,10 @@ pub(crate) struct Sort {
     /// Sort lower case before upper case, rather than treating them as the same
     #[arg(long)]
     pub(crate) case: bool,
+    /// Sort a column's text in the order a list of cells has, e.g. C=Ratings or C=Lists.A1:A4; may
+    /// be repeated. C has to be one of the columns sorted by.
+    #[arg(long, value_name = "COLUMN=CELLS")]
+    pub(crate) order: Vec<String>,
 }
 
 #[derive(Args)]

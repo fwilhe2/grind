@@ -163,6 +163,34 @@ pub(crate) fn on_sheet(pos: Pos) -> std::result::Result<Pos, String> {
     }
 }
 
+/// The cells a formula is nothing but a reference to, by itself or through a name.
+pub(crate) fn referred(app: &App, formula: &str) -> Option<Reference> {
+    let names = app.names();
+    let named = names
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(formula));
+    let formula = named.map_or(formula, |(_, to)| to.trim_prefix('='));
+    match crate::formula::parse::parse(formula) {
+        Ok(crate::formula::parse::Expr::Ref(cells)) => Some(cells),
+        _ => None,
+    }
+}
+
+/// The cells somebody names, by one of the document's names or by their address, which means
+/// `sheet`'s where it names no other.
+pub fn cells_named(app: &App, sheet: usize, text: &str) -> Result<crate::Footprint> {
+    let text = text.trim();
+    let cells = referred(app, text).or_else(|| parse(text).ok());
+    let found = cells.and_then(|cells| resolve_in(app, sheet, &cells).ok());
+    let (sheet, start, end) = found.ok_or_else(|| {
+        Error::BadSheet(tr!(
+            "{text} is neither a range of cells nor the name of one",
+            text = text
+        ))
+    })?;
+    Ok(crate::Footprint { sheet, start, end })
+}
+
 /// A position for an error message, without pretending a column past `XFD` has a name.
 fn format_pos(pos: Pos) -> String {
     if pos.col < crate::MAX_COLS {

@@ -475,6 +475,7 @@ grind sheet sort 3: <KEYS>
 grind sheet sort --case
 grind sheet sort --header
 grind sheet sort --no-header
+grind sheet sort --order <…>
 grind sheet spell
 grind sheet spell 1: <FILE>
 grind sheet spell 2: <RANGE>

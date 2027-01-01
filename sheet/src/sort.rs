@@ -6,12 +6,13 @@
 //! locale's collation. [`App::sort`](crate::App::sort) applies it.
 
 use std::cmp::Ordering;
+use std::collections::HashMap;
 
 use icu_collator::options::{CollatorOptions, Strength};
 use icu_collator::{Collator, CollatorBorrowed};
 
 use crate::model::NumberKind;
-use crate::{Action, CellValue, Document, Pos, Sheet, formula, is_error};
+use crate::{Action, CellValue, Document, Footprint, Pos, Sheet, formula, is_error};
 
 /// One column to sort by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +20,8 @@ pub struct SortKey {
     /// The sheet's column, which must lie inside the range.
     pub col: u32,
     pub descending: bool,
+    /// Cells whose texts, row by row, are the order the column's text goes in (`doc/sort.md` §3).
+    pub list: Option<Footprint>,
 }
 
 /// How to sort: the keys in order, the second deciding where the first calls rows equal.
@@ -56,6 +59,8 @@ pub(crate) fn has_header(s: &Sheet, start: Pos, end: Pos) -> bool {
 /// What one key cell sorts as, in its kind's rank (`doc/sort.md` §1.1).
 pub(crate) enum Sorts<'a> {
     Number(f64),
+    /// A text by its place in the key's list.
+    Listed(usize),
     Text(&'a str),
     Error,
     Empty,
@@ -65,7 +70,7 @@ impl Sorts<'_> {
     fn rank(&self) -> u8 {
         match self {
             Sorts::Number(_) => 0,
-            Sorts::Text(_) => 1,
+            Sorts::Listed(_) | Sorts::Text(_) => 1,
             Sorts::Error => 2,
             Sorts::Empty => 3,
         }
@@ -82,8 +87,8 @@ pub(crate) fn sorts_as(value: &CellValue, formula: bool) -> Sorts<'_> {
     }
 }
 
-/// `a` against `b` for one key: empty cells last either way, everything else reversed when
-/// descending.
+/// `a` against `b` for one key: empty cells last either way, and text that is not in the key's list
+/// after text that is; everything else reversed when descending.
 pub(crate) fn compare(
     a: &Sorts,
     b: &Sorts,
@@ -92,13 +97,64 @@ pub(crate) fn compare(
 ) -> Ordering {
     let order = match (a, b) {
         (Sorts::Empty, Sorts::Empty) => return Ordering::Equal,
-        (Sorts::Empty, _) => return Ordering::Greater,
-        (_, Sorts::Empty) => return Ordering::Less,
+        (Sorts::Empty, _) | (Sorts::Text(_), Sorts::Listed(_)) => return Ordering::Greater,
+        (_, Sorts::Empty) | (Sorts::Listed(_), Sorts::Text(_)) => return Ordering::Less,
+        (Sorts::Listed(x), Sorts::Listed(y)) => x.cmp(y),
         (Sorts::Number(x), Sorts::Number(y)) => x.total_cmp(y),
         (Sorts::Text(x), Sorts::Text(y)) => collator.compare(x, y),
         _ => a.rank().cmp(&b.rank()),
     };
     if descending { order.reverse() } else { order }
+}
+
+/// Where each text of a list stands in it.
+pub(crate) struct Places {
+    exact: HashMap<String, usize>,
+    /// By the text in lower case; empty when case counts.
+    folded: HashMap<String, usize>,
+}
+
+impl Places {
+    /// The first place of a text is the one that counts.
+    pub(crate) fn new(
+        texts: impl IntoIterator<Item = (usize, String)>,
+        case_sensitive: bool,
+    ) -> Self {
+        let (mut exact, mut folded) = (HashMap::new(), HashMap::new());
+        for (place, text) in texts {
+            if !case_sensitive {
+                folded.entry(text.to_lowercase()).or_insert(place);
+            }
+            exact.entry(text).or_insert(place);
+        }
+        Self { exact, folded }
+    }
+
+    /// The texts in `cells`, row by row; numbers, errors and empty cells have no place.
+    pub(crate) fn of_cells(s: &Sheet, cells: &Footprint, case_sensitive: bool) -> Self {
+        let positions = (cells.start.row..=cells.end.row)
+            .flat_map(|row| (cells.start.col..=cells.end.col).map(move |col| Pos::new(row, col)));
+        let texts =
+            positions.filter_map(
+                |pos| match sorts_as(&s.get(pos), s.formula(pos).is_some()) {
+                    Sorts::Text(text) if !text.is_empty() => Some(text.to_owned()),
+                    _ => None,
+                },
+            );
+        Self::new(texts.enumerate(), case_sensitive)
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.exact.is_empty()
+    }
+
+    /// The place of the text spelled just so, else of one that differs in case alone.
+    pub(crate) fn of(&self, text: &str) -> Option<usize> {
+        let exact = self.exact.get(text);
+        exact
+            .or_else(|| self.folded.get(&text.to_lowercase()))
+            .copied()
+    }
 }
 
 /// The locale's collator; root collation for a locale ICU does not read, or none.

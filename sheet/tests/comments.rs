@@ -245,6 +245,7 @@ fn a_comment_goes_where_its_cell_goes() {
         keys: vec![SortKey {
             col: 0,
             descending: false,
+            list: None,
         }],
         header: Some(false),
         ..SortOrder::default()

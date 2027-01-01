@@ -7,7 +7,7 @@
 use grind_core::locale::Locale;
 use grind_sheet::model::Pos;
 use grind_sheet::{App, CellValue, RecalcMode};
-use grind_sheet::{SortKey, SortOrder};
+use grind_sheet::{Footprint, SortKey, SortOrder};
 
 fn p(row: u32, col: u32) -> Pos {
     Pos::new(row, col)
@@ -19,7 +19,11 @@ fn text(s: &str) -> CellValue {
 
 fn by(col: u32, descending: bool) -> SortOrder {
     SortOrder {
-        keys: vec![SortKey { col, descending }],
+        keys: vec![SortKey {
+            col,
+            descending,
+            list: None,
+        }],
         header: Some(false),
         ..SortOrder::default()
     }
@@ -236,10 +240,12 @@ fn a_second_key_decides_between_rows_the_first_calls_equal_under_a_header() {
             SortKey {
                 col: 1,
                 descending: false,
+                list: None,
             },
             SortKey {
                 col: 0,
                 descending: true,
+                list: None,
             },
         ],
         header: Some(true),
@@ -301,6 +307,7 @@ fn one_cell_sorts_the_block_around_it_by_its_column_under_a_guessed_header() {
         keys: vec![SortKey {
             col: 2,
             descending: true,
+            list: None,
         }],
         ..SortOrder::default()
     };
@@ -386,6 +393,7 @@ fn rows_with_an_empty_key_are_sorted_by_the_next() {
     order.keys.push(SortKey {
         col: 1,
         descending: false,
+        list: None,
     });
     app.sort(0, p(0, 0), p(2, 1), &order).unwrap();
     assert_eq!(column(&app, 1, 3), ["1", "2", "3"]);
@@ -419,4 +427,147 @@ fn a_row_moves_with_what_its_cells_do_not_show() {
     let date = saved.find("office:value-type=\"date\"").unwrap();
     assert!(date < saved.find("office:value-type=\"float\"").unwrap());
     assert!(saved.contains("office:date-value=\"2020-01-01"));
+}
+
+/// `values` as [`numbered`] has them, and `list` down column C with the cells it fills.
+fn rated(values: &[CellValue], list: &[CellValue]) -> (App, Footprint) {
+    let app = numbered(values);
+    for (row, text) in (0..).zip(list) {
+        app.set_cell(0, p(row, 2), text.clone()).unwrap();
+    }
+    let list = Footprint {
+        sheet: 0,
+        start: p(0, 2),
+        end: p(list.len() as u32 - 1, 2),
+    };
+    (app, list)
+}
+
+fn listed(list: Footprint, descending: bool) -> SortOrder {
+    SortOrder {
+        keys: vec![SortKey {
+            col: 0,
+            descending,
+            list: Some(list),
+        }],
+        header: Some(false),
+        ..SortOrder::default()
+    }
+}
+
+/// `doc/sort.md` §3: text that is not in the list comes after what is in both directions, and
+/// numbers, errors and empty cells keep their place among the kinds.
+#[test]
+fn a_list_orders_text_and_what_is_not_in_it_comes_after() {
+    let values = [
+        text("zebra"),
+        text("excellent"),
+        CellValue::Empty,
+        text("Slow"),
+        CellValue::Number(7.0),
+        text("good"),
+        text("not rated"),
+        text("usable"),
+    ];
+    let list = ["slow", "usable", "good", "excellent"].map(text);
+    let (app, cells) = rated(&values, &list);
+    let before = column(&app, 0, 8);
+    app.sort(0, p(0, 0), p(7, 1), &listed(cells, false))
+        .unwrap();
+    assert_eq!(
+        column(&app, 0, 8),
+        [
+            "7",
+            "Slow",
+            "usable",
+            "good",
+            "excellent",
+            "not rated",
+            "zebra",
+            "·"
+        ]
+    );
+    assert!(app.undo());
+    assert_eq!(column(&app, 0, 8), before);
+    app.enter(0, p(2, 0), "=1/0", RecalcMode::Document).unwrap();
+    app.sort(0, p(0, 0), p(7, 1), &listed(cells, true)).unwrap();
+    assert_eq!(
+        column(&app, 0, 8),
+        [
+            "#DIV/0!",
+            "excellent",
+            "good",
+            "usable",
+            "Slow",
+            "zebra",
+            "not rated",
+            "7"
+        ]
+    );
+}
+
+/// The exact spelling wins over one that differs in case, which counts for nothing when case does.
+#[test]
+fn a_list_is_read_by_the_exact_spelling_first() {
+    let values = ["b", "B", "a", "A"].map(text);
+    let list = ["A", "b", "a", "B"].map(text);
+    let (app, cells) = rated(&values, &list);
+    app.sort(0, p(0, 0), p(3, 1), &listed(cells, false))
+        .unwrap();
+    assert_eq!(column(&app, 0, 4), ["A", "b", "a", "B"]);
+
+    let values = ["B", "a", "b"].map(text);
+    let (app, cells) = rated(&values, &["b", "a"].map(text));
+    app.sort(0, p(0, 0), p(2, 1), &listed(cells, false))
+        .unwrap();
+    assert_eq!(column(&app, 0, 3), ["B", "b", "a"]);
+    let order = SortOrder {
+        case_sensitive: true,
+        ..listed(cells, false)
+    };
+    app.sort(0, p(0, 0), p(2, 1), &order).unwrap();
+    assert_eq!(column(&app, 0, 3), ["b", "a", "B"]);
+}
+
+/// Each key has a list of its own, and a list may lie among the rows it puts in order.
+#[test]
+fn two_keys_have_an_order_each() {
+    let app = App::new();
+    for (row, (size, rating, order)) in (0..).zip([
+        ("large", "good", "small"),
+        ("small", "good", "large"),
+        ("large", "bad", "good"),
+        ("small", "bad", "bad"),
+    ]) {
+        for (col, word) in (0..).zip([size, rating, order]) {
+            app.set_cell(0, p(row, col), text(word)).unwrap();
+        }
+    }
+    let key = |col, first, last| SortKey {
+        col,
+        descending: false,
+        list: Some(Footprint {
+            sheet: 0,
+            start: p(first, 2),
+            end: p(last, 2),
+        }),
+    };
+    let order = SortOrder {
+        keys: vec![key(0, 0, 1), key(1, 2, 3)],
+        header: Some(false),
+        case_sensitive: false,
+    };
+    app.sort(0, p(0, 0), p(3, 2), &order).unwrap();
+    assert_eq!(column(&app, 0, 4), ["small", "small", "large", "large"]);
+    assert_eq!(column(&app, 1, 4), ["good", "bad", "good", "bad"]);
+}
+
+#[test]
+fn a_list_without_text_is_refused_and_nothing_moves() {
+    let (app, cells) = rated(&["b", "a"].map(text), &[CellValue::Number(1.0)]);
+    assert!(
+        app.sort(0, p(0, 0), p(1, 1), &listed(cells, false))
+            .is_err()
+    );
+    assert_eq!(column(&app, 0, 2), ["b", "a"]);
 }

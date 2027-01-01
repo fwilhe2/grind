@@ -269,7 +269,11 @@ fn take(app: &App, sheet: usize, step: &Step) -> bool {
         Step::Unmerge((start, end)) => app.unmerge(sheet, start, end).is_ok(),
         Step::Sort((start, end), col, descending) => {
             let order = SortOrder {
-                keys: vec![SortKey { col, descending }],
+                keys: vec![SortKey {
+                    col,
+                    descending,
+                    list: None,
+                }],
                 ..SortOrder::default()
             };
             app.sort(sheet, start, end, &order).is_ok()

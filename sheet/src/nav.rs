@@ -397,6 +397,7 @@ pub fn sort(
         keys: vec![crate::SortKey {
             col: selection.active.col,
             descending,
+            list: None,
         }],
         header: None,
         case_sensitive: false,

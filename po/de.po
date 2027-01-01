@@ -2749,6 +2749,15 @@ msgstr "{address}: get nimmt eine Zelle, keinen Bereich"
 msgid "{key}: expected a column, C or C:desc"
 msgstr "{key}: erwartet wird eine Spalte, C oder C:desc"
 
+msgid "{order}: expected a column and the cells with its order, C=Ratings or C=A1:A4"
+msgstr "{order}: erwartet werden eine Spalte und die Zellen mit ihrer Reihenfolge, C=Ratings oder C=A1:A4"
+
+msgid "{order}: column {column} is not one of those sorted by"
+msgstr "{order}: nach Spalte {column} wird nicht sortiert"
+
+msgid "{order}: column {column} has an order already"
+msgstr "{order}: Spalte {column} hat schon eine Reihenfolge"
+
 msgid "--with {entry}: expected ADDRESS=VALUE"
 msgstr "--with {entry}: erwartet wird ADDRESS=VALUE"
 
@@ -3603,6 +3612,12 @@ msgstr "durch eine Matrixformel hindurch können keine Zeilen oder Spalten einge
 
 msgid "column {column} is outside the range sorted"
 msgstr "Spalte {column} liegt außerhalb des sortierten Bereichs"
+
+msgid "{cells} holds no text to take an order from"
+msgstr "{cells} enthält keinen Text, der eine Reihenfolge angibt"
+
+msgid "{text} is neither a range of cells nor the name of one"
+msgstr "{text} ist weder ein Zellbereich noch der Name eines solchen"
 
 msgid "a range with merged cells in it cannot be sorted"
 msgstr "ein Bereich mit verbundenen Zellen kann nicht sortiert werden"
@@ -10402,6 +10417,9 @@ msgstr "Die erste Zeile des Bereichs wird mitsortiert"
 msgid "Sort lower case before upper case, rather than treating them as the same"
 msgstr "Kleinbuchstaben vor Großbuchstaben sortieren, statt beide gleich zu behandeln"
 
+msgid "Sort a column's text in the order a list of cells has, e.g. C=Ratings or C=Lists.A1:A4; may be repeated. C has to be one of the columns sorted by"
+msgstr "Den Text einer Spalte in der Reihenfolge einer Liste von Zellen sortieren, z. B. C=Ratings oder C=Lists.A1:A4; wiederholbar. C muss eine der Spalten sein, nach denen sortiert wird"
+
 msgid "Insert empty rows above a cell's row, moving everything below down"
 msgstr "Leere Zeilen über der Zeile einer Zelle einfügen und alles darunter nach unten schieben"
 
@@ -12318,8 +12336,8 @@ msgstr "Im Text zeigen, wo jede Textmarke sitzt\n\nEine Textmarke fügt keine Ze
 msgid "Skip the recalculation at the end\n\nEach formula is calculated where it is written, so this matters only for a formula that reads a cell the script fills later: it keeps the value it had then and is reported as stale."
 msgstr "Die Neuberechnung am Ende auslassen\n\nJede Formel wird dort berechnet, wo sie geschrieben wird; wichtig ist das also nur für eine Formel, die eine Zelle liest, die das Skript erst später füllt: sie behält ihren damaligen Wert und wird als veraltet gemeldet."
 
-msgid "Sort a range's rows by one or more of its columns\n\n`sheet sort book.ods A1:D20 C B:desc` orders the rows by column C, rows with the same C by column B from the largest down. Numbers come before text and text before errors; empty cells come last either way. Text is ordered the way the document's locale orders it, ignoring case unless --case is given. One cell sorts the block of filled cells around it. A first row of text over rows holding numbers is taken as a heading and stays put, unless --header or --no-header says otherwise. A moved formula keeps pointing at the same places relative to its row; formulas outside the range are left as they are. A range with merged cells or a checkbox in it is refused."
-msgstr "Die Zeilen eines Bereichs nach einer oder mehreren Spalten sortieren\n\n`sheet sort book.ods A1:D20 C B:desc` ordnet die Zeilen nach Spalte C und Zeilen mit gleichem C nach Spalte B, die größten zuerst. Zahlen kommen vor Text und Text vor Fehlern; leere Zellen stehen immer am Ende. Text wird nach dem Gebietsschema des Dokuments geordnet, ohne Rücksicht auf Groß- und Kleinschreibung, außer mit --case. Eine einzelne Zelle sortiert den Block gefüllter Zellen um sie herum. Eine erste Zeile aus Text über Zeilen mit Zahlen gilt als Überschrift und bleibt stehen, sofern --header oder --no-header nichts anderes sagt. Eine verschobene Formel zeigt, von ihrer Zeile aus gesehen, weiter auf dieselben Stellen; Formeln außerhalb des Bereichs bleiben, wie sie sind. Ein Bereich mit verbundenen Zellen oder einem Kontrollkästchen wird abgelehnt."
+msgid "Sort a range's rows by one or more of its columns\n\n`sheet sort book.ods A1:D20 C B:desc` orders the rows by column C, rows with the same C by column B from the largest down. Numbers come before text and text before errors; empty cells come last either way. Text is ordered the way the document's locale orders it, ignoring case unless --case is given. One cell sorts the block of filled cells around it. A first row of text over rows holding numbers is taken as a heading and stays put, unless --header or --no-header says otherwise. A moved formula keeps pointing at the same places relative to its row; formulas outside the range are left as they are. A range with merged cells or a checkbox in it is refused.\n\nWords with a rank of their own sort by a list that says it: with slow, usable, good and excellent in the cells named Ratings, `sheet sort book.ods A1:D20 C:desc --order C=Ratings` puts excellent first. Text that is not in the list comes after what is, either way."
+msgstr "Die Zeilen eines Bereichs nach einer oder mehreren Spalten sortieren\n\n`sheet sort book.ods A1:D20 C B:desc` ordnet die Zeilen nach Spalte C und Zeilen mit gleichem C nach Spalte B, die größten zuerst. Zahlen kommen vor Text und Text vor Fehlern; leere Zellen stehen immer am Ende. Text wird nach dem Gebietsschema des Dokuments geordnet, ohne Rücksicht auf Groß- und Kleinschreibung, außer mit --case. Eine einzelne Zelle sortiert den Block gefüllter Zellen um sie herum. Eine erste Zeile aus Text über Zeilen mit Zahlen gilt als Überschrift und bleibt stehen, sofern --header oder --no-header nichts anderes sagt. Eine verschobene Formel zeigt, von ihrer Zeile aus gesehen, weiter auf dieselben Stellen; Formeln außerhalb des Bereichs bleiben, wie sie sind. Ein Bereich mit verbundenen Zellen oder einem Kontrollkästchen wird abgelehnt.\n\nWörter mit einem eigenen Rang sortiert eine Liste, die ihn angibt: Stehen slow, usable, good und excellent in den Zellen namens Ratings, stellt `sheet sort book.ods A1:D20 C:desc --order C=Ratings` excellent an den Anfang. Text, der nicht in der Liste steht, kommt in beiden Richtungen danach."
 
 msgid "Spell every number one way: formats in another locale, and numbers stored as text\n\nMakes every number format whose own locale spells numbers differently follow the document's (--to sets the document's first), and turns into numbers the text cells `grind lint` reports as number-as-text — 1,5 in a document that writes 1.5, or 12.5 typed as text among numbers. Text such as 1.234 is a thousand times different one way or the other, so it is left as it is and listed. One undo step; --dry-run shows what it would do."
 msgstr "Alle Zahlen einheitlich schreiben: Formate mit anderem Gebietsschema und als Text gespeicherte Zahlen\n\nLässt jedes Zahlenformat, dessen eigenes Gebietsschema Zahlen anders schreibt, dem des Dokuments folgen (--to setzt dieses vorher) und macht die Textzellen zu Zahlen, die `grind lint` als number-as-text meldet – 1,5 in einem Dokument, das 1.5 schreibt, oder 12.5 als Text zwischen Zahlen. Text wie 1.234 unterscheidet sich je nach Lesart um das Tausendfache, er bleibt daher, wie er ist, und wird aufgelistet. Ein Rückgängig-Schritt; --dry-run zeigt, was geschähe."

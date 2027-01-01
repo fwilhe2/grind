@@ -575,6 +575,16 @@ run fill "$out/sorted.fods" C2 C3:C5
 run sort "$out/sorted.fods" A1:C5 B:desc A --header
 sheet view "$out/sorted.fods"
 
+# Words with a rank of their own, ordered by a list that says it: best first, and what the list
+# does not have after it.
+say "sort --order: by a rating, best first"
+run new "$out/rated.fods" --force
+printf 'Tool\tRating\nsaw\tgood\nfile\tnot rated\nplane\texcellent\nrasp\tslow\n' | run paste "$out/rated.fods" A1 -
+printf 'slow\nusable\ngood\nexcellent\n' | run paste "$out/rated.fods" D1 -
+run name "$out/rated.fods" Ratings D1:D4
+run sort "$out/rated.fods" A1:B5 B:desc --order B=Ratings --header
+sheet view "$out/rated.fods"
+
 say "info: what kind of document it is, sheets, extents, formula counts, names"
 "$GRIND" info "$book"          # suite level: it reads the kind out of the file
 
