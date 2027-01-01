@@ -148,6 +148,29 @@ Carried over from [fwilhe2/editor](https://github.com/fwilhe2/editor)'s
 Rule 7 is also the anti-bloat mechanism: if it doesn't round-trip, it isn't done, and if it
 isn't on the "in" list in `doc/plan.md`, it doesn't get built.
 
+## A test with every change
+
+A commit that adds a feature or fixes a bug has a test that fails without it. For a fix, the test is the bug as it was
+reported. Take the cheapest one that would notice:
+
+| What changed | The test |
+|---|---|
+| A decision: the core, an import filter, the portable half of a shell | A unit test, or one in the crate's `tests/` |
+| What a file holds | A round trip, loop C where LibreOffice reads it |
+| A CLI verb | `cli/tests/cli.rs` |
+| What a window does | A drive script (`ui_win32/drive/`, the Mac's `--drive`), `ui_web/smoke.sh` in the browser |
+| What a window draws | A rendered frame (`--render-to`) with something asserted about it, not a golden picture |
+| Logic that only a window test could reach | The logic moves into the core first (`doc/simplicity.md`), and is tested there |
+
+`scripts/has-test.py` checks the commits you have not pushed, and CI those you have. It asks every commit that changes
+code and adds a line to `CHANGELOG.md`'s `## Unreleased`. Where there can be no test, the commit's message says why:
+
+```
+No-Test: the button's icon only
+```
+
+It sees that a test was added, not that it would notice: that is yours to check, by running the test without the change.
+
 ## Your editor
 
 The repository is set up for VSCodium (and VS Code) in `.vscode/` and for Helix in

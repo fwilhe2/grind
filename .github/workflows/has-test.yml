@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2027 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: has-test
+
+# A commit with a release note has a test, or says why not (`scripts/has-test.py`). Not a job of
+# `ci`: a run of that which still waits is dropped when the next push comes, and the commits of its
+# push would never be looked at.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  has-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: scripts/has-test.py "$BASE"
+        env:
+          # Started by hand, or by a release, there is no push to go by: the newest commit alone.
+          BASE: ${{ github.event.before || github.event.pull_request.base.sha || 'HEAD^' }}

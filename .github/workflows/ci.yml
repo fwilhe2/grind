@@ -66,6 +66,8 @@ jobs:
           SHELLCHECK_OPTS: -S warning
       # What picks a release's version, which otherwise runs only at a release.
       - run: python3 scripts/release-notes-test.py
+      # What asks a change for its test (has-test.yml).
+      - run: python3 scripts/has-test-test.py
       # What runs a failed run again, a release's among them.
       - run: python3 .github/scripts/reruns-test.py
       # What a release carries to run its WASI component with.

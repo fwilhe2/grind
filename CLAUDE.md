@@ -251,7 +251,8 @@ newest macOS) compile nothing and use published binaries; `win32-wine.yml` is di
 `serverless.yml` builds `examples/serverless/`'s image and runs it with each platform file's settings;
 `setup-action.yml` runs the root `action.yml` (the GitHub Action that installs the released CLI,
 `doc/github-action.md`) on every runner kind; `deny.yml` checks Cargo.lock against RustSec on
-every push and weekly (`deny.toml`); `dependabot-third-party.yml` commits the regenerated licence
+every push and weekly (`deny.toml`); `has-test.yml` asks every pushed commit with a release note for
+its test (`scripts/has-test.py`); `dependabot-third-party.yml` commits the regenerated licence
 list on Dependabot's branches; `dependabot-toolchain.yml` merges its pull request for a new Rust
 once every check on it has passed; `runner-retry.yml` reruns a run's failed jobs when
 they got no runner, lost it or failed on the network, a release's whatever failed, as each run ends and
@@ -388,6 +389,10 @@ in the commit message.
   or internals, one line per change, related lines merged. Refactors, tests and CI get none. A
   release publishes the section as it stands, files it under its version and starts an empty
   one (Releases, above).
+- **Every feature and every fix comes with a test** that fails without it, in the same commit; for a
+  fix, the bug as reported. `CONTRIBUTING.md`, *A test with every change*, says which test fits. Where
+  there can be none, the message has a line `No-Test: <reason>`. Run `scripts/has-test.py` before a
+  push: `has-test.yml` holds every commit with a release note to it.
 - **The heading of a release note decides the version** (Releases, above), and nothing can check it
   mechanically, so ask of every change before choosing one: did it remove or rename a verb, a flag, a
   JSON field, a setting or a generator function? Does a file, a command or a script that worked

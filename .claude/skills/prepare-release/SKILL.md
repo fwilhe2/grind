@@ -51,6 +51,13 @@ it in place. The rules are `CLAUDE.md`'s, *Conventions*:
   window" with a ○ in the matrix, a command that is not in `--help`, a key that is not bound: fix
   the entry or report the gap.
 
+Then the changes that came without a test, with the reason each gives. One that reads as an excuse is a
+finding:
+
+```sh
+git log --grep='^No-Test:' --format='%n%h %s%n%b' $(git describe --tags --abbrev=0)..HEAD | grep -E '^([0-9a-f]{8} |No-Test:)'
+```
+
 Check `scripts/release-notes.py` still reads it:
 
 ```sh

@@ -24,6 +24,7 @@ on:
       - deny
       - Documents
       - fuzz
+      - has-test
       - macos-current
       - mutants
       - proofs

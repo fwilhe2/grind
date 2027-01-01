@@ -8,9 +8,9 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Problem
 
-Most changes bring a test, and nothing says they have to. Neither `CLAUDE.md` nor `CONTRIBUTING.md` has the rule, and no
-check looks. Of the 388 commits between 2026-11-28 and 2026-12-30 that changed code and added a line to `CHANGELOG.md`,
-48 touched no test. Nearly all of those are window code: dragging a sheet tab (`138bc8b6`, `2b0bf4b9`), a Save button
+Most changes brought a test, and until 2027-01-01 nothing said they had to: neither `CLAUDE.md` nor `CONTRIBUTING.md` had
+the rule, and no check looked. Of the 388 commits between 2026-11-28 and 2026-12-30 that changed code and added a line to
+`CHANGELOG.md`, 48 touched no test. Nearly all of those are window code: dragging a sheet tab (`138bc8b6`, `2b0bf4b9`), a Save button
 (`58875485`), Paste Special on Windows and the Mac (`48346f72`, `ad8a5d72`). What such a commit built can break again
 without anyone noticing.
 
@@ -51,15 +51,15 @@ Decisions:
 
 ## To do
 
-- [ ] `scripts/has-test.py`: what counts as a test is a path (`tests/`, `*.drive`, `smoke.sh`, `*-test.py`) or an added
-      `#[test]`, `#[gtk::test]`, `proptest!` or assertion line. Tried over the 388 commits above, and the ones it gets
-      wrong looked at.
-- [ ] Its own test, `scripts/has-test-test.py`, as `scripts/release-notes-test.py` is for the release notes.
-- [ ] A step in `ci.yml` over the pushed commits, with enough history fetched. Dependabot's commits and the release's
-      own pass without a line.
-- [ ] The rule and the table in `CONTRIBUTING.md`, the rule and the command in `CLAUDE.md`, *Conventions*.
-- [ ] `.claude/skills/prepare-release` lists the `No-Test:` lines since the last release.
-- [ ] After a month: how many commits carry `No-Test:`, and were the reasons good? If most are windows, the drives
+- [x] `scripts/has-test.py`: what counts as a test is a path (`tests/`, `*.drive`, `smoke*.js`, `*-test.py`) or an added
+      `#[test]`, `#[gtk::test]`, `proptest!` or assertion line. Tried over the commits above: it names 50 of 389, nearly
+      all window code. Lists that a change has to update anyway (`commands.txt`, `parity.rs`) do not count.
+- [x] Its own test, `scripts/has-test-test.py`, as `scripts/release-notes-test.py` is for the release notes.
+- [x] `has-test.yml` over the pushed commits. Not a step in `ci.yml`, where a run still waiting is dropped when the next
+      push comes, and its commits would never be looked at. Bots' commits pass without a line.
+- [x] The rule and the table in `CONTRIBUTING.md`, the rule and the command in `CLAUDE.md`, *Conventions*.
+- [x] `.claude/skills/prepare-release` lists the `No-Test:` lines since the last release.
+- [ ] After a month (from 2027-02-01): how many commits carry `No-Test:`, and were the reasons good? If most are windows, the drives
       are what is missing, not the rule.
 
 ## Caveats
