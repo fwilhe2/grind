@@ -607,6 +607,8 @@ To put in rows or columns, right-click in the table and choose **Insert Rows Abo
 
 **Ctrl+Shift+I** inserts a picture from a file. Give each picture **alternative text** with **Ctrl+Alt+A**. Screen readers speak it, and it stands in for the picture where the picture cannot be shown. To swap a picture for another, right-click it and choose Replace Picture… (Replace Image… on the Mac): the new one keeps the old one's width and alternative text. Click a picture in the Linux word processor to select it: drag it to move it to another place in the text, or drag one of its handles to resize it. A corner keeps its shape; hold Shift to stretch it. Delete removes it.
 
+**Pictures side by side.** Insert a table and put a picture into each cell, with captions in the row above or below. A picture is made as wide as its column, in LibreOffice too. Exported as Markdown it is an ordinary table, which GitHub and most other places show as pictures in a row.
+
 ## **4.4 Going to a place**
 
 **Ctrl+G** goes to an address. **Ctrl+F** searches. A place in a document can be named three ways:

@@ -17,6 +17,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Pictures side by side in a table are as wide as their columns, in LibreOffice too. A picture from a Markdown file was
+  a thumbnail there, a picture put into a cell was as wide as the page, and text and rows ran over both.
+
 ## 0.12.0 — 2026-12-30
 
 ### Breaking changes

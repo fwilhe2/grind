@@ -137,6 +137,14 @@ pub(crate) fn meta_of(doc: &Document) -> grind_core::odf::Meta {
 
 /// Serialise a document. See [`Form`].
 pub fn write_bytes(doc: &Document, form: Form) -> Result<Vec<u8>> {
+    let mut sized;
+    let doc = if doc.markdown.is_some() && form != Form::Projection {
+        sized = doc.clone();
+        app::structure::size_pictures(&mut sized);
+        &sized
+    } else {
+        doc
+    };
     let bytes = odf::write(doc, form)?;
     if form == Form::Projection || doc.meta.is_empty() {
         return Ok(bytes);

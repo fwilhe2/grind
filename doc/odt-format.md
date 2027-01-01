@@ -1007,7 +1007,9 @@ oracle turned out to be unable to answer the font questions (fact 4).
    Either way the frame **takes no room and is centred** across the text area: the paragraph
    after it started where it did with no picture, beside it. That is the default of a frame
    with no graphic style, and is not what this suite draws for the frame it writes (the picture
-   at the left, the text below it); writing a style that says so is not built.
+   at the left, the text below it). So a picture with no anchor of its own is written `as-char`:
+   in a table cell of a row, LibreOffice then makes the row as tall as the picture, and text
+   after it starts below (`MEASURED`, 2027-01-01, two pictures side by side in two rows).
 51. **Kerning is on unless a style turns it off** — `MEASURED` (2026-11-14, 26.8.2.2, Liberation
    Serif 24 pt, `AVATAR x office x` in paragraphs whose automatic styles differ only in
    `style:letter-kerning`, rng:13705). With the attribute absent — and no default style stating

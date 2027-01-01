@@ -60,11 +60,58 @@ pub(super) fn column_widths(doc: &crate::Document, index: usize) -> Option<(Stri
     Some((table, widths))
 }
 
+/// How wide a picture in the block at `index` may be, in millimetres: the text, or its cell's
+/// columns less a millimetre on either side, which keeps the pictures of one row apart.
+fn room(doc: &crate::Document, index: usize) -> f64 {
+    const GAP: f64 = 1.0;
+    let cell = doc.block(index).and_then(|block| block.cell.as_ref());
+    match cell.zip(column_widths(doc, index)) {
+        Some((cell, (_, widths))) => {
+            let first = (cell.column as usize).min(widths.len());
+            let last = (first + cell.columns_spanned.max(1) as usize).min(widths.len());
+            widths[first..last].iter().sum::<f64>() - 2.0 * GAP
+        }
+        None => doc.page.unwrap_or_default().text_width(),
+    }
+}
+
+/// Give every picture that states no size its own, no wider than it has room for. Markdown states
+/// none, and an ODF frame has to (`doc/odt-format.md` §5c fact 50).
+pub(crate) fn size_pictures(doc: &mut crate::Document) {
+    for index in 0..doc.blocks.len() {
+        let sizeless = |run: &Run| {
+            matches!(
+                run,
+                Run::Image {
+                    width: None,
+                    height: None,
+                    ..
+                }
+            )
+        };
+        if !doc.blocks[index].runs.iter().any(sizeless) {
+            continue;
+        }
+        let measure = room(doc, index);
+        for run in &mut doc.blocks[index].runs {
+            if let Run::Image {
+                data,
+                width: width @ None,
+                height: height @ None,
+                ..
+            } = run
+            {
+                (*width, *height) = picture::own_size(data, measure).unzip();
+            }
+        }
+    }
+}
+
 impl App {
     /// Insert an image at a caret (`doc/text-core.md`'s `draw:frame` row): one [`Run::Image`]
     /// occupying one caret position, like a tab, so erasing, splitting and Backspace treat it as a
     /// whole. `mime` is a MIME type; `width` and `height` are optional ODF lengths (`"5cm"`),
-    /// verbatim. With neither, the picture gets its own size (`picture::own_size`).
+    /// verbatim. With neither, the picture gets its own size (`picture::own_size`), no wider than its cell.
     pub fn insert_image(
         &self,
         at: Caret,
@@ -75,10 +122,7 @@ impl App {
     ) -> Result<()> {
         self.mutate(|state| {
             let (width, height) = match (width, height) {
-                (None, None) => {
-                    let measure = state.doc.page.unwrap_or_default().text_width();
-                    picture::own_size(&data, measure).unzip()
-                }
+                (None, None) => picture::own_size(&data, room(&state.doc, at.block)).unzip(),
                 stated => stated,
             };
             let mut block = block_at(state, at.block)?;
@@ -89,8 +133,7 @@ impl App {
                 data,
                 width,
                 height,
-                // An inserted image is anchored to its paragraph; a document's own anchor is kept
-                // verbatim (`Run::Image::anchor`).
+                // Written as a character of its line; a document's own anchor is kept verbatim.
                 anchor: None,
                 title: None,
                 description: None,
@@ -145,7 +188,7 @@ impl App {
     /// edit to a picture, a crop or a float position its frame had is not carried over.
     pub fn replace_image(&self, at: Caret, mime: String, data: Vec<u8>) -> Result<()> {
         self.mutate(|state| {
-            let measure = state.doc.page.unwrap_or_default().text_width();
+            let measure = room(&state.doc, at.block);
             let mut block = block_at(state, at.block)?;
             let index = image_run(&block, at)?;
             if let Run::Image {
@@ -381,6 +424,13 @@ impl App {
             let mut blocks = commonmark::parse(markdown, &mut state.doc, resolve);
             if let Some(cell) = cell_at(&state.doc.blocks, index) {
                 into_cell(&mut blocks, &cell)?;
+            }
+            if state.doc.markdown.is_none() {
+                let mut read = crate::Document::empty();
+                read.page = state.doc.page;
+                read.blocks = blocks;
+                size_pictures(&mut read);
+                blocks = read.blocks;
             }
             let count = blocks.len();
             if count == 0 {

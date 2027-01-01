@@ -144,9 +144,9 @@ fn a_regenerated_document_writes_the_flat_shape_and_reads_it_back() {
             unreachable!()
         };
         assert_eq!(mime, "image/png");
-        // An image with no anchor of its own is written anchored to its paragraph, which is
-        // what a picture on a line of its own is — so it comes back saying so.
-        assert_eq!(anchor.as_deref(), Some("paragraph"));
+        // An image with no anchor of its own is written as a character of its line,
+        // which LibreOffice gives room — so it comes back saying so.
+        assert_eq!(anchor.as_deref(), Some("as-char"));
         assert_eq!(data, PIXELS);
         assert_eq!(width.as_deref(), Some("5cm"));
         assert_eq!(height.as_deref(), Some("5cm"));
@@ -443,21 +443,21 @@ fn an_inserted_picture_states_its_own_size() {
     };
     assert_eq!(
         size(png(200, 100), None),
-        r#" text:anchor-type="paragraph" svg:width="52.917mm" svg:height="26.458mm""#
+        r#" text:anchor-type="as-char" svg:width="52.917mm" svg:height="26.458mm""#
     );
     // A4 with 2 cm margins leaves 17 cm.
     assert_eq!(
         size(png(4000, 1000), None),
-        r#" text:anchor-type="paragraph" svg:width="170.000mm" svg:height="42.500mm""#
+        r#" text:anchor-type="as-char" svg:width="170.000mm" svg:height="42.500mm""#
     );
     assert_eq!(
         size(png(200, 100), Some("3cm")),
-        r#" text:anchor-type="paragraph" svg:width="3cm""#,
+        r#" text:anchor-type="as-char" svg:width="3cm""#,
         "what the caller states is kept"
     );
     assert_eq!(
         size(PIXELS.to_vec(), None),
-        r#" text:anchor-type="paragraph""#,
+        r#" text:anchor-type="as-char""#,
         "bytes that say no size get none"
     );
 }
@@ -862,4 +862,57 @@ fn a_picture_shown_alike_everywhere_keeps_its_look_when_split_off() {
     };
     assert!(split_crop("fr1").is_some(), "shown alike");
     assert!(split_crop("fr2").is_none(), "shown two ways");
+}
+
+/// The `draw:frame` opening tags `app` writes.
+fn frames(app: &grind_text::App) -> Vec<String> {
+    let flat = app.save_bytes(Form::Flat).unwrap();
+    let flat = String::from_utf8(flat).unwrap();
+    flat.split("<draw:frame")
+        .skip(1)
+        .map(|frame| frame.split('>').next().unwrap().trim().to_owned())
+        .collect()
+}
+
+/// Pictures side by side in a table are as wide as their columns, however they came there, and
+/// stand in their line, where LibreOffice gives them room.
+#[test]
+fn pictures_in_a_table_fit_their_columns() {
+    use grind_text::{App, Caret, commonmark};
+
+    let measure = grind_core::page::PageGeometry::default().text_width();
+    let fits = |frames: &[String]| {
+        assert_eq!(frames.len(), 2, "{frames:?}");
+        for frame in frames {
+            assert!(frame.contains(r#"text:anchor-type="as-char""#), "{frame}");
+            let width = frame.split("svg:width=\"").nth(1).unwrap();
+            let width = width.split('"').next().unwrap();
+            let width = grind_core::style::length_mm(width).unwrap();
+            assert!((width - (measure / 2.0 - 2.0)).abs() < 0.1, "{width}");
+        }
+    };
+
+    let app = App::new();
+    grind_text::table::insert_below(&app, 0, 1, 2).unwrap();
+    let cells: Vec<usize> = (0..app.block_count())
+        .filter(|&block| app.table(block).is_some())
+        .collect();
+    for &block in &cells {
+        let at = Caret { block, offset: 0 };
+        app.insert_image(at, "image/png".to_owned(), png(4000, 1000), None, None)
+            .unwrap();
+    }
+    fits(&frames(&app));
+
+    let markdown = "| One | Two |\n| --- | --- |\n| ![](a.png) | ![](b.png) |\n";
+    let resolve = |_: &str| Some(png(4000, 1000));
+    let app = App::new();
+    app.import_markdown(0, markdown, &resolve).unwrap();
+    fits(&frames(&app));
+
+    let doc = commonmark::document(markdown, &resolve);
+    let bytes = grind_text::write_bytes(&doc, Form::Flat).unwrap();
+    let app = App::new();
+    app.open_bytes("made.fodt", &bytes).unwrap();
+    fits(&frames(&app));
 }

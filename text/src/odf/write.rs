@@ -2596,7 +2596,8 @@ fn run(out: &mut String, run: &Run, pool: &Pool) {
 /// One `draw:frame` holding a `draw:image`, always the flat shape (R3): an unedited paragraph
 /// splices its own frame back, wrapper and all. The anchor is the document's own, since without
 /// `text:anchor-type` an `as-char` picture would move to the top of its paragraph (loop C found
-/// it); an inserted image gets `paragraph`.
+/// it); one of ours is `as-char`, the character of its line the model has it as, since a frame on
+/// its paragraph takes no room in LibreOffice (`doc/odt-format.md` §5c fact 50).
 fn image(
     out: &mut String,
     mime: &str,
@@ -2609,7 +2610,7 @@ fn image(
     let _ = write!(
         out,
         "<draw:frame text:anchor-type=\"{}\"",
-        esc(anchor.unwrap_or("paragraph"))
+        esc(anchor.unwrap_or("as-char"))
     );
     if let Some(width) = width {
         let _ = write!(out, " svg:width=\"{}\"", esc(width));
