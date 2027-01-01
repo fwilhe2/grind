@@ -2,9 +2,18 @@
 
 grind is the office suite I dreamed of for years. Native ui on all platforms. Focused on the essential features. Full featured cli. [OpenDocument](https://www.oasis-open.org/tc-opendocument/) first.
 
-![](README.images/img-d25ca9c15e0da1f0.png)
+## Screenshots
 
-![](README.images/img-56ec048259c3fade.png)
+### On Linux
+
+![Spreadsheet Window Screenshot](images/sheet.png)
+
+![Text Window Screenshot](images/text.png)
+
+### On Windows
+
+| ![](images/sheet-windows.png) | ![](images/text-windows.png) |
+| --- | --- |
 
 # Why this project exists?
 
@@ -122,7 +131,7 @@ s
 
 For the times where you start with a 'calculator' app first, but notice a spreadsheet would have been easier to work with later. Define variables, use familiar functions, edit your calculations, promote them to a *real* spreadsheet later.
 
-![](README.images/img-887391a8f828f946.png)
+![](images/tape.png)
 
 ## 5. A CLI that can do everything
 
