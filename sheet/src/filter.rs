@@ -21,9 +21,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 pub use crate::condition::{Condition, Test};
+use crate::formula::value::{Value, nearly};
 use crate::model::{CellValue, Document, Pos, Sheet};
 pub use crate::numfmt::Op;
 pub use crate::pick::{Picker, Row, Ticked};
+use crate::sort::Places;
+use crate::validation::order_of;
 
 /// A value a field's column holds.
 pub(crate) struct Offered {
@@ -34,16 +37,37 @@ pub(crate) struct Offered {
 }
 
 /// The distinct values a field's column holds, in the order a dropdown lists them, including the
-/// ones currently hidden, the heading excluded. The empty cell first, then numbers (dates and
-/// times among them) by value, then everything else as a sort orders it in the document's locale
-/// (`doc/sort.md`), so `ä` lists with `a` — numbers by their text would put `2,250.00 €` before
-/// `220.00 €`.
-pub(crate) fn offered(doc: &Document, sheet: &Sheet, filter: &Filter, field: u32) -> Vec<Offered> {
+/// ones currently hidden, the heading excluded. First the values of the list the column's cells
+/// take theirs from, in its order ([`order_of`]). Of the others the empty cell comes first, then
+/// numbers (dates and times among them) by value, then everything else as a sort orders it in the
+/// document's locale (`doc/sort.md`), so `ä` lists with `a` — numbers by their text would put
+/// `2,250.00 €` before `220.00 €`.
+pub(crate) fn offered(doc: &Document, sheet: usize, filter: &Filter, field: u32) -> Vec<Offered> {
+    let listed = order_of(
+        doc,
+        sheet,
+        filter.column(field),
+        filter.first_data_row()..=filter.end.row,
+    )
+    .unwrap_or_default();
+    let texts = (listed.iter().enumerate()).filter_map(|(at, value)| match value {
+        Value::Text(text) => Some((at, text.clone())),
+        _ => None,
+    });
+    let places = Places::new(texts, false);
+    let place = |value: &CellValue| match value {
+        CellValue::Text(text) => places.of(text),
+        CellValue::Number(n) => (listed.iter())
+            .position(|one| matches!(one, Value::Number(listed) if nearly(*listed, *n))),
+        CellValue::Bool(b) => listed.iter().position(|one| *one == Value::Bool(*b)),
+        CellValue::Empty => None,
+    };
+    let sheet = &doc.sheets[sheet];
     let locale = doc.locale.as_ref();
     let collator = crate::sort::collator(locale, false);
     let col = filter.column(field);
     // Near the order wanted, which spares the collator most of its comparisons.
-    let mut distinct: BTreeMap<String, (u8, f64, Option<f64>)> = BTreeMap::new();
+    let mut distinct: BTreeMap<String, (usize, u8, f64, Option<f64>)> = BTreeMap::new();
     for row in filter.first_data_row()..=filter.end.row {
         let pos = Pos::new(row, col);
         let text = crate::render_in(sheet, pos, doc.null_date, locale);
@@ -51,22 +75,25 @@ pub(crate) fn offered(doc: &Document, sheet: &Sheet, filter: &Filter, field: u32
         distinct.entry(text).or_insert_with(|| {
             let value = sheet.get(pos);
             let number = number_shown(sheet, pos, &value);
-            match value {
-                _ if empty => (0, 0.0, number),
-                CellValue::Number(n) => (1, n, number),
-                _ => (2, 0.0, number),
-            }
+            let (kind, n) = match value {
+                _ if empty => (0, 0.0),
+                CellValue::Number(n) => (1, n),
+                _ => (2, 0.0),
+            };
+            let place = place(&value).filter(|_| !empty);
+            (place.unwrap_or(usize::MAX), kind, n, number)
         });
     }
     let mut values: Vec<_> = distinct.into_iter().collect();
     values.sort_by(|(a, x), (b, y)| {
         x.0.cmp(&y.0)
-            .then(x.1.total_cmp(&y.1))
+            .then(x.1.cmp(&y.1))
+            .then(x.2.total_cmp(&y.2))
             .then_with(|| collator.compare(a, b))
             .then_with(|| a.cmp(b))
     });
     (values.into_iter())
-        .map(|(text, (_, _, number))| Offered { text, number })
+        .map(|(text, (_, _, _, number))| Offered { text, number })
         .collect()
 }
 
@@ -388,7 +415,7 @@ mod tests {
         let mut filter = Filter::new("f", Pos::new(0, 1), Pos::new(8, 1));
         let offer = |filter: &Filter| {
             let doc = &app.state.read().unwrap().doc;
-            let values = offered(doc, &doc.sheets[0], filter, 0);
+            let values = offered(doc, 0, filter, 0);
             values.into_iter().map(|v| v.text).collect::<Vec<_>>()
         };
         assert_eq!(offer(&filter), ["", "-1", "9", "10", "a", "ä", "b"]);

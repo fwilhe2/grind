@@ -422,3 +422,67 @@ fn a_comparison_moves_with_its_column() {
     app.delete_cols(0, 2, 1).unwrap();
     assert_eq!(on(&app), []);
 }
+
+/// A column whose cells all take their values from one list offers them in that list's order, and
+/// what the list does not have after them. Only values the column holds are offered.
+#[test]
+fn a_dropdown_has_the_order_of_the_columns_own_list() {
+    use grind_sheet::validation::{Accepts, Listing, Validation, list_from};
+    let app = App::new();
+    let words = ["Rating", "good", "excellent", "Slow", "not rated", "good"];
+    for (row, word) in words.iter().enumerate() {
+        app.set_cell(0, Pos::new(row as u32, 0), CellValue::from(*word))
+            .unwrap();
+    }
+    for (row, word) in ["slow", "usable", "good", "excellent"].iter().enumerate() {
+        app.set_cell(0, Pos::new(row as u32, 3), CellValue::from(*word))
+            .unwrap();
+    }
+    // Row 7 is empty.
+    let filter = Filter::new("f", Pos::new(0, 0), Pos::new(6, 0));
+    app.set_filter(0, Some(filter)).unwrap();
+    let rule = |first: u32, last: u32, accepts: Accepts, listing| {
+        let rule = Validation {
+            listing,
+            ..Validation::over(Pos::new(first, 0), Pos::new(last, 0), accepts)
+        };
+        app.clear_validation(0, Pos::new(0, 0), Pos::new(9, 0))
+            .unwrap();
+        app.set_validation(0, rule).unwrap();
+        offered(&app)
+    };
+    let a_to_z = ["(empty)", "excellent", "good", "not rated", "Slow"];
+    assert_eq!(offered(&app), a_to_z);
+    let cells = || list_from(&app, "D1:D4").unwrap();
+    let ranked = ["Slow", "good", "excellent", "(empty)", "not rated"];
+    assert_eq!(rule(1, 6, cells(), Listing::Unsorted), ranked);
+    assert_eq!(rule(0, 9, cells(), Listing::Hidden), ranked);
+    let typed = Accepts::OneOf(["excellent", "not rated", "slow"].map(str::to_owned).into());
+    assert_eq!(
+        rule(1, 6, typed, Listing::Unsorted),
+        ["excellent", "not rated", "Slow", "(empty)", "good"]
+    );
+    // One offered A to Z, one that leaves a cell out, one that differs from row to row.
+    assert_eq!(rule(1, 6, cells(), Listing::Sorted), a_to_z);
+    assert_eq!(rule(1, 5, cells(), Listing::Unsorted), a_to_z);
+    let moving = Accepts::From("[.D1:.D4]".to_owned());
+    assert_eq!(rule(1, 6, moving, Listing::Unsorted), a_to_z);
+}
+
+/// Numbers have their place in a list as words do.
+#[test]
+fn a_dropdown_has_numbers_in_the_order_of_a_list() {
+    use grind_sheet::validation::{Accepts, Validation};
+    let app = App::new();
+    for (row, n) in [1.0, 2.0, 3.0, 4.0].into_iter().enumerate() {
+        app.set_cell(0, Pos::new(row as u32 + 1, 0), CellValue::Number(n))
+            .unwrap();
+    }
+    let (start, end) = (Pos::new(1, 0), Pos::new(4, 0));
+    app.set_filter(0, Some(Filter::new("f", Pos::new(0, 0), end)))
+        .unwrap();
+    let list = Accepts::OneOf(["3", "1", "2"].map(str::to_owned).into());
+    app.set_validation(0, Validation::over(start, end, list))
+        .unwrap();
+    assert_eq!(offered(&app), ["3", "1", "2", "4"]);
+}

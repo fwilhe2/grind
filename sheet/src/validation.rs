@@ -8,6 +8,7 @@
 
 use grind_core::{tr, tr_later};
 use std::collections::HashMap;
+use std::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
 
@@ -824,6 +825,40 @@ pub fn offered_at(app: &crate::App, sheet: usize, selection: crate::nav::Selecti
     (list && rule.listing != Listing::Hidden).then_some(at)
 }
 
+/// The values of a list for the cell at `pos`, in the list's order; `None` for what is no list.
+fn values_of(doc: &Document, sheet: usize, pos: Pos, accepts: &Accepts) -> Option<Vec<Value>> {
+    match accepts {
+        Accepts::OneOf(entries) => Some(
+            (entries.iter())
+                .map(|entry| from_cell(crate::typed_value(doc, sheet, pos, entry)))
+                .collect(),
+        ),
+        Accepts::From(formula) => {
+            let expr = parse(formula).ok()?;
+            let found = Engine::new(doc).matrix(&expr, Address::new(sheet, pos));
+            Some(found.values().to_vec())
+        }
+        _ => None,
+    }
+}
+
+/// The values of the one list that all of these rows of a column take theirs from, in its order;
+/// `None` without one, and for a list offered A to Z.
+pub(crate) fn order_of(
+    doc: &Document,
+    sheet: usize,
+    col: u32,
+    mut rows: RangeInclusive<u32>,
+) -> Option<Vec<Value>> {
+    let (first, last) = (Pos::new(*rows.start(), col), Pos::new(*rows.end(), col));
+    let rule = doc.sheet(sheet)?.validation_at(first)?;
+    let accepts = rule.at(first);
+    let one = rule.listing != Listing::Sorted
+        && rows.all(|row| rule.covers(Pos::new(row, col)))
+        && accepts == rule.at(last);
+    values_of(doc, sheet, first, &accepts).filter(|_| one)
+}
+
 /// What the list of the cell at `pos` offers, each entry once; nothing without a list.
 #[must_use]
 pub fn choices(app: &crate::App, sheet: usize, pos: Pos) -> Vec<Choice> {
@@ -837,32 +872,27 @@ pub fn choices(app: &crate::App, sheet: usize, pos: Pos) -> Vec<Choice> {
     };
     let state = app.state.read().unwrap();
     let doc = &state.doc;
-    let mut values: Vec<(Value, String)> = match &accepts {
-        Accepts::OneOf(entries) => (entries.iter())
-            .map(|entry| {
-                let value = crate::typed_value(doc, sheet, pos, entry);
-                (from_cell(value), entry.clone())
+    let Some(listed) = values_of(doc, sheet, pos, &accepts) else {
+        return Vec::new();
+    };
+    let mut values: Vec<(Value, String)> = if let Accepts::OneOf(entries) = &accepts {
+        listed.into_iter().zip(entries.iter().cloned()).collect()
+    } else {
+        let spelled = |value: &Value| {
+            let cell = match value {
+                Value::Number(n) => CellValue::Number(*n),
+                Value::Bool(b) => CellValue::Bool(*b),
+                Value::Text(text) => CellValue::Text(text.clone()),
+                Value::Empty | Value::Error(_) => return String::new(),
+            };
+            crate::numfmt::general_in(&cell, kind, doc.null_date, doc.locale.as_ref())
+        };
+        (listed.into_iter())
+            .map(|value| {
+                let shown = spelled(&value);
+                (value, shown)
             })
-            .collect(),
-        Accepts::From(formula) => {
-            let Ok(expr) = parse(formula) else {
-                return Vec::new();
-            };
-            let found = Engine::new(doc).matrix(&expr, Address::new(sheet, pos));
-            let spelled = |value: &Value| {
-                let cell = match value {
-                    Value::Number(n) => CellValue::Number(*n),
-                    Value::Bool(b) => CellValue::Bool(*b),
-                    Value::Text(text) => CellValue::Text(text.clone()),
-                    Value::Empty | Value::Error(_) => return String::new(),
-                };
-                crate::numfmt::general_in(&cell, kind, doc.null_date, doc.locale.as_ref())
-            };
-            (found.values().iter())
-                .map(|value| (value.clone(), spelled(value)))
-                .collect()
-        }
-        _ => return Vec::new(),
+            .collect()
     };
     values.retain(|(_, shown)| !shown.is_empty());
     if rule.listing == Listing::Sorted {

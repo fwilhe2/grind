@@ -531,7 +531,7 @@ impl App {
     pub fn filter_list(&self, sheet: usize, field: u32) -> Result<Option<Picker>> {
         let state = self.state.read().unwrap();
         let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
-        Ok((s.filter()).map(|filter| Picker::open(&state.doc, s, filter, field)))
+        Ok((s.filter()).map(|filter| Picker::open(&state.doc, sheet, filter, field)))
     }
 
     /// The rows the filter hides, in order; empty without a filter.

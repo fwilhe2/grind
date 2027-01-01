@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 
 use crate::condition::{Condition, is_unfinished};
 use crate::filter::{Filter, offered};
-use crate::model::{CellValue, Document, NumberKind, Pos, Sheet};
+use crate::model::{CellValue, Document, NumberKind, Pos};
 
 /// How many rows a window draws at once; the rest are said to be there ([`Picker::unlisted`]) and
 /// count like any other.
@@ -72,7 +72,7 @@ pub struct Picker {
 impl Picker {
     /// The list of `field`. One nobody has filtered keeps every value it has, so all of them are
     /// ticked, and one with a condition opens with it typed.
-    pub(crate) fn open(doc: &Document, sheet: &Sheet, filter: &Filter, field: u32) -> Self {
+    pub(crate) fn open(doc: &Document, sheet: usize, filter: &Filter, field: u32) -> Self {
         let kept = filter.keep.get(&field);
         let values: Vec<Value> = offered(doc, sheet, filter, field)
             .into_iter()
@@ -83,6 +83,7 @@ impl Picker {
                 number: value.number,
             })
             .collect();
+        let sheet = &doc.sheets[sheet];
         let mut absent = kept.cloned().unwrap_or_default();
         for value in &values {
             absent.remove(&value.text);

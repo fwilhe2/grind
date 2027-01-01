@@ -81,6 +81,7 @@ Decisions:
 
 1. **The order is asked for, never guessed.** A validation list says what may be typed, not what
    ranks above what: countries have no rank, and `not rated` has to be in the list to be accepted.
+   The list behind a filter's button does follow it, unasked, since that changes only what is shown.
 2. **Text that is not in the list comes after what is, ascending and descending**, collated among
    itself in the sort's direction. LibreOffice puts it first when descending, which would head a
    best-first sort with `not rated`; this is a deliberate difference.
