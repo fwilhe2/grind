@@ -9,9 +9,7 @@ What changed for the people who use grind, release by release. `## Unreleased` i
 the next release's notes: every change someone using grind would notice adds a line there as it
 lands, and the release workflow publishes the section as it stands.
 
-## Unreleased
-
-### Breaking changes
+## 0.12.2 — 2027-01-01
 
 ### Changes
 
@@ -19,8 +17,6 @@ lands, and the release workflow publishes the section as it stands.
   `https://github.com/fwilhe2/grind/releases/latest/download/grind-x86_64.msi` for Windows, and in its place `Grind.pkg`
   for the Mac, `grind-sheet-gtk_amd64.deb` and `grind-text-gtk_amd64.deb` for Debian and Ubuntu,
   `grind-sheet-gtk.x86_64.rpm` and `grind-text-gtk.x86_64.rpm` for Fedora.
-
-### Fixes
 
 ## 0.12.1 — 2027-01-01
 
