@@ -9,15 +9,14 @@ What changed for the people who use grind, release by release. `## Unreleased` i
 the next release's notes: every change someone using grind would notice adds a line there as it
 lands, and the release workflow publishes the section as it stands.
 
-## Unreleased
-
-### Breaking changes
+## 0.12.1 — 2027-01-01
 
 ### Changes
 
 - A picture put into a Markdown file from the file's own folder, or a folder in it, is linked where it is. It was copied
   into a folder of its own. A picture from anywhere else is still copied there, and the browser, which is not told where a
   picture is, still puts it into the file.
+
 ### Fixes
 
 - On Windows, the title bar and the taskbar show grind's icon instead of a blank window's.
