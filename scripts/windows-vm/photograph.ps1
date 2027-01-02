@@ -96,7 +96,8 @@ Add-Type -AssemblyName System.Windows.Forms
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 if ($screen.Width -lt $width -or $screen.Height -lt $height) { throw "the screen is too small: $screen" }
 $themes = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-foreach ($dark in "", "-dark") {
+foreach ($scheme in Get-Content $work\schemes.txt) {
+    $dark = if ($scheme -eq "dark") { "-dark" } else { "" }
     foreach ($key in "AppsUseLightTheme", "SystemUsesLightTheme") {
         Set-ItemProperty $themes $key ([int] ($dark -eq "")) -Type DWord
     }

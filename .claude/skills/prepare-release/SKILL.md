@@ -1,6 +1,6 @@
 ---
 name: prepare-release
-description: Get main ready for the next release before Actions → Release runs. Compacts and rewrites CHANGELOG.md's Unreleased section, reviews issues/ for what the notes must say, checks Rust, npm, Actions and image dependencies for open CVEs, hunts half-built features and claims the docs make that the code does not keep, and reports a ranked list. Use when the user says prepare, check or get ready for a release, or asks what to do before releasing.
+description: Get main ready for the next release before Actions → Release runs. Compacts and rewrites CHANGELOG.md's Unreleased section, reviews issues/ for what the notes must say, checks Rust, npm, Actions and image dependencies for open CVEs, hunts half-built features and claims the docs make that the code does not keep, says which of the README's pictures would change, and reports a ranked list. Use when the user says prepare, check or get ready for a release, or asks what to do before releasing.
 ---
 
 # Prepare a release
@@ -180,6 +180,12 @@ git diff $(git describe --tags --abbrev=0) -- doc/feature-matrix.md   # what mov
   Never point such a loop, or any writing command, at `README.md`.
 - **Messages a user sees**: refusals read as sentences, with no internal prefix, crate name or
   `Debug` output; `--help` has no `doc/` references or R-ids (`CLAUDE.md`).
+- **The README's pictures**: `scripts/screenshots.sh --compare` photographs every shell shown in
+  `images/` from the checkout and says, for each picture, whether it would change (Linux, a few
+  minutes; it starts the Windows of `scripts/windows-vm.sh`). Look at each `CHANGED` one in
+  `screenshots/compare/` (old, new, what differs) and say in the report what changed and whether a
+  commit since the last pictures explains it: one that none explains may be a drawing bug. Name what
+  was `NOT CHECKED` and why. **Never replace them unasked**: `--images` does it, once the user says so.
 - **clerk** (`../clerk`): a public item removed or changed since the tag that clerk calls is named
   in the report, so the next `cargo update -p grind-open` there is expected to need work.
 - **Version and packaging**: main carries `-dev`, nobody bumped it by hand
@@ -195,6 +201,8 @@ run again if the section changed since step 1). Then one ranked list, most impor
 2. **Should do**: small bugs from issues, half-built features to finish or hide, missing guide or
    changelog lines.
 3. **Can wait**: compatibility rankings, `TODO:` checks that need a person, issues for after.
+
+Then the README's pictures (step 5): which would change, and why, or that none would.
 
 Each item: what, where (`file:line`), and the proposed fix in a sentence. Say what was done already
 (the changelog rewrite, dependency updates, ticked boxes) with commit hashes. Then ask which of the

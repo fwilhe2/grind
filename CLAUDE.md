@@ -170,6 +170,8 @@ scripts/run.sh win32                                       # link with cargo-xwi
                                                            #   (arm64 Windows on an arm64 host)
 scripts/screenshots.sh --windows                           # the real window in a real Windows, photographed
                                                            #   (scripts/windows-vm.sh, installed once from an ISO)
+scripts/screenshots.sh --compare                           # which of images/' pictures would change (--images replaces
+                                                           #   them: only when the user asks)
 env -u DISPLAY wine target/x86_64-pc-windows-msvc/debug/grind-win32.exe book.fods --render-to /tmp/f.bmp
 RUN=wine .github/scripts/win32-drive.sh target/x86_64-pc-windows-msvc/debug/grind-win32.exe /tmp/drive
                                                            # ui_win32/drive/'s scripts, played into the window

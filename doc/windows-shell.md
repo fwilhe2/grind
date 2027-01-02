@@ -1352,11 +1352,11 @@ minute from `start` to the desktop, two and a half minutes for the eight picture
 `scripts/screenshots.sh --windows` is a `run`. It photographs the documents the GTK shells are
 photographed with, at the same 1024 × 682, in the window a person has: title bar, system theme and real
 fonts. The tape is typed in by `--drive`, and its two pictures are 728 high, since its dialog is taller than
-the window. Two runs give the same bytes, but for the caret in the tape's line.
+the window. Two runs give the same bytes, but for the text cursor.
 
-It builds the checkout's `grind-win32.exe` with `cargo xwin` first. Built
-without `llvm-rc` (Fedora's `llvm`), that has neither icon nor manifest, and the title bar shows Windows'
-generic icon; the build says so in a warning.
+It builds the checkout's `grind-win32.exe` with `cargo xwin` first, and
+refuses without `llvm-rc` (Fedora's `llvm`): the program would have neither icon nor manifest, and the
+title bar would show Windows' generic icon.
 
 **What Wine cannot speak for**, and what therefore needs a real Windows machine before any claim
 about it is made here:

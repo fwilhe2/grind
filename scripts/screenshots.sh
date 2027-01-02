@@ -9,6 +9,12 @@
 #   scripts/screenshots.sh --windows [output-directory]      # the Windows shell's, from Linux
 #   scripts/screenshots.sh --web [output-directory]          # the browser version's
 #   scripts/screenshots.sh --tui [output-directory]          # the terminal shell's
+#   scripts/screenshots.sh --compare    # which of the README's pictures would change; changes none
+#   scripts/screenshots.sh --images     # the same, and puts the changed ones in images/
+#
+# The last two are for Linux. They photograph every shell images/ has a picture of, as `sheet.png` of the
+# Linux one and `sheet-web.png`, `-tui`, `-windows` of the others (scripts/screenshots/compare.py), in
+# light mode only.
 #
 # Run it on Linux, Windows (Git Bash or MSYS2) and macOS in turn; each run photographs only the
 # shell native to the machine it is on, light and dark. The documents are built through the CLI
@@ -28,7 +34,7 @@
 # Everything photographed is built first, from this checkout as it stands (debug builds; the page in
 # ui_web/dist is one afterwards, too). An installed grind is never used. Linux without --desktop
 # needs gtk4-broadwayd and firefox; --web and --tui need firefox and node, --tui also tmux; --web what
-# ui_web/build.sh asks for, and --windows cargo-xwin.
+# ui_web/build.sh asks for, and --windows cargo-xwin and llvm-rc.
 
 set -euo pipefail
 
@@ -42,6 +48,31 @@ case "$(uname -s)" in
     *) echo "screenshots: no native shell for $(uname -s)" >&2; exit 1 ;;
 esac
 
+if [ "${1:-}" = --compare ] || [ "${1:-}" = --images ]; then
+    [ "$platform" = linux ] || die "$1 is for Linux"
+    compare="$root/scripts/screenshots/compare.py"
+    shells=$(python3 "$compare" shells) || exit 1
+    done=()
+    for shell in $shells; do
+        option=(--light --"$shell")
+        [ "$shell" = linux ] && option=(--light)
+        if "$0" "${option[@]}" >/dev/null; then
+            done+=("$shell")
+        else
+            echo "screenshots: no pictures of $shell, for the reason above" >&2
+        fi
+    done
+    mode=report
+    [ "$1" = --images ] && mode=replace
+    exec python3 "$compare" "$mode" "${done[@]}"
+fi
+
+# --light is how --compare and --images call this script.
+schemes=(light dark)
+if [ "${1:-}" = --light ]; then
+    schemes=(light)
+    shift
+fi
 desktop=
 if [ "${1:-}" = --desktop ]; then
     desktop=1
@@ -59,6 +90,7 @@ out=${1:-$root/screenshots/${platform%_vm}}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 work=$(mktemp -d)
+own_config=${XDG_CONFIG_HOME:-}
 pids=()
 cleanup() {
     for pid in "${pids[@]+"${pids[@]}"}"; do kill "$pid" 2>/dev/null || true; done
@@ -74,9 +106,20 @@ case "$platform" in
     windows) build -p grind-cli -p grind-win32 ;;
     windows_vm)
         command -v cargo-xwin >/dev/null || die "no cargo-xwin; run: cargo install cargo-xwin"
+        command -v llvm-rc >/dev/null ||
+            die "no llvm-rc, without which grind has no icon; install the package llvm"
         build -p grind-cli
-        (cd "$root" && cargo xwin build -p grind-win32 --target x86_64-pc-windows-msvc >&2) ||
-            die "the build failed"
+        win32="$built/x86_64-pc-windows-msvc/debug/grind-win32.exe"
+        xwin() {
+            (cd "$root" && cargo xwin build -p grind-win32 --target x86_64-pc-windows-msvc >&2) ||
+                die "the build failed"
+        }
+        xwin
+        # Built before llvm-rc was there, it is not built again by itself.
+        if ! grep -qa Microsoft.Windows.Common-Controls "$win32"; then
+            touch "$root/ui_win32/build.rs"
+            xwin
+        fi
         ;;
     macos) build -p grind-cli -p grind-mac ;;
     tui) build -p grind-cli -p grind-tui ;;
@@ -322,7 +365,7 @@ shoot_linux() {
         mkdir -p "$work/firefox"
         broadway
     fi
-    for scheme in light dark; do
+    for scheme in "${schemes[@]}"; do
         suffix=${scheme/light/}
         suffix=${suffix:+-$suffix}
         export ADW_DEBUG_COLOR_SCHEME="prefer-$scheme"
@@ -354,10 +397,16 @@ shoot_windows() {
 # The same window a person has, photographed from a Windows that is thrown away afterwards.
 shoot_windows_vm() {
     mkdir -p "$work/vm"
-    cp "$built/x86_64-pc-windows-msvc/debug/grind-win32.exe" "$work/vm/"
+    cp "$win32" "$work/vm/"
     cp "$work"/{invoices.fods,brief.fodt,quote.txt,quote.fods} "$work/vm/"
     cp "$root/scripts/windows-vm/photograph.ps1" "$work/vm/run.ps1"
-    "$root/scripts/windows-vm.sh" run "$work/vm" "$out"
+    printf '%s\n' "${schemes[@]}" >"$work/vm/schemes.txt"
+    # With the settings folder of whoever runs this: libvirt's daemon outlives the script, and the
+    # next run would find it looking for the private one.
+    (
+        if [ -n "$own_config" ]; then XDG_CONFIG_HOME=$own_config; else unset XDG_CONFIG_HOME; fi
+        "$root/scripts/windows-vm.sh" run "$work/vm" "$out"
+    )
 }
 
 # A drive opens a real window, so the picture has the title bar a person sees. The appearance is
@@ -400,7 +449,7 @@ shoot_web() {
             console.log(process.argv[1] + "/d/" + docs.find((d) => d.name === process.argv[2]).id);
         })' "$base" "$1"
     }
-    for scheme in light dark; do
+    for scheme in "${schemes[@]}"; do
         node "$root/scripts/screenshots/photograph.mjs" "$scheme" "$out" "$work" \
             web sheet 127.0.0.1:8080 "$(link invoices.fods)" Outstanding \
             web text 127.0.0.1:8080 "$(link brief.fodt)" 'Open questions'
@@ -447,7 +496,7 @@ shoot_tui() {
     screen text 'Open questions'
     screen tape fonts
     terminal kill-server
-    for scheme in light dark; do
+    for scheme in "${schemes[@]}"; do
         node "$root/scripts/screenshots/photograph.mjs" "$scheme" "$out" "$work" \
             term sheet 'grind-tui invoices.fods' "$work/sheet.screen" \
             term text 'grind-tui brief.fodt' "$work/text.screen" \
@@ -459,10 +508,13 @@ shoot_tui() {
 cp "$work/invoices.fods" "$work/brief.fodt" "$work/quote.txt" "$work/quote.fods" "$out/"
 # Of the checkout, and not what `grind --version` says (see `agree`).
 git -C "$root" describe --always --dirty --exclude '*' >"$out/version.txt"
-pictures=(sheet sheet-dark text text-dark)
-[[ "$platform" = linux || "$platform" = windows_vm ]] && pictures+=(tape tape-dark tape-sheet tape-sheet-dark)
-[ "$platform" = tui ] && pictures+=(tape tape-dark)
+pictures=(sheet text)
+[[ "$platform" = linux || "$platform" = windows_vm ]] && pictures+=(tape tape-sheet)
+[ "$platform" = tui ] && pictures+=(tape)
 for picture in "${pictures[@]}"; do
-    [ -s "$out/$picture.png" ] || die "$picture.png was not drawn"
+    for scheme in "${schemes[@]}"; do
+        file="$picture$([ "$scheme" = light ] || echo "-$scheme").png"
+        [ -s "$out/$file" ] || die "$file was not drawn"
+    done
 done
 echo "$out"
