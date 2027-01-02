@@ -22,6 +22,8 @@ lands, and the release workflow publishes the section as it stands.
 - A numbered list in a Markdown file counts on past a paragraph, code block or table inside one of its items, also when saved as ODF. It started again at 1.
 - The second paragraph of a list item in a Markdown file is indented with its item, also when saved as ODF.
 - `<br>` in a table of a Markdown file is a line break, not the letters `<br>`, and a line break in a table cell is exported as one.
+- HTML, a comment or a missing picture written over two lines of a Markdown file is exported from ODF as it was. Each time, a backslash was added at the line's end.
+- Code or a table between two nested list items is exported to Markdown inside the list, so the items after it keep their level and number.
 - Two numbered lists after each other stay two when exported as Markdown, and a number that jumps is kept.
 - The address of a link with brackets or spaces in it is exported to Markdown as it is.
 - In the terminal, the chosen line of the tape can be read in a light theme too.

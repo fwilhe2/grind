@@ -43,8 +43,8 @@ they come first.
 
 ## To do
 
-- [ ] Raw HTML over two lines comes back as it was
-- [ ] A nested list keeps its level after a code block
+- [x] Raw HTML over two lines comes back as it was
+- [x] A nested list keeps its level after a code block
 - [ ] A control character in Markdown is left out or replaced, and the import goes through
 - [ ] Find what `MissingCMYKProfile` is about, and export the PDF
 - [ ] Read a `content.xml` with a default namespace

@@ -320,6 +320,8 @@ struct Open {
     numbered: bool,
     /// Opened for an item deeper still, and with none of its own yet.
     empty: bool,
+    /// Opened that way again, after items of its own that it counts on from.
+    reopened: bool,
 }
 
 /// Every block's [`Place`] among the first `upto`. An item the file had, unless turned from bullets
@@ -370,9 +372,9 @@ pub(crate) fn places(doc: &Document, upto: usize) -> Vec<Place> {
         }
         // The other kind of list stood here: it ends, and this one counts from the start.
         let sibling = open[level - 1].clone();
-        let switched = sibling
-            .as_ref()
-            .is_some_and(|sibling| sibling.numbered != numbered);
+        let switched = sibling.as_ref().is_some_and(|sibling| {
+            sibling.numbered != numbered && !(sibling.reopened && read.is_some())
+        });
         let around = open[..level - 1].iter().rev().flatten().next().cloned();
         let (style, chain) = if let Some(mark) = read {
             (mark.style.clone(), mark.chain)
@@ -400,8 +402,12 @@ pub(crate) fn places(doc: &Document, upto: usize) -> Vec<Place> {
         // The levels between wear what the list around them does, or this one.
         let between = around.map_or_else(|| style.clone(), |list| list.style);
         let (here, above) = open.split_last_mut().expect("open holds `level` levels");
+        let counted = counters.get(&chain);
         for (n, slot) in (1..).zip(above) {
             slot.get_or_insert_with(|| Open {
+                reopened: counted
+                    .and_then(|levels| *levels.get(n as usize - 1)?)
+                    .is_some(),
                 style: between.clone(),
                 chain,
                 numbered: numbers(doc, between.as_deref(), n),
@@ -413,6 +419,7 @@ pub(crate) fn places(doc: &Document, upto: usize) -> Vec<Place> {
             chain,
             numbered,
             empty: false,
+            reopened: false,
         });
         let place = |label: Option<String>, number: Option<u32>| Place {
             label,

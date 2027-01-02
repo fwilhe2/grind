@@ -867,6 +867,21 @@ const SOURCES: &[(&str, &str, &str)] = &[
     ),
     ("inline HTML", "a <kbd>b</kbd> c\n", "a <kbd>b</kbd> c\n"),
     (
+        "inline HTML over two lines",
+        "a <!-- b\n  c --> d <b\nid=\"e\">f</b>\n",
+        "a <!-- b\n  c --> d <b\nid=\"e\">f</b>\n",
+    ),
+    (
+        "a line break between two tags",
+        "a<b>\\\n</b>\n",
+        "a<b>\\\n</b>\n",
+    ),
+    (
+        "a picture that is not found, over two lines",
+        "a ![b\nc](https://example.org/a.png)\n",
+        "a ![b\nc](https://example.org/a.png)\n",
+    ),
+    (
         "an HTML block",
         "<div>\n  a\n</div>\n\nb\n",
         "<div>\n  a\n</div>\n\nb\n",
@@ -895,6 +910,16 @@ const SOURCES: &[(&str, &str, &str)] = &[
         "code in a numbered item",
         "1. a\n\n   ```\n   b\n   ```\n2. c\n",
         "1. a\n\n```\nb\n```\n\n2. c\n",
+    ),
+    (
+        "code between two nested items",
+        "1. a\n   - b\n\n     ```\n     c\n     ```\n   - d\n2. e\n",
+        "1. a\n   - b\n\n     ```\n     c\n     ```\n\n   - d\n2. e\n",
+    ),
+    (
+        "a table between two nested items",
+        "- a\n  - b\n\n    | A |\n    | --- |\n    | 1 |\n  - c\n",
+        "- a\n  - b\n\n    | A |\n    | --- |\n    | 1 |\n\n  - c\n",
     ),
     (
         "a table in a numbered item",

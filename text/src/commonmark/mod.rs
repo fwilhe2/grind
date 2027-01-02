@@ -23,6 +23,7 @@
 //! `svg:title` and `svg:desc`, so alternative text comes back.
 
 use grind_core::{tr, tr_n};
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::ops::Range;
@@ -1448,10 +1449,14 @@ fn fold(
             continue;
         }
         let item = matches!(block.kind, BlockKind::ListItem { .. }) && block.cell.is_none();
-        if !item && at.within == 0 {
+        let within = match at.within as usize {
+            0 if !item && nested_after(blocks, i) => lists.0.len(),
+            within => within,
+        };
+        if !item && within == 0 {
             lists = Lists::default();
         }
-        let indent = " ".repeat(at.column.unwrap_or(0).max(lists.indent(at.within as usize)));
+        let indent = " ".repeat(at.column.unwrap_or(0).max(lists.indent(within)));
         let width = spelling
             .wrap
             .map(|w| w.saturating_sub(2 * at.quote as usize));
@@ -1541,6 +1546,24 @@ fn fold(
         });
     }
     join(&written)
+}
+
+/// Whether the code, table or carried source at `i` stands before a nested item, which would lose
+/// its level if the list around it ended here.
+fn nested_after(blocks: &[Block], mut i: usize) -> bool {
+    while let Some(block) = blocks.get(i) {
+        if let (BlockKind::ListItem { depth, .. }, None) = (&block.kind, &block.cell) {
+            return *depth > 1;
+        }
+        if block.cell.is_some() || is_source(block.style.as_deref()) || is_blank(block) {
+            i += 1;
+        } else if let Some(end) = code_block(blocks, i) {
+            i = end;
+        } else {
+            return false;
+        }
+    }
+    false
 }
 
 /// A paragraph's lines between its hard breaks, as inline Markdown; spaces that must not become
@@ -1810,6 +1833,7 @@ fn inline(
     protect: bool,
     head: bool,
 ) -> String {
+    let runs = &*whole_source(runs);
     let mut writer = Inline {
         runs,
         spelling,
@@ -1949,6 +1973,74 @@ fn inline(
     writer.close(0);
     writer.flush("");
     writer.out
+}
+
+/// The runs, with a tag, comment or picture that was carried over several lines in one run again:
+/// ODF keeps the line's end inside it as a break, which Markdown would write as a hard one.
+fn whole_source(runs: &[Run]) -> Cow<'_, [Run]> {
+    let source = |run: &Run| match run {
+        Run::Text {
+            text, style, href, ..
+        } if is_source(style.as_deref()) => Some((text.clone(), href.clone())),
+        _ => None,
+    };
+    let broken = |at: usize, href: &Option<String>| match (runs.get(at), runs.get(at + 1)) {
+        (Some(Run::Break), Some(next)) => source(next).filter(|(_, to)| to == href),
+        _ => None,
+    };
+    let mut out = Vec::new();
+    let mut n = 0;
+    while let Some(run) = runs.get(n) {
+        n += 1;
+        let Some((first, href)) = source(run) else {
+            out.push(run.clone());
+            continue;
+        };
+        let mut lines = vec![first];
+        while let Some((line, _)) = broken(n, &href) {
+            lines.push(line);
+            n += 2;
+        }
+        let soft = ends_inside(&lines);
+        let mut lines = lines.into_iter();
+        let mut text = lines.next().unwrap_or_default();
+        for (line, soft) in lines.zip(soft) {
+            if soft {
+                text.push('\n');
+                text.push_str(&line);
+            } else {
+                out.push(source_run(&text, href.clone()));
+                out.push(Run::Break);
+                text = line;
+            }
+        }
+        out.push(source_run(&text, href));
+    }
+    Cow::Owned(out)
+}
+
+/// For each line of carried source but the last, whether it ends inside a tag or a picture.
+fn ends_inside(lines: &[String]) -> Vec<bool> {
+    if lines.len() < 2 {
+        return Vec::new();
+    }
+    // A letter before each line: none of them starts a block, and none of their tags ends there.
+    let text = format!("x{}", lines.join("\nx"));
+    let mut undefined = |_: pulldown_cmark::BrokenLink<'_>| Some(("".into(), "".into()));
+    let whole: Vec<Range<usize>> =
+        Parser::new_with_broken_link_callback(&text, options(), Some(&mut undefined))
+            .into_offset_iter()
+            .filter(|(event, _)| {
+                matches!(
+                    event,
+                    Event::InlineHtml(_) | Event::Start(Tag::Image { .. })
+                )
+            })
+            .map(|(_, range)| range)
+            .collect();
+    text.match_indices('\n')
+        .map(|(at, _)| whole.iter().any(|range| range.contains(&at)))
+        .collect()
 }
 
 /// What is open around a run of text, outermost first: a link, then strong, emphasis, struck.

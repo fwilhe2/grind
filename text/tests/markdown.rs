@@ -936,3 +936,28 @@ fn a_links_address_is_not_rewritten() {
         assert_eq!(got, Some(href), "{markdown}");
     }
 }
+
+/// A list that goes on after code between its nested items counts on, and keeps their level.
+#[test]
+fn a_nested_list_goes_on_after_code() {
+    let app = open("1. a\n   - b\n\n     ```\n     x\n     ```\n   - c\n2. d\n");
+    let markdown = app
+        .export_markdown(0..5, &Pictures::Inline)
+        .unwrap()
+        .markdown;
+    assert_eq!(
+        markdown,
+        "1. a\n   - b\n\n     ```\n     x\n     ```\n\n   - c\n2. d\n"
+    );
+    let back = open(&markdown);
+    assert_eq!(
+        back.get_viewport(0..5)
+            .iter()
+            .map(|b| b.kind.clone())
+            .collect::<Vec<_>>(),
+        app.get_viewport(0..5)
+            .iter()
+            .map(|b| b.kind.clone())
+            .collect::<Vec<_>>()
+    );
+}

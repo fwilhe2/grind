@@ -101,6 +101,7 @@ An export of an ODF document leaves out the same, and says the rest as nearly as
 | A field | The words it shows |
 | A merged cell | Its text in the first cell, the others empty |
 | Several paragraphs or a list in a cell | Lines of one paragraph, with `<br>` |
+| Code or a table before a nested list item | Inside the item above it, or the nested one would lose its level |
 | A table's first row | The heading row, which reads back bold |
 | A picture's size, and text beside it | The picture, its own size on a line |
 | A picture's description with no title | Its alternative text, which reads back as the title |
