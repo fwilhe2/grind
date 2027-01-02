@@ -409,6 +409,10 @@ in the commit message.
   a download, read its licence and terms. Anything beyond an ordinary open-source licence (an
   EULA, a fee, a licence to accept, a contributor agreement, use restrictions) is named to the
   user and added only with their yes.
+- **Every development dependency is in `../system-automation`'s `grind_dev` role**: a package, cargo
+  tool, Rust target or download that building, testing, photographing or packaging grind needs is
+  added there, for Debian, Ubuntu and Fedora, in the same piece of work, and committed and pushed there.
+  A tool installed by hand is a bug in the role. A tool with terms of its own still needs the yes above.
 - **Simple, not easy** (`doc/simplicity.md`): a migration ends with the old path deleted; a
   decision two shells hold moves into the core; no cargo feature or setting without someone who
   needs the other answer; no `pub` without an outside caller. `cli/tests/simplicity.rs` holds
