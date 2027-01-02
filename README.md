@@ -4,15 +4,25 @@ grind is the office suite I dreamed of for years. Native ui on all platforms. Fo
 
 ## Screenshots
 
-### On Linux
+### Linux
 
 ![Spreadsheet Window Screenshot](images/sheet.png)
 
 ![Text Window Screenshot](images/text.png)
 
-### On Windows
+### Windows
 
 | ![](images/sheet-windows.png) | ![](images/text-windows.png) |
+| --- | --- |
+
+### Web
+
+| ![](images/sheet-web.png) | ![](images/text-web.png) |
+| --- | --- |
+
+### Terminal
+
+| ![](images/sheet-tui.png) | ![](images/text-tui.png) |
 | --- | --- |
 
 # Why this project exists?
