@@ -8,7 +8,7 @@
 //! spreadsheet's writer — and with `GRIND_LO_CORPUS`, every Word document in `sw/qa` too.
 //!
 //! `jing` on `PATH` is the one thing that can skip, because a validator is not vendorable; the
-//! pinned oracle image and `scripts/claude-vm.sh`'s carry one. Validating the corpus's imports
+//! pinned oracle image carries one. Validating the corpus's imports
 //! the first time found four things an import wrote that ODF does not allow — a column of no
 //! width, a vulgar fraction in a style name, a negative line height, a table with no rows.
 

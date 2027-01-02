@@ -12,8 +12,7 @@ SPDX-License-Identifier: CC-BY-4.0
 Wine. Wine is not an emulator: on an arm64 Linux machine (a Linux VM on an Apple Silicon Mac,
 a Raspberry Pi, an arm64 laptop) it runs arm64 Windows programs only, so the x86_64 `.exe`
 does not start there. That leaves the "look at it under Wine" loop (`doc/windows-shell.md`,
-*Driving it on Linux*) available on amd64 hosts only. `doc/claude-vm.md` says the same:
-"Wine 10 (amd64 hosts only)".
+*Driving it on Linux*) available on amd64 hosts only.
 
 ## Proposal
 
@@ -41,8 +40,7 @@ Much of this is in place already:
       one's, in both palettes.
 - [x] `scripts/run.sh`: default `GRIND_WIN32_TARGET` to the host's architecture
       (`uname -m` → `aarch64-pc-windows-msvc` on `aarch64`), so `scripts/run.sh win32` just works.
-- [x] Docs: `doc/windows-shell.md` (*Driving it on Linux*), `doc/claude-vm.md` ("amd64 hosts
-      only"), and the target list in `CLAUDE.md` / `doc/rust-idioms.md` if one is kept there.
+- [x] Docs: `doc/windows-shell.md` (*Driving it on Linux*), and the target list in `CLAUDE.md` / `doc/rust-idioms.md` if one is kept there.
 - [x] Optional: a `cargo check`/clippy line for the arm64 target in `ci.yml`, so it keeps
       compiling.
 

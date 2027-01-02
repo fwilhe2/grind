@@ -45,8 +45,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 shell="${1:-sheet-gtk}"
 demo="${GRIND_DEMO:-/tmp/grind-demo}"
 port="${PORT:-8000}"
-# Where cargo puts what it builds — `CARGO_TARGET_DIR` when it is set (as it is in
-# `scripts/claude-vm.sh`'s VM), `target/` beside the workspace otherwise.
+# Where cargo puts what it builds — `CARGO_TARGET_DIR` when it is set, `target/` beside the workspace otherwise.
 target_dir="${CARGO_TARGET_DIR:-$root/target}"
 
 # The demo library: both samples, finished examples in a subdirectory, and one document with a past.

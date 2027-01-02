@@ -238,4 +238,3 @@ Calculator…*, in its modal's frame (`doc/windows-shell.md` §4). **The Mac she
 - **Array formulas and covered cells**, on a sheet: not refused by name.
 - **Dates and times** on a tape: `2026-11-27` is a subtraction there, as in a formula.
 - **Tests not run here**: `promoted_tapes_are_valid_odf` skips without `jing` on `PATH`.
-  `scripts/claude-vm.sh` has it.

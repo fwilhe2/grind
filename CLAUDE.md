@@ -193,11 +193,6 @@ cargo clippy -p grind-mac --all-targets --target aarch64-apple-darwin -- -D warn
 cargo test   -p grind-mac
 ```
 
-**`scripts/claude-vm.sh`** runs Claude Code in a microVM whose image carries everything CI needs —
-`jing`, `soffice`, GTK with Xvfb, the Windows target with Wine, the wasm toolchain, `reuse`
-(`doc/claude-vm.md`). `scripts/claude-vm.sh exec cargo test -p grind-sheet --test kb` runs R2's
-schema check rather than skipping it.
-
 ## The loops
 
 Correctness is checked against LibreOffice, not our own opinion. Loops C, D and E want `soffice`

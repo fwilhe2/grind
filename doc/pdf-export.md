@@ -331,9 +331,8 @@ of `doc/metadata.md`, so the same document still writes the same bytes. After th
 
 * `grind_text::page` with `Fixed` metrics: every pagination rule asserted exactly, no fonts.
 * `text/tests/pdf.rs`: every vendored Writer document exports without error (loop A for the
-  exporter); `qpdf --check` where present (the claude-vm image should grow `qpdf` and
-  `poppler-utils` for `pdftotext`, so they run there and in CI instead of skipping); krilla's
-  krilla's PDF/A validation on every export.
+  exporter); `qpdf --check` where present; krilla's
+  PDF/A validation on every export.
 * Determinism: export twice, compare bytes. This is `--render-to`'s rule applied to PDFs.
 * Text truth: `pdftotext` output equals the document's text, so `ToUnicode` and reading order
   are right. This is the cheapest accessibility check available.
