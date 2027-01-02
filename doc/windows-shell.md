@@ -1354,7 +1354,7 @@ photographed with, at the same 1024 × 682, in the window a person has: title ba
 fonts. The tape is typed in by `--drive`, and its two pictures are 728 high, since its dialog is taller than
 the window. Two runs give the same bytes, but for the caret in the tape's line.
 
-It takes the newest `grind-win32.exe` under `target/x86_64-pc-windows-msvc/`, or `GRIND_WIN32`. Built
+It builds the checkout's `grind-win32.exe` with `cargo xwin` first. Built
 without `llvm-rc` (Fedora's `llvm`), that has neither icon nor manifest, and the title bar shows Windows'
 generic icon; the build says so in a warning.
 

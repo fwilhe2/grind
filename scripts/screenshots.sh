@@ -25,11 +25,10 @@
 #   --web    ui_web/dist               `grind serve` behind it, in a headless Firefox
 #   --tui    grind-tui                 run in tmux, whose screen that Firefox then draws
 #
-# Binaries: the newer of target/release and target/debug, else PATH (--windows looks under
-# target/x86_64-pc-windows-msvc, where cargo xwin builds); GRIND, GRIND_SHEET_GTK,
-# GRIND_TEXT_GTK, GRIND_TUI, GRIND_WIN32 and GRIND_MAC name one directly. Linux without --desktop
-# needs gtk4-broadwayd and firefox; --web and --tui need firefox and node, --tui also tmux. The page
-# is ui_web/build.sh's, of the same commit as grind.
+# Everything photographed is built first, from this checkout as it stands (debug builds; the page in
+# ui_web/dist is one afterwards, too). An installed grind is never used. Linux without --desktop
+# needs gtk4-broadwayd and firefox; --web and --tui need firefox and node, --tui also tmux; --web what
+# ui_web/build.sh asks for, and --windows cargo-xwin.
 
 set -euo pipefail
 
@@ -67,18 +66,37 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The newer of target/release/<name> and target/debug/<name>, else the one on PATH; $2 is the
-# folder of another target under target/.
-find_bin() {
-    local name="$1$exe" found=
-    for dir in "$root/target/${2:-}/release" "$root/target/${2:-}/debug"; do
-        if [ -x "$dir/$name" ] && { [ -z "$found" ] || [ "$dir/$name" -nt "$found" ]; }; then
-            found="$dir/$name"
+built="${CARGO_TARGET_DIR:-$root/target}"
+# From the checkout, whose rust-toolchain.toml then says which Rust.
+build() { (cd "$root" && cargo build "$@" >&2) || die "the build failed"; }
+case "$platform" in
+    linux) build -p grind-cli -p grind-sheet-gtk -p grind-text-gtk ;;
+    windows) build -p grind-cli -p grind-win32 ;;
+    windows_vm)
+        command -v cargo-xwin >/dev/null || die "no cargo-xwin; run: cargo install cargo-xwin"
+        build -p grind-cli
+        (cd "$root" && cargo xwin build -p grind-win32 --target x86_64-pc-windows-msvc >&2) ||
+            die "the build failed"
+        ;;
+    macos) build -p grind-cli -p grind-mac ;;
+    tui) build -p grind-cli -p grind-tui ;;
+    web)
+        page() { "$root/ui_web/build.sh" debug >&2 || die "the page's build failed"; }
+        # Whether the page and grind say the same commit, without which they do not talk. Each says
+        # the one grind-core was last built at, which may be older than the checkout.
+        agree() {
+            grep -qa "$("$built/debug/grind" --version | sed -n 's/^commit: \([0-9a-f]*\).*/\1/p')" \
+                "$root/ui_web/dist/grind_web_bg.wasm"
+        }
+        build -p grind-cli
+        page
+        if ! agree; then
+            touch "$root/core/build.rs"
+            build -p grind-cli
+            page
         fi
-    done
-    [ -n "$found" ] && { echo "$found"; return; }
-    command -v "$name" || die "no $name in target/ or on PATH; build it or set its variable"
-}
+        ;;
+esac
 
 # The settings live in grind's config directory; an empty one keeps them out of the pictures;
 # GRIND_LOCALE and GRIND_LANGUAGE keep the machine's LANG out too.
@@ -90,7 +108,7 @@ fi
 export XDG_CONFIG_HOME
 export GRIND_LOCALE=none GRIND_LANGUAGE=en
 
-GRIND=${GRIND:-$(find_bin grind)}
+GRIND="$built/debug/grind$exe"
 sheet() { "$GRIND" sheet "$@" >/dev/null; }
 text() { "$GRIND" text "$@" >/dev/null; }
 
@@ -296,9 +314,8 @@ broadway() {
 }
 
 shoot_linux() {
-    local sheet_gtk text_gtk scheme suffix
-    sheet_gtk=${GRIND_SHEET_GTK:-$(find_bin grind-sheet-gtk)}
-    text_gtk=${GRIND_TEXT_GTK:-$(find_bin grind-text-gtk)}
+    local sheet_gtk="$built/debug/grind-sheet-gtk" text_gtk="$built/debug/grind-text-gtk"
+    local scheme suffix
     if [ -n "$desktop" ]; then
         [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || die "--desktop needs a desktop session"
     else
@@ -319,8 +336,7 @@ shoot_linux() {
 
 # grind-win32 writes a BMP; .NET makes it a PNG, so nothing needs installing.
 shoot_windows() {
-    local win32 doc name file
-    win32=${GRIND_WIN32:-$(find_bin grind-win32)}
+    local win32="$built/debug/grind-win32.exe" doc name file
     for doc in sheet:invoices.fods text:brief.fodt; do
         name=${doc%%:*} file=$(cygpath -w "$work/${doc#*:}")
         "$win32" "$file" --render-to "$(cygpath -w "$work/$name.bmp")"
@@ -337,10 +353,8 @@ shoot_windows() {
 
 # The same window a person has, photographed from a Windows that is thrown away afterwards.
 shoot_windows_vm() {
-    local win32
-    win32=${GRIND_WIN32:-$(exe=.exe find_bin grind-win32 x86_64-pc-windows-msvc)}
     mkdir -p "$work/vm"
-    cp "$win32" "$work/vm/grind-win32.exe"
+    cp "$built/x86_64-pc-windows-msvc/debug/grind-win32.exe" "$work/vm/"
     cp "$work"/{invoices.fods,brief.fodt,quote.txt,quote.fods} "$work/vm/"
     cp "$root/scripts/windows-vm/photograph.ps1" "$work/vm/run.ps1"
     "$root/scripts/windows-vm.sh" run "$work/vm" "$out"
@@ -349,14 +363,7 @@ shoot_windows_vm() {
 # A drive opens a real window, so the picture has the title bar a person sees. The appearance is
 # asked of AppKit through its argument domain, which outranks the system setting.
 shoot_macos() {
-    local mac doc name file style
-    if [ -n "${GRIND_MAC:-}" ]; then
-        mac=$GRIND_MAC
-    elif [ -x /Applications/Grind.app/Contents/MacOS/grind-mac ]; then
-        mac=/Applications/Grind.app/Contents/MacOS/grind-mac
-    else
-        mac=$(find_bin grind-mac)
-    fi
+    local mac="$built/debug/grind-mac" doc name file style
     printf 'wait 1.5\nsnap shot\n' >"$work/snap.drive"
     for doc in sheet:invoices.fods text:brief.fodt; do
         name=${doc%%:*} file="$work/${doc#*:}"
@@ -374,14 +381,10 @@ shoot_macos() {
 
 # The browser version as `grind serve` gives it out, its own look following the browser's.
 shoot_web() {
-    local dist="$root/ui_web/dist" commit port="" scheme base
-    [ -s "$dist/grind_web_bg.wasm" ] || die "no page in ui_web/dist; run ui_web/build.sh"
-    commit=$("$GRIND" --version | sed -n 's/^commit: \([0-9a-f]*\).*/\1/p')
-    grep -qa "$commit" "$dist/grind_web_bg.wasm" ||
-        die "the page is of another commit than $GRIND; run ui_web/build.sh"
+    local port="" scheme base
     mkdir "$work/documents"
     cp "$work"/{invoices.fods,brief.fodt,quote.fods} "$work/documents/"
-    "$GRIND" serve "$work/documents" --port 0 --page "$dist" 2>"$work/serve.log" &
+    "$GRIND" serve "$work/documents" --port 0 --page "$root/ui_web/dist" 2>"$work/serve.log" &
     pids+=($!)
     for _ in $(seq 100); do
         port=$(sed -n 's|.*http://127.0.0.1:\([0-9]*\)/.*|\1|p' "$work/serve.log")
@@ -407,8 +410,7 @@ shoot_web() {
 # The terminal shell with each document open, in a terminal of a size the spreadsheet fits in once
 # its columns do. The columns are in centimetres, for a proportional font.
 shoot_tui() {
-    local tui scheme line
-    tui=${GRIND_TUI:-$(find_bin grind-tui)}
+    local tui="$built/debug/grind-tui" scheme line
     command -v tmux >/dev/null || die "no tmux to run grind-tui in"
     terminal() { tmux -L "screenshots-$$" -u -f /dev/null "$@"; }
     # Starts grind-tui under a name, in so many rows; the rest is its arguments.
@@ -455,7 +457,8 @@ shoot_tui() {
 
 "shoot_$platform"
 cp "$work/invoices.fods" "$work/brief.fodt" "$work/quote.txt" "$work/quote.fods" "$out/"
-"$GRIND" --version >"$out/version.txt"
+# Of the checkout, and not what `grind --version` says (see `agree`).
+git -C "$root" describe --always --dirty --exclude '*' >"$out/version.txt"
 pictures=(sheet sheet-dark text text-dark)
 [[ "$platform" = linux || "$platform" = windows_vm ]] && pictures+=(tape tape-dark tape-sheet tape-sheet-dark)
 [ "$platform" = tui ] && pictures+=(tape tape-dark)
