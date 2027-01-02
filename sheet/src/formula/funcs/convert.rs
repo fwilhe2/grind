@@ -14,6 +14,7 @@ type Answer = Result<Value, FormulaError>;
 pub(super) fn call(name: &str, args: &mut Args) -> Option<Answer> {
     Some(match name {
         "ROMAN" => roman(args),
+        "ARABIC" => arabic(args),
         "BASE" => base(args),
         "DECIMAL" => decimal(args),
         "BIN2DEC" => to_decimal(args, Radix::Bin),
@@ -94,6 +95,42 @@ fn roman(args: &mut Args) -> Answer {
         }
     }
     Ok(Value::Text(out))
+}
+
+/// §6.19.2 `ARABIC( X )`: the number a Roman numeral writes, in either case, and 0 for no text.
+/// Which numerals are refused is measured (`doc/ods-format.md` §4.1): each step, a numeral or a pair
+/// that subtracts, is worth less than the steps before it leave open.
+fn arabic(args: &mut Args) -> Answer {
+    args.arity(1..=1)?;
+    let text = args.text(0)?;
+    let values = text
+        .chars()
+        .map(|c| {
+            NUMERALS
+                .iter()
+                .find(|(symbol, _)| symbol.eq_ignore_ascii_case(&c))
+                .map(|(_, value)| *value)
+                .ok_or(FormulaError::Value)
+        })
+        .collect::<Result<Vec<i64>, _>>()?;
+    let (mut rest, mut open, mut total) = (values.as_slice(), 4000, 0);
+    while let [first, after @ ..] = rest {
+        let (worth, below);
+        (worth, below, rest) = match after {
+            // `VX` would be a longer `V`.
+            [next, ..] if *next == 2 * first => return Err(FormulaError::Value),
+            [next, after @ ..] if next > first => (next - first, *first, after),
+            // A five stands once, a power of ten up to four times.
+            _ if matches!(first, 5 | 50 | 500) => (*first, *first, after),
+            _ => (*first, 4 * first, after),
+        };
+        if worth >= open {
+            return Err(FormulaError::Value);
+        }
+        open = below.min(open - worth);
+        total += worth;
+    }
+    Ok(Value::number(total as f64))
 }
 
 /// §6.19.3 `BASE( X ; Radix [ ; MinimumLength ] )`: `X` in base `Radix`, digits then upper-case

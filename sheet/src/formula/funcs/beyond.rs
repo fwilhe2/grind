@@ -2414,6 +2414,17 @@ fn numbers_convert_to_numerals_and_bases() {
     }
 }
 
+/// The identity §6.19.2 and §6.19.17 both ask for.
+#[test]
+fn a_roman_numeral_reads_back_as_its_number() {
+    for level in 0..=4 {
+        for n in 0..4000 {
+            let formula = format!("=ARABIC(ROMAN({n};{level}))");
+            assert_eq!(number(&formula), f64::from(n), "{formula}");
+        }
+    }
+}
+
 #[test]
 fn depreciation_and_dated_cash_flows() {
     for (formula, want) in [

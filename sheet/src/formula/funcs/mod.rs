@@ -142,6 +142,7 @@ pub fn beyond_small_group() -> &'static [&'static str] {
 /// Held to `doc/small-group.md`'s second half by the same test as the first.
 const BEYOND: &[&str] = &[
     "ADDRESS",
+    "ARABIC",
     "AREAS",
     "AVEDEV",
     "AVERAGEA",
@@ -540,6 +541,7 @@ const NAMES: &[&str] = &[
     "DB",
     // number representation (§6.19)
     "ROMAN",
+    "ARABIC",
     "BASE",
     "DECIMAL",
     "BIN2DEC",

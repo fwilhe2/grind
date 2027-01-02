@@ -437,6 +437,7 @@ by that evidence. It recommends nothing on its own; an entry here still needs it
   Decided 2026-11-27.
 
 - `ROMAN` — §6.19.17
+- `ARABIC` — §6.19.2
 - `BASE` — §6.19.3
 - `DECIMAL` — §6.19.10
 - `BIN2DEC` — §6.19.4
@@ -456,7 +457,8 @@ by that evidence. It recommends nothing on its own; an entry here still needs it
   `HEX2DEC` in 86, and the import corpus `HEX2DEC` and `BASE`. Each is a small conversion with no
   machinery behind it. `ROMAN`'s five levels are read as each level letting one more numeral below
   the classic one be subtracted, the largest value written first; that reading agrees with the
-  oracle at every N from 1 to 3999 at every level. The binary, octal and hexadecimal family is ten
+  oracle at every N from 1 to 3999 at every level. `ARABIC` is its reverse, moved in on 2027-01-02; what
+  it refuses is measured (`doc/ods-format.md` §4.1). The binary, octal and hexadecimal family is ten
   digits of two's complement, as §6.19 says. Decided 2026-11-27.
 
 ## Excel's functions, under LibreOffice's names

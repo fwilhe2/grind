@@ -170,6 +170,12 @@ static CATALOG: &[FuncInfo] = &[
         section: "6.15.2",
     },
     FuncInfo {
+        name: "ARABIC",
+        signature: "ARABIC( Text X )",
+        brief: "Convert Roman numerals to Number.",
+        section: "6.19.2",
+    },
+    FuncInfo {
         name: "ASIN",
         signature: "ASIN( Number N )",
         brief: "Return the principal value of the arc sine of a number. The angle is returned in radians.",

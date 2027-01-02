@@ -283,6 +283,9 @@ which this build reads as wildcards by `wildcard.rs`'s decision.
 and writes: `SUBTOTAL`'s machinery with nineteen functions and an option saying what to skip,
 measured against LibreOffice 26.8 (`doc/ods-format.md` §4.1, `sheet/tests/aggregate.rs`).
 
+**Done — `ARABIC` (2027-01-02).** The reverse of `ROMAN`, the last of §6.19. What is no numeral is
+measured over every text of up to six letters (`doc/ods-format.md` §4.1).
+
 **Next — each waits on a decision, not on code.** In greedy order (§3), with what it needs:
 
 | Function | Unlocks | Needs | Decision owed |

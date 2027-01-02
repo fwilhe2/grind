@@ -15,6 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- `ARABIC` reads a Roman numeral: `=ARABIC("MCMIII")` is 1903. It was `#NAME?`.
+
 ### Fixes
 
 ## 0.12.3 — 2027-01-01

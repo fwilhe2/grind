@@ -56,6 +56,8 @@ A household's September budget, a garden plan and an order of supplies for it, a
 | `COMBIN` | `=COMBIN(6;2)` | 15 | Pairs of plants from six seedlings |
 | `ROMAN` | `=ROMAN(YEAR(Ledger.A2))` | MMXXVI | The budget's year in Roman numerals |
 | `ROMAN` | `=ROMAN(1999;4)` | MIM | 1999, in the fewest numerals |
+| `ARABIC` | `=ARABIC("MCMIII")` | 1903 | The year on a cornerstone, as a number |
+| `ARABIC` | `=ARABIC(ROMAN(1999;4))` | 1999 | The fewest numerals read back as well |
 | `BASE` | `=BASE(255;16)` | FF | 255 in hexadecimal |
 | `DECIMAL` | `=DECIMAL("FF";16)` | 255 | …and back |
 | `DEC2HEX` | `=DEC2HEX(255;4)` | 00FF | A colour channel as four hex digits |

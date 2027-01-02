@@ -1,7 +1,7 @@
 {
   "generator": "ooxmlgen 0.2.0",
   "schema": "https://github.com/fwilhe2/ooxmlgen \u2014 corpus manifest v1",
-  "generated": "2026-12-05T14:24:54Z",
+  "generated": "2027-01-02T08:29:49Z",
   "fixtures": [
     {
       "file": "document/autofilter.xlsx",
@@ -13190,17 +13190,75 @@
               "t": "s",
               "raw": "195",
               "kind": "Text",
-              "value": "BASE"
+              "value": "ARABIC"
             },
             {
               "ref": "B46",
               "t": "s",
               "raw": "196",
               "kind": "Text",
-              "value": "=BASE(255,16)"
+              "value": "=_xlfn.ARABIC(\u0022MCMIII\u0022)"
             },
             {
               "ref": "C46",
+              "raw": "1903",
+              "kind": "Number",
+              "value": "1903",
+              "excel": "_xlfn.ARABIC(\u0022MCMIII\u0022)",
+              "formula": "ARABIC(\u0022MCMIII\u0022)"
+            },
+            {
+              "ref": "D46",
+              "t": "s",
+              "raw": "197",
+              "kind": "Text",
+              "value": "The year on a cornerstone, as a number"
+            },
+            {
+              "ref": "A47",
+              "t": "s",
+              "raw": "195",
+              "kind": "Text",
+              "value": "ARABIC"
+            },
+            {
+              "ref": "B47",
+              "t": "s",
+              "raw": "198",
+              "kind": "Text",
+              "value": "=_xlfn.ARABIC(ROMAN(1999,4))"
+            },
+            {
+              "ref": "C47",
+              "raw": "1999",
+              "kind": "Number",
+              "value": "1999",
+              "excel": "_xlfn.ARABIC(ROMAN(1999,4))",
+              "formula": "ARABIC(ROMAN(1999;4))"
+            },
+            {
+              "ref": "D47",
+              "t": "s",
+              "raw": "199",
+              "kind": "Text",
+              "value": "The fewest numerals read back as well"
+            },
+            {
+              "ref": "A48",
+              "t": "s",
+              "raw": "200",
+              "kind": "Text",
+              "value": "BASE"
+            },
+            {
+              "ref": "B48",
+              "t": "s",
+              "raw": "201",
+              "kind": "Text",
+              "value": "=BASE(255,16)"
+            },
+            {
+              "ref": "C48",
               "t": "str",
               "raw": "FF",
               "kind": "Text",
@@ -13209,28 +13267,28 @@
               "formula": "BASE(255;16)"
             },
             {
-              "ref": "D46",
+              "ref": "D48",
               "t": "s",
-              "raw": "197",
+              "raw": "202",
               "kind": "Text",
               "value": "255 in hexadecimal"
             },
             {
-              "ref": "A47",
+              "ref": "A49",
               "t": "s",
-              "raw": "198",
+              "raw": "203",
               "kind": "Text",
               "value": "DECIMAL"
             },
             {
-              "ref": "B47",
+              "ref": "B49",
               "t": "s",
-              "raw": "199",
+              "raw": "204",
               "kind": "Text",
               "value": "=DECIMAL(\u0022FF\u0022,16)"
             },
             {
-              "ref": "C47",
+              "ref": "C49",
               "raw": "255",
               "kind": "Number",
               "value": "255",
@@ -13238,28 +13296,28 @@
               "formula": "DECIMAL(\u0022FF\u0022;16)"
             },
             {
-              "ref": "D47",
+              "ref": "D49",
               "t": "s",
-              "raw": "200",
+              "raw": "205",
               "kind": "Text",
               "value": "\u2026and back"
             },
             {
-              "ref": "A48",
+              "ref": "A50",
               "t": "s",
-              "raw": "201",
+              "raw": "206",
               "kind": "Text",
               "value": "DEC2HEX"
             },
             {
-              "ref": "B48",
+              "ref": "B50",
               "t": "s",
-              "raw": "202",
+              "raw": "207",
               "kind": "Text",
               "value": "=DEC2HEX(255,4)"
             },
             {
-              "ref": "C48",
+              "ref": "C50",
               "t": "str",
               "raw": "00FF",
               "kind": "Text",
@@ -13268,28 +13326,28 @@
               "formula": "DEC2HEX(255;4)"
             },
             {
-              "ref": "D48",
+              "ref": "D50",
               "t": "s",
-              "raw": "203",
+              "raw": "208",
               "kind": "Text",
               "value": "A colour channel as four hex digits"
             },
             {
-              "ref": "A49",
+              "ref": "A51",
               "t": "s",
-              "raw": "204",
+              "raw": "209",
               "kind": "Text",
               "value": "HEX2DEC"
             },
             {
-              "ref": "B49",
+              "ref": "B51",
               "t": "s",
-              "raw": "205",
+              "raw": "210",
               "kind": "Text",
               "value": "=HEX2DEC(\u0022FFFFFFFFFF\u0022)"
             },
             {
-              "ref": "C49",
+              "ref": "C51",
               "raw": "-1",
               "kind": "Number",
               "value": "-1",
@@ -13297,28 +13355,28 @@
               "formula": "HEX2DEC(\u0022FFFFFFFFFF\u0022)"
             },
             {
-              "ref": "D49",
+              "ref": "D51",
               "t": "s",
-              "raw": "206",
+              "raw": "211",
               "kind": "Text",
               "value": "Ten F digits are -1 in two\u0027s complement"
             },
             {
-              "ref": "A50",
+              "ref": "A52",
               "t": "s",
-              "raw": "207",
+              "raw": "212",
               "kind": "Text",
               "value": "DEC2BIN"
             },
             {
-              "ref": "B50",
+              "ref": "B52",
               "t": "s",
-              "raw": "208",
+              "raw": "213",
               "kind": "Text",
               "value": "=DEC2BIN(9,8)"
             },
             {
-              "ref": "C50",
+              "ref": "C52",
               "t": "str",
               "raw": "00001001",
               "kind": "Text",
@@ -13327,28 +13385,28 @@
               "formula": "DEC2BIN(9;8)"
             },
             {
-              "ref": "D50",
+              "ref": "D52",
               "t": "s",
-              "raw": "209",
+              "raw": "214",
               "kind": "Text",
               "value": "Nine as eight bits"
             },
             {
-              "ref": "A51",
+              "ref": "A53",
               "t": "s",
-              "raw": "210",
+              "raw": "215",
               "kind": "Text",
               "value": "BIN2DEC"
             },
             {
-              "ref": "B51",
+              "ref": "B53",
               "t": "s",
-              "raw": "211",
+              "raw": "216",
               "kind": "Text",
               "value": "=BIN2DEC(\u00221111111111\u0022)"
             },
             {
-              "ref": "C51",
+              "ref": "C53",
               "raw": "-1",
               "kind": "Number",
               "value": "-1",
@@ -13356,28 +13414,28 @@
               "formula": "BIN2DEC(\u00221111111111\u0022)"
             },
             {
-              "ref": "D51",
+              "ref": "D53",
               "t": "s",
-              "raw": "212",
+              "raw": "217",
               "kind": "Text",
               "value": "Ten ones are -1"
             },
             {
-              "ref": "A52",
+              "ref": "A54",
               "t": "s",
-              "raw": "213",
+              "raw": "218",
               "kind": "Text",
               "value": "DEC2OCT"
             },
             {
-              "ref": "B52",
+              "ref": "B54",
               "t": "s",
-              "raw": "214",
+              "raw": "219",
               "kind": "Text",
               "value": "=DEC2OCT(64)"
             },
             {
-              "ref": "C52",
+              "ref": "C54",
               "t": "str",
               "raw": "100",
               "kind": "Text",
@@ -13386,28 +13444,28 @@
               "formula": "DEC2OCT(64)"
             },
             {
-              "ref": "D52",
+              "ref": "D54",
               "t": "s",
-              "raw": "215",
+              "raw": "220",
               "kind": "Text",
               "value": "64 in octal"
             },
             {
-              "ref": "A53",
+              "ref": "A55",
               "t": "s",
-              "raw": "216",
+              "raw": "221",
               "kind": "Text",
               "value": "OCT2DEC"
             },
             {
-              "ref": "B53",
+              "ref": "B55",
               "t": "s",
-              "raw": "217",
+              "raw": "222",
               "kind": "Text",
               "value": "=OCT2DEC(\u0022755\u0022)"
             },
             {
-              "ref": "C53",
+              "ref": "C55",
               "raw": "493",
               "kind": "Number",
               "value": "493",
@@ -13415,28 +13473,28 @@
               "formula": "OCT2DEC(\u0022755\u0022)"
             },
             {
-              "ref": "D53",
+              "ref": "D55",
               "t": "s",
-              "raw": "218",
+              "raw": "223",
               "kind": "Text",
               "value": "A file mode as a number"
             },
             {
-              "ref": "A54",
+              "ref": "A56",
               "t": "s",
-              "raw": "219",
+              "raw": "224",
               "kind": "Text",
               "value": "HEX2BIN"
             },
             {
-              "ref": "B54",
+              "ref": "B56",
               "t": "s",
-              "raw": "220",
+              "raw": "225",
               "kind": "Text",
               "value": "=HEX2BIN(\u0022F\u0022,8)"
             },
             {
-              "ref": "C54",
+              "ref": "C56",
               "t": "str",
               "raw": "00001111",
               "kind": "Text",
@@ -13445,28 +13503,28 @@
               "formula": "HEX2BIN(\u0022F\u0022;8)"
             },
             {
-              "ref": "D54",
+              "ref": "D56",
               "t": "s",
-              "raw": "221",
+              "raw": "226",
               "kind": "Text",
               "value": "F as eight bits"
             },
             {
-              "ref": "A55",
+              "ref": "A57",
               "t": "s",
-              "raw": "222",
+              "raw": "227",
               "kind": "Text",
               "value": "HEX2OCT"
             },
             {
-              "ref": "B55",
+              "ref": "B57",
               "t": "s",
-              "raw": "223",
+              "raw": "228",
               "kind": "Text",
               "value": "=HEX2OCT(\u0022FF\u0022)"
             },
             {
-              "ref": "C55",
+              "ref": "C57",
               "t": "str",
               "raw": "377",
               "kind": "Text",
@@ -13475,28 +13533,28 @@
               "formula": "HEX2OCT(\u0022FF\u0022)"
             },
             {
-              "ref": "D55",
+              "ref": "D57",
               "t": "s",
-              "raw": "224",
+              "raw": "229",
               "kind": "Text",
               "value": "FF in octal"
             },
             {
-              "ref": "A56",
+              "ref": "A58",
               "t": "s",
-              "raw": "225",
+              "raw": "230",
               "kind": "Text",
               "value": "BIN2HEX"
             },
             {
-              "ref": "B56",
+              "ref": "B58",
               "t": "s",
-              "raw": "226",
+              "raw": "231",
               "kind": "Text",
               "value": "=BIN2HEX(\u00221111\u0022,4)"
             },
             {
-              "ref": "C56",
+              "ref": "C58",
               "t": "str",
               "raw": "000F",
               "kind": "Text",
@@ -13505,28 +13563,28 @@
               "formula": "BIN2HEX(\u00221111\u0022;4)"
             },
             {
-              "ref": "D56",
+              "ref": "D58",
               "t": "s",
-              "raw": "227",
+              "raw": "232",
               "kind": "Text",
               "value": "Four ones as four hex digits"
             },
             {
-              "ref": "A57",
+              "ref": "A59",
               "t": "s",
-              "raw": "228",
+              "raw": "233",
               "kind": "Text",
               "value": "BIN2OCT"
             },
             {
-              "ref": "B57",
+              "ref": "B59",
               "t": "s",
-              "raw": "229",
+              "raw": "234",
               "kind": "Text",
               "value": "=BIN2OCT(\u0022111\u0022)"
             },
             {
-              "ref": "C57",
+              "ref": "C59",
               "t": "str",
               "raw": "7",
               "kind": "Text",
@@ -13535,28 +13593,28 @@
               "formula": "BIN2OCT(\u0022111\u0022)"
             },
             {
-              "ref": "D57",
+              "ref": "D59",
               "t": "s",
-              "raw": "230",
+              "raw": "235",
               "kind": "Text",
               "value": "Three ones in octal"
             },
             {
-              "ref": "A58",
+              "ref": "A60",
               "t": "s",
-              "raw": "231",
+              "raw": "236",
               "kind": "Text",
               "value": "OCT2HEX"
             },
             {
-              "ref": "B58",
+              "ref": "B60",
               "t": "s",
-              "raw": "232",
+              "raw": "237",
               "kind": "Text",
               "value": "=OCT2HEX(\u0022377\u0022)"
             },
             {
-              "ref": "C58",
+              "ref": "C60",
               "t": "str",
               "raw": "FF",
               "kind": "Text",
@@ -13565,28 +13623,28 @@
               "formula": "OCT2HEX(\u0022377\u0022)"
             },
             {
-              "ref": "D58",
+              "ref": "D60",
               "t": "s",
-              "raw": "233",
+              "raw": "238",
               "kind": "Text",
               "value": "377 octal in hex"
             },
             {
-              "ref": "A59",
+              "ref": "A61",
               "t": "s",
-              "raw": "234",
+              "raw": "239",
               "kind": "Text",
               "value": "OCT2BIN"
             },
             {
-              "ref": "B59",
+              "ref": "B61",
               "t": "s",
-              "raw": "235",
+              "raw": "240",
               "kind": "Text",
               "value": "=OCT2BIN(\u00227\u0022,4)"
             },
             {
-              "ref": "C59",
+              "ref": "C61",
               "t": "str",
               "raw": "0111",
               "kind": "Text",
@@ -13595,28 +13653,28 @@
               "formula": "OCT2BIN(\u00227\u0022;4)"
             },
             {
-              "ref": "D59",
+              "ref": "D61",
               "t": "s",
-              "raw": "236",
+              "raw": "241",
               "kind": "Text",
               "value": "Seven as four bits"
             },
             {
-              "ref": "A60",
+              "ref": "A62",
               "t": "s",
-              "raw": "237",
+              "raw": "242",
               "kind": "Text",
               "value": "MDETERM"
             },
             {
-              "ref": "B60",
+              "ref": "B62",
               "t": "s",
-              "raw": "238",
+              "raw": "243",
               "kind": "Text",
               "value": "=MDETERM(Blend!B2:C3)"
             },
             {
-              "ref": "C60",
+              "ref": "C62",
               "raw": "5",
               "kind": "Number",
               "value": "5",
@@ -13624,28 +13682,28 @@
               "formula": "MDETERM([Blend.B2:.C3])"
             },
             {
-              "ref": "D60",
+              "ref": "D62",
               "t": "s",
-              "raw": "239",
+              "raw": "244",
               "kind": "Text",
               "value": "Not zero, so exactly one plan uses up both beans"
             },
             {
-              "ref": "A61",
+              "ref": "A63",
               "t": "s",
-              "raw": "240",
+              "raw": "245",
               "kind": "Text",
               "value": "MINVERSE"
             },
             {
-              "ref": "B61",
+              "ref": "B63",
               "t": "s",
-              "raw": "241",
+              "raw": "246",
               "kind": "Text",
               "value": "=INDEX(MMULT(MINVERSE(Blend!B2:C3),Blend!D2:D3),1,1)"
             },
             {
-              "ref": "C61",
+              "ref": "C63",
               "raw": "14",
               "kind": "Number",
               "value": "14",
@@ -13653,28 +13711,28 @@
               "formula": "INDEX(MMULT(MINVERSE([Blend.B2:.C3]);[Blend.D2:.D3]);1;1)"
             },
             {
-              "ref": "D61",
+              "ref": "D63",
               "t": "s",
-              "raw": "242",
+              "raw": "247",
               "kind": "Text",
               "value": "Lots of the house blend that use up all the beans"
             },
             {
-              "ref": "A62",
+              "ref": "A64",
               "t": "s",
-              "raw": "243",
+              "raw": "248",
               "kind": "Text",
               "value": "MMULT"
             },
             {
-              "ref": "B62",
+              "ref": "B64",
               "t": "s",
-              "raw": "244",
+              "raw": "249",
               "kind": "Text",
               "value": "=INDEX(MMULT(MINVERSE(Blend!B2:C3),Blend!D2:D3),2,1)"
             },
             {
-              "ref": "C62",
+              "ref": "C64",
               "raw": "8",
               "kind": "Number",
               "value": "8",
@@ -13682,28 +13740,28 @@
               "formula": "INDEX(MMULT(MINVERSE([Blend.B2:.C3]);[Blend.D2:.D3]);2;1)"
             },
             {
-              "ref": "D62",
+              "ref": "D64",
               "t": "s",
-              "raw": "245",
+              "raw": "250",
               "kind": "Text",
               "value": "\u2026and lots of the dark blend"
             },
             {
-              "ref": "A63",
+              "ref": "A65",
               "t": "s",
-              "raw": "243",
+              "raw": "248",
               "kind": "Text",
               "value": "MMULT"
             },
             {
-              "ref": "B63",
+              "ref": "B65",
               "t": "s",
-              "raw": "246",
+              "raw": "251",
               "kind": "Text",
               "value": "=SUM(MMULT(TRANSPOSE(Order!B2:B6),Order!C2:C6))"
             },
             {
-              "ref": "C63",
+              "ref": "C65",
               "raw": "148.5",
               "kind": "Number",
               "value": "148.5",
@@ -13711,28 +13769,28 @@
               "formula": "SUM(MMULT(TRANSPOSE([Order.B2:.B6]);[Order.C2:.C6]))"
             },
             {
-              "ref": "D63",
+              "ref": "D65",
               "t": "s",
-              "raw": "247",
+              "raw": "252",
               "kind": "Text",
               "value": "The order\u0027s total, as quantities times prices"
             },
             {
-              "ref": "A64",
+              "ref": "A66",
               "t": "s",
-              "raw": "248",
+              "raw": "253",
               "kind": "Text",
               "value": "TRANSPOSE"
             },
             {
-              "ref": "B64",
+              "ref": "B66",
               "t": "s",
-              "raw": "249",
+              "raw": "254",
               "kind": "Text",
               "value": "=INDEX(TRANSPOSE(Order!A2:C6),3,2)"
             },
             {
-              "ref": "C64",
+              "ref": "C66",
               "raw": "5.99",
               "kind": "Number",
               "value": "5.99",
@@ -13740,28 +13798,28 @@
               "formula": "INDEX(TRANSPOSE([Order.A2:.C6]);3;2)"
             },
             {
-              "ref": "D64",
+              "ref": "D66",
               "t": "s",
-              "raw": "250",
+              "raw": "255",
               "kind": "Text",
               "value": "Compost\u0027s unit price, read from the order turned on its side"
             },
             {
-              "ref": "A65",
+              "ref": "A67",
               "t": "s",
-              "raw": "251",
+              "raw": "256",
               "kind": "Text",
               "value": "MUNIT"
             },
             {
-              "ref": "B65",
+              "ref": "B67",
               "t": "s",
-              "raw": "252",
+              "raw": "257",
               "kind": "Text",
               "value": "=SUMPRODUCT(MUNIT(2)*Blend!B2:C3)"
             },
             {
-              "ref": "C65",
+              "ref": "C67",
               "raw": "5",
               "kind": "Number",
               "value": "5",
@@ -13769,9 +13827,9 @@
               "formula": "SUMPRODUCT(MUNIT(2)*[Blend.B2:.C3])"
             },
             {
-              "ref": "D65",
+              "ref": "D67",
               "t": "s",
-              "raw": "253",
+              "raw": "258",
               "kind": "Text",
               "value": "Arabica in a house lot and robusta in a dark one: the diagonal"
             }
@@ -13785,8 +13843,8 @@
         "Generated from odsgen\u0027s function samples. The cached values are LibreOffice\u0027s answers to the same formulas in OpenFormula, not Excel\u0027s: the Open XML SDK does not calculate. \u0060formula\u0060 is the OpenFormula the sample was written in.",
         "Samples whose formula Excel cannot spell \u2014 OpenFormula\u0027s own CEILING and FLOOR, whose Mode parameter Excel\u0027s namesakes lack \u2014 are left out."
       ],
-      "bytes": 10092,
-      "sha256": "72927a923fed1e9a11060b64815bf5150a8007acfafe141c7fcf53dbec235b7c"
+      "bytes": 10204,
+      "sha256": "cb5c3736f3e7a44e43848f8086e4592c511ccfd125052cee3198a0097ab5ff28"
     },
     {
       "file": "functions/rounding.xlsx",
