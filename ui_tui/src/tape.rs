@@ -21,6 +21,7 @@ use grind_sheet::formula::assist::{self, Assist, Ink};
 use grind_sheet::{Tape, TapeInk};
 
 use crate::app::{RedrawFlag, Switch};
+use crate::pick;
 
 pub const HELP: &str = tr_later!(
     "\
@@ -479,7 +480,8 @@ impl TapePane {
             spans.push(Span::styled(line.value.clone(), value_style));
             let mut row = Line::from(spans);
             if typing.is_none() && i == self.cursor {
-                row = row.style(Style::default().bg(Color::Indexed(236)));
+                // In one ink: each of its colours would be a ground of its own, reversed.
+                row = Line::styled(row.to_string(), pick::SELECTED);
             }
             shown.push(row);
         }
@@ -703,6 +705,27 @@ mod tests {
         let named = coloured(&p.tape, "net + nope", None);
         assert_eq!(named[0].style.fg, Some(Color::LightBlue));
         assert_eq!(named.last().map(|s| s.style.fg), Some(Some(Color::Red)));
+    }
+
+    /// The chosen line has the terminal's own two colours, so that it reads on a light ground too.
+    #[test]
+    fn the_chosen_line_reads_in_any_theme() {
+        let mut p = pane();
+        typed(&mut p, "net = 1200");
+        typed(&mut p, "net * 2");
+        press(&mut p, KeyCode::Esc);
+        let backend = ratatui::backend::TestBackend::new(40, 8);
+        let mut terminal = ratatui::Terminal::new(backend).unwrap();
+        terminal.draw(|f| p.draw(f)).unwrap();
+        let buffer = terminal.backend().buffer();
+        let chosen: Vec<_> = (buffer.content().iter())
+            .filter(|cell| cell.modifier.contains(Modifier::REVERSED))
+            .collect();
+        let text: String = chosen.iter().map(|cell| cell.symbol()).collect();
+        assert!(text.starts_with("#2") && text.ends_with("2400"), "{text}");
+        assert!((chosen.iter()).all(|cell| (cell.fg, cell.bg) == (Color::Reset, Color::Reset)));
+        let grounds = buffer.content().iter().map(|cell| cell.bg);
+        assert!(grounds.into_iter().all(|ground| ground == Color::Reset));
     }
 
     #[test]

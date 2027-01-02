@@ -19,6 +19,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- In the terminal, the chosen line of the tape can be read in a light theme too.
+
 ## 0.12.3 — 2027-01-01
 
 ### Changes
