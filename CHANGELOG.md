@@ -20,6 +20,7 @@ lands, and the release workflow publishes the section as it stands.
 ### Fixes
 
 - In the terminal, the chosen line of the tape can be read in a light theme too.
+- In the browser, the arrow on a filter's button is in the middle of the button, and shows on a dark heading too.
 
 ## 0.12.3 — 2027-01-01
 
