@@ -34,7 +34,7 @@ A cell's paragraphs carry their alignment, and a column is aligned when its cell
 - [ ] Markdown in and out; an untouched table stays byte for byte.
 - [ ] CLI verb, `doc/cli-parity-text.md`, a line in `examples/sample-text.sh`.
 - [ ] Every window and the terminal: shown and set; `doc/feature-matrix.md`.
-- [ ] `CHANGELOG.md`, the user guide (via `grind text`), and the row in the list of `issues/odt-markdown-parity.md`.
+- [ ] `CHANGELOG.md`, the user guide (via `grind text`), and the row in `text/tests/markdown_parity.rs`.
 
 ## Caveats
 
