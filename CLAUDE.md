@@ -141,6 +141,9 @@ cargo build --release --bin grind --target wasm32-wasip3
 .github/scripts/wasi-smoke.sh target/wasm32-wasip3/release/grind.wasm
 ```
 
+`target/` grows to hundreds of gigabytes: `scripts/free-disk.py` lists cargo's build folders and with
+`--delete` deletes them, and nothing else there (`/free-disk`).
+
 ### Shells
 
 ```sh

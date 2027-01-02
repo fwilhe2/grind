@@ -68,6 +68,7 @@ jobs:
       - run: python3 scripts/release-notes-test.py
       # What asks a change for its test (has-test.yml).
       - run: python3 scripts/has-test-test.py
+      - run: python3 scripts/free-disk-test.py
       # What runs a failed run again, a release's among them.
       - run: python3 .github/scripts/reruns-test.py
       # What a release carries to run its WASI component with.
