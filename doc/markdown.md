@@ -17,7 +17,9 @@ the rule against every Markdown file in the repository.
 CommonMark with GitHub's extensions, as `pulldown-cmark` reads them: tables, strikethrough, task
 lists, footnotes and autolinks, plus YAML front matter (`---` … `---` at the top). Headings,
 paragraphs, lists (bulleted and numbered, nested), quotes, fenced and indented code, pipe tables,
-emphasis, strong, strike, code spans, links and pictures map onto the block model.
+emphasis, strong, strike, code spans, links and pictures map onto the block model. An item's later
+paragraph is part of the item, and a list is one numbering whatever stands inside its items. `<br>`
+in a table cell, which has no other way to hold two lines, is a line break.
 
 ## 2. Opaque constructs
 
@@ -27,7 +29,7 @@ What the model cannot hold is carried as its source, never dropped:
 |---|---|
 | HTML block, front matter, footnote definition, thematic break | Paragraphs in the style `Markdown Source`, one per source line |
 | Link reference definitions, empty list items, anything else between two blocks that is not blank | The same, taken from the gap between them |
-| Inline HTML, a footnote reference, a task marker (`[ ] `, `[x] `), a picture that cannot be found | A run in the character style `Markdown Source` |
+| Inline HTML (but `<br>` in a table cell), a footnote reference, a task marker (`[ ] `, `[x] `), a picture that cannot be found | A run in the character style `Markdown Source` |
 
 `Markdown Source` is shown as code (`look::Role::Code`), is not spelling-checked, and is written
 back verbatim, its text being its source. grind does not parse, render or validate HTML. Editing
@@ -85,6 +87,27 @@ capitals and case, a named paragraph style, a page break, page setup, a bookmark
 contents and a picture's size. The windows hide or grey those buttons for a Markdown document;
 typed `__x__`, which is underline in an ODF document (`doc/text-core.md`), is strong in a
 Markdown one, as Markdown reads it.
+
+An export of an ODF document leaves out the same, and says the rest as nearly as Markdown can:
+
+| In the document | In the Markdown, and read back from it |
+|---|---|
+| Underline, colour, highlight, size, font, spacing, position, small capitals, case | The plain words |
+| A weight other than bold | Bold, from 600 up |
+| A paragraph or character style, a section, a page break, a bookmark, an empty paragraph, spaces a paragraph starts with | Left out |
+| A table of contents | Left out: the headings are there |
+| A heading below level 6 | Level 6 |
+| A heading's number from a list, a line break in a heading | Left out; a space |
+| A field | The words it shows |
+| A merged cell | Its text in the first cell, the others empty |
+| Several paragraphs or a list in a cell | Lines of one paragraph, with `<br>` |
+| A table's first row | The heading row, which reads back bold |
+| A picture's size, and text beside it | The picture, its own size on a line |
+| A picture's description with no title | Its alternative text, which reads back as the title |
+| A footnote or an endnote | `[^1]` and its text at the end, which reads back as its source (§2) |
+
+Everything else is kept both ways. `text/tests/markdown_parity.rs` is the whole list, a row for
+each thing the model has, and fails when one of them starts or stops to survive.
 
 ## 6. Limits
 

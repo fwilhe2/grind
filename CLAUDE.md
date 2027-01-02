@@ -205,7 +205,8 @@ oracle image pinned by digest in `ci/libreoffice-image`. Loops A and B want a Li
 | A | every corpus `.ods`/`.odt` loads | `sheet/tests/corpus_read.rs`, `text/tests/corpus_read.rs` |
 | A′, A″ | every corpus `.xlsx` / `.docx` imports and survives our writer | `xlsx/tests/corpus_read.rs`, `docx/tests/corpus_read.rs` |
 | B | formula parse, display round-trip, evaluation matches the cached value | `sheet/tests/corpus_parse.rs`, `corpus_eval.rs` |
-| C | write → `soffice` → read back is identical, both directions | `sheet/tests/roundtrip.rs`, `text/tests/roundtrip.rs` |
+| C | write → `soffice` → read back is identical, both directions; this repository's Markdown files too | `sheet/tests/roundtrip.rs`, `text/tests/roundtrip.rs` |
+| Markdown | what survives ODT ↔ Markdown, one row per thing the model has, and LibreOffice laying a Markdown document's ODT out as grind does | `text/tests/markdown_parity.rs`, `print/tests/markdown_layout.rs` |
 | D, D″ | our import against the oracle's conversion | `xlsx/tests/loop_d.rs`, `docx/tests/loop_d.rs` |
 | E | generated formulas, evaluated by us and by LibreOffice | `sheet/tests/loop_e.rs`, `doc/differential-fuzz.md` |
 | F | project → read back is the same model | `sheet/tests/loop_f.rs`, `text/tests/loop_f.rs` |

@@ -5,42 +5,14 @@
 //! A Markdown file is a document of its own (`doc/markdown.md`): it opens as itself, saves as
 //! Markdown, and a save changes only the bytes of what was edited.
 
-use std::path::{Path, PathBuf};
+mod common;
+
+use std::path::Path;
 
 use grind_text::commonmark::{Pictures, nowhere};
-use grind_text::{App, BlockKind, Caret, CharStyle, Error};
+use grind_text::{App, BlockKind, Caret, CharStyle, Error, Form};
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .to_path_buf()
-}
-
-/// Every Markdown file in the repository, found by walking it rather than listed, so a new one is
-/// held too.
-fn markdown_files() -> Vec<PathBuf> {
-    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if path.is_dir() {
-                if !name.starts_with('.') && !matches!(name.as_str(), "target" | "node_modules") {
-                    walk(&path, out);
-                }
-            } else if grind_text::commonmark::is_markdown_name(&name) {
-                out.push(path);
-            }
-        }
-    }
-    let mut out = Vec::new();
-    walk(&root(), &mut out);
-    out.sort();
-    out
-}
+use common::{SAMPLE, markdown_files};
 
 fn open(markdown: &str) -> App {
     let app = App::new();
@@ -144,50 +116,6 @@ fn editing_one_block_changes_only_its_lines_in_every_file() {
         );
     }
 }
-
-const SAMPLE: &str = "\
----
-title: Notes
----
-
-# Notes
-
-Some *words* and __strong__ ones, a [link][site] and <https://example.org>.
-<b>Raw</b> HTML stays.
-
-* one
-* two
-  * nested
-
-3. three
-4. four
-
-- [ ] a task
-- [x] done
-
-> quoted
-> words
-
-<p align=\"center\">
-  <img src=\"logo.png\" width=\"80\">
-</p>
-
----
-
-```rust
-fn main() {}
-```
-
-| left | right |
-|:-----|------:|
-| 1    | 2     |
-
-A note[^1].
-
-[^1]: The note.
-
-[site]: https://example.org/site
-";
 
 #[test]
 fn a_file_of_everything_saves_as_itself() {
@@ -894,4 +822,117 @@ fn the_same_picture_in_two_files_keeps_both_paths() {
         "replaced by the same picture from another file"
     );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// What stands inside an item is not the end of its list: the next item is numbered on, in the
+/// window and in the file LibreOffice reads. A list beside it starts again.
+#[test]
+fn a_list_numbers_on_past_what_its_items_hold() {
+    let marks = |app: &App| -> Vec<String> {
+        app.get_viewport(0..app.block_count())
+            .iter()
+            .filter_map(|block| Some(format!("{}{}", block.mark()?, block.text)))
+            .collect()
+    };
+    for (source, want) in [
+        ("1. a\n\n   more\n2. b\n", vec!["1.a", "2.b"]),
+        (
+            "1. a\n\n   ```\n   code\n   ```\n2. b\n3. c\n",
+            vec!["1.a", "2.b", "3.c"],
+        ),
+        (
+            "3. a\n\n   | A |\n   | --- |\n4. b\n\nText\n\n1. c\n",
+            vec!["3.a", "4.b", "1.c"],
+        ),
+        (
+            "1. a\n   1. b\n\n   more\n\n   1. c\n2. d\n",
+            vec!["1.a", "1.b", "1.c", "2.d"],
+        ),
+    ] {
+        let app = open(source);
+        assert_eq!(marks(&app), want, "{source:?}");
+        let odf = App::new();
+        odf.open_bytes("x.fodt", &app.save_bytes(Form::Flat).unwrap())
+            .unwrap();
+        assert_eq!(marks(&odf), want, "{source:?} as ODF");
+    }
+}
+
+/// An item's later paragraph is part of the item, and edits in and around it leave the file's
+/// spelling of both alone.
+#[test]
+fn an_items_later_paragraph_stays_in_its_item() {
+    const SOURCE: &str = "1. a\n\n   more\n2. b\n";
+    let app = open(SOURCE);
+    let view = app.get_viewport(0..3);
+    assert_eq!(view.iter().nth(1).unwrap().kind, BlockKind::number(1));
+    assert_eq!(saved(&app), SOURCE);
+
+    app.set_text(1, "other").unwrap();
+    assert_eq!(saved(&app), "1. a\n\n   other\n\n2. b\n");
+    app.set_text(0, "new").unwrap();
+    assert_eq!(saved(&app), "1. new\n\n   other\n\n2. b\n");
+
+    // Moved in a level, it is an item of its own.
+    let app = open(SOURCE);
+    app.set_kind(1, BlockKind::number(2)).unwrap();
+    assert_eq!(saved(&app), "1. a\n\n   1. more\n2. b\n");
+    // And out of the list it is a paragraph, which Markdown has inside the item all the same.
+    let app = open(SOURCE);
+    app.set_kind(1, BlockKind::Paragraph).unwrap();
+    assert_eq!(saved(&app), SOURCE);
+}
+
+/// `<br>` is how a table cell holds several lines; anywhere else it is carried as HTML.
+#[test]
+fn a_line_break_in_a_cell_is_one() {
+    let source = "| A |\n| --- |\n| 1<br>2 |\n| 3<br/>4 |\n";
+    let app = open(source);
+    let texts: Vec<String> = app
+        .get_viewport(0..app.block_count())
+        .iter()
+        .map(|block| block.text.clone())
+        .collect();
+    assert_eq!(texts, ["A", "1\n2", "3\n4"]);
+    assert_eq!(saved(&app), source, "spelled as it was");
+    app.set_text(0, "B").unwrap();
+    assert_eq!(
+        saved(&app),
+        "| B |\n| --- |\n| 1<br>2 |\n| 3<br>4 |\n",
+        "a changed table is written again"
+    );
+    assert_eq!(
+        open("1<br>2\n")
+            .get_viewport(0..1)
+            .iter()
+            .next()
+            .unwrap()
+            .text,
+        "1<br>2"
+    );
+}
+
+/// An address with brackets or spaces in it comes back as it was.
+#[test]
+fn a_links_address_is_not_rewritten() {
+    for href in [
+        "https://example.org/a_(b)",
+        "my notes.odt",
+        "https://example.org/a%20b",
+    ] {
+        let app = App::new();
+        app.insert(0, BlockKind::Paragraph, "word").unwrap();
+        let at = |offset| Caret { block: 0, offset };
+        app.set_link(at(0), at(4), Some(href)).unwrap();
+        let markdown = app
+            .export_markdown(0..1, &Pictures::Inline)
+            .unwrap()
+            .markdown;
+        let back = grind_text::open_bytes("x.md", markdown.as_bytes()).unwrap();
+        let got = back.blocks[0].runs.iter().find_map(|run| match run {
+            grind_text::Run::Text { href, .. } => href.as_deref(),
+            _ => None,
+        });
+        assert_eq!(got, Some(href), "{markdown}");
+    }
 }

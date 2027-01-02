@@ -109,6 +109,7 @@ fn read_blocks(markdown: &str, doc: &mut Document, resolve: &Resolve<'_>) -> (Ve
         pending: None,
         marker: None,
         lists: Vec::new(),
+        list_from: 0,
         number: None,
         quotes: 0,
         bold: 0,
@@ -240,6 +241,8 @@ struct Reader<'a> {
     /// The lists open, innermost last: an ordered one's first number until its first item takes
     /// it, and whether it is ordered.
     lists: Vec<(Option<u32>, bool)>,
+    /// Where in `out` the outermost list open starts.
+    list_from: usize,
     /// The number the next item states for itself, the first of a list not starting at 1 or
     /// right after another.
     number: Option<u32>,
@@ -353,6 +356,13 @@ impl Reader<'_> {
                     html.push_str(&text);
                 }
             }
+            // The one way a cell, which is a line of the file, has to hold several.
+            Event::InlineHtml(tag) if self.table.is_some() && is_line_break(&tag) => {
+                self.ensure();
+                if let Some((block, _)) = &mut self.open {
+                    block.runs.push(Run::Break);
+                }
+            }
             Event::InlineHtml(_) | Event::FootnoteReference(_) => {
                 let src = self.src;
                 self.source_run(&src[range]);
@@ -380,7 +390,16 @@ impl Reader<'_> {
         match tag {
             Tag::Paragraph => {
                 self.flush();
+                let later = self.pending.is_none().then(|| self.lists.last()).flatten();
+                let later = later.map(|(_, numbered)| BlockKind::ListItem {
+                    depth: self.lists.len() as u32,
+                    numbered: *numbered,
+                });
                 self.begin(BlockKind::Paragraph);
+                if let (Some(later), Some((block, line))) = (later, &mut self.open) {
+                    block.kind = later.clone();
+                    line.later = Some(later);
+                }
                 // A line that ends without a hard break may have been cut where the width ran out.
                 let lines: Vec<&str> = self.src[range].trim_end().lines().collect();
                 for pair in lines.windows(2) {
@@ -419,6 +438,9 @@ impl Reader<'_> {
             Tag::List(first) => {
                 self.flush();
                 self.empty_item();
+                if self.lists.is_empty() {
+                    self.list_from = self.out.len();
+                }
                 let start = first.map(|n| u32::try_from(n).unwrap_or(u32::MAX));
                 self.lists.push((start, first.is_some()));
             }
@@ -430,7 +452,20 @@ impl Reader<'_> {
                     .last_mut()
                     .map_or((None, false), |(start, numbered)| (start.take(), *numbered));
                 let kind = BlockKind::ListItem { depth, numbered };
-                let follows = self.out.last().is_some_and(|last| last.kind == kind);
+                // Right after a list of its kind, or after one in the same item around both.
+                let follows = self.out.last().is_some_and(|last| last.kind == kind)
+                    || self.out[self.list_from..]
+                        .iter()
+                        .zip(&self.lines[self.list_from..])
+                        .rev()
+                        .take_while(|(block, line)| {
+                            let around = matches!(
+                                block.kind,
+                                BlockKind::ListItem { depth: d, .. } if d < depth
+                            );
+                            !around || line.later.is_some()
+                        })
+                        .any(|(block, _)| block.kind == kind);
                 self.number = start.filter(|&start| start != 1 || follows);
                 self.pending = Some(kind);
                 // An item standing further in than its list starts at the spaces before it.
@@ -557,6 +592,9 @@ impl Reader<'_> {
             TagEnd::List(_) => {
                 self.flush();
                 self.lists.pop();
+                if self.lists.is_empty() {
+                    self.count_on();
+                }
             }
             TagEnd::CodeBlock => {
                 self.code = false;
@@ -605,6 +643,7 @@ impl Reader<'_> {
             within: self.lists.len() as u32,
             marker: None,
             column: Some(column(self.src, at, self.quotes)),
+            later: None,
         }
     }
 
@@ -634,6 +673,32 @@ impl Reader<'_> {
             self.doc.list_marks.insert(id, mark);
         }
         self.open = Some((Block::new(id, kind), line));
+    }
+
+    /// The outermost list just closed is one numbering, whatever stands between its items: a code
+    /// block or a table inside an item is a block of its own here, and would end it. An item's
+    /// later paragraphs are its own.
+    fn count_on(&mut self) {
+        let item = |block: &Block| matches!(block.kind, BlockKind::ListItem { .. });
+        let (list, lines) = (&self.out[self.list_from..], &self.lines[self.list_from..]);
+        let parted = list
+            .iter()
+            .position(|block| !item(block))
+            .is_some_and(|at| list[at..].iter().any(item));
+        if !parted && lines.iter().all(|line| line.later.is_none()) {
+            return;
+        }
+        let marks = &mut self.doc.list_marks;
+        let chain = marks.values().map(|mark| mark.chain).max().unwrap_or(0) + 1;
+        for (block, line) in list.iter().zip(lines) {
+            if let BlockKind::ListItem { depth, numbered } = block.kind {
+                let mark = marks.entry(block.id).or_default();
+                mark.style = Some(crate::numbering::ours(numbered).0.to_owned());
+                mark.chain = chain;
+                mark.first = line.later.is_none();
+                mark.depth = depth;
+            }
+        }
     }
 
     /// The item just opened, when nothing of its own came before its end or a list inside it: its
@@ -842,8 +907,13 @@ impl Reader<'_> {
             }
             let start = range.start.max(at);
             carry(at..start, &mut blocks, &mut spans);
-            let made: Vec<Block> = out[i..j].iter_mut().filter_map(Option::take).collect();
+            let mut made: Vec<Block> = out[i..j].iter_mut().filter_map(Option::take).collect();
             blocks.extend(made.iter().cloned());
+            for (block, line) in made.iter_mut().zip(&lines[i..j]) {
+                if line.later.is_some() {
+                    block.kind = BlockKind::Paragraph;
+                }
+            }
             spans.push(source::Span {
                 range: start..end.max(start),
                 lines: lines[i..j].to_vec(),
@@ -944,6 +1014,14 @@ pub(crate) fn unsayable(style: &CharStyle) -> Option<&'static str> {
     ]
     .into_iter()
     .find_map(|(found, what)| found.then_some(what))
+}
+
+/// Whether an HTML tag is `<br>`, in any of its spellings.
+fn is_line_break(tag: &str) -> bool {
+    let name = tag
+        .trim_start_matches('<')
+        .trim_end_matches(['>', '/', ' ']);
+    name.eq_ignore_ascii_case("br")
 }
 
 /// A run of Markdown carried as typed, in monospace so it reads as source.
@@ -1165,6 +1243,7 @@ pub fn export(doc: &Document, range: Range<usize>, pictures: &Pictures) -> Expor
         .map(|(_, note)| note)
         .collect();
     let places = crate::numbering::places(doc, range.end);
+    let mut counted = Counted::default();
     let (blocks, lines): (Vec<Block>, Vec<Line>) = doc.blocks[range.clone()]
         .iter()
         .zip(&places[range])
@@ -1177,12 +1256,40 @@ pub fn export(doc: &Document, range: Range<usize>, pictures: &Pictures) -> Expor
                     block.kind = BlockKind::Paragraph;
                     line.within = depth;
                 }
-                line.marker = place.number.map(|n| format!("{n}."));
+                if block.kind != BlockKind::Paragraph {
+                    line.marker = counted.marker(depth, place.number);
+                }
+            } else {
+                counted = Counted::default();
             }
             (block, line)
         })
         .unzip();
     exported(&blocks, &lines, pictures, &notes)
+}
+
+/// The last item at each depth while a list is being exported: its number and its delimiter.
+#[derive(Default)]
+struct Counted(Vec<Option<(u32, char)>>);
+
+impl Counted {
+    /// The marker of an item numbered `number`; a bullet's is the writer's to choose. Markdown
+    /// reads only a list's first number, so one that does not follow the item above starts a list
+    /// of its own, which another delimiter does.
+    fn marker(&mut self, depth: u32, number: Option<u32>) -> Option<String> {
+        let depth = depth.max(1) as usize;
+        self.0.resize(depth, None);
+        let here = &mut self.0[depth - 1];
+        *here = number.map(|number| {
+            let delimiter = match *here {
+                Some((last, delimiter)) if last.checked_add(1) == Some(number) => delimiter,
+                Some((_, '.')) => ')',
+                _ => '.',
+            };
+            (number, delimiter)
+        });
+        here.map(|(number, delimiter)| format!("{number}{delimiter}"))
+    }
 }
 
 fn exported(
@@ -1657,7 +1764,7 @@ fn table(blocks: &[Block], hints: &Hints, spelling: &Spelling, pictures: &mut Ou
         let head = rows.len() == 1;
         let text = unprotect(&inline(&block.runs, spelling, pictures, false, head));
         let row = rows.last_mut().expect("a row was just pushed");
-        row[cell.column as usize].push(text.replace('\n', " "));
+        row[cell.column as usize].push(text.replace('\n', "<br>"));
         last = Some(cell);
     }
     let line = |cells: &[Vec<String>]| {
@@ -1932,13 +2039,7 @@ impl Inline<'_> {
                 let closer = match self.spelling.references.get(href) {
                     Some(id) if id.eq_ignore_ascii_case(shown.trim()) => "]".to_owned(),
                     Some(id) => format!("][{id}]"),
-                    None => {
-                        let href = href
-                            .replace(' ', "%20")
-                            .replace(')', "%29")
-                            .replace('(', "%28");
-                        format!("]({href})")
-                    }
+                    None => format!("]({})", destination(href)),
                 };
                 ("[".to_owned(), closer)
             }
@@ -1985,7 +2086,7 @@ impl Inline<'_> {
     }
 }
 
-/// A picture's target as a link destination: in `<…>` when it holds what would end one.
+/// A picture's or a link's target as a link destination: in `<…>` when it holds what would end one.
 fn destination(target: &str) -> String {
     if target.contains([' ', '(', ')', '<', '>']) {
         format!("<{}>", target.replace('<', "%3C").replace('>', "%3E"))

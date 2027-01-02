@@ -49,6 +49,9 @@ pub(crate) struct Line {
     pub within: u32,
     pub marker: Option<String>,
     pub column: Option<usize>,
+    /// For a later paragraph of a list item, the kind the document has it as: an item there, and a
+    /// paragraph here for as long as it is that.
+    pub later: Option<BlockKind>,
 }
 
 /// How a stretch spelled what the model does not keep: a fence's opening and closing lines
@@ -171,6 +174,7 @@ impl Recent {
                         quote,
                         within: depth as u32,
                         marker: None,
+                        later: None,
                         column: parent.and_then(|parent| {
                             Some(parent.column? + parent.marker.as_deref()?.chars().count() + 1)
                         }),
@@ -220,6 +224,19 @@ impl Source {
                     .map(move |(k, b)| (b.id, (s, k)))
             })
             .collect();
+        let blocks: Vec<Block> = blocks
+            .iter()
+            .map(|block| {
+                let mut block = block.clone();
+                let line = owner.get(&block.id);
+                let line = line.and_then(|&(s, k)| self.spans[s].lines.get(k));
+                if line.is_some_and(|line| line.later.as_ref() == Some(&block.kind)) {
+                    block.kind = BlockKind::Paragraph;
+                }
+                block
+            })
+            .collect();
+        let blocks = blocks.as_slice();
         let (placed, moved) = self.place(blocks, &owner);
         let kept: Vec<bool> = self
             .spans

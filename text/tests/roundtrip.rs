@@ -26,6 +26,8 @@
 //! splice, so the bytes of a document read and written back are this writer's rather than the
 //! original's — but what they *mean* must survive exactly.
 
+mod common;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -529,6 +531,9 @@ fn allowing_libreoffices_paragraph<'a>(want: &Document, got: &'a Document) -> &'
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Styling {
     Compared,
+    /// Compared, but a block all in one formatting may come back with none on its runs: the
+    /// hoisting above, in documents that have such paragraphs.
+    Hoisted,
     Ignored,
 }
 
@@ -605,7 +610,11 @@ fn differences(label: &str, want: &Document, got: &Document, styling: Styling) -
                 w.cell, g.cell
             ));
         }
-        if styling == Styling::Compared {
+        let formatting = per_character(w);
+        let hoisted = styling == Styling::Hoisted
+            && formatting.windows(2).all(|pair| pair[0] == pair[1])
+            && per_character(g).iter().all(CharStyle::is_plain);
+        if styling != Styling::Ignored && !hoisted {
             for line in formatting_differences(w, g) {
                 out.push(format!("{label}: block {i} {line}"));
             }
@@ -944,6 +953,77 @@ fn documents_we_write_survive_libreoffice() {
         "loop C (text, out): {} differences",
         failures.len()
     );
+}
+
+/// What each block wears in front of it: a list cut in two has the right blocks and the wrong
+/// numbers.
+fn marks(doc: &Document) -> Vec<Option<String>> {
+    let app = grind_text::App::new();
+    app.open_bytes("marks.fodt", &odf::write(doc, Form::Flat).expect("writes"))
+        .expect("reads");
+    app.get_viewport(0..doc.blocks.len())
+        .iter()
+        .map(|block| block.mark().map(str::to_owned))
+        .collect()
+}
+
+/// Markdown saved as ODF: one of everything, and every Markdown file of this repository.
+#[test]
+fn markdown_documents_survive_libreoffice() {
+    if !oracle_ready("markdown") {
+        return;
+    }
+    let mut sources = vec![("everything".to_owned(), common::SAMPLE.to_owned())];
+    sources.extend(common::markdown_files().into_iter().map(|path| {
+        let text = std::fs::read_to_string(&path).unwrap();
+        (path.display().to_string(), text)
+    }));
+    // Each part has a LibreOffice of its own, the long documents spread over them.
+    const PARTS: usize = 4;
+    sources.sort_by_key(|(_, text)| text.len());
+    let failures: Vec<String> = std::thread::scope(|scope| {
+        let parts: Vec<_> = (0..PARTS)
+            .map(|part| {
+                let sources = sources.iter().skip(part).step_by(PARTS);
+                scope.spawn(move || through_libreoffice(part, sources))
+            })
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|part| part.join().unwrap())
+            .collect()
+    });
+    eprintln!("loop C (text, markdown): {} documents", sources.len());
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// How each Markdown document differs once saved as ODF and converted.
+fn through_libreoffice<'a>(
+    part: usize,
+    sources: impl Iterator<Item = &'a (String, String)>,
+) -> Vec<String> {
+    let lab = Lab::new(&format!("markdown-{part}"));
+    let staged: Vec<_> = sources
+        .enumerate()
+        .map(|(n, (name, source))| {
+            let doc = grind_text::commonmark::document(source, &grind_text::commonmark::nowhere);
+            let bytes = grind_text::write_bytes(&doc, Form::Flat).unwrap();
+            let want = odf::read(&bytes).unwrap();
+            (name, want, lab.input(&format!("{n}.fodt"), &bytes))
+        })
+        .collect();
+    let out = lab.convert(&staged.iter().map(|(.., p)| p.clone()).collect::<Vec<_>>());
+    let mut failures = Vec::new();
+    for (name, want, path) in &staged {
+        let got = converted(&out, path);
+        failures.extend(differences(name, want, &got, Styling::Hoisted));
+        for (at, (w, g)) in marks(want).iter().zip(marks(&got)).enumerate() {
+            if *w != g {
+                failures.push(format!("{name}: block {at} wore {w:?}, back with {g:?}"));
+            }
+        }
+    }
+    failures
 }
 
 // --- The measured facts the comparison above is allowed to lean on ------------------------

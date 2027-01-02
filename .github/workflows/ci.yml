@@ -181,6 +181,10 @@ jobs:
       - run: docker pull -q "$(cat ci/libreoffice-image)" && echo "$PWD/scripts/soffice-docker" >> "$GITHUB_PATH"
       - name: Loop C, out
         run: cargo test --locked --test roundtrip -- --nocapture
+      # Markdown saved as ODF, laid out by LibreOffice: pictures, columns and indents where
+      # grind's own pages have them.
+      - name: Markdown layout
+        run: cargo test --locked -p grind-print --test markdown_layout -- --nocapture
       - name: Loop E
         run: cargo test --locked --test loop_e -- --nocapture
       # Loop D is the import filter's: our conversion of the vendored generated corpus against

@@ -19,6 +19,11 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A numbered list in a Markdown file counts on past a paragraph, code block or table inside one of its items, also when saved as ODF. It started again at 1.
+- The second paragraph of a list item in a Markdown file is indented with its item, also when saved as ODF.
+- `<br>` in a table of a Markdown file is a line break, not the letters `<br>`, and a line break in a table cell is exported as one.
+- Two numbered lists after each other stay two when exported as Markdown, and a number that jumps is kept.
+- The address of a link with brackets or spaces in it is exported to Markdown as it is.
 - In the terminal, the chosen line of the tape can be read in a light theme too.
 - In the browser, the arrow on a filter's button is in the middle of the button, and shows on a dark heading too.
 
