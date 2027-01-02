@@ -341,27 +341,20 @@ impl Block<'_> {
         }
     }
 
-    /// The room `text`, `wide` and placed by `align`, has in the cell at `at` and the empty ones
-    /// beside it.
-    fn free(&self, at: Pos, cell: Rect, wide: f64, align: Align) -> Rect {
+    /// The cell at `at`, and as many of the empty ones beside it as `text` reaches over.
+    fn free(&self, at: Pos, cell: Rect, text: Rect) -> Rect {
         let mut out = cell;
         let empty = |col: u32| {
             self.cells.text(at.row, col).is_some_and(str::is_empty)
                 && self.cells.merge_at(at.row, col).is_none()
         };
-        let over = wide + 2.0 * PAD - cell.width();
-        let (left, right) = match align {
-            Align::Left => (0.0, over),
-            Align::Center => (over / 2.0, over / 2.0),
-            Align::Right => (over, 0.0),
-        };
         let mut col = at.col + 1;
-        while out.x1 < cell.x1 + right && empty(col) {
+        while out.x1 < text.x1 && empty(col) {
             out.x1 = self.rect(at, Pos::new(at.row, col)).x1;
             col += 1;
         }
         let mut col = at.col;
-        while out.x0 > cell.x0 - left && col > 0 && empty(col - 1) {
+        while out.x0 > text.x0 && col > 0 && empty(col - 1) {
             col -= 1;
             out.x0 = self.rect(Pos::new(at.row, col), at).x0;
         }
@@ -584,12 +577,6 @@ fn text_of(out: &mut Vec<Op>, block: &Block, cell: &Cell, style: &CellStyle, mar
         );
         return;
     }
-    let free = if cell.merged || number || wraps {
-        rect
-    } else {
-        block.free(cell.at, rect, widest + left + right, align)
-    };
-    let free = free.cut(block.bounds());
     let top = match look::valign(Some(style)) {
         VAlign::Top => rect.y0 + PAD,
         VAlign::Middle => rect.y0 + (rect.height() - tall) / 2.0,
@@ -606,6 +593,12 @@ fn text_of(out: &mut Vec<Op>, block: &Block, cell: &Cell, style: &CellStyle, mar
         y0: top,
         y1: top + tall,
     };
+    let free = if cell.merged || number || wraps {
+        rect
+    } else {
+        block.free(cell.at, rect, text_box)
+    };
+    let free = free.cut(block.bounds());
     // A line a hair taller than its row is not cut: a default row is that tall.
     let slack = Rect {
         y0: free.y0 - PAD,

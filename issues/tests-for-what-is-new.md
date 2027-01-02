@@ -97,9 +97,9 @@ What can lose data:
 
 What comes out wrong on paper:
 
-- [ ] `print/src/sheet/body.rs` (276): `text_of` (57), `turned` (50), `free` (33), then `ruled`, `checkbox`,
-      `fill_in`.
-- [ ] `print/src/sheet/mod.rs` (63): `extent` (21), `tracks` (11), `pages`.
+- [x] `print/src/sheet/body.rs` (276): `text_of` (57), `turned` (50), `free` (33), then `ruled`, `checkbox`,
+      `fill_in`. No bug found.
+- [x] `print/src/sheet/mod.rs` (63): `extent` (21), `tracks` (11), `pages`. No bug found.
 - [x] `text/src/page.rs` (17): where a table row is cut between pages. No bug found.
 
 What an import may drop:

@@ -198,6 +198,22 @@ exclude_re = [
     "print/src/sheet/mod\\.rs:[0-9]+:[0-9]+: replace / with [%*] in read$",
     # Twice the padding and two divided by it are 0.03 pt apart, less than a column can be told by.
     "print/src/sheet/mod\\.rs:[0-9]+:91: replace \\* with / in Sheet<'a>::extent$",
+    # A page beside one with something on it is drawn, found empty and left out.
+    "print/src/sheet/mod\\.rs:[0-9]+:[0-9]+: replace < with <= in Sheet<'a>::pages$",
+    # A range to the sheet's last row has every row's size kept; it prints as far as there is something.
+    "print/src/sheet/mod\\.rs:[0-9]+:[0-9]+: replace (< with <=|- with [+/]) in tracks$",
+    # How much bigger a list of row sizes is that nothing past the chart is read from.
+    "print/src/sheet/mod\\.rs:[0-9]+:[0-9]+: replace / with \\* in tracks$",
+    # Square paper lies as it stands.
+    "print/src/sheet/mod\\.rs:[0-9]+:[0-9]+: replace > with >= in typeset_sheets$",
+    # A border as long as it is wide, a seam of exactly a hundredth of a point, and text that ends
+    # exactly where its cell does.
+    "print/src/sheet/body\\.rs:[0-9]+:[0-9]+: replace < with <= in (ruled|fill_in|Block<'_>::free)$",
+    "print/src/sheet/body\\.rs:[0-9]+:[0-9]+: replace > with >= in Block<'_>::free$",
+    # A hundredth of a point, for sums that do not come out even.
+    "print/src/sheet/body\\.rs:[0-9]+:52: replace \\+ with - in text_of$",
+    # Twice the padding and two divided by it, as above.
+    "print/src/sheet/body\\.rs:[0-9]+:21: replace \\* with / in text_of$",
     # A picture's bytes say whether they are a metafile, and `read` answers nothing for any other.
     "replace is_metafile -> bool with true$",
     # Cut to no clip, a picture is encoded again as the same pixels.
