@@ -3,10 +3,12 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# screenshots.sh — the same two documents, photographed by this platform's own shell.
+# screenshots.sh — the same two documents, photographed in one of grind's shells.
 #
 #   scripts/screenshots.sh [--desktop] [output-directory]    # default: screenshots/<platform>
 #   scripts/screenshots.sh --windows [output-directory]      # the Windows shell's, from Linux
+#   scripts/screenshots.sh --web [output-directory]          # the browser version's
+#   scripts/screenshots.sh --tui [output-directory]          # the terminal shell's
 #
 # Run it on Linux, Windows (Git Bash or MSYS2) and macOS in turn; each run photographs only the
 # shell native to the machine it is on, light and dark. The documents are built through the CLI
@@ -20,10 +22,14 @@
 #                                             a real window in scripts/windows-vm.sh's machine
 #   macOS    Grind.app                        --drive, a real window with its title bar
 #
+#   --web    ui_web/dist               `grind serve` behind it, in a headless Firefox
+#   --tui    grind-tui                 run in tmux, whose screen that Firefox then draws
+#
 # Binaries: the newer of target/release and target/debug, else PATH (--windows looks under
 # target/x86_64-pc-windows-msvc, where cargo xwin builds); GRIND, GRIND_SHEET_GTK,
-# GRIND_TEXT_GTK, GRIND_WIN32 and GRIND_MAC name one directly. Linux without --desktop needs
-# gtk4-broadwayd and firefox.
+# GRIND_TEXT_GTK, GRIND_TUI, GRIND_WIN32 and GRIND_MAC name one directly. Linux without --desktop
+# needs gtk4-broadwayd and firefox; --web and --tui need firefox and node, --tui also tmux. The page
+# is ui_web/build.sh's, of the same commit as grind.
 
 set -euo pipefail
 
@@ -44,6 +50,10 @@ if [ "${1:-}" = --desktop ]; then
 elif [ "${1:-}" = --windows ]; then
     [ "$platform" = linux ] || die "--windows is for Linux; on Windows there is nothing to add"
     platform=windows_vm
+    shift
+elif [ "${1:-}" = --web ] || [ "${1:-}" = --tui ]; then
+    [ "$platform" != windows ] || die "$1 is for Linux and macOS"
+    platform=${1#--}
     shift
 fi
 out=${1:-$root/screenshots/${platform%_vm}}
@@ -362,11 +372,93 @@ shoot_macos() {
     done
 }
 
+# The browser version as `grind serve` gives it out, its own look following the browser's.
+shoot_web() {
+    local dist="$root/ui_web/dist" commit port="" scheme base
+    [ -s "$dist/grind_web_bg.wasm" ] || die "no page in ui_web/dist; run ui_web/build.sh"
+    commit=$("$GRIND" --version | sed -n 's/^commit: \([0-9a-f]*\).*/\1/p')
+    grep -qa "$commit" "$dist/grind_web_bg.wasm" ||
+        die "the page is of another commit than $GRIND; run ui_web/build.sh"
+    mkdir "$work/documents"
+    cp "$work"/{invoices.fods,brief.fodt,quote.fods} "$work/documents/"
+    "$GRIND" serve "$work/documents" --port 0 --page "$dist" 2>"$work/serve.log" &
+    pids+=($!)
+    for _ in $(seq 100); do
+        port=$(sed -n 's|.*http://127.0.0.1:\([0-9]*\)/.*|\1|p' "$work/serve.log")
+        [ -n "$port" ] && break
+        sleep 0.1
+    done
+    [ -n "$port" ] || die "grind serve did not start: $(cat "$work/serve.log")"
+    base="http://127.0.0.1:$port"
+    # A document's address has its id, which the server lists beside its name.
+    link() {
+        node -e 'fetch(process.argv[1] + "/api/v1/docs").then((r) => r.json()).then((all) => {
+            const docs = Array.isArray(all) ? all : all.docs;
+            console.log(process.argv[1] + "/d/" + docs.find((d) => d.name === process.argv[2]).id);
+        })' "$base" "$1"
+    }
+    for scheme in light dark; do
+        node "$root/scripts/screenshots/photograph.mjs" "$scheme" "$out" "$work" \
+            web sheet 127.0.0.1:8080 "$(link invoices.fods)" Outstanding \
+            web text 127.0.0.1:8080 "$(link brief.fodt)" 'Open questions'
+    done
+}
+
+# The terminal shell with each document open, in a terminal of a size the spreadsheet fits in once
+# its columns do. The columns are in centimetres, for a proportional font.
+shoot_tui() {
+    local tui scheme line
+    tui=${GRIND_TUI:-$(find_bin grind-tui)}
+    command -v tmux >/dev/null || die "no tmux to run grind-tui in"
+    terminal() { tmux -L "screenshots-$$" -u -f /dev/null "$@"; }
+    # Starts grind-tui under a name, in so many rows; the rest is its arguments.
+    in_terminal() {
+        local name=$1 rows=$2
+        shift 2
+        terminal new-session -d -s "$name" -x 120 -y "$rows" \
+            env GRIND_VIEW_FIT_ON_OPEN=on "$tui" "$@"
+    }
+    # Writes the screen down once it stands still and shows $2.
+    screen() {
+        local before="" now
+        for _ in $(seq 60); do
+            sleep 0.3
+            now=$(terminal capture-pane -t "$1" -e -p -N)
+            if [ "$now" = "$before" ] && [[ "$now" == *"$2"* ]]; then
+                printf '%s\n' "$now" >"$work/$1.screen"
+                return
+            fi
+            before=$now
+        done
+        die "grind-tui never showed $2"
+    }
+    in_terminal sheet 30 "$work/invoices.fods"
+    in_terminal text 30 "$work/brief.fodt"
+    in_terminal tape 16 --tape
+    screen tape tape
+    while IFS= read -r line; do
+        terminal send-keys -t tape -l "$line"
+        terminal send-keys -t tape Enter
+    done <"$work/quote.txt"
+    terminal send-keys -t tape Escape
+    screen sheet Outstanding
+    screen text 'Open questions'
+    screen tape fonts
+    terminal kill-server
+    for scheme in light dark; do
+        node "$root/scripts/screenshots/photograph.mjs" "$scheme" "$out" "$work" \
+            term sheet 'grind-tui invoices.fods' "$work/sheet.screen" \
+            term text 'grind-tui brief.fodt' "$work/text.screen" \
+            term tape 'grind-tui --tape' "$work/tape.screen"
+    done
+}
+
 "shoot_$platform"
 cp "$work/invoices.fods" "$work/brief.fodt" "$work/quote.txt" "$work/quote.fods" "$out/"
 "$GRIND" --version >"$out/version.txt"
 pictures=(sheet sheet-dark text text-dark)
 [[ "$platform" = linux || "$platform" = windows_vm ]] && pictures+=(tape tape-dark tape-sheet tape-sheet-dark)
+[ "$platform" = tui ] && pictures+=(tape tape-dark)
 for picture in "${pictures[@]}"; do
     [ -s "$out/$picture.png" ] || die "$picture.png was not drawn"
 done
